@@ -65,7 +65,7 @@ final class Details {
             else if (cam.reported > 0) facts.add(new String[]{BlitzerDe.t("Gemeldet", "Reported"), BlitzerDe.stamp(cam.reported) + BlitzerDe.t(" Uhr", "")});
             if (cam.confirmedAt > 0 && !BlitzerDe.fixed(cam)) {
                 facts.add(new String[]{BlitzerDe.t("Zuletzt bestätigt", "Last confirmed"), BlitzerDe.stamp(cam.confirmedAt) + BlitzerDe.t(" Uhr", "")});
-            } else if (!BlitzerDe.fixed(cam) && !cam.hazard()) {
+            } else if (!BlitzerDe.fixed(cam)) {
                 facts.add(new String[]{BlitzerDe.t("Bestätigt", "Confirmed"), cam.confirmed ? BlitzerDe.t("ja", "yes") : BlitzerDe.t("noch nicht", "not yet")});
             }
             if (cam.confirmations > 0) facts.add(new String[]{BlitzerDe.t("Bestätigungen", "Confirmations"), String.valueOf(cam.confirmations)});
@@ -145,6 +145,17 @@ final class Details {
                 w.setWindowAnimations(android.R.style.Animation_InputMethod);
             }
             d.show();
+            // The app's databases have no report or confirmation times. The app's map does; fetch them for this
+            // point and show the sheet again, now with "Gemeldet"/"Bestätigt" (cached, so only the first time).
+            if (BlitzerDe.needsDetails(cam)) {
+                BlitzerDe.details(cam, filled -> {
+                    if (filled.reported <= cam.reported && filled.confirmedAt <= cam.confirmedAt) return;
+                    if (d.isShowing()) {
+                        d.dismiss();
+                        show(a, filled);
+                    }
+                });
+            }
         } catch (Throwable t) {
             BlitzerDe.log("details: " + t);
         }

@@ -228,7 +228,8 @@ val blitzerPatch = bytecodePatch(
         "ohne Route (warnt auf dem Weg, den du wahrscheinlich fährst), Sperrungen umfahren, optional Waze-Meldungen " +
         "(blau markiert). Alles in den eigenen Einstellungen schaltbar (Deutsch, Englisch, Französisch). Für die " +
         "Google-Maps-Patches von bearinmind (github.com/bearinmindcat/morphe-patches): zusammen mit ihnen patchen. " +
-        "Ohne feste Versionsliste: was eine Maps-Version nicht hergibt, fällt einzeln weg (Einstellungen > Diagnose).",
+        "Ohne feste Versionsliste: was eine Maps-Version nicht hergibt, fällt einzeln weg (Einstellungen > Diagnose). " +
+        "· aus openhands agent",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_MAPS, COMPATIBILITY_UNGOOGLED_MAPS)

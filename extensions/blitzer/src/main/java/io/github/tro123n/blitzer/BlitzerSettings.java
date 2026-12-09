@@ -1739,18 +1739,18 @@ public final class BlitzerSettings extends Activity {
 
         heading(body, BlitzerDe.t("Laden", "Loading"));
         blitzerSwitch(body, BlitzerDe.KEY_APP, BlitzerDe.t("Datenquelle: Blitzer.de-App", "Data source: Blitzer.de app"),
-                BlitzerDe.t("Feste Blitzer als Datenbank, mobile Blitzer und Gefahren alle 5 Minuten – direkt aus den Servern der App. An (Standard); aus: die Website.",
-                        "Fixed cameras as a database, mobile cameras and hazards every 5 minutes -- straight from the app's servers. On (default); off: the website."));
+                BlitzerDe.agent(BlitzerDe.t("Feste Blitzer als Datenbank, mobile Blitzer und Gefahren alle 5 Minuten – direkt aus den Servern der App. An (Standard); aus: die Website.",
+                        "Fixed cameras as a database, mobile cameras and hazards every 5 minutes -- straight from the app's servers. On (default); off: the website.")));
         TextView appNote = new TextView(this);
-        appNote.setText(BlitzerDe.t("Standard ist die App. Aus: die Website. An: Kameras und Gefahren aus den Datenbanken der App, Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte. Fällt die App-Quelle aus, antwortet automatisch die Website.",
-                "Default is the app. Off: the website. On: cameras and hazards from the app's databases, closure lines and traffic messages from the app's map. If the app source fails, the website answers automatically."));
+        appNote.setText(BlitzerDe.agent(BlitzerDe.t("Standard ist die App. Aus: die Website. An: Kameras und Gefahren aus den Datenbanken der App, Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte. Fällt die App-Quelle aus, antwortet automatisch die Website.",
+                "Default is the app. Off: the website. On: cameras and hazards from the app's databases, closure lines and traffic messages from the app's map. If the app source fails, the website answers automatically.")));
         appNote.setTextColor(summary());
         appNote.setTextSize(13);
         appNote.setPadding(dp(20), 0, dp(20), dp(8));
         body.addView(appNote);
         blitzerSwitch(body, BlitzerDe.KEY_COMMENTS, BlitzerDe.t("Kommentare anzeigen und schreiben", "Show and write comments"),
-                BlitzerDe.t("Lädt die Kommentare zu einer Meldung und erlaubt, direkt aus Maps zu kommentieren. Kommentare sind öffentlich bei Blitzer.de. Standard: aus.",
-                        "Loads a report's comments and lets you comment straight from Maps. Comments are public on Blitzer.de. Default: off."));
+                BlitzerDe.agent(BlitzerDe.t("Lädt die Kommentare zu einer Meldung und erlaubt, direkt aus Maps zu kommentieren. Kommentare sind öffentlich bei Blitzer.de. Standard: aus.",
+                        "Loads a report's comments and lets you comment straight from Maps. Comments are public on Blitzer.de. Default: off.")));
         blitzerSwitch(body, BlitzerDe.KEY_FOLLOW, BlitzerDe.t("Der Karte folgen", "Follow the map"),
                 BlitzerDe.t("Lädt die Blitzer dort, wo du hinschaust, zuerst genau deinen Ausschnitt", "Loads the cameras where you look, your view first"));
         blitzerSwitch(body, BlitzerDe.KEY_SEARCH_BUTTON, BlitzerDe.t("Knopf „In diesem Gebiet suchen“", "Search this area button"),

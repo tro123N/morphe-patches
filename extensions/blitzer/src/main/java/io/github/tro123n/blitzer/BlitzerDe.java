@@ -460,6 +460,11 @@ public final class BlitzerDe {
         return APP && !appSource();
     }
 
+    /** Marks descriptions added by the agent; deliberately not translated. */
+    static String agent(String text) {
+        return text + " · aus openhands agent";
+    }
+
     static boolean pref(Context c, String key) {
         Boolean d = DEFAULTS.get(key);
         return prefs(c).getBoolean(key, d != null && d);
@@ -878,7 +883,7 @@ public final class BlitzerDe {
         /** SpeedCameras' kind (for its labels and the alerts' bookkeeping); -1 for a hazard. */
         final int kind;
         /** When it was reported (System.currentTimeMillis()); 0 when blitzer.de did not say. */
-        final long reported;
+        long reported;
         final boolean confirmed;
         final String where;
         /** Blitzer.de's own words: a closure's reason and until when, a traffic message; "" for none. */
@@ -915,6 +920,24 @@ public final class BlitzerDe {
             this.note = note == null ? "" : note;
         }
 
+        Cam(Cam c) {
+            this(c.id, c.lat, c.lng, c.code, c.vmax, c.reported, c.confirmed, c.where, c.group, c.note);
+            this.line = c.line;
+            this.delay = c.delay;
+            this.km = c.km;
+            this.from = c.from;
+            this.until = c.until;
+            this.dayFrom = c.dayFrom;
+            this.dayUntil = c.dayUntil;
+            this.confirmedAt = c.confirmedAt;
+            this.confirmations = c.confirmations;
+            this.desc = c.desc;
+            this.symbol = c.symbol;
+            this.key = c.key;
+            this.backend = c.backend;
+            this.content = c.content;
+        }
+
         boolean hazard() {
             return group >= 100;
         }
@@ -941,6 +964,12 @@ public final class BlitzerDe {
      */
     private static final ExecutorService ROUTE_WORK = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "blitzer-route");
+        t.setDaemon(true);
+        return t;
+    });
+    /** A pin's detail fields (the app's databases do not carry them), fetched when its sheet opens. */
+    private static final ExecutorService DETAIL_WORK = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "blitzer-detail");
         t.setDaemon(true);
         return t;
     });
@@ -2354,6 +2383,75 @@ public final class BlitzerDe {
 
     /** Type codes blitzer.de sent that are not known here, with how often. */
     static final Map<String, Integer> UNKNOWN_CODES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Detail fields already fetched from the map, and points it did not know (no request twice). */
+    private static final Map<Long, Cam> DETAILS = new ConcurrentHashMap<>();
+    /** When the map did not know a point (no request again for a while). */
+    private static final Map<Long, Long> DETAIL_MISS = new ConcurrentHashMap<>();
+    private static final long DETAIL_MISS_MS = 10 * 60_000L;
+
+    /**
+     * The app's SQLite rows carry no report/confirmation time, description or counter. The app's own map gets them
+     * from Blitzer.de's map API, so ask there for the point under the sheet -- once, cached by the app id.
+     */
+    static void details(Cam cam, java.util.function.Consumer<Cam> done) {
+        if (!needsDetails(cam)) {
+            done.accept(cam);
+            return;
+        }
+        Cam cached = DETAILS.get(cam.id);
+        if (cached != null) {
+            done.accept(cached);
+            return;
+        }
+        DETAIL_WORK.execute(() -> {
+            Cam found = null;
+            try {
+                found = fetchDetails(cam);
+            } catch (Exception e) {
+                log("details: " + cam.code + " " + cam.id + ": " + e);
+            }
+            if (found == null) DETAIL_MISS.put(cam.id, System.currentTimeMillis());
+            else {
+                DETAILS.put(cam.id, found);
+                DETAIL_MISS.remove(cam.id);
+            }
+            Cam result = found == null ? cam : found;
+            MAIN.post(() -> done.accept(result));
+        });
+    }
+
+    private static Cam fetchDetails(Cam cam) throws Exception {
+        double pad = 0.004;
+        String box = String.format(Locale.ROOT, "%.6f,%.6f,%.6f,%.6f",
+                cam.lat - pad, cam.lng - pad, cam.lat + pad, cam.lng + pad);
+        String body = get(API + "?type=" + types(F_ALL) + "&z=18&box=" + box).trim();
+        if (!body.startsWith("{")) return null;
+        JSONArray pois = new JSONObject(body).optJSONArray("pois");
+        if (pois == null) return null;
+        List<Cam> got = new ArrayList<>();
+        parse(pois, F_ALL, got);
+        Cam best = null;
+        double nearest = 300 * 300;
+        for (Cam c : got) {
+            if (!c.code.equals(cam.code)) continue;
+            double d = metres(cam.lat, cam.lng, c.lat, c.lng);
+            if (d < nearest) {
+                nearest = d;
+                best = c;
+            }
+        }
+        if (best == null) return null;
+        Cam out = new Cam(cam);
+        out.reported = best.reported;
+        out.confirmedAt = best.confirmedAt;
+        out.confirmations = Math.max(out.confirmations, best.confirmations);
+        if (!best.desc.isEmpty()) out.desc = best.desc;
+        if (out.key.isEmpty()) out.key = best.key;
+        if (out.backend.isEmpty()) out.backend = best.backend;
+        if (out.content.isEmpty()) out.content = best.content;
+        return out;
+    }
 
     /**
      * Blitzer.de's points: id, lat, lng, type, vmax, info {confirmed, delay, length, desc, reason}, address,
@@ -4139,6 +4237,18 @@ public final class BlitzerDe {
      */
     static boolean fixed(Cam cam) {
         return !cam.hazard() && cam.code.length() == 3 && cam.code.charAt(0) == '1';
+    }
+
+    /** Whether [cam] came from the app's SQLite databases (their ids carry a source bit). */
+    static boolean fromApp(Cam cam) {
+        return (cam.id & ((1L << 41) | (1L << 42))) != 0;
+    }
+
+    /** The app's databases have no report or confirmation times; fetch them from the map for the sheet. */
+    static boolean needsDetails(Cam cam) {
+        Long missed = DETAIL_MISS.get(cam.id);
+        return fromApp(cam) && !fixed(cam) && cam.reported <= 0 && cam.confirmedAt <= 0
+                && (missed == null || System.currentTimeMillis() - missed > DETAIL_MISS_MS);
     }
 
     /** Unified: one symbol for fixed, one for mobile, so a glance tells them apart; or one per kind. */

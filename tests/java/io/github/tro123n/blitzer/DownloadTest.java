@@ -205,6 +205,26 @@ public class DownloadTest {
         check("app source is tried again after the fallback", BlitzerDe.appSource());
         set("APP", false);
         check("card look has a dark-while-navigating choice", BlitzerDe.cardLookLabels().length == 4);
+        BlitzerDe.Cam appMobile = AppData.camera(77L, 51.4, 6.7, 1, "50", "Teststraße", 3, false);
+        BlitzerDe.Cam appFixed = AppData.camera(78L, 51.4, 6.7, 1, "50", "Teststraße", 0, true);
+        check("app mobile camera asks the map for its report time", appMobile != null && BlitzerDe.fromApp(appMobile) && BlitzerDe.needsDetails(appMobile));
+        check("app fixed camera needs no report time", appFixed != null && !BlitzerDe.needsDetails(appFixed));
+        check("agent description is marked", BlitzerDe.agent("x").endsWith(" · aus openhands agent"));
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("id", "7777"); detail.put("lat", "51.4001"); detail.put("lng", "6.7001"); detail.put("type", "1");
+        detail.put("vmax", "50"); detail.put("create_date", "2026-12-09 08:23:00");
+        detail.put("confirm_date", "2026-12-09 09:39:00"); detail.put("counter", 4);
+        detail.put("info", "{\"confirmed\":\"1\",\"desc\":\"Testbeschreibung\"}");
+        POINTS.add(detail);
+        try {
+            java.lang.reflect.Method fetch = BlitzerDe.class.getDeclaredMethod("fetchDetails", BlitzerDe.Cam.class);
+            fetch.setAccessible(true);
+            BlitzerDe.Cam filled = (BlitzerDe.Cam) fetch.invoke(null, appMobile);
+            check("app detail: report and confirmation times fetched", filled != null && filled.reported > 0 && filled.confirmedAt > 0);
+            check("app detail: counter and description fetched", filled != null && filled.confirmations == 4 && filled.desc.equals("Testbeschreibung"));
+        } finally {
+            POINTS.remove(detail);
+        }
 
         // Live: a mobile camera in view goes, a jam moves, a closure comes; one far away goes too (it must stay).
         Map<String, Object> goneCam = null, farCam = null, jam = null;
