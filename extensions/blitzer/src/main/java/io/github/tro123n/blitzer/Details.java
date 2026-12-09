@@ -33,6 +33,11 @@ final class Details {
     private Details() {}
 
     static void show(Activity a, BlitzerDe.Cam cam) {
+        // The website's details where the look ahead or an earlier sheet fetched them since the data came.
+        showSheet(a, cam == null ? null : BlitzerDe.withTwin(cam));
+    }
+
+    private static void showSheet(Activity a, BlitzerDe.Cam cam) {
         if (a == null || cam == null || a.isFinishing()) return;
         try {
             pal = palette(a);
@@ -66,14 +71,23 @@ final class Details {
             java.util.List<String[]> facts = new java.util.ArrayList<>();
             if (cam.vmax > 0 && !cam.hazard()) facts.add(new String[]{BlitzerDe.t("Tempo", "Limit"), cam.vmax + " km/h"});
             if (BlitzerDe.fixed(cam)) facts.add(new String[]{BlitzerDe.t("Art", "Kind"), BlitzerDe.t("fest installiert", "fixed")});
-            if (cam.reported > 0) facts.add(new String[]{BlitzerDe.t("Gemeldet", "Reported"), BlitzerDe.stamp(cam.reported) + BlitzerDe.t(" Uhr", "")});
+            if (cam.reported > 0) {
+                facts.add(new String[]{BlitzerDe.t("Gemeldet", "Reported"),
+                        BlitzerDe.approx(cam, BlitzerDe.EST_REPORTED) + BlitzerDe.stamp(cam.reported) + BlitzerDe.t(" Uhr", "")});
+            } else if (cam.seen > 0 && !BlitzerDe.fixed(cam)) {
+                // The app's row without a report time: how long this phone has seen it at least (it may be older).
+                facts.add(new String[]{BlitzerDe.t("Gesehen seit", "Seen since"), BlitzerDe.stamp(cam.seen) + BlitzerDe.t(" Uhr", "")});
+            }
             if (cam.confirmedAt > 0 && !BlitzerDe.fixed(cam)) {
-                facts.add(new String[]{BlitzerDe.t("Zuletzt bestätigt", "Last confirmed"), BlitzerDe.stamp(cam.confirmedAt) + BlitzerDe.t(" Uhr", "")});
+                facts.add(new String[]{BlitzerDe.t("Zuletzt bestätigt", "Last confirmed"),
+                        BlitzerDe.approx(cam, BlitzerDe.EST_CONFIRMED) + BlitzerDe.stamp(cam.confirmedAt) + BlitzerDe.t(" Uhr", "")});
             } else if (!BlitzerDe.fixed(cam)) {
                 facts.add(new String[]{BlitzerDe.t("Bestätigt", "Confirmed"), cam.confirmed ? BlitzerDe.t("ja", "yes") : BlitzerDe.t("noch nicht", "not yet")});
             }
             if (cam.confirmations > 0) facts.add(new String[]{BlitzerDe.t("Bestätigungen", "Confirmations"), String.valueOf(cam.confirmations)});
             String sure = BlitzerDe.trustLabel(cam);
+            // The app's row with no time at all: how sure it is cannot be said (rather than a reassuring guess).
+            if (sure.isEmpty() && BlitzerDe.fromApp(cam) && !BlitzerDe.fixed(cam) && !cam.hazard()) sure = BlitzerDe.t("unbekannt", "unknown");
             if (!sure.isEmpty()) facts.add(new String[]{BlitzerDe.t("Verlässlichkeit", "Reliability"), sure});
             String way = cam.hazard() ? "" : BlitzerText.local(BlitzerText.direction(cam.desc + " " + cam.note));
             if (!way.isEmpty()) facts.add(new String[]{BlitzerDe.t("Misst", "Measures"), way});
@@ -150,10 +164,10 @@ final class Details {
             }
             d.show();
             // The app's databases have no report or confirmation times. The app's map does; fetch them for this
-            // point and show the sheet again, now with "Gemeldet"/"Bestätigt" (cached, so only the first time).
+            // point and show the sheet again, now with "Gemeldet"/"Bestätigt" and the town (cached: the first time only).
             if (BlitzerDe.needsDetails(cam)) {
                 BlitzerDe.details(cam, filled -> {
-                    if (filled.reported <= cam.reported && filled.confirmedAt <= cam.confirmedAt) return;
+                    if (filled == cam) return;   // the map has no point for it: the sheet stays as it is
                     if (d.isShowing()) {
                         d.dismiss();
                         show(a, filled);

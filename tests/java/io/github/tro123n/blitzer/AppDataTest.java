@@ -166,7 +166,130 @@ public class AppDataTest {
             DownloadTest.check("app map details: " + e, false);
         }
 
+        try {
+            twinsAndTimes();
+        } catch (Exception e) {
+            DownloadTest.check("app twins and times: " + e, false);
+        }
+
         System.out.println(DownloadTest.fails == 0 ? "ALL PASSED" : DownloadTest.fails + " FAILED");
         System.exit(DownloadTest.fails == 0 ? 0 : 1);
+    }
+
+    /** A point of the website's map, as BlitzerDe.parse makes it. */
+    private static BlitzerDe.Cam web(long id, double lat, double lng, String code) {
+        return new BlitzerDe.Cam(BlitzerDe.FLAG | id, lat, lng, code, 30, 0, false, "",
+                BlitzerDe.groupFor(code, BlitzerDe.F_ALL));
+    }
+
+    /** The website's point for an app row, the honest flags and times, this phone's estimates (AppHistory). */
+    private static void twinsAndTimes() throws Exception {
+        // The app marks a trailer in the street's words: kind, street, confirmed only with a confirmation.
+        BlitzerDe.Cam trailer = AppData.camera(4711, 51.4744, 6.8358, 1, "30", "Teilst. - Katharinenstraße", 1, false);
+        DownloadTest.check("app trailer mark: a trailer, the street without the mark", trailer != null
+                && "ts".equals(trailer.code) && trailer.group == BlitzerDe.G_TRAILER && "Katharinenstraße".equals(trailer.where)
+                && trailer.confirmed);
+        BlitzerDe.Cam street = AppData.camera(9, 51.5, 6.7, 1, "50", "Teilstraße 5", 0, false);
+        DownloadTest.check("app street 'Teilstraße' is no trailer mark", street != null && "1".equals(street.code)
+                && "Teilstraße 5".equals(street.where));
+        BlitzerDe.Cam fixedMarked = AppData.camera(9, 51.5, 6.7, 7, "50", "Teilstationär: Hauptstraße", 0, true);
+        DownloadTest.check("app fixed row keeps its kind, loses the mark", fixedMarked != null && "107".equals(fixedMarked.code)
+                && "Hauptstraße".equals(fixedMarked.where));
+        BlitzerDe.Cam unconfirmed = AppData.camera(9, 51.5, 6.7, 1, "50", "Weg", 0, false);
+        DownloadTest.check("app mobile row without a confirmation is not confirmed", unconfirmed != null && !unconfirmed.confirmed);
+        DownloadTest.check("app fixed row is confirmed", fixedMarked.confirmed);
+
+        // No time: how sure an app row is cannot be said; the website's confirmed flag still says "likely".
+        long now = System.currentTimeMillis();
+        DownloadTest.check("app row without a time: no reliability", BlitzerDe.trust(trailer, now) == 0
+                && BlitzerDe.trustLabel(trailer).isEmpty());
+        BlitzerDe.Cam webConfirmed = new BlitzerDe.Cam(BlitzerDe.FLAG | 5, 51.5, 6.7, "1", 50, 0, true, "", BlitzerDe.G_MOBILE);
+        DownloadTest.check("website row confirmed without a time: likely", BlitzerDe.trust(webConfirmed, now) == 2);
+
+        // The website's point: the same kind nearby (a trailer is the website's mobile camera), never a police check.
+        BlitzerDe.Cam webMobile = web(101, 51.47448, 6.83585, "1");
+        BlitzerDe.Cam webPolice = web(102, 51.47441, 6.83581, "4");
+        BlitzerDe.Cam webFar = web(103, 51.4774, 6.8358, "1");
+        DownloadTest.check("twin: the mobile camera for the app's trailer, not the closer police check",
+                BlitzerDe.twinOf(trailer, java.util.Arrays.asList(webPolice, webFar, webMobile)) == webMobile);
+        DownloadTest.check("twin: none beyond " + (int) BlitzerDe.TWIN_METRES + " m",
+                BlitzerDe.twinOf(trailer, java.util.Arrays.asList(webPolice, webFar)) == null);
+        BlitzerDe.Cam appSpeed = AppData.camera(55, 51.5, 6.7, 1, "50", "Weg", 1, false);
+        BlitzerDe.Cam webOther = web(201, 51.50009, 6.7, "0");     // 10 m, another code of the same kind
+        BlitzerDe.Cam webSame = web(202, 51.5004, 6.7, "1");       // 45 m, the same code
+        DownloadTest.check("twin: the same code wins over a slightly closer other code",
+                BlitzerDe.twinOf(appSpeed, java.util.Arrays.asList(webOther, webSame)) == webSame);
+        BlitzerDe.Cam webById = web(55, 51.5012, 6.7, "4");        // 130 m, another kind, but the app's own number
+        DownloadTest.check("twin: the same number wins", BlitzerDe.twinOf(appSpeed, java.util.Arrays.asList(webOther, webSame, webById)) == webById);
+        BlitzerDe.Cam appRoadworks = AppData.camera(66, 51.5, 6.7, 22, "", "A40", 0, false);
+        BlitzerDe.Cam webRoadworks = web(301, 51.5001, 6.7, "26");
+        DownloadTest.check("twin: roadworks 22 and long-term roadworks 26 are one kind",
+                BlitzerDe.twinOf(appRoadworks, java.util.Arrays.asList(webMobile, webRoadworks)) == webRoadworks);
+        DownloadTest.check("twin: a hazard is never a camera's twin",
+                BlitzerDe.twinOf(appRoadworks, java.util.Collections.singletonList(web(302, 51.5, 6.7, "1"))) == null);
+
+        // The website's details on the app's row: its times and town; the app's kind stays, estimates give way.
+        BlitzerDe.Cam estimated = new BlitzerDe.Cam(trailer);
+        estimated.reported = now - 5 * 60_000L;
+        estimated.estimated = BlitzerDe.EST_REPORTED;
+        BlitzerDe.Cam detailed = web(101, 51.47448, 6.83585, "1");
+        BlitzerDe.Cam webFull = new BlitzerDe.Cam(detailed.id, detailed.lat, detailed.lng, "1", 30, now - 9 * 24 * 3600_000L,
+                false, "Katharinenstraße, Oberhausen", BlitzerDe.G_MOBILE);
+        webFull.confirmedAt = now - 5 * 3600_000L;
+        webFull.confirmations = 1;
+        webFull.key = "abc";
+        BlitzerDe.Cam both = BlitzerDe.enrich(estimated, webFull);
+        DownloadTest.check("enriched: the town, the website's times, the app's kind", "ts".equals(both.code)
+                && "Katharinenstraße, Oberhausen".equals(both.where) && both.reported == webFull.reported
+                && both.confirmedAt == webFull.confirmedAt && both.estimated == 0 && "abc".equals(both.key) && both.confirmed);
+        DownloadTest.check("enriched: unsure after five hours, as on the website", BlitzerDe.trust(both, now) == 1);
+        DownloadTest.check("an estimated time says ca.", BlitzerDe.shortTime(estimated).contains("ca. ")
+                && !BlitzerDe.shortTime(both).contains("ca. "));
+        DownloadTest.check("an estimate is no reason to stop asking the map", BlitzerDe.needsDetails(estimated));
+
+        // This phone's times: a row new between two answers two minutes apart was reported in between.
+        AppHistory.clearForTest();
+        double lat = 51.5, lng = 6.7;
+        long t0 = now - 10 * 60_000L, t1 = t0 + 2 * 60_000L, t2 = t1 + 2 * 60_000L, t3 = t2 + 10 * 60_000L;
+        BlitzerDe.Cam a0 = AppData.camera(1001, 51.501, 6.7, 1, "50", "A", 1, false);
+        BlitzerDe.Cam b0 = AppData.camera(1002, 51.55, 6.7, 1, "50", "B", 0, false);     // 5.6 km: what the answer reaches
+        AppHistory.observe(null, 0, java.util.Arrays.asList(a0, b0), t0, lat, lng);
+        BlitzerDe.Cam a1 = AppData.camera(1001, 51.501, 6.7, 1, "50", "A", 2, false);
+        BlitzerDe.Cam c1 = AppData.camera(1003, 51.51, 6.7, 1, "50", "C", 0, false);     // new, 1.1 km: inside
+        BlitzerDe.Cam d1 = AppData.camera(1004, 51.572, 6.7, 1, "50", "D", 0, false);    // new, 8 km: beyond the last answer
+        AppHistory.observe(java.util.Arrays.asList(a0, b0), t0, java.util.Arrays.asList(a1, b0, c1, d1), t1, lat, lng);
+        long middle = t0 + (t1 - t0) / 2;
+        BlitzerDe.Cam c = AppHistory.apply(c1), a = AppHistory.apply(a1), d = AppHistory.apply(d1), b = AppHistory.apply(b0);
+        DownloadTest.check("history: a new row's report time is between the two answers", c.reported == middle
+                && (c.estimated & BlitzerDe.EST_REPORTED) != 0);
+        DownloadTest.check("history: a rise in confirmations is a confirmation between the answers", a.confirmedAt == middle
+                && (a.estimated & BlitzerDe.EST_CONFIRMED) != 0 && a.reported == 0 && a.seen == t0);
+        DownloadTest.check("history: a new row beyond what the last answer reached gets no report time", d.reported == 0 && d.seen == t1);
+        DownloadTest.check("history: a row there from the first answer is only seen since", b.reported == 0 && b.seen == t0
+                && b.estimated == 0);
+        BlitzerDe.Cam e3 = AppData.camera(1005, 51.505, 6.7, 1, "50", "E", 0, false);
+        AppHistory.observe(java.util.Arrays.asList(a1, b0, c1, d1), t2, java.util.Arrays.asList(a1, b0, c1, d1, e3), t3, lat, lng);
+        BlitzerDe.Cam e = AppHistory.apply(e3);
+        DownloadTest.check("history: answers ten minutes apart give no report time", e.reported == 0 && e.seen == t3);
+        DownloadTest.check("history: a row with its own times keeps them", AppHistory.apply(both) == both);
+        DownloadTest.check("history: the website's time replaces the estimate", BlitzerDe.enrich(c, webFull).reported == webFull.reported);
+
+        // Höchstalter: an app row seen here for longer than the limit is at least that old.
+        Object maxAge = DownloadTest.get("MAX_AGE");
+        try {
+            DownloadTest.set("MAX_AGE", 1);   // 60 minutes
+            BlitzerDe.Cam oldSeen = new BlitzerDe.Cam(unconfirmed);
+            oldSeen.seen = now - 3 * 3600_000L;
+            BlitzerDe.Cam newSeen = new BlitzerDe.Cam(unconfirmed);
+            newSeen.seen = now - 10 * 60_000L;
+            DownloadTest.check("age limit: seen three hours ago is too old, ten minutes ago is not", !BlitzerDe.young(oldSeen)
+                    && BlitzerDe.young(newSeen) && BlitzerDe.young(unconfirmed));
+        } finally {
+            DownloadTest.set("MAX_AGE", maxAge);
+        }
+
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Boolean> defaults = (java.util.Map<String, Boolean>) DownloadTest.get("DEFAULTS");
+        DownloadTest.check("website fallback is on by default", Boolean.TRUE.equals(defaults.get(BlitzerDe.KEY_FALLBACK)));
     }
 }

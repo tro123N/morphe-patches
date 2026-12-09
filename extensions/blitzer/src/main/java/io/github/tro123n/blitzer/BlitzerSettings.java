@@ -1697,8 +1697,8 @@ public final class BlitzerSettings extends Activity {
         appNote.setPadding(dp(20), 0, dp(20), dp(8));
         body.addView(appNote);
         blitzerSwitch(body, BlitzerDe.KEY_FALLBACK, BlitzerDe.t("Website-Ersatz, wenn die App-Quelle ausfällt", "Website fallback when the app source fails"),
-                BlitzerDe.agent(BlitzerDe.t("Fällt die App-Quelle aus (Schlüssel abgelaufen, 429, offline), antworten für einige Minuten die Website-Anfragen; danach wird die App wieder versucht. Standard: aus.",
-                        "If the app source fails (key expired, 429, offline), website requests answer for a few minutes; then the app is tried again. Default: off.")));
+                BlitzerDe.agent(BlitzerDe.t("Fällt die App-Quelle aus (Schlüssel abgelaufen, 429, offline), antworten für einige Minuten die Website-Anfragen; danach wird die App wieder versucht. Standard: an.",
+                        "If the app source fails (key expired, 429, offline), website requests answer for a few minutes; then the app is tried again. Default: on.")));
         note(body, BlitzerDe.t("Der App-Schlüssel kann sich mit einem App-Update ändern. Dann meldet die App-Quelle „App-Schlüssel abgelaufen“; der Website-Ersatz hält die Karte gefüllt. Kein clientseitiges Verhalten kann eine Sperre der Server-IP verhindern – Anfragen bleiben deshalb im Umfang der App.",
                 "The app key can change with an app update. Then the app source says \"app key expired\"; the website fallback keeps the map filled. No client-side behaviour can prevent a server-side IP block -- requests therefore stay within the app's volume."));
 

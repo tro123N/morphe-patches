@@ -102,7 +102,8 @@ final class Comments {
                 body.put("text", text);
                 body.put("check", "");
                 if (!cam.backend.isEmpty()) body.put("backend", cam.backend);
-                if (!cam.code.isEmpty()) body.put("type", cam.code);
+                String type = BlitzerDe.webCode(cam);
+                if (!type.isEmpty()) body.put("type", type);
                 if (!cam.content.isEmpty()) body.put("content", cam.content);
                 JSONObject answer = new JSONObject(send(BASE + "/comments", body.toString()));
                 Comment c = comment(answer);
@@ -118,47 +119,26 @@ final class Comments {
         });
     }
 
-    /** The website's key for a report that came from the app's databases, where it is not stored. */
+    /**
+     * The website's key for a report that came from the app's databases, where it is not stored: from the website's
+     * point for it (BlitzerDe.twin -- the same number, else the same kind on the same spot; one request, shared with
+     * the sheet's details).
+     */
     private static boolean resolve(BlitzerDe.Cam cam) throws Exception {
         if (!cam.key.isEmpty()) return true;
-        String type = cam.code == null ? "" : cam.code;
-        if (type.isEmpty()) return false;
-        double pad = 0.002;
-        String box = String.format(Locale.ROOT, "%.6f,%.6f,%.6f,%.6f",
-                cam.lat - pad, cam.lng - pad, cam.lat + pad, cam.lng + pad);
-        JSONObject root = new JSONObject(get(BASE + "/markers?type=" + enc(type) + "&z=18&box=" + box));
-        JSONArray pois = root.optJSONArray("pois");
-        if (pois == null) return false;
-        JSONObject best = null;
-        double bestMetres = 120;
-        long expected = cam.id & (BlitzerDe.FLAG - 1);
-        if ((cam.id & ((1L << 41) | (1L << 42))) != 0) expected = cam.id & ((1L << 40) - 1);
-        for (int i = 0; i < pois.length(); i++) {
-            JSONObject p = pois.optJSONObject(i);
-            if (p == null || !type.equals(p.optString("type", ""))) continue;
-            if (expected >= 0 && p.optLong("id", -1) == expected) {
-                best = p;
-                break;
-            }
-            double lat = p.optDouble("lat", Double.NaN), lng = p.optDouble("lng", Double.NaN);
-            if (Double.isNaN(lat) || Double.isNaN(lng)) continue;
-            double metres = BlitzerDe.metres(cam.lat, cam.lng, lat, lng);
-            if (metres <= bestMetres) {
-                best = p;
-                bestMetres = metres;
-            }
-        }
-        if (best == null) return false;
-        cam.key = best.optString("key", "").trim();
-        cam.backend = best.optString("backend", "").trim();
-        cam.content = best.optString("content", "").trim();
-        return !cam.key.isEmpty();
+        BlitzerDe.Cam twin = BlitzerDe.twin(cam);
+        if (twin == null || twin.key.isEmpty()) return false;
+        cam.key = twin.key;
+        cam.backend = twin.backend;
+        cam.content = twin.content;
+        return true;
     }
 
     private static String url(BlitzerDe.Cam cam, int offset) {
         StringBuilder b = new StringBuilder(BASE).append("/comments?poi=").append(enc(cam.key));
         if (!cam.backend.isEmpty()) b.append("&backend=").append(enc(cam.backend));
-        if (!cam.code.isEmpty()) b.append("&type=").append(enc(cam.code));
+        String type = BlitzerDe.webCode(cam);
+        if (!type.isEmpty()) b.append("&type=").append(enc(type));
         if (!cam.content.isEmpty()) b.append("&content=").append(enc(cam.content));
         b.append("&offset=").append(offset).append("&limit=").append(LIMIT);
         return b.toString();

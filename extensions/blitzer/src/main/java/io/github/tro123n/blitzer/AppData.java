@@ -456,7 +456,7 @@ final class AppData {
             for (int i = 0; i < app.size(); i++) {
                 if (replaced[i]) continue;
                 BlitzerDe.Cam cam = app.get(i);
-                if (!hazardKind(cam).equals(hazardKind(web))) continue;
+                if (!BlitzerDe.hazardFamily(cam.code).equals(BlitzerDe.hazardFamily(web.code))) continue;
                 double d = BlitzerDe.metres(cam.lat, cam.lng, web.lat, web.lng);
                 if (d < best) {
                     best = d;
@@ -471,18 +471,6 @@ final class AppData {
             }
         }
         return out;
-    }
-
-    private static String hazardKind(BlitzerDe.Cam cam) {
-        switch (cam.code) {
-            case "22": case "26": return "roadworks";
-            case "23": case "29": return "obstacle";
-            case "20": return "jam";
-            case "21": return "accident";
-            case "24": return "ice";
-            case "25": return "fog";
-            default: return cam.code;
-        }
     }
 
     private static String hazardTypes(boolean all) {
@@ -689,6 +677,7 @@ final class AppData {
             Cursor cur = null;
             try {
                 Set<String> cols = columns(db, "blitzerstat");
+                probeTable(db, "blitzerstat");
                 if (!cols.containsAll(java.util.Arrays.asList("lat", "long", "id", "type"))) {
                     staticError = "fixed database: required columns missing (" + cols + ")";
                     BlitzerDe.log("app: " + staticError);
@@ -807,9 +796,17 @@ final class AppData {
             now = System.currentTimeMillis();
             Snap again = SNAPS.get(key);
             if (again != null && again.generation == GENERATION && now - again.at < ttl(key)) return again;
+            Snap before = again != null ? again : old;
             try {
                 Snap snap = downloadMobile(c, key, lat, lng);
                 if (snap.generation != GENERATION) return old;
+                try {
+                    // What came and what was confirmed since the area's last answer: the times the app's rows lack.
+                    boolean previous = before != null && before.generation == snap.generation;
+                    AppHistory.observe(previous ? before.cams : null, previous ? before.at : 0, snap.cams, snap.at, lat, lng);
+                } catch (Throwable t) {
+                    logLimited("app: history: " + shortText(t));
+                }
                 SNAPS.put(key, snap);
                 evictSnaps();
                 mobileError = null;
@@ -875,7 +872,21 @@ final class AppData {
                 if (positions.add(position)) best.put(cam.id, cam);
             }
         }
-        return new ArrayList<>(best.values());
+        List<BlitzerDe.Cam> out = new ArrayList<>(best.size());
+        for (BlitzerDe.Cam cam : best.values()) out.add(decorate(cam));
+        return out;
+    }
+
+    /**
+     * A mobile row with what is known beyond the app's database: this phone's times (AppHistory) and the website's
+     * details where they were fetched (BlitzerDe.withTwin). The row as it is when either fails.
+     */
+    static BlitzerDe.Cam decorate(BlitzerDe.Cam cam) {
+        try {
+            return BlitzerDe.withTwin(AppHistory.apply(cam));
+        } catch (Throwable t) {
+            return cam;
+        }
     }
 
     private static Snap downloadMobile(Context c, long key, double lat, double lng) throws Exception {
@@ -890,6 +901,7 @@ final class AppData {
         }
         try {
             List<BlitzerDe.Cam> cams = parseMobile(tmp);
+            noteReach(lat, lng, cams);
             replaceFile(tmp, cache);
             return new Snap(System.currentTimeMillis(), cams,
                     lat - CELL / 2, lng - CELL / 2, lat + CELL / 2, lng + CELL / 2, GENERATION);
@@ -906,6 +918,7 @@ final class AppData {
         try {
             db.rawQuery("PRAGMA busy_timeout=3000", null).close();
             Set<String> cols = columns(db, "blitzermob");
+            probeTable(db, "blitzermob");
             if (!cols.containsAll(java.util.Arrays.asList("lat", "long", "id", "type"))) {
                 throw new IOException("mobile database: required columns missing (" + cols + ")");
             }
@@ -1003,10 +1016,48 @@ final class AppData {
         }
     }
 
-    /** A row of the app's database as the patch's camera; null for a type not known here. */
+    /**
+     * "Teilst. - Katharinenstraße": the app marks a semi-stationary camera (a trailer) in the street's words, not in
+     * its type. The abbreviation only with its dot -- a "Teilstraße" is a street.
+     */
+    private static final java.util.regex.Pattern TRAILER = java.util.regex.Pattern.compile(
+            "^\\s*(?:teilst\\.|teilstation(?:ä|ae)r\\w*)\\s*(?:[-–—:]\\s*)?",
+            java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
+    /** Any other such mark ("Xyz. - Straße"): written to the log once, to learn what else the app puts there. */
+    private static final java.util.regex.Pattern MARK = java.util.regex.Pattern.compile(
+            "^\\s*([A-Za-zÄÖÜäöüß]{2,12}\\.)\\s*[-–—]\\s+\\S");
+    private static final Set<String> MARKS = Collections.synchronizedSet(new LinkedHashSet<>());
+
+    /** Whether the app's street words mark a trailer ("Teilst. - ..."). */
+    static boolean trailerMark(String street) {
+        return street != null && TRAILER.matcher(street).find();
+    }
+
+    /** The street without the app's trailer mark: "Teilst. - Katharinenstraße" -> "Katharinenstraße". */
+    static String withoutMark(String street) {
+        if (street == null) return "";
+        String s = street.trim();
+        java.util.regex.Matcher m = TRAILER.matcher(s);
+        return m.find() ? s.substring(m.end()).trim() : s;
+    }
+
+    /**
+     * A row of the app's database as the patch's camera; null for a type not known here. Confirmed: a fixed camera
+     * always (as on the website); a mobile row only with at least one confirmation -- being in the app's list says it
+     * is there, not that anyone confirmed it.
+     */
     static BlitzerDe.Cam camera(long id, double lat, double lng, int type, String spd, String street, int count, boolean fixed) {
         String code = codeOf(type, fixed);
         if (code == null || !validCoord(lat, lng)) return null;
+        String where = street == null ? "" : street.trim();
+        if (trailerMark(where)) {
+            where = withoutMark(where);
+            // A mobile speed camera the app calls semi-stationary is Blitzer.de's trailer; a fixed row keeps its kind.
+            if (!fixed && "1".equals(code)) code = "ts";
+        } else {
+            java.util.regex.Matcher mark = MARK.matcher(where);
+            if (mark.find() && MARKS.size() < 30 && MARKS.add(mark.group(1))) BlitzerDe.log("app: street mark '" + mark.group(1) + "'");
+        }
         int group = BlitzerDe.groupFor(code, BlitzerDe.F_ALL);
         if (group < 0) return null;
         int vmax = number(spd, 0);
@@ -1015,9 +1066,8 @@ final class AppData {
         // The app's ids are its own; a source bit keeps the fixed and the mobile ones apart, and both from the website's.
         long source = fixed ? (1L << 41) : (1L << 42);
         long camId = BlitzerDe.FLAG | source | (id & ((1L << 40) - 1));
-        BlitzerDe.Cam cam = new BlitzerDe.Cam(camId, lat, lng, code, vmax, 0, true,
-                street == null ? "" : street.trim(), group);
-        cam.confirmations = Math.max(0, count);
+        BlitzerDe.Cam cam = new BlitzerDe.Cam(camId, lat, lng, code, vmax, 0, fixed || count > 0, where, group);
+        cam.confirmations = count;
         return cam;
     }
 
@@ -1081,6 +1131,92 @@ final class AppData {
                 .append(BlitzerDe.t(" Fehler", " failures"));
         if (unknownCount > 0) b.append(" · ").append(unknownCount).append(BlitzerDe.t(" unbekannte Typen", " unknown types"));
         return b.toString();
+    }
+
+    // ---- what the app's data holds, for the shared log (English: for whoever reads the log) ----------
+
+    /** Per table: its database's tables, its columns and two rows as they are; "" while being read. */
+    private static final Map<String, String> PROBE = Collections.synchronizedMap(new LinkedHashMap<>());
+    private static volatile double reachMax, lastCorner;
+    private static volatile int reachCount;
+
+    /**
+     * Once per start and table: which tables the database has, which columns, and two rows as they are -- what else
+     * the app sends that is not used yet. Never throws; the table name is ours.
+     */
+    private static void probeTable(SQLiteDatabase db, String table) {
+        if (PROBE.containsKey(table)) return;
+        PROBE.put(table, "");
+        StringBuilder b = new StringBuilder();
+        Cursor cur = null;
+        try {
+            List<String> tables = new ArrayList<>();
+            cur = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null);
+            while (cur.moveToNext()) tables.add(cur.getString(0));
+            cur.close();
+            cur = null;
+            b.append("tables ").append(tables).append(", columns ").append(columns(db, table));
+            cur = db.rawQuery("SELECT * FROM " + table + " LIMIT 2", null);
+            String[] names = cur.getColumnNames();
+            while (cur.moveToNext()) {
+                b.append("\n  row:");
+                for (int i = 0; i < names.length; i++) {
+                    String v = cur.isNull(i) ? "null" : str(cur, i);
+                    if (v.length() > 40) v = v.substring(0, 37) + "...";
+                    b.append(' ').append(names[i]).append('=').append(v);
+                }
+            }
+        } catch (Throwable t) {
+            b.append(" (").append(shortText(t)).append(')');
+        } finally {
+            if (cur != null) try {
+                cur.close();
+            } catch (Throwable ignored) {
+            }
+        }
+        PROBE.put(table, b.toString());
+        BlitzerDe.log("app: " + table + " " + b.toString().replace("\n  ", " | "));
+    }
+
+    /**
+     * How far the farthest row of a mobile answer lies from where it was asked, against the corner of its cell: an
+     * answer that reaches less than the corner leaves the cell's corners to the neighbours' answers.
+     */
+    private static void noteReach(double lat, double lng, List<BlitzerDe.Cam> cams) {
+        try {
+            double far = 0;
+            for (BlitzerDe.Cam cam : cams) far = Math.max(far, BlitzerDe.metres(lat, lng, cam.lat, cam.lng));
+            double corner = BlitzerDe.metres(lat, lng, lat + CELL / 2, lng + CELL / 2);
+            lastCorner = corner;
+            int n = ++reachCount;
+            if (cams.size() >= 10) {
+                if (far > reachMax) reachMax = far;
+                AppHistory.reach(far);
+            }
+            if (n <= 6 || n % 25 == 0) {
+                BlitzerDe.log(String.format(Locale.ROOT, "app: mobile %.3f,%.3f: %d rows, farthest %.1f km, cell corner %.1f km",
+                        lat, lng, cams.size(), far / 1000, corner / 1000));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** For the shared log: what the app's databases hold, how far an answer reaches, the twins found, this phone's times. */
+    static String probe() {
+        StringBuilder b = new StringBuilder();
+        synchronized (PROBE) {
+            for (Map.Entry<String, String> e : PROBE.entrySet()) {
+                if (!e.getValue().isEmpty()) b.append("app ").append(e.getKey()).append(": ").append(e.getValue()).append('\n');
+            }
+        }
+        if (reachCount > 0) {
+            b.append(String.format(Locale.ROOT, "app mobile answers: %d, farthest row up to %.1f km (cell corner %.1f km)%n",
+                    reachCount, reachMax / 1000, lastCorner / 1000));
+        }
+        if (!MARKS.isEmpty()) b.append("app street marks: ").append(MARKS).append('\n');
+        b.append(BlitzerDe.twinStats()).append('\n');
+        b.append(AppHistory.stats());
+        return b.toString().trim();
     }
 
     // ---- small helpers ------------------------------------------------------------------------------

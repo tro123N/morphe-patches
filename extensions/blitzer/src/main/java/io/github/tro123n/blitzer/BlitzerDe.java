@@ -105,7 +105,7 @@ public final class BlitzerDe {
                 KEY_BADGE_FREE, KEY_GLOW, KEY_CARD, KEY_DRAG, KEY_SEARCH_BUTTON, KEY_LIVE, KEY_ONLY, KEY_CLOSURE_LINES,
                 KEY_NAV_PINS, KEY_AVOID_BUTTON, KEY_PIN_DETAILS, KEY_REPORT_HOLD, KEY_POCKET, KEY_CARD_MINI,
                 KEY_CARD_BAND, KEY_CARD_QUIET, Notices.KEY_NO_LEZ,
-                KEY_DRIVE_LINE, KEY_DRIVE_FOLLOW, KEY_DRIVE_AWAKE, KEY_DIRECTION, KEY_DIRECTION_OSM, KEY_APP};
+                KEY_DRIVE_LINE, KEY_DRIVE_FOLLOW, KEY_DRIVE_AWAKE, KEY_DIRECTION, KEY_DIRECTION_OSM, KEY_APP, KEY_FALLBACK};
         for (String k : on) DEFAULTS.put(k, Boolean.TRUE);
     }
 
@@ -405,8 +405,8 @@ public final class BlitzerDe {
     static volatile long closuresForcedUntil;
     /** Whether the data comes from Blitzer.de's own app (its key and servers) instead of the website's map API. */
     static volatile boolean APP = true;
-    /** Optional: after the app's servers fail, the website answers instead (default off, as every new setting). */
-    static volatile boolean FALLBACK;
+    /** After the app's servers fail, the website answers instead (on unless switched off: a map without data helps no one). */
+    static volatile boolean FALLBACK = true;
     /** After the app's servers fail, the website answers for this long before the app is tried again. */
     private static final long APP_FALLBACK_MS = 5 * 60_000L;
     private static volatile long appFailedAt;
@@ -886,6 +886,8 @@ public final class BlitzerDe {
     private static final double ROUTE_MATCH_M = 50;
     /** Our ids: never an OpenStreetMap node id in SpeedCameras' alert bookkeeping. */
     static final long FLAG = 1L << 62;
+    /** Cam.estimated: the report time, the last confirmation is this phone's estimate. */
+    static final int EST_REPORTED = 1, EST_CONFIRMED = 2;
 
     static final class Cam {
         final long id;
@@ -921,6 +923,12 @@ public final class BlitzerDe {
         String symbol;
         /** The website POI's key, backend and content, for its comments; "" when not known yet. */
         String key = "", backend = "", content = "";
+        /**
+         * Which of the times are this phone's estimate (the app's rows carry none): EST_REPORTED, EST_CONFIRMED -- shown
+         * with "ca.". [seen]: since when this phone has seen the row at least (0: not known) -- no report time.
+         */
+        int estimated;
+        long seen;
 
         Cam(long id, double lat, double lng, String code, int vmax, long reported, boolean confirmed, String where, int group) {
             this(id, lat, lng, code, vmax, reported, confirmed, where, group, "");
@@ -950,6 +958,8 @@ public final class BlitzerDe {
             this.key = c.key;
             this.backend = c.backend;
             this.content = c.content;
+            this.estimated = c.estimated;
+            this.seen = c.seen;
         }
 
         boolean hazard() {
@@ -1119,6 +1129,14 @@ public final class BlitzerDe {
 
     static String logText() {
         StringBuilder b = new StringBuilder("Blitzer.de\n").append(status()).append("\n\n");
+        if (APP) {
+            try {
+                String probe = AppData.probe();
+                if (!probe.isEmpty()) b.append(probe).append("\n\n");
+            } catch (Throwable t) {
+                b.append("app probe: ").append(t).append("\n\n");
+            }
+        }
         synchronized (LOG) {
             for (String l : LOG) b.append(l).append('\n');
         }
@@ -2405,7 +2423,8 @@ public final class BlitzerDe {
         return a.lat == b.lat && a.lng == b.lng && a.code.equals(b.code) && a.vmax == b.vmax && a.confirmed == b.confirmed
                 && Math.abs(a.reported - b.reported) < 3 * 60_000L && a.note.equals(b.note) && a.line.equals(b.line)
                 && a.where.equals(b.where) && a.delay == b.delay && a.km == b.km && a.from == b.from && a.until == b.until
-                && a.confirmedAt == b.confirmedAt && a.confirmations == b.confirmations && a.desc.equals(b.desc);
+                && a.confirmedAt == b.confirmedAt && a.confirmations == b.confirmations && a.desc.equals(b.desc)
+                && a.estimated == b.estimated && a.key.equals(b.key);
     }
 
     /** Boxes whose four quarters all held grouped points (busy towns), with when that was seen. */
@@ -2475,82 +2494,225 @@ public final class BlitzerDe {
     /** Type codes blitzer.de sent that are not known here, with how often. */
     static final Map<String, Integer> UNKNOWN_CODES = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** Detail fields already fetched from the map, and points it did not know (no request twice). */
-    private static final Map<Long, Cam> DETAILS = new ConcurrentHashMap<>();
+    /**
+     * The website's point for an app row (its "twin": the same report on the map), fetched once per row -- the detail
+     * sheet, its comments and the look ahead (lookAhead) share it. Points the map did not have are in DETAIL_MISS.
+     */
+    private static final Map<Long, Cam> TWINS = new ConcurrentHashMap<>();
+    private static final Map<Long, Object> TWIN_LOCKS = new ConcurrentHashMap<>();
     /** When the map did not know a point (no request again for a while). */
     private static final Map<Long, Long> DETAIL_MISS = new ConcurrentHashMap<>();
     private static final long DETAIL_MISS_MS = 10 * 60_000L;
+    /** After a failed request (offline, a timeout) the same point is asked again this much sooner. */
+    private static final long DETAIL_ERROR_MS = 2 * 60_000L;
+    /** How far apart an app row and its website point may lie: the same report sits on the same spot. */
+    static final double TWIN_METRES = 250;
+    /** A point with another type code than the app row's counts as this much farther away (the same code wins). */
+    private static final double TWIN_OTHER_CODE_M = 40;
 
     /**
      * The app's SQLite rows carry no report/confirmation time, description, delay/length or precise place. The app's
      * own map gets them from Blitzer.de's map API, so ask there for the point under the sheet -- once, cached by id.
+     * [done] gets the row with the map's details, or [cam] itself when the map has none.
      */
     static void details(Cam cam, java.util.function.Consumer<Cam> done) {
         if (!needsDetails(cam)) {
-            done.accept(cam);
-            return;
-        }
-        Cam cached = DETAILS.get(cam.id);
-        if (cached != null) {
-            done.accept(cached);
+            done.accept(withTwin(cam));
             return;
         }
         DETAIL_WORK.execute(() -> {
-            Cam found = null;
+            Cam result = cam;
             try {
-                found = fetchDetails(cam);
+                Cam twin = twin(cam);
+                if (twin != null) result = enrich(cam, twin);
             } catch (Exception e) {
-                log("details: " + cam.code + " " + cam.id + ": " + e);
+                log("details: " + cam.code + " " + shortId(cam) + ": " + e);
             }
-            if (found == null) DETAIL_MISS.put(cam.id, System.currentTimeMillis());
-            else {
-                DETAILS.put(cam.id, found);
-                DETAIL_MISS.remove(cam.id);
-            }
-            Cam result = found == null ? cam : found;
-            MAIN.post(() -> done.accept(result));
+            Cam out = result;
+            MAIN.post(() -> done.accept(out));
         });
     }
 
-    private static Cam fetchDetails(Cam cam) throws Exception {
+    /** The website's type code for [cam]: its twin's, where the app names the kind differently (comments ask by it). */
+    static String webCode(Cam cam) {
+        Cam twin = TWINS.get(cam.id);
+        return twin != null ? twin.code : cam.code;
+    }
+
+    /** The row with the map's details where they were fetched already; [cam] itself otherwise (never asks). */
+    static Cam withTwin(Cam cam) {
+        Cam twin = cam == null ? null : TWINS.get(cam.id);
+        return twin == null ? cam : enrich(cam, twin);
+    }
+
+    /**
+     * The website's point for [cam]: one request for the few metres around it, cached; null when the map has none
+     * there (asked again after DETAIL_MISS_MS). Blocking -- never on the main thread.
+     */
+    static Cam twin(Cam cam) throws Exception {
+        Cam known = TWINS.get(cam.id);
+        if (known != null) return known;
+        if (missedRecently(cam)) return null;
+        Object lock = TWIN_LOCKS.computeIfAbsent(cam.id, k -> new Object());
+        synchronized (lock) {
+            known = TWINS.get(cam.id);
+            if (known != null) return known;
+            if (missedRecently(cam)) return null;
+            long now = System.currentTimeMillis();
+            Cam found;
+            try {
+                found = fetchTwin(cam);
+            } catch (Exception e) {
+                // Offline or a timeout says nothing about the point: asked again in two minutes, not ten.
+                DETAIL_MISS.put(cam.id, now - DETAIL_MISS_MS + DETAIL_ERROR_MS);
+                throw e;
+            }
+            if (TWINS.size() > 3000) TWINS.clear();
+            if (TWIN_LOCKS.size() > 3000) TWIN_LOCKS.clear();
+            if (DETAIL_MISS.size() > 5000) DETAIL_MISS.clear();
+            if (found == null) {
+                DETAIL_MISS.put(cam.id, now);
+            } else {
+                TWINS.put(cam.id, found);
+                DETAIL_MISS.remove(cam.id);
+            }
+            return found;
+        }
+    }
+
+    private static boolean missedRecently(Cam cam) {
+        Long missed = DETAIL_MISS.get(cam.id);
+        return missed != null && System.currentTimeMillis() - missed < DETAIL_MISS_MS;
+    }
+
+    /** The map's points around [cam] and the one that is the same report (twinOf); each match goes into the log. */
+    private static Cam fetchTwin(Cam cam) throws Exception {
         double pad = 0.004;
         String box = String.format(Locale.ROOT, "%.6f,%.6f,%.6f,%.6f",
                 cam.lat - pad, cam.lng - pad, cam.lat + pad, cam.lng + pad);
         String body = get(API + "?type=" + types(F_ALL) + "&z=18&box=" + box).trim();
-        if (!body.startsWith("{")) return null;
+        if (!body.startsWith("{")) throw new IOException("not JSON");
         JSONArray pois = new JSONObject(body).optJSONArray("pois");
-        if (pois == null) return null;
         List<Cam> got = new ArrayList<>();
-        parse(pois, F_ALL, got);
+        if (pois != null) parse(pois, F_ALL, got);
+        Cam twin = twinOf(cam, got);
+        if (twin == null) {
+            TWIN_NONE.incrementAndGet();
+            Set<String> codes = new java.util.TreeSet<>();
+            for (Cam c : got) codes.add(c.code);
+            log("details: " + cam.code + " " + shortId(cam) + ": no twin among " + got.size() + " points " + codes);
+        } else {
+            boolean byId = sameId(cam, twin);
+            (byId ? TWIN_BY_ID : TWIN_BY_KIND).incrementAndGet();
+            log("details: " + cam.code + " " + shortId(cam) + ": twin " + twin.code + " "
+                    + Math.round(metres(cam.lat, cam.lng, twin.lat, twin.lng)) + " m" + (byId ? " (same id)" : ""));
+        }
+        return twin;
+    }
+
+    /** How the twins were found since the start: by the same number, by kind and place, or not at all. */
+    private static final java.util.concurrent.atomic.AtomicInteger TWIN_BY_ID = new java.util.concurrent.atomic.AtomicInteger(),
+            TWIN_BY_KIND = new java.util.concurrent.atomic.AtomicInteger(), TWIN_NONE = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** For the shared log (English). */
+    static String twinStats() {
+        return "app twins on the website: " + TWIN_BY_ID.get() + " by id, " + TWIN_BY_KIND.get() + " by kind and place, "
+                + TWIN_NONE.get() + " none";
+    }
+
+    /** The app's and the website's own number of a point (the app's carries a source bit, see AppData.camera). */
+    private static boolean sameId(Cam a, Cam b) {
+        long mask = (1L << 40) - 1;
+        return (a.id & mask) == (b.id & mask);
+    }
+
+    private static String shortId(Cam cam) {
+        return String.valueOf(cam.id & ((1L << 40) - 1));
+    }
+
+    /**
+     * Which of [web] is the same report as [cam]: the one with the same number where both have it, otherwise the
+     * nearest of the same kind within TWIN_METRES -- the same type code preferred. The kind, not the code: the app
+     * calls a trailer what the website calls a mobile camera, and its type table differs from the website's.
+     */
+    static Cam twinOf(Cam cam, List<Cam> web) {
+        if (cam == null || web == null) return null;
+        String family = family(cam);
         Cam best = null;
-        double nearest = 300 * 300;
-        for (Cam c : got) {
-            if (!c.code.equals(cam.code)) continue;
+        double bestScore = Double.MAX_VALUE;
+        for (Cam c : web) {
+            if (c == null || c.hazard() != cam.hazard()) continue;
             double d = metres(cam.lat, cam.lng, c.lat, c.lng);
-            if (d < nearest) {
-                nearest = d;
+            if (sameId(cam, c) && d < 2000) return c;
+            if (d > TWIN_METRES || !family.equals(family(c))) continue;
+            double score = d + (c.code.equals(cam.code) ? 0 : TWIN_OTHER_CODE_M);
+            if (score < bestScore) {
+                bestScore = score;
                 best = c;
             }
         }
-        if (best == null) return null;
-        Cam out = new Cam(cam.id, cam.lat, cam.lng, cam.code, cam.vmax, best.reported, cam.confirmed,
-                best.where.isEmpty() ? cam.where : best.where, cam.group,
-                best.note.isEmpty() ? cam.note : best.note);
-        out.reported = best.reported;
-        out.confirmedAt = best.confirmedAt;
-        out.confirmations = Math.max(cam.confirmations, best.confirmations);
-        out.delay = best.delay;
-        out.km = best.km;
-        out.line = best.line.isEmpty() ? cam.line : best.line;
-        out.from = best.from;
-        out.until = best.until;
-        out.dayFrom = best.dayFrom;
-        out.dayUntil = best.dayUntil;
-        if (!best.desc.isEmpty()) out.desc = best.desc;
-        out.symbol = best.symbol;
-        out.key = cam.key.isEmpty() ? best.key : cam.key;
-        out.backend = cam.backend.isEmpty() ? best.backend : cam.backend;
-        out.content = cam.content.isEmpty() ? best.content : cam.content;
+        return best;
+    }
+
+    /** The kind two sources may name differently: mobile cameras and trailers are one; hazards by hazardFamily. */
+    static String family(Cam cam) {
+        if (cam.hazard()) return "h:" + hazardFamily(cam.code);
+        int g = cam.group == G_TRAILER ? G_MOBILE : cam.group;
+        return "c:" + g;
+    }
+
+    /** Hazards the app and the website give different codes for: roadworks 22/26, obstacles 23/29. */
+    static String hazardFamily(String code) {
+        switch (code) {
+            case "22": case "26": return "roadworks";
+            case "23": case "29": return "obstacle";
+            case "20": return "jam";
+            case "21": return "accident";
+            case "24": return "ice";
+            case "25": return "fog";
+            default: return code;
+        }
+    }
+
+    /** For the test and the sheet: [cam] with its website point's details; null when the map has none. */
+    private static Cam fetchDetails(Cam cam) throws Exception {
+        Cam twin = twin(cam);
+        return twin == null ? null : enrich(cam, twin);
+    }
+
+    /**
+     * The app row [cam] with what the website's point [web] knows: the report and confirmation times (the map's,
+     * never this phone's estimate where the map has one), the place with its town, the description, a jam's delay
+     * and length, a closure's line and days, the keys for the comments. The app's kind and position stay.
+     */
+    static Cam enrich(Cam cam, Cam web) {
+        Cam out = new Cam(cam.id, cam.lat, cam.lng, cam.code, cam.vmax > 0 ? cam.vmax : web.vmax, cam.reported,
+                cam.confirmed || web.confirmed, web.where.isEmpty() ? cam.where : web.where, cam.group,
+                web.note.isEmpty() ? cam.note : web.note);
+        out.estimated = cam.estimated;
+        out.seen = cam.seen;
+        if (web.reported > 0) {
+            out.reported = web.reported;
+            out.estimated &= ~EST_REPORTED;
+        }
+        out.confirmedAt = cam.confirmedAt;
+        if (web.confirmedAt > 0) {
+            out.confirmedAt = web.confirmedAt;
+            out.estimated &= ~EST_CONFIRMED;
+        }
+        out.confirmations = Math.max(cam.confirmations, web.confirmations);
+        out.delay = web.delay > 0 ? web.delay : cam.delay;
+        out.km = web.km > 0 ? web.km : cam.km;
+        out.line = web.line.isEmpty() ? cam.line : web.line;
+        out.from = web.from > 0 ? web.from : cam.from;
+        out.until = web.until > 0 ? web.until : cam.until;
+        out.dayFrom = web.dayFrom >= 0 ? web.dayFrom : cam.dayFrom;
+        out.dayUntil = web.dayUntil >= 0 ? web.dayUntil : cam.dayUntil;
+        out.desc = web.desc.isEmpty() ? cam.desc : web.desc;
+        out.symbol = web.symbol != null ? web.symbol : cam.symbol;
+        out.key = cam.key.isEmpty() ? web.key : cam.key;
+        out.backend = cam.backend.isEmpty() ? web.backend : cam.backend;
+        out.content = cam.content.isEmpty() ? web.content : cam.content;
         return out;
     }
 
@@ -2742,7 +2904,7 @@ public final class BlitzerDe {
                         .put(cam.reported).put(cam.confirmed ? 1 : 0).put(cam.where).put(cam.note).put(cam.line)
                         .put(cam.delay).put(cam.km).put(cam.from).put(cam.until).put(cam.dayFrom).put(cam.dayUntil)
                         .put(cam.confirmedAt).put(cam.confirmations).put(cam.desc)
-                        .put(cam.key).put(cam.backend).put(cam.content));
+                        .put(cam.key).put(cam.backend).put(cam.content).put(cam.estimated).put(cam.seen));
             }
             // Written aside and then put in place: killed half way, the old file stays whole.
             File target = file(dir, key), tmp = new File(dir, target.getName() + ".tmp");
@@ -2783,6 +2945,8 @@ public final class BlitzerDe {
             cam.key = x.optString(19, "");
             cam.backend = x.optString(20, "");
             cam.content = x.optString(21, "");
+            cam.estimated = x.optInt(22, 0);
+            cam.seen = x.optLong(23, 0);
             if ("vwd".equals(code) && x.length() <= 12) times(cam, BlitzerText.validity(cam.note));   // kept before 1.13
             cams.add(cam);
         }
@@ -3340,7 +3504,10 @@ public final class BlitzerDe {
 
     static boolean young(Cam cam) {
         int max = MAX_AGE_MINUTES[MAX_AGE];
-        return max == 0 || cam.reported == 0 || fixed(cam) || lasting(cam) || System.currentTimeMillis() - cam.reported <= max * 60_000L;
+        if (max == 0 || fixed(cam) || lasting(cam)) return true;
+        // An app row without a report time: seen here for longer than the limit is at least that old.
+        long at = cam.reported > 0 ? cam.reported : cam.seen;
+        return at <= 0 || System.currentTimeMillis() - at <= max * 60_000L;
     }
 
     /** Roadworks, closures and traffic messages: set up for days or months, not reports that go stale. */
@@ -3952,7 +4119,9 @@ public final class BlitzerDe {
     static int trust(Cam cam, long now) {
         if (fixed(cam) || "vwd".equals(cam.code) || "closure".equals(cam.code) || "22".equals(cam.code) || "26".equals(cam.code)) return 0;
         long seen = Math.max(cam.reported, cam.confirmedAt);
-        if (seen <= 0) return cam.confirmed ? 2 : 0;
+        // Without a time the app's row says nothing about how sure it is (it is in the app's list, that is all);
+        // the website's "confirmed" flag is a statement of its own.
+        if (seen <= 0) return cam.confirmed && !fromApp(cam) ? 2 : 0;
         long age = Math.max(0, now - seen);
         if ((cam.confirmations >= 2 && age < 30 * 60_000L) || (cam.confirmedAt > 0 && age < 15 * 60_000L)) return 3;
         if (age < 60 * 60_000L || (cam.confirmations >= 1 && age < 2 * 3600_000L)) return 2;
@@ -4356,11 +4525,15 @@ public final class BlitzerDe {
         return (cam.id & ((1L << 41) | (1L << 42))) != 0;
     }
 
-    /** The app's databases have no report or confirmation times; fetch them from the map for the sheet. */
+    /**
+     * The app's databases have no report or confirmation times; fetch them from the map (the sheet, lookAhead) for an
+     * app row whose website point is not known yet -- this phone's estimates do not count as times.
+     */
     static boolean needsDetails(Cam cam) {
-        Long missed = DETAIL_MISS.get(cam.id);
-        return fromApp(cam) && !fixed(cam) && cam.reported <= 0 && cam.confirmedAt <= 0
-                && (missed == null || System.currentTimeMillis() - missed > DETAIL_MISS_MS);
+        if (cam == null || !fromApp(cam) || fixed(cam) || TWINS.containsKey(cam.id) || missedRecently(cam)) return false;
+        boolean reportedKnown = cam.reported > 0 && (cam.estimated & EST_REPORTED) == 0;
+        boolean confirmedKnown = cam.confirmedAt > 0 && (cam.estimated & EST_CONFIRMED) == 0;
+        return !reportedKnown && !confirmedKnown;
     }
 
     /** Unified: one symbol for fixed, one for mobile, so a glance tells them apart; or one per kind. */
@@ -4491,11 +4664,11 @@ public final class BlitzerDe {
         if ("closure".equals(cam.code) && cam.from > 0) {
             b.append(t("gesperrt seit ", "closed since ")).append(calendarDate("d.M.yyyy", cam.from));
         } else if (cam.reported > 0 && !fixed(cam)) {
-            b.append(t("gemeldet ", "reported ")).append(stamp(cam.reported)).append(since(cam.reported));
+            b.append(t("gemeldet ", "reported ")).append(approx(cam, EST_REPORTED)).append(stamp(cam.reported)).append(since(cam.reported));
         }
         if (cam.confirmedAt > 0 && !fixed(cam) && cam.confirmedAt - cam.reported > 60_000L) {
             if (b.length() > 0) b.append(" · ");
-            b.append(t("bestätigt ", "confirmed ")).append(stamp(cam.confirmedAt));
+            b.append(t("bestätigt ", "confirmed ")).append(approx(cam, EST_CONFIRMED)).append(stamp(cam.confirmedAt));
         }
         return b.toString();
     }
@@ -4515,7 +4688,14 @@ public final class BlitzerDe {
         if ("closure".equals(cam.code) && cam.from > 0) return t("seit ", "since ") + calendarDate("d.M.", cam.from);
         if (cam.reported <= 0 || fixed(cam)) return "";
         long last = Math.max(cam.reported, cam.confirmedAt);
-        return (last > cam.reported + 60_000L ? t("bestätigt ", "confirmed ") : t("gemeldet ", "reported ")) + stamp(last) + since(last);
+        boolean confirmed = last > cam.reported + 60_000L;
+        return (confirmed ? t("bestätigt ", "confirmed ") : t("gemeldet ", "reported "))
+                + approx(cam, confirmed ? EST_CONFIRMED : EST_REPORTED) + stamp(last) + since(last);
+    }
+
+    /** "ca. " before a time that is this phone's estimate ([which]: EST_REPORTED or EST_CONFIRMED), else "". */
+    static String approx(Cam cam, int which) {
+        return (cam.estimated & which) != 0 ? t("ca. ", "approx. ") : "";
     }
 
     /** " (vor 17 Min.)", " (vor 3 Std.)"; "" for a day or more (the date says it). */
@@ -4574,9 +4754,54 @@ public final class BlitzerDe {
         @Override public void run() {
             if (!ON || !Gps.foreground()) return;
             pump();
+            try {
+                lookAhead();
+            } catch (Throwable t) {
+                log("look ahead: " + t);
+            }
             MAIN.postDelayed(this, LIVE ? 10_000L : 30_000L);
         }
     };
+
+    /** How often the look ahead runs, how many points it asks the map for at most per run and per five minutes. */
+    private static final long LOOK_EVERY = 20_000L, LOOK_WINDOW = 5 * 60_000L;
+    private static final int LOOK_PER_RUN = 2, LOOK_BUDGET = 15;
+    /** How far ahead on the way the look ahead fetches details. */
+    static final double LOOK_METRES = 10_000;
+    private static long lookAt;
+    private static final ArrayDeque<Long> LOOKS = new ArrayDeque<>();
+
+    /**
+     * App source on a route or in the drive mode: the website's details (report time, last confirmation, town) for the
+     * next app rows on the way ahead, fetched before you get there -- so the card and the warning know how old and how
+     * sure a report is, not only the sheet. A few points per run, at most LOOK_BUDGET per five minutes; each point once
+     * (twin). They show at the next answer from the app's data (AppData.mobileCams). Main thread.
+     */
+    static void lookAhead() {
+        if (!APP || !appSource()) return;
+        long now = System.currentTimeMillis();
+        if (now - lookAt < LOOK_EVERY) return;
+        lookAt = now;
+        while (!LOOKS.isEmpty() && now - LOOKS.peekFirst() > LOOK_WINDOW) LOOKS.pollFirst();
+        List<Object[]> ahead = routeLive() ? routeList() : Drive.active() ? driveList() : null;
+        if (ahead == null || ahead.isEmpty()) return;
+        int asked = 0;
+        for (Object[] o : ahead) {
+            if (asked >= LOOK_PER_RUN || LOOKS.size() >= LOOK_BUDGET) break;
+            Cam cam = (Cam) o[0];
+            if ((Double) o[1] > LOOK_METRES) break;
+            if (cam.hazard() || !needsDetails(cam)) continue;
+            asked++;
+            LOOKS.addLast(now);
+            DETAIL_WORK.execute(() -> {
+                try {
+                    twin(cam);
+                } catch (Exception e) {
+                    log("look ahead: " + cam.code + " " + shortId(cam) + ": " + e);
+                }
+            });
+        }
+    }
 
     private static final Runnable VIEW_POLL = new Runnable() {
         @Override public void run() {
