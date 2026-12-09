@@ -204,6 +204,20 @@ public class AppDataTest {
         }
     }
 
+    /** The animations' numbers: the ring's light, the pace by speed, the sheet's settling by the finger's speed. */
+    private static void motion() {
+        DownloadTest.check("ring: empty from twice the card's reach, half way between, full at the reach",
+                CardBrain.ringOf(4000, 2000) == 0f && Math.abs(CardBrain.ringOf(3000, 2000) - 0.5f) < 1e-6
+                        && CardBrain.ringOf(2000, 2000) == 1f && CardBrain.ringOf(500, 2000) == 1f && CardBrain.ringOf(800, 0) == -1f);
+        DownloadTest.check("pace: calm up to 50 km/h, brisk from 110", BlitzerBanner.Motion.pace(30) == 0f
+                && Math.abs(BlitzerBanner.Motion.pace(80) - 0.5f) < 1e-6 && BlitzerBanner.Motion.pace(130) == 1f
+                && BlitzerBanner.Motion.pace(Float.NaN) == 0f);
+        DownloadTest.check("strip: its steps ease in 450 ms in town, 270 ms on the motorway",
+                CardBrain.easeFor(450, 40 / 3.6) == 450 && CardBrain.easeFor(450, 130 / 3.6) == 270);
+        DownloadTest.check("sheet: a slow pull settles gently, a flick briskly",
+                CardBrain.settleMs(0) == 300 && CardBrain.settleMs(2000) == 200 && CardBrain.settleMs(-9000) == 140);
+    }
+
     /** One of Maps' buttons as the card's look sees it: what shows, and the touch frame (the same here). */
     private static int[] button(int l, int t, int r, int b) {
         return new int[]{l, t, r, b, l, t, r, b};
@@ -351,6 +365,7 @@ public class AppDataTest {
 
         column();
         zones();
+        motion();
 
         @SuppressWarnings("unchecked")
         java.util.Map<String, Boolean> defaults = (java.util.Map<String, Boolean>) DownloadTest.get("DEFAULTS");

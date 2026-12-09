@@ -100,7 +100,7 @@ final class Sheet extends FrameLayout {
         closing = true;
         if (anim != null) anim.cancel();
         anim = ValueAnimator.ofFloat(shown, 0f);
-        anim.setDuration(Math.max(140, Math.min(240, Math.round(shown / Math.max(1f, viewH) * 320))));
+        anim.setDuration(closeMs > 0 ? closeMs : Math.max(140, Math.min(240, Math.round(shown / Math.max(1f, viewH) * 320))));
         anim.setInterpolator(Look.Motion.EXIT);
         anim.addUpdateListener(an -> {
             shown = (Float) an.getAnimatedValue();
@@ -204,21 +204,32 @@ final class Sheet extends FrameLayout {
         expanded = panelH > firstH + 1 && to >= panelH - 1;
     }
 
-    /** Where a drag lets go, with [vy] px/s (down positive): the next step, the first one, or away. */
+    /**
+     * Where a drag lets go, with [vy] px/s (down positive): the next step, the first one, or away -- as fast as it was
+     * let go: a slow pull settles gently, a flick briskly (ColorOS 17's progressive motion).
+     */
     private void settle(float vy) {
         boolean higher = panelH > firstH + dp(getContext(), 8);
+        long ms = CardBrain.settleMs(vy);
         if (higher && shown > firstH + 1) {
             float target = vy < -FLICK ? panelH : vy > FLICK ? firstH : shown > (firstH + panelH) / 2f ? panelH : firstH;
-            animateTo(target, Look.Motion.CHANGE, 240);
+            animateTo(target, Look.Motion.CHANGE, ms);
             return;
         }
         if (higher && vy < -FLICK) {
-            animateTo(panelH, Look.Motion.CHANGE, 260);
+            animateTo(panelH, Look.Motion.CHANGE, ms);
             return;
         }
-        if (Details.closeSheet(firstH - Math.min(shown, firstH), firstH, vy)) close();
-        else animateTo(firstH, Look.Motion.CHANGE, 220);
+        if (Details.closeSheet(firstH - Math.min(shown, firstH), firstH, vy)) {
+            closeMs = Math.min(240, ms);
+            close();
+        } else {
+            animateTo(firstH, Look.Motion.CHANGE, ms);
+        }
     }
+
+    /** The closing's length when a flick closed it (0: as usual). */
+    private long closeMs;
 
     private boolean scrolledToTop() {
         return scroller == null || !scroller.canScrollVertically(-1);

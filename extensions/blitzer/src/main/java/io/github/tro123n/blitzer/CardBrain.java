@@ -201,6 +201,28 @@ final class CardBrain {
         return LEAD_STEPS[LEAD_STEPS.length - 1];
     }
 
+    /** How long a sheet settles after a release at [vy] px/s: 300 ms for a slow pull, down to 140 ms for a hard flick. */
+    static long settleMs(float vy) {
+        return Math.max(140, Math.min(300, Math.round(300 - Math.abs(vy) / 20f)));
+    }
+
+    /** [base] ms at town speed ([mps]), down to 60 % of it from 110 km/h on: calm in town, brisk at speed. */
+    static long easeFor(long base, double mps) {
+        double kmh = Double.isNaN(mps) ? 0 : mps * 3.6;
+        double pace = Math.max(0, Math.min(1, (kmh - 50) / 60));
+        return Math.round(base * (1 - 0.4 * pace));
+    }
+
+    /**
+     * The small card's ring for the next camera [metres] ahead, the card reaching [lead]: empty from twice the reach
+     * on, full at the reach (the card grows there); -1 for no reach.
+     */
+    static float ringOf(double metres, int lead) {
+        if (lead <= 0 || Double.isNaN(metres)) return -1f;
+        if (metres >= 2.0 * lead) return 0f;
+        return (float) Math.max(0, Math.min(1, (2.0 * lead - metres) / lead));
+    }
+
     /** How far ahead the warning comes by itself at [mps]: 25 seconds' drive, 300 m to 1.2 km, to 10 m. */
     static int autoWarn(double mps) {
         double m = Math.max(300, Math.min(1200, (Double.isNaN(mps) ? 0 : Math.max(0, mps)) * WARN_S));

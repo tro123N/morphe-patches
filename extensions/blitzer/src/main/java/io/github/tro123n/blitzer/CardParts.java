@@ -388,6 +388,11 @@ final class CardParts {
     static final class RouteBand extends View {
         /** How long an update's step, a new length, a mark coming and one going take to settle; a frame while something moves. */
         private static final long EASE_MS = 450, SPAN_MS = 320, GROW_MS = 220, COME_MS = 260, LEAVE_MS = 380, FRAME_MS = 33;
+
+        /** An update's step eases away calmly in town and briskly on the motorway (ColorOS 17's progressive motion). */
+        private long easeMs() {
+            return CardBrain.easeFor(EASE_MS, mps);
+        }
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         private long[] ids = new long[0];
@@ -496,7 +501,7 @@ final class CardParts {
         /** Where mark [k] is drawn at [now] (metres ahead): glided on since the update, the step easing away. */
         private double shown(int k, long now) {
             if (k < 0 || k >= metres.length) return 0;
-            double m = CardBrain.glide(metres[k], (now - setAt) / 1000.0, mps) + CardBrain.settle(offset, now - offsetAt, EASE_MS);
+            double m = CardBrain.glide(metres[k], (now - setAt) / 1000.0, mps) + CardBrain.settle(offset, now - offsetAt, easeMs());
             return Math.max(0, m);
         }
 
@@ -593,7 +598,7 @@ final class CardParts {
             boolean moving = mps > 0.3f && now - setAt < 6000 && n > 0;
             boolean coming = false;
             for (long t : born) if (now - t < COME_MS) coming = true;
-            boolean settling = coming || now - offsetAt < EASE_MS || now - spanAt < SPAN_MS || now - highlightAt < GROW_MS || !leaving.isEmpty();
+            boolean settling = coming || now - offsetAt < easeMs() || now - spanAt < SPAN_MS || now - highlightAt < GROW_MS || !leaving.isEmpty();
             removeCallbacks(frame);
             if ((moving || settling) && isShown()) postDelayed(frame, FRAME_MS);
         }
@@ -701,6 +706,9 @@ final class CardParts {
         private String corner = "";
         private float phase;
         private ValueAnimator pulse;
+        /** How far the next camera has come towards the card's reach (0 to 1), -1: none ahead -- the ring calm. */
+        private float ring = -1f;
+        private final RectF arc = new RectF();
 
         MiniFace(Context c, int size, Typeface face) {
             super(c);
@@ -747,6 +755,18 @@ final class CardParts {
                 invalidate();
             }
             setPulsing(pulsing && dot != 0);
+        }
+
+        /**
+         * The light on the ring (ColorOS 17's light as a status): [progress] how far the next camera ahead has come
+         * towards the card's reach (0 to 1), a point of light at its end; -1 for none: the ring calm in the freshness's
+         * colour.
+         */
+        void setRing(float progress) {
+            float p = progress < 0 || Float.isNaN(progress) ? -1f : Math.max(0f, Math.min(1f, progress));
+            if (Math.abs(p - ring) < 0.004f) return;
+            ring = p;
+            invalidate();
         }
 
         private void setPulsing(boolean on) {
@@ -829,17 +849,32 @@ final class CardParts {
                 Paint.FontMetrics m = text.getFontMetrics();
                 c.drawText(corner, bx, by - (m.ascent + m.descent) / 2f, text);
             }
-            if (dot != 0) {
-                float r = s * 0.075f, bx = cx + s * 0.21f, by = cy + s * 0.21f;
-                if (pulse != null) {
-                    paint.setColor(Look.alpha(dot, (1f - phase) * 0.45f));
-                    c.drawCircle(bx, by, r + s * 0.12f * phase, paint);
-                }
-                paint.setColor(card);
-                c.drawCircle(bx, by, r + edge, paint);
-                paint.setColor(dot);
-                c.drawCircle(bx, by, r, paint);
+            // The freshness as the ring's colour (the dot it was), breathing while it loads; the next camera's way
+            // to the card as light along it.
+            float stroke = Math.max(2f, s * 0.05f), rr = s / 2f - stroke / 2f - s * 0.035f;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(stroke);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            int base = dot != 0 ? dot : Look.alpha(ink, 0.3f);
+            float calm = pulse != null ? 0.35f + 0.4f * (0.5f + 0.5f * (float) Math.cos(phase * 2 * Math.PI)) : 0.6f;
+            paint.setColor(Look.alpha(base, ring >= 0 ? 0.35f : calm));
+            c.drawCircle(cx, cy, rr, paint);
+            if (ring > 0) {
+                arc.set(cx - rr, cy - rr, cx + rr, cy + rr);
+                paint.setColor(LIGHT);
+                c.drawArc(arc, -90f, 360f * ring, false, paint);
+                double a = Math.toRadians(-90 + 360 * ring);
+                float hx = cx + rr * (float) Math.cos(a), hy = cy + rr * (float) Math.sin(a);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Look.alpha(LIGHT, 0.35f));
+                c.drawCircle(hx, hy, stroke * 2.2f, paint);
+                paint.setColor(0xFFFFFFFF);
+                c.drawCircle(hx, hy, stroke * 0.95f, paint);
             }
+            paint.setStyle(Paint.Style.FILL);
         }
+
+        /** The light on the ring: a clear light blue, readable on Maps' dark and light cards. */
+        private static final int LIGHT = 0xFF8AB4F8;
     }
 }

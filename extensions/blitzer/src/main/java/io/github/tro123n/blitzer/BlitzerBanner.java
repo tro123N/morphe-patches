@@ -954,6 +954,29 @@ final class BlitzerBanner {
                 + (vmax > 0 ? ", " + BlitzerDe.f("Tempolimit %s", "Speed limit %s", vmax) : ""));
     }
 
+    /**
+     * Tempo-Gefühl (ColorOS 17's progressive motion): the card's movements follow your speed -- calm in town, brisk on
+     * the motorway: a little shorter and a little livelier the faster you drive.
+     */
+    static final class Motion {
+        private Motion() {}
+
+        /** 0 at 50 km/h and below, 1 from 110 km/h on. */
+        static float pace(float kmh) {
+            return Float.isNaN(kmh) ? 0f : Math.max(0f, Math.min(1f, (kmh - 50f) / 60f));
+        }
+
+        /** [base] ms at town speed, down to 70 % of it on the motorway. */
+        static long ms(long base) {
+            return Math.round(base * (1f - 0.3f * pace(BlitzerWarn.speed())));
+        }
+
+        /** A spring's [base] tension at town speed, up to 1.8 times it on the motorway. */
+        static float tension(float base) {
+            return base * (1f + 0.8f * pace(BlitzerWarn.speed()));
+        }
+    }
+
     /** How big the camera symbol gets as it steps out of the card. */
     static final float STEP_SCALE = 1.16f;
     /** The camera whose symbol stepped out (Long.MIN_VALUE: none). */
@@ -971,12 +994,13 @@ final class BlitzerBanner {
             r.setPivotX(0f);
             r.setPivotY(r.getHeight() > 0 ? r.getHeight() / 2f : dpf(b.getContext(), 23) * b.scale);
             if (out) {
-                r.animate().scaleX(STEP_SCALE).scaleY(STEP_SCALE).setDuration(420)
-                        .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
+                // Gently in town, livelier at speed (Motion).
+                r.animate().scaleX(STEP_SCALE).scaleY(STEP_SCALE).setDuration(Motion.ms(460))
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(Math.min(2.6f, Motion.tension(1.5f)))).start();
                 b.ring.shine();
                 Trace.event("card: symbol steps out");
             } else {
-                r.animate().scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(Look.Motion.CHANGE).start();
+                r.animate().scaleX(1f).scaleY(1f).setDuration(Motion.ms(240)).setInterpolator(Look.Motion.CHANGE).start();
             }
         } catch (Throwable t) {
             BlitzerDe.log("card step out: " + t);
@@ -1707,7 +1731,8 @@ final class BlitzerBanner {
         }
         bandOn = want;
         bandTracks = tracks;
-        setOpen(b.band, want);
+        boolean bandOpened = setOpen(b.band, want);
+        if (bandOpened && want && SystemClock.uptimeMillis() - bigSince < 700) stretchIn(b.band);
     }
 
     /** Whether something [metres] ahead is drawn on the strip (then a small line need not tell it again). */
@@ -2069,6 +2094,25 @@ final class BlitzerBanner {
     private static boolean miniForSheet;
 
     /**
+     * The small card's ring, driving (navigation or the drive mode): how far the next camera on the way has come
+     * towards the card's reach (CardBrain.ringOf); -1 standing on the map or with nothing on the way.
+     */
+    private static float miniRing(int m) {
+        if (m != M_NAV && m != M_DRIVE) return -1f;
+        try {
+            List<Object[]> ahead = m == M_DRIVE ? driveList() : routeList();
+            int lead = BlitzerDe.cardLead(BlitzerWarn.cruise());
+            for (Object[] o : ahead) {
+                if (((BlitzerDe.Cam) o[0]).hazard()) continue;
+                return CardBrain.ringOf((Double) o[1], lead);
+            }
+        } catch (Throwable t) {
+            BlitzerDe.log("card ring: " + t);
+        }
+        return -1f;
+    }
+
+    /**
      * The small card's face: Blitzer.de's camera (the drive mode's car while it runs, a crossed-out bell while muted);
      * a tick for a route known clear, else the seconds until the next try while one waits; the freshness's dot.
      */
@@ -2083,6 +2127,7 @@ final class BlitzerBanner {
         int dot = dotColor(st);
         int waitColor = f[0] == BlitzerDe.FRESH_OFFLINE ? DOT_RED : DOT_AMBER;
         b.face.set(glyph, clear, wait, waitColor, dot, dot == DOT_BLUE);
+        b.face.setRing(miniRing(m));
         String what = muted ? BlitzerDe.t("stumm", "muted") : clear ? CardBrain.spoken(b.main.getText()) : "Blitzer.de";
         b.face.setContentDescription("Blitzer.de: " + what + ", " + CardBrain.spoken(st) + BlitzerDe.t(" – antippen: öffnen", " – tap: open"));
         if (mini) b.setContentDescription(b.face.getContentDescription());
@@ -2114,6 +2159,7 @@ final class BlitzerBanner {
             Context c = b.getContext();
             if (on) {
                 if (panelOpen) setPanel(false);
+                if (gliding != null) gliding.cancel();
                 int size = miniSize(c);
                 b.face.setSize(size);
                 miniFace(b);
@@ -2121,8 +2167,16 @@ final class BlitzerBanner {
                 show(b.refresh, View.GONE);
                 show(b.pip, View.GONE);
                 show(b.face, View.VISIBLE);
+                // Fluid (ColorOS 17): the button comes out of the card as it narrows -- from the left, a little small,
+                // settling with a soft spring -- instead of only fading in.
                 b.face.setAlpha(0f);
-                b.face.animate().alpha(1f).setDuration(160).setInterpolator(Look.Motion.ENTER).start();
+                b.face.setPivotX(size / 2f);
+                b.face.setPivotY(size / 2f);
+                b.face.setScaleX(0.82f);
+                b.face.setScaleY(0.82f);
+                b.face.setTranslationX(-dpf(c, 18));
+                b.face.animate().alpha(1f).scaleX(1f).scaleY(1f).translationX(0f).setDuration(Motion.ms(260))
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(Motion.tension(1.2f))).start();
                 setOpen(b.extra, false);
                 setOpen(b.band, false);
                 b.setPadding(0, 0, 0, 0);
@@ -2130,13 +2184,21 @@ final class BlitzerBanner {
                 b.setContentDescription(b.face.getContentDescription());
                 widthTo(b, size);
             } else {
+                // Fluid (ColorOS 17): the button's symbol glides to where the card shows it (the warning's ring, else
+                // its start) while the card widens; what the card says slides in after it.
+                android.graphics.drawable.BitmapDrawable symbol = snapshot(b.face);
+                int from = b.face.getWidth();
                 b.setPadding(dp(c, 12), dp(c, 10), dp(c, 12), dp(c, 10));
                 corners(b, dpf(c, Look.cornerDp(24)));
                 show(b.face, View.GONE);
                 show(b.texts, View.VISIBLE);
                 show(b.refresh, View.VISIBLE);
                 b.texts.setAlpha(0f);
-                b.texts.animate().alpha(1f).setDuration(170).setInterpolator(Look.Motion.ENTER).start();
+                b.texts.setTranslationX(dpf(c, 12));
+                b.texts.animate().alpha(1f).translationX(0f).setStartDelay(60).setDuration(Motion.ms(220))
+                        .setInterpolator(Look.Motion.ENTER).withEndAction(() -> b.texts.animate().setStartDelay(0)).start();
+                bigSince = SystemClock.uptimeMillis();
+                if (symbol != null && from > 0) glideIn(b, symbol, from);
                 activity();
                 chipText = null;
                 statusShown = null;
@@ -2145,6 +2207,90 @@ final class BlitzerBanner {
             drivePill(b);   // small: the drive mode's button folds away with the rest
         } catch (Throwable t) {
             BlitzerDe.log("card small: " + t);
+        }
+    }
+
+    /** When the card last grew from the button (uptime): the strip opening just then grows out of it. */
+    private static long bigSince;
+    private static android.animation.ValueAnimator gliding;
+
+    /** What [v] shows now, as a picture (null when it is not laid out or shown). */
+    private static android.graphics.drawable.BitmapDrawable snapshot(View v) {
+        try {
+            if (v.getVisibility() != View.VISIBLE || v.getWidth() <= 0 || v.getHeight() <= 0) return null;
+            android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(v.getWidth(), v.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+            v.draw(new android.graphics.Canvas(bm));
+            return new android.graphics.drawable.BitmapDrawable(v.getResources(), bm);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** [part]'s place inside [b] (pixels from its top left), through the layouts between; null when it is none of b's. */
+    private static int[] placeIn(View part, View b) {
+        int x = 0, y = 0;
+        View v = part;
+        while (v != null && v != b) {
+            x += v.getLeft() + Math.round(v.getTranslationX());
+            y += v.getTop() + Math.round(v.getTranslationY());
+            android.view.ViewParent p = v.getParent();
+            v = p instanceof View ? (View) p : null;
+        }
+        return v == b ? new int[]{x, y} : null;
+    }
+
+    /**
+     * The button's [symbol] (as it was, [from] px square, at the card's right edge) glides over the card to the warning's
+     * ring where that shows -- which comes in under it as it lands -- else to the card's start, fading as it goes.
+     */
+    private static void glideIn(CardView b, android.graphics.drawable.BitmapDrawable symbol, int from) {
+        try {
+            if (gliding != null) gliding.cancel();
+            b.getOverlay().add(symbol);
+            android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            an.setDuration(Motion.ms(320));
+            an.setInterpolator(Look.Motion.CHANGE);
+            an.addUpdateListener(x -> {
+                try {
+                    float t = (Float) x.getAnimatedValue();
+                    int w = b.getWidth();
+                    boolean ring = b.ring.getVisibility() == View.VISIBLE && isOpen(b.alert) && b.ring.getWidth() > 0;
+                    int[] at = ring ? placeIn(b.ring, b) : null;
+                    float tx = at != null ? at[0] : b.getPaddingLeft(), ty = at != null ? at[1] : b.getPaddingTop();
+                    float ts = at != null ? b.ring.getWidth() : from * 0.7f;
+                    float l = (w - from) + (tx - (w - from)) * t, top = ty * t, size = from + (ts - from) * t;
+                    symbol.setBounds(Math.round(l), Math.round(top), Math.round(l + size), Math.round(top + size));
+                    symbol.setAlpha(Math.round(255 * (1f - t * t)));
+                    if (ring) b.ring.setAlpha(Math.min(1f, Math.max(0f, (t - 0.45f) / 0.55f)));
+                } catch (Throwable e) {
+                    // Never a broken frame: the picture goes, the ring shows as it is.
+                    x.cancel();
+                }
+            });
+            an.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(android.animation.Animator x) {
+                    b.getOverlay().remove(symbol);
+                    b.ring.setAlpha(1f);
+                    if (gliding == an) gliding = null;
+                }
+            });
+            gliding = an;
+            an.start();
+        } catch (Throwable t) {
+            b.ring.setAlpha(1f);
+            BlitzerDe.log("card glide in: " + t);
+        }
+    }
+
+    /** The strip opening just after the card grew from the button: it stretches out from the right, as the ring's light. */
+    private static void stretchIn(View band) {
+        try {
+            int w = band.getWidth() > 0 ? band.getWidth() : innerWidth(band);
+            band.setPivotX(w);
+            band.setScaleX(0.06f);
+            band.animate().scaleX(1f).setDuration(Motion.ms(380)).setInterpolator(Look.Motion.ENTER).start();
+        } catch (Throwable t) {
+            band.setScaleX(1f);
         }
     }
 
@@ -4518,6 +4664,9 @@ final class BlitzerBanner {
             private int startX, startY;
             private boolean moving, longDone, slid;
             private Runnable pending;
+            /** The finger's last place and time, and its smoothed speed (px/ms): for the stretch and the spring back. */
+            private float lastX, lastY, vx, vy;
+            private long lastT;
 
             @Override
             public boolean onTouch(View view, android.view.MotionEvent e) {
@@ -4540,7 +4689,12 @@ final class BlitzerBanner {
                         moving = false;
                         longDone = false;
                         slid = false;
+                        lastX = downX;
+                        lastY = downY;
+                        lastT = e.getEventTime();
+                        vx = vy = 0;
                         view.setPressed(true);
+                        press(view, true, 0f);
                         if (view.isLongClickable()) {
                             pending = () -> {
                                 if (moving) return;
@@ -4553,11 +4707,18 @@ final class BlitzerBanner {
                         return true;
                     case android.view.MotionEvent.ACTION_MOVE: {
                         float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
+                        long dt = Math.max(1, e.getEventTime() - lastT);
+                        vx = 0.6f * vx + 0.4f * (e.getRawX() - lastX) / dt;
+                        vy = 0.6f * vy + 0.4f * (e.getRawY() - lastY) / dt;
+                        lastX = e.getRawX();
+                        lastY = e.getRawY();
+                        lastT = e.getEventTime();
                         if (!moving && !longDone && !slid && !BlitzerDe.DRAG && Math.hypot(dx, dy) > slop) {
                             // Moving it is switched off: a finger sliding over it is neither a tap nor a long press
                             // (held on, it muted the warnings for an hour).
                             slid = true;
                             view.setPressed(false);
+                            press(view, false, 1.2f);
                             if (pending != null) view.removeCallbacks(pending);
                         }
                         if (!moving && !longDone && BlitzerDe.DRAG && Math.hypot(dx, dy) > slop) {
@@ -4579,13 +4740,18 @@ final class BlitzerBanner {
                                 view.setLayoutParams(lp);
                             }
                         }
-                        if (moving) moveTo(view, startX + Math.round(dx), startY + Math.round(dy));
+                        if (moving) {
+                            moveTo(view, startX + Math.round(dx), startY + Math.round(dy));
+                            stretch(view, vx, vy);
+                        }
                         return true;
                     }
                     case android.view.MotionEvent.ACTION_UP:
                         view.setPressed(false);
                         if (pending != null) view.removeCallbacks(pending);
                         if (view == box.get()) dragging = false;
+                        // Let go: back to its shape with a spring, livelier the faster the finger was (Flexible Feedback).
+                        press(view, false, 1.4f + Math.min(2.2f, (float) Math.hypot(vx, vy) * 0.6f));
                         if (longDone || slid) return true;
                         if (!moving) {
                             view.performClick();
@@ -4629,12 +4795,66 @@ final class BlitzerBanner {
                         view.setPressed(false);
                         if (pending != null) view.removeCallbacks(pending);
                         if (view == box.get()) dragging = false;
+                        press(view, false, 1.2f);
                         return true;
                     default:
                         return false;
                 }
             }
         });
+    }
+
+    /**
+     * Flexible Feedback (ColorOS 17): pressed ([down]) the card or button gives a little -- a small button more --
+     * and let go it springs back to its shape with [tension] (0: just back). Never stuck: any failure leaves it whole.
+     */
+    private static void press(View v, boolean down, float tension) {
+        try {
+            v.setPivotX(v.getWidth() / 2f);
+            v.setPivotY(v.getHeight() / 2f);
+            if (down) {
+                float s = v.getWidth() <= dp(v.getContext(), 72) ? 0.88f : 0.96f;
+                squashTo(v, s, s, 90, Look.Motion.CHANGE);
+            } else {
+                squashTo(v, 1f, 1f, Motion.ms(420),
+                        tension > 0 ? new android.view.animation.OvershootInterpolator(tension) : Look.Motion.CHANGE);
+            }
+        } catch (Throwable t) {
+            v.setScaleX(1f);
+            v.setScaleY(1f);
+        }
+    }
+
+    /** The press and stretch animations running, by view (their own: the card's other scale animations stay as they are). */
+    private static final java.util.Map<View, android.animation.Animator> SQUASH = new java.util.WeakHashMap<>();
+
+    /** [v] to [sx], [sy] in [ms] (0: at once), the one before stopped where it was. */
+    private static void squashTo(View v, float sx, float sy, long ms, android.animation.TimeInterpolator curve) {
+        android.animation.Animator old = SQUASH.remove(v);
+        if (old != null) old.cancel();
+        if (ms <= 0) {
+            v.setScaleX(sx);
+            v.setScaleY(sy);
+            return;
+        }
+        android.animation.AnimatorSet set = new android.animation.AnimatorSet();
+        set.playTogether(android.animation.ObjectAnimator.ofFloat(v, View.SCALE_X, sx),
+                android.animation.ObjectAnimator.ofFloat(v, View.SCALE_Y, sy));
+        set.setDuration(ms);
+        set.setInterpolator(curve);
+        SQUASH.put(v, set);
+        set.start();
+    }
+
+    /**
+     * Moved by the finger at [vx], [vy] px/ms: stretched a little in that direction, more the faster (at most 8 %), and
+     * as much narrower across -- it follows the finger as something soft would.
+     */
+    private static void stretch(View v, float vx, float vy) {
+        float speed = (float) Math.hypot(vx, vy), f = Math.min(0.08f, speed * 0.02f);
+        boolean across = Math.abs(vx) >= Math.abs(vy);
+        float sx = across ? 1f + f : 1f - f * 0.5f, sy = across ? 1f - f * 0.5f : 1f + f;
+        squashTo(v, v.getScaleX() + (sx - v.getScaleX()) * 0.35f, v.getScaleY() + (sy - v.getScaleY()) * 0.35f, 0, null);
     }
 
     /** Where the card was moved to for the mode now: while navigating its own place (once moved there), else the map's. */
