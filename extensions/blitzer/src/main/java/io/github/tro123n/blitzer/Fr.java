@@ -1157,8 +1157,6 @@ final class Fr {
     }
 
     private static void a6() {
-        M.put("Fällt die App-Quelle aus (Schlüssel abgelaufen, 429, offline), antworten für einige Minuten die Website-Anfragen; danach wird die App wieder versucht. Standard: an.",
-                "Si la source de l’app tombe en panne (clé expirée, 429, hors ligne), les requêtes du site répondent pendant quelques minutes ; ensuite l’app est réessayée. Par défaut : activé.");
         M.put("ca. ", "vers ");
         M.put("Gesehen seit", "Vu depuis");
         M.put("unbekannt", "inconnue");

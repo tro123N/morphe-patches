@@ -105,7 +105,7 @@ public final class BlitzerDe {
                 KEY_BADGE_FREE, KEY_GLOW, KEY_CARD, KEY_DRAG, KEY_SEARCH_BUTTON, KEY_LIVE, KEY_ONLY, KEY_CLOSURE_LINES,
                 KEY_NAV_PINS, KEY_AVOID_BUTTON, KEY_PIN_DETAILS, KEY_REPORT_HOLD, KEY_POCKET, KEY_CARD_MINI,
                 KEY_CARD_BAND, KEY_CARD_QUIET, Notices.KEY_NO_LEZ,
-                KEY_DRIVE_LINE, KEY_DRIVE_FOLLOW, KEY_DRIVE_AWAKE, KEY_DIRECTION, KEY_DIRECTION_OSM, KEY_APP, KEY_FALLBACK};
+                KEY_DRIVE_LINE, KEY_DRIVE_FOLLOW, KEY_DRIVE_AWAKE, KEY_DIRECTION, KEY_DIRECTION_OSM, KEY_APP};
         for (String k : on) DEFAULTS.put(k, Boolean.TRUE);
     }
 
@@ -405,8 +405,11 @@ public final class BlitzerDe {
     static volatile long closuresForcedUntil;
     /** Whether the data comes from Blitzer.de's own app (its key and servers) instead of the website's map API. */
     static volatile boolean APP = true;
-    /** After the app's servers fail, the website answers instead (on unless switched off: a map without data helps no one). */
-    static volatile boolean FALLBACK = true;
+    /**
+     * Optional: after the app's servers fail, the website answers instead. Off unless switched on: the website's grouped
+     * answers load slowly -- the reason for the app source in the first place.
+     */
+    static volatile boolean FALLBACK;
     /** After the app's servers fail, the website answers for this long before the app is tried again. */
     private static final long APP_FALLBACK_MS = 5 * 60_000L;
     private static volatile long appFailedAt;
@@ -2127,6 +2130,14 @@ public final class BlitzerDe {
         }
     }
 
+    /**
+     * Whether [cause] hands the app source's work to the website: only with the fallback on, and never for our own
+     * request limit -- that is a pause, not a failure, and the website would load slowly for minutes.
+     */
+    static boolean fallsBackOn(Exception cause) {
+        return FALLBACK && !(cause instanceof Wait && ((Wait) cause).ours);
+    }
+
     /** The app source failed and the optional fallback is on: the website answers, with an exponential pause. */
     private static void fallbackAfter(Exception cause) {
         appFailures = Math.min(8, appFailures + 1);
@@ -2155,10 +2166,10 @@ public final class BlitzerDe {
                 appFailures = 0;
                 return;
             } catch (Wait w) {
-                if (!FALLBACK) throw w;
+                if (!fallsBackOn(w)) throw w;
                 fallbackAfter(w);
             } catch (Exception t) {
-                if (!FALLBACK) throw t;
+                if (!fallsBackOn(t)) throw t;
                 fallbackAfter(t);
             }
         }
@@ -2585,8 +2596,17 @@ public final class BlitzerDe {
         return missed != null && System.currentTimeMillis() - missed < DETAIL_MISS_MS;
     }
 
+    private static final Object TWIN_GAP = new Object();
+    private static long lastTwinAt;
+
     /** The map's points around [cam] and the one that is the same report (twinOf); each match goes into the log. */
     private static Cam fetchTwin(Cam cam) throws Exception {
+        // As gently as the website's own requests: at least GAP_MS apart, the sheet's and the look ahead's alike.
+        synchronized (TWIN_GAP) {
+            long wait = lastTwinAt + GAP_MS - System.currentTimeMillis();
+            if (wait > 0) Thread.sleep(wait);
+            lastTwinAt = System.currentTimeMillis();
+        }
         double pad = 0.004;
         String box = String.format(Locale.ROOT, "%.6f,%.6f,%.6f,%.6f",
                 cam.lat - pad, cam.lng - pad, cam.lat + pad, cam.lng + pad);
@@ -4780,7 +4800,7 @@ public final class BlitzerDe {
     static void lookAhead() {
         if (!APP || !appSource()) return;
         long now = System.currentTimeMillis();
-        if (now - lookAt < LOOK_EVERY) return;
+        if (now - lookAt < LOOK_EVERY || retryAt > now) return;   // a pause (limit, offline): nothing extra then
         lookAt = now;
         while (!LOOKS.isEmpty() && now - LOOKS.peekFirst() > LOOK_WINDOW) LOOKS.pollFirst();
         List<Object[]> ahead = routeLive() ? routeList() : Drive.active() ? driveList() : null;

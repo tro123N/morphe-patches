@@ -290,6 +290,21 @@ public class AppDataTest {
 
         @SuppressWarnings("unchecked")
         java.util.Map<String, Boolean> defaults = (java.util.Map<String, Boolean>) DownloadTest.get("DEFAULTS");
-        DownloadTest.check("website fallback is on by default", Boolean.TRUE.equals(defaults.get(BlitzerDe.KEY_FALLBACK)));
+        DownloadTest.check("website fallback is off by default (the website loads slowly)",
+                !Boolean.TRUE.equals(defaults.get(BlitzerDe.KEY_FALLBACK)));
+        Object fallback = DownloadTest.get("FALLBACK");
+        try {
+            DownloadTest.set("FALLBACK", true);
+            DownloadTest.check("fallback on: our own request limit never hands over to the website",
+                    !BlitzerDe.fallsBackOn(new BlitzerDe.Wait(60_000L, true)));
+            DownloadTest.check("fallback on: a failure of the app's servers does",
+                    BlitzerDe.fallsBackOn(new java.io.IOException("HTTP 500"))
+                            && BlitzerDe.fallsBackOn(new AppData.KeyExpired("HTTP 403"))
+                            && BlitzerDe.fallsBackOn(new BlitzerDe.Wait(60_000L, false)));
+            DownloadTest.set("FALLBACK", false);
+            DownloadTest.check("fallback off: nothing hands over", !BlitzerDe.fallsBackOn(new java.io.IOException("HTTP 500")));
+        } finally {
+            DownloadTest.set("FALLBACK", fallback);
+        }
     }
 }
