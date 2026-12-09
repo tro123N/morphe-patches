@@ -1,3 +1,10 @@
+## [2.43.0](https://github.com/tro123N/morphe-patches/compare/v2.42.0...v2.43.0) (2026-12-09)
+
+### ✨ New Features
+
+* **blitzer:** Kamerasymbol tritt in der Warnzone heraus, eine Warnzone pro Blitzer, keine doppelte Abstands-Einstellung ([1578530](https://github.com/tro123N/morphe-patches/commit/15785306d7d3260c97e17bb8b9f679794af99e1e))
+* **blitzer:** Kästchen-Animationen nach ColorOS 17 – Licht-Ring, Federn, fließender Übergang, Tempo-Gefühl ([44fe5fb](https://github.com/tro123N/morphe-patches/commit/44fe5fb6b2ed562fca01c3b55052c7859f1050e7))
+
 ## [2.42.0](https://github.com/tro123N/morphe-patches/compare/v2.41.0...v2.42.0) (2026-12-09)
 
 ### ✨ New Features

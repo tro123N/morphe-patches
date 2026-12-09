@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-09T23:18:58",
-  "description": "## [2.42.0](https://github.com/tro123N/morphe-patches/compare/v2.41.0...v2.42.0) (2026-12-09)\n\n### ✨ New Features\n\n* **blitzer:** Blitzer.de-Direktmeldung neben WhatsApp und Telegram ([2113272](https://github.com/tro123N/morphe-patches/commit/211327254bf17e143116df2722abae73c2789f56))",
-  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.42.0/patches-2.42.0.mpp",
+  "created_at": "2026-12-09T23:30:53",
+  "description": "## [2.43.0](https://github.com/tro123N/morphe-patches/compare/v2.42.0...v2.43.0) (2026-12-09)\n\n### ✨ New Features\n\n* **blitzer:** Kamerasymbol tritt in der Warnzone heraus, eine Warnzone pro Blitzer, keine doppelte Abstands-Einstellung ([1578530](https://github.com/tro123N/morphe-patches/commit/15785306d7d3260c97e17bb8b9f679794af99e1e))\n* **blitzer:** Kästchen-Animationen nach ColorOS 17 – Licht-Ring, Federn, fließender Übergang, Tempo-Gefühl ([44fe5fb](https://github.com/tro123N/morphe-patches/commit/44fe5fb6b2ed562fca01c3b55052c7859f1050e7))",
+  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.43.0/patches-2.43.0.mpp",
   "signature_download_url": "",
-  "version": "2.42.0"
+  "version": "2.43.0"
 }
