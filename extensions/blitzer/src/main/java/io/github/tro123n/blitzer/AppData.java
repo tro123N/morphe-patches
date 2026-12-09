@@ -53,6 +53,8 @@ final class AppData {
     static final String MOBILE_URL = "https://data-ssl.atudo.net/output/mobile.php?v=4";
     /** The key in the app's res/raw/blitzerde.properties (de.blitzer 3.9.7); the bracket is sent encoded. */
     static final String APP_KEY = "AP5qnd%5D894FJ";
+    /** The same key as the app's properties hold it, for callers that encode query parameters themselves. */
+    static final String APP_KEY_RAW = "AP5qnd]894FJ";
     static final String APP_VERSION = "3.9.7";
     private static final String AGENT = "Blitzer.de/" + APP_VERSION + " (Android)";
     private static final String PREF_SESSION = "blitzer_app_session", PREF_STATIC_AT = "blitzer_app_static_at",
@@ -972,7 +974,7 @@ final class AppData {
                 + "&session=" + session(c) + "&ver=" + APP_VERSION + "&cspeed=0&direction=0&key=" + APP_KEY;
     }
 
-    private static String session(Context c) {
+    static String session(Context c) {
         SharedPreferences p = prefs(c);
         String s = p.getString(PREF_SESSION, null);
         if (s == null || s.isEmpty()) {

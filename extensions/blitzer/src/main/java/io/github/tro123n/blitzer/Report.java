@@ -34,13 +34,11 @@ import java.lang.ref.WeakReference;
 import java.util.Locale;
 
 /**
- * Reporting a camera, a police check or a hazard to Blitzer.de -- without its app, the ways blitzer.de/melden names for
- * that: its traffic desk on WhatsApp or Telegram (cameras and checks only -- it takes no hazards; those go to
- * Blitzer.de's app or Maps' own report in navigation). Held on the map, "Hier melden" comes up there
- * (PinTaps); on the card, where you are. What it is, the limit and a note are picked in a sheet, and the message --
- * with a Maps link to the very spot -- opens in the messenger, ready to send with your own tap.
- *
- * Blitzer.de's server takes reports only from its own app: nothing here talks to it.
+ * Reporting a camera, a police check or a hazard to Blitzer.de: the traffic desk on WhatsApp or Telegram (cameras and
+ * checks only -- it takes no hazards; those go to Blitzer.de's app or Maps' own report in navigation), or the app's
+ * own endpoint with the app's key (DirectReport). Held on the map, "Hier melden" comes up there (PinTaps); on the
+ * card, where you are. What it is, the limit and a note are picked in a sheet; the messenger opens with the message --
+ * a Maps link to the very spot -- ready to send, and the direct button sends it without a note or address.
  */
 final class Report {
     private Report() {}
@@ -364,6 +362,8 @@ final class Report {
         final boolean mine;
         /** Your direction of travel, when reported where you are and moving; "" else. */
         final String direction;
+        /** The same direction in degrees for the app's report; 0 when unknown. */
+        final int bearing;
         /** What changes from step to step: the kinds, then the details. */
         final LinearLayout body;
         TextView place, preview;
@@ -377,6 +377,7 @@ final class Report {
             this.mine = mine;
             Location l = mine ? Gps.lastLocation() : null;
             this.direction = l != null && l.hasBearing() && l.hasSpeed() && l.getSpeed() >= 3f ? compass(l.getBearing()) : "";
+            this.bearing = l != null && l.hasBearing() ? Math.round(l.getBearing()) % 360 : 0;
             this.d = new Dialog(a);
             this.body = new LinearLayout(a);
         }
@@ -408,10 +409,8 @@ final class Report {
             kinds();
 
             TextView foot = text(a, 12, false, pal.onSurfaceVariant);
-            foot.setText(BlitzerDe.t("Geht an die Verkehrsredaktion von Blitzer.de, wie auf blitzer.de/melden beschrieben – ohne die Blitzer.de-App. "
-                            + "Abschicken tippst du im Messenger selbst.",
-                    "Goes to Blitzer.de's traffic desk, as blitzer.de/melden describes -- no Blitzer.de app needed. "
-                            + "You send it yourself in the messenger."));
+            foot.setText(BlitzerDe.t("Geht an die Verkehrsredaktion von Blitzer.de – per Messenger mit Hinweis und Adresse, direkt ohne beides.",
+                    "Goes to Blitzer.de's traffic desk -- by messenger with the note and address, directly without either."));
             foot.setPadding(0, dp(a, 14), 0, 0);
             sheet.addView(foot);
 
@@ -629,39 +628,70 @@ final class Report {
             body.addView(preview);
             updatePreview();
 
-            // How it goes out. The chosen messenger (settings) is the one big button; "ask each time" shows both.
+            // How it goes out: WhatsApp, Telegram and Blitzer.de's own endpoint side by side.
             boolean wa = installed(a, "com.whatsapp") || installed(a, "com.whatsapp.w4b");
             boolean tg = installed(a, "org.telegram.messenger") || installed(a, "org.telegram.messenger.web")
                     || installed(a, "org.thunderdog.challegram");
             int channel = BlitzerDe.REPORT_CHANNEL;
-            LinearLayout.LayoutParams r1 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            r1.topMargin = dp(a, 14);
+            LinearLayout row = new LinearLayout(a);
+            row.setOrientation(LinearLayout.HORIZONTAL);
             if (channel == 1 || channel == 2) {
-                // One messenger chosen: it alone, full width.
                 boolean whats = channel == 1;
                 TextView one = button(a, whats ? "WhatsApp" : "Telegram", whats ? 0xFF25D366 : 0xFF2AABEE, true);
                 one.setOnClickListener(v -> send(whats ? 0 : 1));
-                LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(a, 48));
-                ol.topMargin = dp(a, 14);
-                body.addView(one, ol);
+                addRowButton(row, one, true);
             } else {
-                LinearLayout row1 = new LinearLayout(a);
-                row1.setOrientation(LinearLayout.HORIZONTAL);
                 TextView bw = button(a, "WhatsApp", wa || !tg ? 0xFF25D366 : pal.cardHighest, wa || !tg);
                 bw.setOnClickListener(v -> send(0));
+                addRowButton(row, bw, true);
                 TextView bt = button(a, "Telegram", tg || !wa ? 0xFF2AABEE : pal.cardHighest, tg || !wa);
                 bt.setOnClickListener(v -> send(1));
-                LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, dp(a, 48), 1f);
-                l1.rightMargin = dp(a, 10);
-                row1.addView(bw, l1);
-                row1.addView(bt, new LinearLayout.LayoutParams(0, dp(a, 48), 1f));
-                body.addView(row1, r1);
+                addRowButton(row, bt, true);
             }
+            TextView direct = directButton();
+            if (direct != null) addRowButton(row, direct, false);
+            LinearLayout.LayoutParams r1 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            r1.topMargin = dp(a, 14);
+            body.addView(row, r1);
+
             TextView bk = button(a, BlitzerDe.t("Text kopieren", "Copy text"), pal.cardHighest, false);
             bk.setOnClickListener(v -> send(3));
             LinearLayout.LayoutParams r2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(a, 44));
             r2.topMargin = dp(a, 10);
             body.addView(bk, r2);
+        }
+
+        void addRowButton(LinearLayout row, TextView b, boolean margin) {
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(a, 48), 1f);
+            if (margin) p.rightMargin = dp(a, 10);
+            row.addView(b, p);
+        }
+
+        /** Blitzer.de's own report endpoint, beside the messengers. Null for a closure, which it has no type for. */
+        TextView directButton() {
+            if (!DirectReport.supported(kind)) return null;
+            TextView b = button(a, "Blitzer.de", ACCENT, true);
+            b.setOnClickListener(v -> sendDirect());
+            return b;
+        }
+
+        void sendDirect() {
+            if (!DirectReport.supported(kind)) {
+                toast(a, BlitzerDe.t("Für diesen Typ gibt es keine Direktmeldung", "No direct report for this type"));
+                return;
+            }
+            Trace.event("report: direct, " + KINDS[kind][1]);
+            BlitzerDe.log("report: " + KINDS[kind][1] + " directly");
+            d.dismiss();
+            toast(a, BlitzerDe.t("Meldung wird gesendet …", "Sending report ..."));
+            DirectReport.send(a, kind, lat, lng, limit, bearing, result -> {
+                if (result.ok) {
+                    toast(a, BlitzerDe.t("Meldung gesendet", "Report sent"));
+                } else {
+                    toast(a, BlitzerDe.t("Meldung nicht gesendet", "Report not sent")
+                            + (result.code > 0 ? " (HTTP " + result.code + ")" : ""));
+                }
+            });
         }
 
         /**
@@ -674,6 +704,13 @@ final class Report {
                     "Blitzer.de's traffic desk takes only speed cameras by WhatsApp. Report hazards here:"));
             why.setPadding(0, dp(a, 10), 0, dp(a, 4));
             body.addView(why);
+
+            TextView direct = directButton();
+            if (direct != null) {
+                LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(a, 48));
+                dl.topMargin = dp(a, 12);
+                body.addView(direct, dl);
+            }
 
             boolean app = BlitzerBanner.blitzerApp(a) != null;
             TextView inApp = button(a, "📱 " + (app ? BlitzerDe.t("In der Blitzer.de-App melden", "Report in the Blitzer.de app")

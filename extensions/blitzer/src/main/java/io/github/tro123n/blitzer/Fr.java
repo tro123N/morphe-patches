@@ -1162,5 +1162,11 @@ final class Fr {
         M.put("unbekannt", "inconnue");
         M.put("Melden", "Signaler");
         M.put("Zum Melden in Blitzer.de geöffnet", "Ouvert dans Blitzer.de pour signaler");
+        M.put("Geht an die Verkehrsredaktion von Blitzer.de – per Messenger mit Hinweis und Adresse, direkt ohne beides.",
+                "Envoyé à la rédaction trafic de Blitzer.de – par messagerie avec la note et l’adresse, directement sans les deux.");
+        M.put("Für diesen Typ gibt es keine Direktmeldung", "Pas de signalement direct pour ce type");
+        M.put("Meldung wird gesendet …", "Signalement en cours d’envoi …");
+        M.put("Meldung gesendet", "Signalement envoyé");
+        M.put("Meldung nicht gesendet", "Signalement non envoyé");
     }
 }
