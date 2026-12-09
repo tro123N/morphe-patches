@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-09T11:23:44",
-  "description": "## [2.38.1](https://github.com/tro123N/morphe-patches/compare/v2.38.0...v2.38.1) (2026-12-09)\n\n### 🐛 Bug Fixes\n\n* **blitzer:** App-Quelle zeigt Gefahrendetails wie die Website ([baa185c](https://github.com/tro123N/morphe-patches/commit/baa185c3b4ed7f4bda4bff5ec1380a8c9ec59f46))",
-  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.38.1/patches-2.38.1.mpp",
+  "created_at": "2026-12-09T11:31:37",
+  "description": "## [2.38.2](https://github.com/tro123N/morphe-patches/compare/v2.38.1...v2.38.2) (2026-12-09)\n\n### 🐛 Bug Fixes\n\n* **blitzer:** App-Details übernehmen alle Kartenfelder ([5a5744c](https://github.com/tro123N/morphe-patches/commit/5a5744c09db0bbd6daf187b639aeba85a3eee3ad))\n* **blitzer:** App-Detailfelder mit Test absichern ([432607f](https://github.com/tro123N/morphe-patches/commit/432607f3c2631f571e650718962f1971dd70627f))",
+  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.38.2/patches-2.38.2.mpp",
   "signature_download_url": "",
-  "version": "2.38.1"
+  "version": "2.38.2"
 }

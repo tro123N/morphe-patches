@@ -1,3 +1,10 @@
+## [2.38.2](https://github.com/tro123N/morphe-patches/compare/v2.38.1...v2.38.2) (2026-12-09)
+
+### 🐛 Bug Fixes
+
+* **blitzer:** App-Details übernehmen alle Kartenfelder ([5a5744c](https://github.com/tro123N/morphe-patches/commit/5a5744c09db0bbd6daf187b639aeba85a3eee3ad))
+* **blitzer:** App-Detailfelder mit Test absichern ([432607f](https://github.com/tro123N/morphe-patches/commit/432607f3c2631f571e650718962f1971dd70627f))
+
 ## [2.38.1](https://github.com/tro123N/morphe-patches/compare/v2.38.0...v2.38.1) (2026-12-09)
 
 ### 🐛 Bug Fixes
