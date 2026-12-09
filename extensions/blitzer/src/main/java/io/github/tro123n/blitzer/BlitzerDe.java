@@ -105,7 +105,7 @@ public final class BlitzerDe {
                 KEY_BADGE_FREE, KEY_GLOW, KEY_CARD, KEY_DRAG, KEY_SEARCH_BUTTON, KEY_LIVE, KEY_ONLY, KEY_CLOSURE_LINES,
                 KEY_NAV_PINS, KEY_AVOID_BUTTON, KEY_PIN_DETAILS, KEY_REPORT_HOLD, KEY_POCKET, KEY_CARD_MINI,
                 KEY_CARD_BAND, KEY_CARD_QUIET, Notices.KEY_NO_LEZ,
-                KEY_DRIVE_LINE, KEY_DRIVE_FOLLOW, KEY_DRIVE_AWAKE, KEY_DIRECTION, KEY_DIRECTION_OSM};
+                KEY_DRIVE_LINE, KEY_DRIVE_FOLLOW, KEY_DRIVE_AWAKE, KEY_DIRECTION, KEY_DIRECTION_OSM, KEY_APP};
         for (String k : on) DEFAULTS.put(k, Boolean.TRUE);
     }
 
@@ -402,7 +402,7 @@ public final class BlitzerDe {
     /** Until when closures are steered around though the setting is off: the card's button was tapped. */
     static volatile long closuresForcedUntil;
     /** Whether the data comes from Blitzer.de's own app (its key and servers) instead of the website's map API. */
-    static volatile boolean APP = false;
+    static volatile boolean APP = true;
     static volatile boolean ON, MAP, ALERT, FOLLOW, CONFIRMED_ONLY, FLASH, HAZARD_WARN, VOICE, CHIME, VIBRATE, SPEED_CARD,
             SECTION, BACKGROUND, SERVICE, CHIP, NEW, MERGE, ALTERNATIVES, AVOID, AVOID_ALL, SAVER, BY_KIND, DRAG = true,
             BADGE_VERTICAL, CHIP_VERTICAL, SEARCH_BUTTON = true, LIVE = true, SPEED_PINS = true, AVOID_CLOSURES, CLOSURE_LINES = true;

@@ -24,7 +24,8 @@ Ein Patch-Bundle für [Morphe](https://morphe.software), das **Blitzer.de** in G
 
 | Funktion | Kurz erklärt |
 |---|---|
-| 📍 **Auf der Karte** | Mobile und feste Blitzer, Polizeikontrollen, Staus, Unfälle und Baustellen als Pins auf Maps' eigener Karte – standardmäßig von der Website, optional direkt aus den Servern der Blitzer.de-App (alle fünf Minuten). Pin antippen zeigt die Infos (Tempo, Straße). Sperrungen als rote Linie in beiden Quellen. |
+| 📍 **Auf der Karte** | Mobile und feste Blitzer, Polizeikontrollen, Staus, Unfälle und Baustellen als Pins auf Maps' eigener Karte – standardmäßig direkt aus den Servern der Blitzer.de-App (feste Blitzer als Datenbank, mobile Blitzer und Gefahren alle fünf Minuten), optional von der Website. Pin antippen zeigt die Infos (Tempo, Straße). Sperrungen als rote Linie in beiden Quellen. |
+| 📡 **Datenquelle** | Standard: Blitzer.de-App mit ihrem Schlüssel und ihren SQLite-Datenbanken. Die festen Blitzer kommen als Datenbank, mobile Blitzer und Gefahren alle 5 Minuten; Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte. In den Einstellungen auf die Website umschaltbar. |
 | 🔔 **Warnungen** | Vor dem nächsten Blitzer oder der nächsten Gefahr: Kästchen mit Meter-Countdown, Ton, Ansage, Vibration, leuchtender Bildschirmrand und Vorschau. Abschnittskontrolle mit deinem Ø-Tempo und dem, was du noch fahren darfst. Auf Wunsch nur, wenn du zu schnell bist. |
 | 🧭 **Einrichtung** | Beim ersten Start fragt ein kurzer Assistent das Wichtigste ab: Sprache, wovor gewarnt wird, Gefahren, wie gewarnt wird, Fahrmodus und Hintergrund. Jederzeit wieder startbar. |
 | 🎚️ **Was wo erscheint** | Für jede Art einzeln: auf der Karte, still im Kästchen oder mit Warnung (Ton, Ansage, Blinken). Die drei Stufen passen sich gegenseitig an, nichts widerspricht sich. Standard: Blitzer und Polizei mit Warnung, Staus, Baustellen und Sperrungen nur im Kästchen. |
@@ -35,7 +36,7 @@ Ein Patch-Bundle für [Morphe](https://morphe.software), das **Blitzer.de** in G
 | 📣 **Melden** | Auf der Karte gedrückt halten → „Hier melden“: Blitzer und Polizei an die Verkehrsredaktion von Blitzer.de (WhatsApp oder Telegram, wie auf [blitzer.de/melden](https://www.blitzer.de/melden/)); Gefahren über die Blitzer.de-App oder Maps' Melden-Knopf in der Navigation – die Redaktion nimmt nur Blitzer an. |
 | 📳 **Bildschirm aus** | Vibrationswarnung vor Blitzern und Kontrollen, auch mit ausgeschaltetem Bildschirm. |
 | 🔵 **Waze** | Waze-Meldungen blau dazu – braucht Waze mit bearinminds Patch „Share alerts with Maps“. |
-| 💾 **Offline** | Feste Blitzer für die Umgebung oder ganz Deutschland aufs Handy speichern – mit der App-Quelle aus deren Datenbank, in wenigen Minuten. |
+| 💾 **Offline** | Feste Blitzer für die Umgebung oder ganz Deutschland aufs Handy speichern – aus der App-Datenbank, in wenigen Minuten. |
 | 🌐 **Sprache** | Alles auf Deutsch (Standard), Englisch oder Französisch: Einstellungen, Kästchen, Warnungen und Sprachansage. |
 | 🩺 **Diagnose** | Zeigt, was in deiner Maps-Version läuft, wie flüssig die Navigation war, und hat eine Aufnahme für die Fehlersuche. |
 
@@ -45,7 +46,7 @@ Der Patch hat keine feste Liste von Maps-Versionen. Was eine Version nicht hergi
 
 ## Daten
 
-Blitzer und Gefahren kommen von [Blitzer.de](https://www.blitzer.de). Standardmäßig nimmt der Patch die Website. Optional nimmt er dieselben Daten wie die Blitzer.de-App: die festen Blitzer als SQLite-Datenbank von `data-ssl.atudo.net` und die mobilen Blitzer und Gefahren alle 5 Minuten um deinen Standort, mit dem Schlüssel der App. Sperrungs-Linien und Verkehrsmeldungen holt die App-Quelle aus der App-Karte (dieselbe Karten-API, mit App-Kennung). Unter *Einstellungen → Daten → Datenquelle* einschalten. Waze-Meldungen kommen aus der Waze-App auf dem Handy. Der Fahrmodus nutzt Straßendaten © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende (ODbL) über Overpass; sie werden pro Gebiet einmal geladen und 30 Tage auf dem Handy gespeichert.
+Blitzer und Gefahren kommen von [Blitzer.de](https://www.blitzer.de). Standardmäßig nimmt der Patch dieselben Daten wie die Blitzer.de-App: die festen Blitzer als SQLite-Datenbank von `data-ssl.atudo.net` und die mobilen Blitzer und Gefahren alle 5 Minuten um deinen Standort, mit dem Schlüssel der App. Sperrungs-Linien und Verkehrsmeldungen holt die App-Quelle aus der App-Karte (dieselbe Karten-API, mit App-Kennung). Der App-Schlüssel ist im Patch enthalten; die Blitzer.de-App muss nicht installiert sein. Optional lässt sich unter *Einstellungen → Daten → Datenquelle* auf die Website umschalten. Waze-Meldungen kommen aus der Waze-App auf dem Handy. Der Fahrmodus nutzt Straßendaten © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende (ODbL) über Overpass; sie werden pro Gebiet einmal geladen und 30 Tage auf dem Handy gespeichert.
 
 Die Symbole im Kästchen sind Googles [Material Symbols](https://github.com/google/material-design-icons) (Apache License 2.0, siehe [licenses/material-symbols-LICENSE.txt](licenses/material-symbols-LICENSE.txt)); `tools/gen_icons.py` schreibt sie nach `Icons.java`. Die Schrift Google Sans kommt aus Maps selbst und ist nicht im Patch enthalten.
 
