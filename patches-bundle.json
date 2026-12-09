@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-09T12:08:31",
-  "description": "## [2.38.3](https://github.com/tro123N/morphe-patches/compare/v2.38.2...v2.38.3) (2026-12-09)\n\n### 🐛 Bug Fixes\n\n* **release:** Bundle wieder mit `classes.dex` bauen, damit Morphe die Patches findet ([b340696](https://github.com/tro123N/morphe-patches/commit/b3406966))",
-  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.38.3/patches-2.38.3.mpp",
+  "created_at": "2026-12-09T14:17:53",
+  "description": "## [2.38.4](https://github.com/tro123N/morphe-patches/compare/v2.38.3...v2.38.4) (2026-12-09)\n\n### 🐛 Bug Fixes\n\n* **blitzer:** App-Quelle zuerst anzeigen und Gefahren zusammenführen ([e329c13](https://github.com/tro123N/morphe-patches/commit/e329c1337998518851fc51047cbc89ef4911e0b8))",
+  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.38.4/patches-2.38.4.mpp",
   "signature_download_url": "",
-  "version": "2.38.3"
+  "version": "2.38.4"
 }

@@ -1,3 +1,9 @@
+## [2.38.4](https://github.com/tro123N/morphe-patches/compare/v2.38.3...v2.38.4) (2026-12-09)
+
+### 🐛 Bug Fixes
+
+* **blitzer:** App-Quelle zuerst anzeigen und Gefahren zusammenführen ([e329c13](https://github.com/tro123N/morphe-patches/commit/e329c1337998518851fc51047cbc89ef4911e0b8))
+
 ## [2.38.3](https://github.com/tro123N/morphe-patches/compare/v2.38.2...v2.38.3) (2026-12-09)
 
 ### 🐛 Bug Fixes
