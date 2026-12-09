@@ -2290,7 +2290,10 @@ final class BlitzerBanner {
         List<android.graphics.Rect> things = obstacles(a, pw, ph);
         int gap = dp(a, 8), dx = 0, dy = 0;
         android.graphics.Rect at = new android.graphics.Rect(home);
-        for (int round = 0; round < 3; round++) {
+        // Small in its own place: one more of Maps' round buttons, in their column with their spacing.
+        android.graphics.Rect slot = mini && chipX() < 0 ? columnSlot(a, things, ph, home) : null;
+        if (slot != null) at.set(slot);
+        for (int round = 0; round < 3 && slot == null; round++) {
             int bottom = -1, leftmost = Integer.MAX_VALUE;
             for (android.graphics.Rect r : things) {
                 if (!android.graphics.Rect.intersects(r, at)) continue;
@@ -2311,7 +2314,7 @@ final class BlitzerBanner {
         // left of Maps' buttons there; no room above it at all: out of sight until the sheet goes down again.
         int full = b.getHeight(), sheet = lastSheet;
         boolean tuck = false;
-        if (sheet > 0 && at.top + full > sheet - gap) {
+        if (slot == null && sheet > 0 && at.top + full > sheet - gap) {
             at.offsetTo(at.left, sheet - gap - full);
             for (int round = 0; round < 3; round++) {
                 android.graphics.Rect whole = new android.graphics.Rect(at.left, at.top, at.right, at.top + full);
@@ -2384,10 +2387,20 @@ final class BlitzerBanner {
         List<android.graphics.Rect> things = obstacles(a, pw, ph);   // notes lastTopBar too
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) b.getLayoutParams();
         int gap = dp(a, 8), dy = 0, dx = 0;
-        if (lastTopBar > 0 && lp.topMargin < lastTopBar + gap && lastTopBar + gap + h <= ph - dp(a, 96)) dy = lastTopBar + gap - lp.topMargin;
+        // Small in its own place: one more of Maps' round buttons, in their column with their spacing.
+        android.graphics.Rect slot = null;
+        if (mini && chipX() < 0 && (lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.RIGHT) {
+            int homeLeft = pw - lp.rightMargin - b.getWidth();
+            slot = columnSlot(a, things, ph, new android.graphics.Rect(homeLeft, lp.topMargin, homeLeft + b.getWidth(), lp.topMargin + h));
+            if (slot != null) {
+                dx = slot.left - homeLeft;
+                dy = slot.top - lp.topMargin;
+            }
+        }
+        if (slot == null && lastTopBar > 0 && lp.topMargin < lastTopBar + gap && lastTopBar + gap + h <= ph - dp(a, 96)) dy = lastTopBar + gap - lp.topMargin;
         // Maps' column of round buttons on the right (sound, search, report ...): the card keeps to its left, where
         // there is room for it -- the buttons stay reachable.
-        if ((lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.RIGHT) {
+        if (slot == null && (lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.RIGHT) {
             int right = pw - lp.rightMargin, left = right - b.getWidth(), top = lp.topMargin + dy, bottom = top + h;
             int column = Integer.MAX_VALUE;
             for (android.graphics.Rect r : things) {
@@ -2401,7 +2414,7 @@ final class BlitzerBanner {
         // there is room, else out of sight while it is up -- a warning stays, over it.
         int full = b.getHeight(), sheet = lastSheet;
         boolean tuck = false;
-        if (sheet > 0 && lp.topMargin + dy + full > sheet - gap) {
+        if (slot == null && sheet > 0 && lp.topMargin + dy + full > sheet - gap) {
             int up = sheet - gap - full;
             if (up >= Math.max(dp(a, 56), lastTopBar + gap)) dy = up - lp.topMargin;
             else tuck = !(alertOn || aheadOn);
@@ -2487,6 +2500,7 @@ final class BlitzerBanner {
         lastSheet = 0;
         sheetView = new WeakReference<>(null);
         buttonsSeen = 0;
+        COLUMN.clear();
         lastTopBar = 0;
         lastSheetAt = SystemClock.uptimeMillis();
         walkW = pw;
@@ -2503,6 +2517,9 @@ final class BlitzerBanner {
             child = g;
             p = g.getParent();
         }
+        columnStats(a);
+        // The round buttons' own size (the most common one, as they show), not the widest touch frame at the edge.
+        if (colSize > 0) buttonsSeen = colSize;
         if (buttonsSeen > 0 && buttonsSeen != mapsButton) {
             mapsButton = buttonsSeen;
             CardView b = box.get();
@@ -2516,6 +2533,194 @@ final class BlitzerBanner {
 
     /** Maps' square buttons at the right edge seen in this look (the widest), 0: none. */
     private static int buttonsSeen;
+
+    /**
+     * Maps' buttons at the right edge in this look: {left, top, right, bottom} of what shows (shownPart), then the same
+     * of the view taking the touch -- window pixels.
+     */
+    private static final List<int[]> COLUMN = new ArrayList<>();
+    /** Maps' column on the right from the last look, its members by their middle (top to bottom); none: empty. */
+    private static final List<int[]> colMembers = new ArrayList<>();
+    /** The column's round buttons: their size, the middle of the column, the step from one middle to the next (px; 0: none). */
+    private static int colSize, colCenterX, colStep;
+    private static String colLogged = "";
+
+    /**
+     * What of Maps' button [v] (at [x],[y], [w] x [h] in the window) shows: its background without the background's own
+     * insets (a round button drawn smaller than its touch frame), or the painted view inside a frame that only takes
+     * the touch; else the view itself.
+     */
+    private static int[] shownPart(View v, int x, int y, int w, int h) {
+        int[] all = {x, y, x + w, y + h};
+        try {
+            android.content.Context c = v.getContext();
+            android.graphics.drawable.Drawable bg = v.getBackground();
+            if (paints(bg)) {
+                android.graphics.Rect pad = new android.graphics.Rect();
+                if (!bg.getPadding(pad)) return all;
+                int l = x + pad.left, t = y + pad.top, r = x + w - pad.right, b = y + h - pad.bottom;
+                boolean round = Math.abs((r - l) - (b - t)) <= dp(c, 6);
+                return r - l >= w * 0.6f && b - t >= h * 0.6f && round ? new int[]{l, t, r, b} : all;
+            }
+            View inner = paintedInside(v, w, h, 0);
+            if (inner == null) return all;
+            int[] xy = new int[2];
+            inner.getLocationInWindow(xy);
+            return new int[]{xy[0], xy[1], xy[0] + inner.getWidth(), xy[1] + inner.getHeight()};
+        } catch (Throwable t) {
+            return all;
+        }
+    }
+
+    /** Whether [bg] paints something (not a clear or nearly clear colour). */
+    private static boolean paints(android.graphics.drawable.Drawable bg) {
+        return bg != null && bg.getOpacity() != android.graphics.PixelFormat.TRANSPARENT
+                && !(bg instanceof android.graphics.drawable.ColorDrawable
+                && android.graphics.Color.alpha(((android.graphics.drawable.ColorDrawable) bg).getColor()) < 16);
+    }
+
+    /** A painted view inside [v] (at most three levels down) that is most of its [w] x [h]; null: none. */
+    private static View paintedInside(View v, int w, int h, int depth) {
+        if (!(v instanceof ViewGroup) || depth > 2) return null;
+        ViewGroup g = (ViewGroup) v;
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View k = g.getChildAt(i);
+            if (k.getVisibility() != View.VISIBLE) continue;
+            if (paints(k.getBackground()) && k.getWidth() >= w * 0.6f && k.getHeight() >= h * 0.6f) return k;
+            View deeper = paintedInside(k, w, h, depth + 1);
+            if (deeper != null) return deeper;
+        }
+        return null;
+    }
+
+    /**
+     * Maps' column of buttons on the right, from this look's members (column()); the card's size follows it.
+     */
+    private static void columnStats(Context c) {
+        colSize = colCenterX = colStep = 0;
+        colMembers.clear();
+        int[] col = column(COLUMN, colMembers, dp(c, 12), dp(c, 6), dp(c, 16));
+        if (col == null) return;
+        colSize = col[0];
+        colCenterX = col[1];
+        colStep = col[2];
+        String key = colMembers.size() + "/" + colSize + "/" + colStep;
+        if (!key.equals(colLogged)) {
+            colLogged = key;
+            BlitzerDe.log("card: Maps' column " + colMembers.size() + " buttons, size " + colSize + " px, step " + colStep + " px");
+        }
+    }
+
+    /**
+     * Maps' column from the buttons [seen] at the right edge ({left, top, right, bottom} of what shows, then of the
+     * touch frame): those whose right edges line up (within [tol]) go into [kept], top to bottom; returns {size,
+     * middle, step} -- the size and middle of the round ones (the most common, not the widest: within [squareTol] of
+     * square), the step from one middle to the next where they stand one above the other, else their size and
+     * [gapIfAlone]. null: no round button among them.
+     */
+    static int[] column(List<int[]> seen, List<int[]> kept, int tol, int squareTol, int gapIfAlone) {
+        kept.clear();
+        if (seen.isEmpty()) return null;
+        List<Integer> rights = new ArrayList<>();
+        for (int[] m : seen) rights.add(m[2]);
+        int right = median(rights);
+        List<Integer> sizes = new ArrayList<>(), middles = new ArrayList<>();
+        for (int[] m : seen) {
+            if (Math.abs(m[2] - right) > tol) continue;
+            kept.add(m);
+            int w = m[2] - m[0], h = m[3] - m[1];
+            if (Math.abs(w - h) <= squareTol) {
+                sizes.add(w);
+                middles.add((m[0] + m[2]) / 2);
+            }
+        }
+        if (sizes.isEmpty()) {
+            kept.clear();
+            return null;
+        }
+        int size = median(sizes), middle = median(middles);
+        java.util.Collections.sort(kept, (x, y) -> Integer.compare(x[1] + x[3], y[1] + y[3]));
+        List<Integer> steps = new ArrayList<>();
+        for (int i = 1; i < kept.size(); i++) {
+            // Neighbours: the gap between what shows at most half a button (Maps' own is a third of one).
+            int gap = kept.get(i)[1] - kept.get(i - 1)[3];
+            if (gap >= 0 && gap <= size / 2) steps.add(mid(kept.get(i)) - mid(kept.get(i - 1)));
+        }
+        return new int[]{size, middle, steps.isEmpty() ? size + gapIfAlone : median(steps)};
+    }
+
+    private static int mid(int[] m) {
+        return (m[1] + m[3]) / 2;
+    }
+
+    private static int median(List<Integer> v) {
+        List<Integer> s = new ArrayList<>(v);
+        java.util.Collections.sort(s);
+        return s.get(s.size() / 2);
+    }
+
+    /**
+     * Small and in its own place (never moved by hand): the card as one more of Maps' round buttons on the right --
+     * their size, its middle on their column, one step above or below a run of them (so the same gap as between
+     * theirs), the free place nearest its own. null: no column in the last look, or no free place by it within reach.
+     */
+    private static android.graphics.Rect columnSlot(Context c, List<android.graphics.Rect> things, int ph,
+                                                    android.graphics.Rect home) {
+        if (colSize <= 0 || colStep <= 0 || colMembers.isEmpty()) return null;
+        int size = miniSize(c);   // the small card's own size (theirs, where it is in range)
+        List<int[]> blockers = new ArrayList<>();
+        outer:
+        for (android.graphics.Rect t : things) {
+            for (int[] m : colMembers) {
+                if (t.left == m[4] && t.top == m[5] && t.right == m[6] && t.bottom == m[7]) continue outer;   // theirs
+            }
+            blockers.add(new int[]{t.left, t.top, t.right, t.bottom});
+        }
+        int[] r = slot(colMembers, size, colCenterX, colStep, home.top + Math.min(home.height(), size) / 2,
+                Math.max(lastTopBar, dp(c, 24)) + dp(c, 8), (lastSheet > 0 ? lastSheet : ph) - dp(c, 8),
+                Math.round(ph * 0.3f), blockers, Math.max(colStep - colSize, dp(c, 8)) / 2);
+        return r == null ? null : new android.graphics.Rect(r[0], r[1], r[2], r[3]);
+    }
+
+    /**
+     * Where one more button of [size] goes by the column [members] (top to bottom, see column()): its middle on
+     * [middle], one [step] above the first or below the last of a run (neighbours one step apart); of those within
+     * [top]..[bottom], within [reach] of [homeMid] and clear of [blockers] by [pad], the nearest to [homeMid].
+     * {left, top, right, bottom}, or null.
+     */
+    static int[] slot(List<int[]> members, int size, int middle, int step, int homeMid, int top, int bottom, int reach,
+                      List<int[]> blockers, int pad) {
+        if (members.isEmpty() || size <= 0 || step <= 0) return null;
+        int half = size / 2, bestD = Integer.MAX_VALUE, first = 0, gap = Math.max(0, step - size);
+        int[] best = null;
+        for (int i = 1; i <= members.size(); i++) {
+            // A run: neighbours with about Maps' gap between what shows.
+            if (i < members.size() && members.get(i)[1] - members.get(i - 1)[3] <= gap * 3 / 2 + pad) continue;
+            int[] ends = {mid(members.get(first)) - step, mid(members.get(i - 1)) + step};
+            first = i;
+            for (int m : ends) {
+                int[] r = {middle - half, m - half, middle - half + size, m - half + size};
+                int d = Math.abs(m - homeMid);
+                if (r[1] < top || r[3] > bottom || r[0] < 0 || d > reach || d >= bestD) continue;
+                boolean free = true;
+                for (int[] b : blockers) {
+                    if (b[0] < r[2] + pad && b[2] > r[0] - pad && b[1] < r[3] + pad && b[3] > r[1] - pad) {
+                        free = false;
+                        break;
+                    }
+                }
+                // Never on one of the column's own buttons (one of another size, further off than a step).
+                for (int[] b : members) {
+                    if (!free) break;
+                    if (b[0] < r[2] && b[2] > r[0] && b[1] < r[3] && b[3] > r[1]) free = false;
+                }
+                if (!free) continue;
+                bestD = d;
+                best = r;
+            }
+        }
+        return best;
+    }
     /** Maps' sheet found by the last look (SHEET_WATCH follows where its top is, between the looks), and that top. */
     private static WeakReference<View> sheetView = new WeakReference<>(null);
     private static int watchedTop;
@@ -2618,6 +2823,13 @@ final class BlitzerBanner {
             android.content.Context c = v.getContext();
             if (takes && XY[0] + w >= walkW - dp(c, 40) && Math.abs(w - h) <= dp(c, 6) && w >= dp(c, 40) && w <= dp(c, 72)) {
                 buttonsSeen = buttonsSeen == 0 ? w : Math.max(buttonsSeen, w);
+            }
+            // Maps' column on the right (round buttons and pills such as "Melden"): what of each shows, for the card's
+            // place among them (columnSlot).
+            if (takes && XY[0] + w >= walkW - dp(c, 40) && h >= dp(c, 36) && h <= dp(c, 72) && w <= h * 9 / 2 && w <= walkW / 2
+                    && COLUMN.size() < 24) {
+                int[] seen = shownPart(v, XY[0], XY[1], w, h);
+                COLUMN.add(new int[]{seen[0], seen[1], seen[2], seen[3], XY[0], XY[1], XY[0] + w, XY[1] + h});
             }
             return;
         }

@@ -197,7 +197,17 @@ public class DownloadTest {
         check("traffic message's name and symbol", msg != null && BlitzerDe.nameOf(msg).equals("Baustelle") && BlitzerDe.emojiOf(msg).equals("🚧"));
         check("generic obstacle with the app's words becomes a broken-down vehicle",
                 BlitzerText.trafficName("Pannenfahrzeug auf dem Standstreifen", "").equals("Pannenfahrzeug"));
-        check("comment time in Berlin", Comments.when("2026-12-09T07:49:30Z").equals("09.12., 08:49"));
+        check("comment time in Berlin, with the year", Comments.when("2026-12-09T07:49:30Z").equals("09.12.2026, 08:49"));
+        check("comment month label", Comments.month("2026-11-25T00:46:00Z").equals("November 2026")
+                && Comments.month("2026-01-01T00:30:00Z").equals("Januar 2026") && Comments.month("kaputt").isEmpty());
+        try {
+            check("comment count: Blitzer.de's total, else as many as came",
+                    Comments.total(new org.json.JSONObject("{\"total\":15,\"comments\":[]}"), 10) == 15
+                            && Comments.total(new org.json.JSONObject("{\"comments\":[]}"), 7) == 7
+                            && Comments.total(new org.json.JSONObject("{\"count\":3}"), 5) == 5);
+        } catch (Exception e) {
+            check("comment count: " + e, false);
+        }
         set("APP", true);
         set("FALLBACK", false);
         set("appFailedAt", System.currentTimeMillis() + 60_000L);

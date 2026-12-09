@@ -1160,5 +1160,7 @@ final class Fr {
         M.put("ca. ", "vers ");
         M.put("Gesehen seit", "Vu depuis");
         M.put("unbekannt", "inconnue");
+        M.put("Melden", "Signaler");
+        M.put("Zum Melden in Blitzer.de geöffnet", "Ouvert dans Blitzer.de pour signaler");
     }
 }

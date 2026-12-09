@@ -176,6 +176,39 @@ public class AppDataTest {
         System.exit(DownloadTest.fails == 0 ? 0 : 1);
     }
 
+    /** One of Maps' buttons as the card's look sees it: what shows, and the touch frame (the same here). */
+    private static int[] button(int l, int t, int r, int b) {
+        return new int[]{l, t, r, b, l, t, r, b};
+    }
+
+    /**
+     * The card as one more of Maps' round buttons: Maps' column measured on a phone in navigation (compass, search,
+     * sound, alternatives, the "Melden" pill, one more), 168 px buttons 225 px apart -- the card goes one step above
+     * the compass, as big as they are, its middle on theirs.
+     */
+    private static void column() {
+        java.util.List<int[]> seen = new java.util.ArrayList<>(java.util.Arrays.asList(
+                button(208, 846, 376, 1013), button(208, 396, 376, 563), button(208, 621, 376, 788),
+                button(208, 1071, 376, 1238), button(150, 1296, 377, 1463), button(208, 1521, 376, 1688),
+                button(186, 1750, 398, 1962)));   // a wider square below (as the 54 dp frame that made the card too big)
+        java.util.List<int[]> kept = new java.util.ArrayList<>();
+        int[] col = BlitzerBanner.column(seen, kept, 42, 21, 56);
+        DownloadTest.check("column: Maps' round buttons' size, middle and step; the pill counted; the odd frame not their size",
+                col != null && col[0] == 168 && col[1] == 292 && col[2] == 225 && kept.size() == 7);
+        int[] slot = BlitzerBanner.slot(kept, col[0], col[1], col[2], 254, 112, 1700, 600,
+                java.util.Collections.<int[]>emptyList(), (col[2] - col[0]) / 2);
+        DownloadTest.check("column: the card one step above the compass, the same gap as between Maps' buttons",
+                slot != null && slot[0] == 208 && slot[2] == 376 && slot[1] == 479 - 225 - 84 && 396 - slot[3] == 621 - 563);
+        int[] blocked = BlitzerBanner.slot(kept, col[0], col[1], col[2], 254, 112, 1700, 600,
+                java.util.Collections.singletonList(new int[]{0, 250, 434, 300}), (col[2] - col[0]) / 2);
+        DownloadTest.check("column: no free place within reach -- the card keeps its own", blocked == null);
+        int[] below = BlitzerBanner.slot(kept, col[0], col[1], col[2], 254, 400, 2200, 2000,
+                java.util.Collections.<int[]>emptyList(), (col[2] - col[0]) / 2);
+        DownloadTest.check("column: under a bar across the top, below the column instead", below != null && below[1] == 1856 + 225 - 84);
+        DownloadTest.check("column: none without round buttons", BlitzerBanner.column(java.util.Collections.singletonList(
+                button(150, 1296, 377, 1463)), kept, 42, 21, 56) == null);
+    }
+
     /** A point of the website's map, as BlitzerDe.parse makes it. */
     private static BlitzerDe.Cam web(long id, double lat, double lng, String code) {
         return new BlitzerDe.Cam(BlitzerDe.FLAG | id, lat, lng, code, 30, 0, false, "",
@@ -287,6 +320,8 @@ public class AppDataTest {
         } finally {
             DownloadTest.set("MAX_AGE", maxAge);
         }
+
+        column();
 
         @SuppressWarnings("unchecked")
         java.util.Map<String, Boolean> defaults = (java.util.Map<String, Boolean>) DownloadTest.get("DEFAULTS");

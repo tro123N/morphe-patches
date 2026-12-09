@@ -52,8 +52,11 @@ final class Comments {
     }
 
     interface Callback {
-        /** On the main thread: [comments] (never null) or [error] (never null). */
-        void done(List<Comment> comments, String error);
+        /**
+         * On the main thread: [comments] (never null) and how many the report has in all ([total]: as Blitzer.de says,
+         * else as many as came), or [error] (never null).
+         */
+        void done(List<Comment> comments, int total, String error);
     }
 
     interface Posted {
@@ -69,7 +72,7 @@ final class Comments {
         WORK.execute(() -> {
             try {
                 if (!resolve(cam)) {
-                    main(cb, null, BlitzerDe.t("Kommentare für diese Meldung nicht verfügbar",
+                    main(cb, null, 0, BlitzerDe.t("Kommentare für diese Meldung nicht verfügbar",
                             "Comments are not available for this report"));
                     return;
                 }
@@ -82,9 +85,9 @@ final class Comments {
                         if (c != null && !c.editorial) out.add(c);
                     }
                 }
-                main(cb, out, null);
+                main(cb, out, total(root, out.size()), null);
             } catch (Throwable t) {
-                main(cb, null, error(t));
+                main(cb, null, 0, error(t));
             }
         });
     }
@@ -241,8 +244,19 @@ final class Comments {
         return m.isEmpty() ? "" : " (" + m + ")";
     }
 
-    private static void main(Callback cb, List<Comment> comments, String error) {
-        BlitzerDe.MAIN.post(() -> cb.done(comments == null ? Collections.emptyList() : comments, error));
+    private static void main(Callback cb, List<Comment> comments, int total, String error) {
+        BlitzerDe.MAIN.post(() -> cb.done(comments == null ? Collections.emptyList() : comments, total, error));
+    }
+
+    /** How many comments the report has in all: Blitzer.de's own count where its answer gives one, else [shown]. */
+    static int total(JSONObject root, int shown) {
+        for (String key : new String[]{"total", "count", "totalCount", "total_count"}) {
+            int n = root.optInt(key, -1);
+            if (n >= shown) return n;
+        }
+        JSONObject meta = root.optJSONObject("meta");
+        int n = meta == null ? -1 : meta.optInt("total", -1);
+        return n >= shown ? n : shown;
     }
 
     private static void main(Posted cb, Comment comment, String error) {
@@ -256,11 +270,29 @@ final class Comments {
             in.setTimeZone(TimeZone.getTimeZone("UTC"));
             Date d = in.parse(created);
             if (d == null) return created;
-            SimpleDateFormat out = new SimpleDateFormat("dd.MM., HH:mm", Locale.GERMANY);
+            SimpleDateFormat out = new SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.GERMANY);
             out.setTimeZone(BlitzerText.BERLIN);
             return out.format(d);
         } catch (Throwable t) {
             return created;
+        }
+    }
+
+    /** "November 2026": the month of a comment's time (Berlin), in the language chosen; "" when it is no time. */
+    static String month(String created) {
+        try {
+            SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT);
+            in.setTimeZone(TimeZone.getTimeZone("UTC"));
+            Date d = in.parse(created);
+            if (d == null) return "";
+            Locale lang = Fr.ON ? Locale.FRANCE : BlitzerDe.GERMAN ? Locale.GERMANY : Locale.ENGLISH;
+            // The month's own name (stand-alone: "November", "novembre"), not the one inside a date.
+            SimpleDateFormat out = new SimpleDateFormat("LLLL yyyy", lang);
+            out.setTimeZone(BlitzerText.BERLIN);
+            String m = out.format(d);
+            return m.isEmpty() ? m : m.substring(0, 1).toUpperCase(lang) + m.substring(1);
+        } catch (Throwable t) {
+            return "";
         }
     }
 }
