@@ -1,3 +1,9 @@
+## [2.38.1](https://github.com/tro123N/morphe-patches/compare/v2.38.0...v2.38.1) (2026-12-09)
+
+### 🐛 Bug Fixes
+
+* **blitzer:** App-Quelle zeigt Gefahrendetails wie die Website ([baa185c](https://github.com/tro123N/morphe-patches/commit/baa185c3b4ed7f4bda4bff5ec1380a8c9ec59f46))
+
 ## [2.38.0](https://github.com/tro123N/morphe-patches/compare/v2.37.0...v2.38.0) (2026-12-09)
 
 ### ✨ New Features
