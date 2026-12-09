@@ -94,7 +94,8 @@ public final class BlitzerDe {
             KEY_CARD_BAND = "blitzer_card_band", KEY_CARD_QUIET = "blitzer_card_quiet",
             KEY_HAZARD_NOWARN = "blitzer_hazard_nowarn", KEY_MENU_FR = "blitzer_menu_fr",
             KEY_DRIVE = "blitzer_drive_mode", KEY_DRIVE_HOW = "blitzer_drive_how2", KEY_DRIVE_BUTTON_AT = "blitzer_drive_button_at2", KEY_DRIVE_LINE = "blitzer_drive_line", KEY_DRIVE_FOLLOW = "blitzer_drive_follow", KEY_DRIVE_STYLE = "blitzer_drive_style",
-            KEY_DRIVE_AWAKE = "blitzer_drive_awake", KEY_DIRECTION = "blitzer_direction_filter", KEY_DIRECTION_OSM = "blitzer_direction_osm", KEY_DRIVE_X = "blitzer_drive_x", KEY_DRIVE_Y = "blitzer_drive_y";
+            KEY_DRIVE_AWAKE = "blitzer_drive_awake", KEY_DIRECTION = "blitzer_direction_filter", KEY_DIRECTION_OSM = "blitzer_direction_osm", KEY_DRIVE_X = "blitzer_drive_x", KEY_DRIVE_Y = "blitzer_drive_y",
+            KEY_APP = "blitzer_app_source";
 
     private static final Map<String, Boolean> DEFAULTS = new HashMap<>();
 
@@ -400,6 +401,8 @@ public final class BlitzerDe {
     static volatile int CARD_LOOK;
     /** Until when closures are steered around though the setting is off: the card's button was tapped. */
     static volatile long closuresForcedUntil;
+    /** Whether the data comes from Blitzer.de's own app (its key and servers) instead of the website's map API. */
+    static volatile boolean APP = false;
     static volatile boolean ON, MAP, ALERT, FOLLOW, CONFIRMED_ONLY, FLASH, HAZARD_WARN, VOICE, CHIME, VIBRATE, SPEED_CARD,
             SECTION, BACKGROUND, SERVICE, CHIP, NEW, MERGE, ALTERNATIVES, AVOID, AVOID_ALL, SAVER, BY_KIND, DRAG = true,
             BADGE_VERTICAL, CHIP_VERTICAL, SEARCH_BUTTON = true, LIVE = true, SPEED_PINS = true, AVOID_CLOSURES, CLOSURE_LINES = true;
@@ -560,6 +563,9 @@ public final class BlitzerDe {
     }
 
     static void settingsChanged(Context c) {
+        boolean wasApp = APP;
+        APP = pref(c, KEY_APP);
+        if (wasApp != APP) sourceChanged();
         Gps.refresh(c);
         try {
             Pocket.settingsChanged(c.getApplicationContext() != null ? c.getApplicationContext() : c);
@@ -601,6 +607,9 @@ public final class BlitzerDe {
         SharedPreferences p = prefs(c);
         GERMAN = pref(c, KEY_GERMAN);
         Fr.ON = pref(c, KEY_MENU_FR);
+        boolean wasApp = APP;
+        APP = pref(c, KEY_APP);
+        if (wasApp != APP && cleaned) sourceChanged();
         ON = enabled(c);
         MAP = ON && pref(c, KEY_MAP);
         NAV_PINS = pref(c, KEY_NAV_PINS);
@@ -764,11 +773,43 @@ public final class BlitzerDe {
             NET.execute(() -> sweep(app));
         }
         foreground();
+        if (ON && APP) AppData.prefetch(c);
+    }
+
+    /** Another source chosen: what the other one loaded goes (each keeps its own files on the phone). */
+    private static void sourceChanged() {
+        Context c = App.context();
+        if (c != null) stopOffline(c);   // the rest of a running download would land in the other source's files
+        dropAll();
+        TILES.clear();
+        HTILES.clear();
+        FTILES.clear();
+        FETCHED.clear();
+        CELLS.clear();
+        WHOLE_ALL.clear();
+        WHOLE_LIVE.clear();
+        PART_ALL.clear();
+        PART_LIVE.clear();
+        ALL_WANTED.clear();
+        TILE_WANTED.clear();
+        RESTORED.clear();
+        RESTORE.clear();
+        EMPTY_SEEN.clear();
+        DIRTY.clear();
+        GROUPED_LEFT.set(0);
+        lastSuccess = 0;
+        lastError = null;
+        failures = 0;
+        retryAt = 0;
+        AppData.sourceChanged();
+        ROUTE_WORK.execute(BlitzerDe::rematchRoute);
+        redraw();
+        log("source: " + (APP ? "Blitzer.de app" : "website"));
     }
 
     // ---- the data ----------------------------------------------------------------------------------
 
-    private static final String API = "https://www.blitzer.de/karte/api/markers";
+    static final String API = "https://www.blitzer.de/karte/api/markers";
     private static final String REFERER = "https://www.blitzer.de/karte/";
     private static final String AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
     private static final String CAMERA_TYPES = "0,1,2,3,4,5,6,7,ts,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,117";
@@ -799,7 +840,7 @@ public final class BlitzerDe {
     private static final long BUDGET_WINDOW = 5 * 60_000L;
     /** Not final: the tests ask faster and without a limit. */
     private static int BUDGET = 160;
-    private static long GAP_MS = 1500;
+    static long GAP_MS = 1500;
     static final float MIN_LOAD_ZOOM = 8f;
     /** From this zoom (a city, a bit more) the box the map shows is asked for itself, first, then the squares around. */
     static final float LIVE_ZOOM = 11f;
@@ -809,7 +850,7 @@ public final class BlitzerDe {
     /** A camera or hazard this close to the route counts as on it (a closure: when the route drives along it). */
     private static final double ROUTE_MATCH_M = 50;
     /** Our ids: never an OpenStreetMap node id in SpeedCameras' alert bookkeeping. */
-    private static final long FLAG = 1L << 62;
+    static final long FLAG = 1L << 62;
 
     static final class Cam {
         final long id;
@@ -1619,7 +1660,7 @@ public final class BlitzerDe {
     private static final int P_VIEW = 0, P_GPS = 1, P_AHEAD = 2, P_STEER = 2, P_ROUTE = 3, P_TILES = 4, P_ROUTE_TILES = 5, P_OFFLINE = 9;
 
     /** One download: a box and what of it; done when every grouped quarter it led to is answered too. */
-    private static final class Job {
+    static final class Job {
         final int family, prio, kind, maxDepth;
         final double[] box;
         /** Its 2 x 2 squares (K_TILES, K_STEER), marked downloaded whole when done; -1 for none. */
@@ -1640,7 +1681,7 @@ public final class BlitzerDe {
         }
     }
 
-    private static final class Work {
+    static final class Work {
         final Job job;
         final double s, w, n, e;
         final int depth;
@@ -1769,6 +1810,7 @@ public final class BlitzerDe {
     private static volatile long tilesNotBefore, routeNotBefore;
 
     private static boolean held(Job j) {
+        if (APP) return false;   // the app's data is local: no request limit to keep for what is near
         long now = System.currentTimeMillis();
         if (j.family == F_FIXED) return now < offlineNotBefore;
         if (j.prio == P_ROUTE) return now < routeNotBefore;
@@ -1820,7 +1862,7 @@ public final class BlitzerDe {
                 }
                 Set<Long> touched = new HashSet<>();
                 try {
-                    asking = wk.job.family == F_FIXED ? "www.blitzer.de (offline)" : "www.blitzer.de";
+                    asking = APP ? "Blitzer.de-App" : wk.job.family == F_FIXED ? "www.blitzer.de (offline)" : "www.blitzer.de";
                     answer(wk, touched);
                     lastSuccess = System.currentTimeMillis();
                     failures = 0;
@@ -1932,6 +1974,7 @@ public final class BlitzerDe {
 
     /** How long to wait before a request of [j] stays within its share of the budget; 0: none. */
     private static long budgetWait(Job j) {
+        if (APP) return 0;   // the app's own downloads keep their own, small limit (AppData)
         long now = System.currentTimeMillis();
         while (!SENT.isEmpty() && now - SENT.peekFirst() > BUDGET_WINDOW) SENT.pollFirst();
         int cap = j.family == F_FIXED ? BUDGET - OFFLINE_HEADROOM : j.prio >= P_TILES ? BUDGET - TILES_HEADROOM
@@ -1957,7 +2000,7 @@ public final class BlitzerDe {
     }
 
     /** Blitzer.de asked us to wait ([waitMs]), or we stopped ourselves to stay under its limit. */
-    private static final class Wait extends IOException {
+    static final class Wait extends IOException {
         final long waitMs;
         final boolean ours;
 
@@ -1976,6 +2019,13 @@ public final class BlitzerDe {
      * quarters on both sides (its points may lie on either). Squares that changed go into [touched].
      */
     private static void answer(Work wk, Set<Long> touched) throws Exception {
+        if (APP) {
+            AppData.answer(wk, touched);
+            // The app's own map (its WebView) draws closures and traffic messages from the website's map API; the
+            // SQLite databases do not carry them. Same requests as the app's map, with its user agent and cookie.
+            if (wk.job.family != F_FIXED && wk.job.kind <= K_ROUTE) AppData.extras(wk, touched);
+            return;
+        }
         Job j = wk.job;
         double s = wk.s, w = wk.w, n = wk.n, e = wk.e, mLat = (s + n) / 2, mLng = (w + e) / 2;
         double[][] quarters = {{s, w, mLat, mLng}, {s, mLng, mLat, e}, {mLat, w, n, mLng}, {mLat, mLng, n, e}};
@@ -2116,7 +2166,7 @@ public final class BlitzerDe {
     }
 
     /** An answer stored: [whole] boxes replace what was there ([keepOld]: only add, an empty answer not believed yet), [part] boxes only add. */
-    private static void store(Job j, List<double[]> whole, List<double[]> part, List<Cam> got, Set<Long> touched, boolean keepOld) {
+    static void store(Job j, List<double[]> whole, List<double[]> part, List<Cam> got, Set<Long> touched, boolean keepOld) {
         if (j.collect != null) {
             for (Cam cam : got) if (insideAny(whole, cam) || insideAny(part, cam)) j.collect.add(cam);
             return;
@@ -2132,6 +2182,11 @@ public final class BlitzerDe {
         // For the card's freshness line: when the download first answered, and where groups were left.
         if (j.firstAnswerAt == 0) j.firstAnswerAt = now;
         for (double[] r : part) markPart(j, r);
+    }
+
+    /** Closures and traffic messages from the app's map: only those codes in [r] are replaced, cameras stay. */
+    static void replaceHazards(double[] r, List<Cam> got, Set<Long> touched) {
+        replace(r, new HashSet<>(java.util.Arrays.asList("closure", "vwd")), got, true, touched);
     }
 
     private static boolean insideAny(List<double[]> rects, Cam cam) {
@@ -2372,7 +2427,7 @@ public final class BlitzerDe {
     }
 
     /** The kind of [code] in a download of [family] (or a file of kind CAMS, HAZ, FIXED); -1 when it does not belong there. */
-    private static int groupFor(String code, int family) {
+    static int groupFor(String code, int family) {
         for (int i = 0; i < HAZARD_CODES.length; i++) {
             if (HAZARD_CODES[i].equals(code)) return family == HAZ || family == F_ALL || family == F_LIVE ? 100 + i : -1;
         }
@@ -2419,7 +2474,12 @@ public final class BlitzerDe {
     // ---- kept on the phone -----------------------------------------------------------------------
 
     private static File dir(Context c, int kind) {
-        File d = new File(c.getFilesDir(), kind == HAZ ? "blitzer_de_hazards" : kind == FIXED ? "blitzer_de_fixed" : "blitzer_de");
+        // Each source keeps its own squares: switching between them shows no point twice, and an old one is kept.
+        // The website keeps its old folder names, so an update does not throw away what was already downloaded.
+        String name = kind == HAZ ? (APP ? "blitzer_app_hazards" : "blitzer_de_hazards")
+                : kind == FIXED ? (APP ? "blitzer_app_fixed" : "blitzer_de_fixed")
+                : APP ? "blitzer_app_live" : "blitzer_de";
+        File d = new File(c.getFilesDir(), name);
         d.mkdirs();
         return d;
     }
@@ -4317,6 +4377,7 @@ public final class BlitzerDe {
         // a tap again and again would only make longer.
         boolean told = lastError != null && lastError.startsWith("HTTP 429");
         if (!budgetPause && !told) retryAt = 0;
+        if (APP) AppData.retry();
         failures = 0;
         lastPump = 0;
         pump();
@@ -4913,6 +4974,7 @@ public final class BlitzerDe {
         }
         if (FOLLOW) b.append('\n').append(t("Der Karte folgen: ", "Following the map: ")).append(viewState());
         if (!UNKNOWN_CODES.isEmpty()) b.append('\n').append(t("Unbekannte Typen von blitzer.de: ", "Unknown types from blitzer.de: ")).append(UNKNOWN_CODES);
+        if (APP && App.context() != null) b.append('\n').append(AppData.status(App.context()));
         return b.toString();
     }
 

@@ -1738,6 +1738,16 @@ public final class BlitzerSettings extends Activity {
                 "Runs while Maps is open (or warns in the background) -- also without moving the map. ⟳ on the card reloads everything at once. The dot on the card shows how fresh it is (tap: why)."));
 
         heading(body, BlitzerDe.t("Laden", "Loading"));
+        blitzerSwitch(body, BlitzerDe.KEY_APP, BlitzerDe.t("Datenquelle: Blitzer.de-App", "Data source: Blitzer.de app"),
+                BlitzerDe.t("Feste Blitzer als Datenbank, mobile Blitzer und Gefahren alle 5 Minuten – direkt aus den Servern der App. Aus (Standard): die Website.",
+                        "Fixed cameras as a database, mobile cameras and hazards every 5 minutes -- straight from the app's servers. Off (default): the website."));
+        TextView appNote = new TextView(this);
+        appNote.setText(BlitzerDe.t("Standard ist die Website. An: Kameras und Gefahren aus den Datenbanken der App, Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte.",
+                "Default is the website. On: cameras and hazards from the app's databases, closure lines and traffic messages from the app's map."));
+        appNote.setTextColor(summary());
+        appNote.setTextSize(13);
+        appNote.setPadding(dp(20), 0, dp(20), dp(8));
+        body.addView(appNote);
         blitzerSwitch(body, BlitzerDe.KEY_FOLLOW, BlitzerDe.t("Der Karte folgen", "Follow the map"),
                 BlitzerDe.t("Lädt die Blitzer dort, wo du hinschaust, zuerst genau deinen Ausschnitt", "Loads the cameras where you look, your view first"));
         blitzerSwitch(body, BlitzerDe.KEY_SEARCH_BUTTON, BlitzerDe.t("Knopf „In diesem Gebiet suchen“", "Search this area button"),
@@ -1757,7 +1767,8 @@ public final class BlitzerSettings extends Activity {
             if (!BlitzerDe.startOffline(this, false)) android.widget.Toast.makeText(this, BlitzerDe.t("Dein Standort ist noch nicht bekannt", "Your location is not known yet"), android.widget.Toast.LENGTH_SHORT).show();
         });
         blitzerAction(body, BlitzerDe.t("Ganz Deutschland speichern", "Keep all of Germany"),
-                BlitzerDe.t("Dauert etwa eine Stunde, während Maps offen ist (Anfrage-Limit von blitzer.de)", "Takes about an hour while Maps is open (blitzer.de's request limit)"),
+                BlitzerDe.APP ? BlitzerDe.t("Aus der App-Datenbank, in wenigen Minuten", "From the app's database, in a few minutes")
+                        : BlitzerDe.t("Dauert etwa eine Stunde, während Maps offen ist (Anfrage-Limit von blitzer.de)", "Takes about an hour while Maps is open (blitzer.de's request limit)"),
                 () -> BlitzerDe.startOffline(this, true));
         blitzerAction(body, BlitzerDe.t("Download anhalten", "Stop the download"), null, () -> BlitzerDe.stopOffline(this));
         blitzerAction(body, BlitzerDe.t("Gespeicherte Blitzer löschen", "Delete the kept cameras"), null,

@@ -1097,5 +1097,17 @@ final class Fr {
         M.put("Ab 20 km/h, mit und ohne Route: Blitzer.de erkennt anhand der Straßen von OpenStreetMap, auf welcher Fahrbahn du fährst, und warnt nicht vor Blitzern und Gefahren auf der Gegenfahrbahn (Autobahn, Straßen mit getrennten Fahrbahnen). Auf normalen Straßen bleibt jeder Blitzer – Blitzer.de sagt nicht, in welche Richtung er misst. Beim ersten Mal in einer Gegend braucht es kurz Internet",
                 "À partir de 20 km/h, avec ou sans itinéraire : Blitzer.de reconnaît grâce aux routes d’OpenStreetMap la chaussée sur laquelle tu roules et n’avertit pas des radars et dangers sur la chaussée opposée (autoroute, routes à chaussées séparées). Sur les routes ordinaires, chaque radar reste – Blitzer.de n’indique pas dans quel sens il mesure. La première fois dans une zone, une connexion Internet est brièvement nécessaire");
         M.put("Seit dem Start %s Mal eine Warnung der Gegenrichtung weggelassen", "Depuis le démarrage, %s avertissements du sens opposé ignorés");
+        M.put("Datenquelle: Blitzer.de-App", "Source des données : application Blitzer.de");
+        M.put("Feste Blitzer als Datenbank, mobile Blitzer und Gefahren alle 5 Minuten – direkt aus den Servern der App. Aus (Standard): die Website.",
+                "Radars fixes sous forme de base de données, radars mobiles et dangers toutes les 5 minutes – directement depuis les serveurs de l’application. Désactivé (par défaut) : le site web.");
+        M.put("Standard ist die Website. An: Kameras und Gefahren aus den Datenbanken der App, Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte.",
+                "Le site web est la valeur par défaut. Activé : radars et dangers depuis les bases de données de l’application, lignes de fermeture et messages de circulation depuis la carte de l’application.");
+        M.put("Aus der App-Datenbank, in wenigen Minuten", "Depuis la base de données de l’application, en quelques minutes");
+        M.put(" alt", " d’ancienneté");
+        M.put("nicht geladen", "non chargée");
+        M.put("lädt", "chargement");
+        M.put("App-Daten: fest ", "Données de l’application : fixes ");
+        M.put(", mobil ", ", mobiles ");
+        M.put(" Gebiete", " zones");
     }
 }

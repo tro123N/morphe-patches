@@ -12,6 +12,7 @@ public class DownloadTest {
         try {
             set("GAP_MS", 20L);
             set("BUDGET", 100_000);
+            set("APP", false);   // these tests fake the website's JSON, not the app's SQLite databases
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

@@ -218,13 +218,14 @@ private fun BytecodePatchContext.hookScreen() {
 @Suppress("unused")
 val blitzerPatch = bytecodePatch(
     name = "Blitzer.de Morphe patch",
-    description = "Blitzer.de in Google Maps: Live-Blitzer, Kontrollen, feste Blitzer, Staus, Baustellen, Sperrungen und " +
-        "Gefahren als Pins auf Maps' eigener Karte, Warnungen auf der Route (Kästchen oben rechts mit Countdown, Ton, " +
-        "Ansage, Vibration), Fahrmodus ohne Route (warnt auf dem Weg, den du wahrscheinlich fährst), Sperrungen " +
-        "umfahren, optional Waze-Meldungen (blau markiert). Alles in den eigenen Einstellungen schaltbar (Deutsch, " +
-        "Englisch, Französisch). Für die Google-Maps-Patches von bearinmind (github.com/bearinmindcat/morphe-patches): " +
-        "zusammen mit ihnen patchen. Ohne feste Versionsliste: was eine Maps-Version nicht hergibt, fällt einzeln weg " +
-        "(Einstellungen > Diagnose).",
+    description = "Blitzer.de in Google Maps: Live-Blitzer, Kontrollen, feste Blitzer, Staus, Baustellen und Gefahren " +
+        "als Pins auf Maps' eigener Karte, standardmäßig von der Website, optional direkt aus den Servern der " +
+        "Blitzer.de-App (deren Schlüssel und SQLite-Datenbanken; Sperrungs-Linien und Verkehrsmeldungen aus der " +
+        "App-Karte), Warnungen auf der Route (Kästchen oben rechts mit Countdown, Ton, Ansage, Vibration), Fahrmodus " +
+        "ohne Route (warnt auf dem Weg, den du wahrscheinlich fährst), Sperrungen umfahren, optional Waze-Meldungen " +
+        "(blau markiert). Alles in den eigenen Einstellungen schaltbar (Deutsch, Englisch, Französisch). Für die " +
+        "Google-Maps-Patches von bearinmind (github.com/bearinmindcat/morphe-patches): zusammen mit ihnen patchen. " +
+        "Ohne feste Versionsliste: was eine Maps-Version nicht hergibt, fällt einzeln weg (Einstellungen > Diagnose).",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_MAPS, COMPATIBILITY_UNGOOGLED_MAPS)
