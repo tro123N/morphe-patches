@@ -222,6 +222,11 @@ public class DownloadTest {
             BlitzerDe.Cam filled = (BlitzerDe.Cam) fetch.invoke(null, appMobile);
             check("app detail: report and confirmation times fetched", filled != null && filled.reported > 0 && filled.confirmedAt > 0);
             check("app detail: counter and description fetched", filled != null && filled.confirmations == 4 && filled.desc.equals("Testbeschreibung"));
+            check("sheet: a short drag springs back", !Details.closeSheet(200, 1000, 0));
+            check("sheet: halfway springs back", !Details.closeSheet(500, 1000, 0));
+            check("sheet: near the bottom closes", Details.closeSheet(650, 1000, 0));
+            check("sheet: a fast downward flick closes", Details.closeSheet(50, 1000, 1200));
+            check("sheet: a slow short drag stays open", !Details.closeSheet(100, 1000, 300));
         } finally {
             POINTS.remove(detail);
         }

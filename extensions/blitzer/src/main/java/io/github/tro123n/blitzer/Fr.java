@@ -1107,6 +1107,7 @@ final class Fr {
         M.put("Was siehst du vor Ort?", "Que vois-tu sur place ?");
         M.put("Was siehst du vor Ort? Schreib den ersten Kommentar.", "Que vois-tu sur place ? Écris le premier commentaire.");
         M.put("Kommentar schreiben", "Écrire un commentaire");
+        M.put("Ziehen zum Schließen", "Tirer pour fermer");
         M.put("Öffentlich bei Blitzer.de · max. 500 Zeichen", "Public sur Blitzer.de · max. 500 caractères");
         M.put("Noch keine Kommentare. Schreib den ersten.", "Pas encore de commentaires. Écris le premier.");
         M.put("Wird gesendet …", "Envoi …");

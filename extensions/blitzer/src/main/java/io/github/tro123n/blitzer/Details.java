@@ -11,8 +11,11 @@ import android.text.InputType;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.EditText;
@@ -45,6 +48,7 @@ final class Details {
             bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
             bg.setStroke(dp(a, 2), accent(cam));
             sheet.setBackground(bg);
+            sheet.addView(grabber(a, d));
 
             // What it is, with its symbol, and where.
             TextView kind = text(a, 13, true, accent(cam));
@@ -189,6 +193,7 @@ final class Details {
             float r = dp(a, 24);
             bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
             sheet.setBackground(bg);
+            sheet.addView(grabber(a, d));
             TextView head = text(a, 20, true, pal.onSurface);
             head.setText(title + " (" + route.size() + ")");
             head.setPadding(dp(a, 4), 0, 0, dp(a, 10));
@@ -274,6 +279,7 @@ final class Details {
             bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
             bg.setStroke(dp(a, 2), pal.primary);
             sheet.setBackground(bg);
+            sheet.addView(grabber(a, d));
             TextView kind = text(a, 13, true, pal.primary);
             kind.setText(WazeAlerts.emoji(w) + "  WAZE");
             sheet.addView(kind);
@@ -436,6 +442,92 @@ final class Details {
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         bl.bottomMargin = dp(a, 6);
         list.addView(bubble, bl);
+    }
+
+    /**
+     * The grabber at a sheet's top. Dragging it down moves the whole dialog with the finger; released past 60 % (or
+     * flicked down), it closes, otherwise it springs back. The content below keeps its own scrolling.
+     */
+    private static View grabber(Activity a, Dialog d) {
+        LinearLayout strip = new LinearLayout(a);
+        strip.setGravity(Gravity.CENTER);
+        strip.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(a, 28)));
+        View bar = new View(a);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(pal.outlineVariant);
+        g.setCornerRadius(dp(a, 2));
+        bar.setBackground(g);
+        strip.addView(bar, new LinearLayout.LayoutParams(dp(a, 36), dp(a, 4)));
+        strip.setContentDescription(BlitzerDe.t("Ziehen zum Schließen", "Drag to close"));
+        strip.setOnTouchListener((v, e) -> {
+            Window w = d.getWindow();
+            View decor = w == null ? null : w.getDecorView();
+            if (decor == null) return false;
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    startY = e.getRawY();
+                    draggedVelocity = 0;
+                    disallowIntercept(v, true);
+                    if (tracker != null) tracker.recycle();
+                    tracker = VelocityTracker.obtain();
+                    tracker.addMovement(e);
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (tracker != null) tracker.addMovement(e);
+                    decor.setTranslationY(Math.max(0, e.getRawY() - startY));
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    float dragged = Math.max(0, e.getRawY() - startY);
+                    if (tracker != null) {
+                        tracker.addMovement(e);
+                        tracker.computeCurrentVelocity(1000);
+                        draggedVelocity = tracker.getYVelocity();
+                        tracker.recycle();
+                        tracker = null;
+                    }
+                    disallowIntercept(v, false);
+                    if (closeSheet(dragged, decor.getHeight(), draggedVelocity)) {
+                        decor.animate().translationY(Math.max(1, decor.getHeight())).setDuration(180)
+                                .withEndAction(d::dismiss).start();
+                    } else {
+                        springBack(decor);
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    disallowIntercept(v, false);
+                    if (tracker != null) {
+                        tracker.recycle();
+                        tracker = null;
+                    }
+                    springBack(decor);
+                    return true;
+                default:
+                    return false;
+            }
+        });
+        return strip;
+    }
+
+    private static void springBack(View decor) {
+        decor.animate().translationY(0).setDuration(220)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(0.7f)).start();
+    }
+
+    /** Stops a ScrollView above the grabber from taking the drag for its own. */
+    private static void disallowIntercept(View v, boolean disallow) {
+        ViewParent p = v.getParent();
+        while (p != null) {
+            p.requestDisallowInterceptTouchEvent(disallow);
+            p = p.getParent();
+        }
+    }
+
+    private static float startY, draggedVelocity;
+    private static VelocityTracker tracker;
+
+    /** Whether a drag of [dragged] px on a [height] px sheet, with [velocity] px/s, closes it. */
+    static boolean closeSheet(float dragged, float height, float velocity) {
+        return dragged > Math.max(1, height) * 0.60f || velocity > 1000f;
     }
 
     /** [d] shows [sheet] at the bottom of the screen, dimming the map a little. */
