@@ -1,3 +1,9 @@
+## [2.38.3](https://github.com/tro123N/morphe-patches/compare/v2.38.2...v2.38.3) (2026-12-09)
+
+### 🐛 Bug Fixes
+
+* **release:** Bundle wieder mit `classes.dex` bauen, damit Morphe die Patches findet ([b340696](https://github.com/tro123N/morphe-patches/commit/b3406966))
+
 ## [2.38.2](https://github.com/tro123N/morphe-patches/compare/v2.38.1...v2.38.2) (2026-12-09)
 
 ### 🐛 Bug Fixes
