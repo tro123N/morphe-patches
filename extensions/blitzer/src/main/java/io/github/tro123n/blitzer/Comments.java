@@ -1,0 +1,286 @@
+package io.github.tro123n.blitzer;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * The comments under a Blitzer.de report, as the website's detail sheet shows them. The app's own map is a WebView
+ * around this API too; a report is identified by its website key (not the numeric id), plus the backend/content
+ * fields. Writing is a POST to the same endpoint, public under Blitzer.de's rules -- so it is off unless the user
+ * switches it on.
+ */
+final class Comments {
+    private Comments() {}
+
+    static final String BASE = "https://www.blitzer.de/karte/api";
+    private static final String AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
+    private static final String REFERER = "https://www.blitzer.de/karte/";
+    private static final int LIMIT = 20;
+    private static final ExecutorService WORK = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "blitzer-comments");
+        t.setDaemon(true);
+        return t;
+    });
+
+    static final class Comment {
+        final String uuid, text, created;
+        final boolean editorial;
+
+        Comment(String uuid, String text, String created, boolean editorial) {
+            this.uuid = uuid == null ? "" : uuid;
+            this.text = text == null ? "" : text;
+            this.created = created == null ? "" : created;
+            this.editorial = editorial;
+        }
+    }
+
+    interface Callback {
+        /** On the main thread: [comments] (never null) or [error] (never null). */
+        void done(List<Comment> comments, String error);
+    }
+
+    interface Posted {
+        /** On the main thread: the new comment, or [error]. */
+        void done(Comment comment, String error);
+    }
+
+    static boolean enabled(android.content.Context c) {
+        return c != null && BlitzerDe.pref(c, BlitzerDe.KEY_COMMENTS);
+    }
+
+    static void load(BlitzerDe.Cam cam, Callback cb) {
+        WORK.execute(() -> {
+            try {
+                if (!resolve(cam)) {
+                    main(cb, null, BlitzerDe.t("Kommentare für diese Meldung nicht verfügbar",
+                            "Comments are not available for this report"));
+                    return;
+                }
+                JSONObject root = new JSONObject(get(url(cam, 0)));
+                JSONArray array = root.optJSONArray("comments");
+                List<Comment> out = new ArrayList<>();
+                if (array != null) {
+                    for (int i = 0; i < array.length(); i++) {
+                        Comment c = comment(array.optJSONObject(i));
+                        if (c != null && !c.editorial) out.add(c);
+                    }
+                }
+                main(cb, out, null);
+            } catch (Throwable t) {
+                main(cb, null, error(t));
+            }
+        });
+    }
+
+    static void post(BlitzerDe.Cam cam, String text, Posted cb) {
+        WORK.execute(() -> {
+            try {
+                if (!resolve(cam)) {
+                    main(cb, null, BlitzerDe.t("Kommentare für diese Meldung nicht verfügbar",
+                            "Comments are not available for this report"));
+                    return;
+                }
+                JSONObject body = new JSONObject();
+                body.put("poi", cam.key);
+                body.put("text", text);
+                body.put("check", "");
+                if (!cam.backend.isEmpty()) body.put("backend", cam.backend);
+                if (!cam.code.isEmpty()) body.put("type", cam.code);
+                if (!cam.content.isEmpty()) body.put("content", cam.content);
+                JSONObject answer = new JSONObject(send(BASE + "/comments", body.toString()));
+                Comment c = comment(answer);
+                if (c == null) {
+                    main(cb, null, BlitzerDe.t("Kommentar konnte nicht gesendet werden",
+                            "The comment could not be sent"));
+                    return;
+                }
+                main(cb, c, null);
+            } catch (Throwable t) {
+                main(cb, null, postError(t));
+            }
+        });
+    }
+
+    /** The website's key for a report that came from the app's databases, where it is not stored. */
+    private static boolean resolve(BlitzerDe.Cam cam) throws Exception {
+        if (!cam.key.isEmpty()) return true;
+        String type = cam.code == null ? "" : cam.code;
+        if (type.isEmpty()) return false;
+        double pad = 0.002;
+        String box = String.format(Locale.ROOT, "%.6f,%.6f,%.6f,%.6f",
+                cam.lat - pad, cam.lng - pad, cam.lat + pad, cam.lng + pad);
+        JSONObject root = new JSONObject(get(BASE + "/markers?type=" + enc(type) + "&z=18&box=" + box));
+        JSONArray pois = root.optJSONArray("pois");
+        if (pois == null) return false;
+        JSONObject best = null;
+        double bestMetres = 120;
+        long expected = cam.id & (BlitzerDe.FLAG - 1);
+        if ((cam.id & ((1L << 41) | (1L << 42))) != 0) expected = cam.id & ((1L << 40) - 1);
+        for (int i = 0; i < pois.length(); i++) {
+            JSONObject p = pois.optJSONObject(i);
+            if (p == null || !type.equals(p.optString("type", ""))) continue;
+            if (expected >= 0 && p.optLong("id", -1) == expected) {
+                best = p;
+                break;
+            }
+            double lat = p.optDouble("lat", Double.NaN), lng = p.optDouble("lng", Double.NaN);
+            if (Double.isNaN(lat) || Double.isNaN(lng)) continue;
+            double metres = BlitzerDe.metres(cam.lat, cam.lng, lat, lng);
+            if (metres <= bestMetres) {
+                best = p;
+                bestMetres = metres;
+            }
+        }
+        if (best == null) return false;
+        cam.key = best.optString("key", "").trim();
+        cam.backend = best.optString("backend", "").trim();
+        cam.content = best.optString("content", "").trim();
+        return !cam.key.isEmpty();
+    }
+
+    private static String url(BlitzerDe.Cam cam, int offset) {
+        StringBuilder b = new StringBuilder(BASE).append("/comments?poi=").append(enc(cam.key));
+        if (!cam.backend.isEmpty()) b.append("&backend=").append(enc(cam.backend));
+        if (!cam.code.isEmpty()) b.append("&type=").append(enc(cam.code));
+        if (!cam.content.isEmpty()) b.append("&content=").append(enc(cam.content));
+        b.append("&offset=").append(offset).append("&limit=").append(LIMIT);
+        return b.toString();
+    }
+
+    private static Comment comment(JSONObject o) {
+        if (o == null) return null;
+        String text = o.optString("text", "").trim();
+        if (text.isEmpty()) return null;
+        return new Comment(o.optString("uuid", ""), text, o.optString("created", ""),
+                o.optBoolean("editorial", false));
+    }
+
+    private static String get(String url) throws Exception {
+        HttpURLConnection http = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            http.setConnectTimeout(8000);
+            http.setReadTimeout(15000);
+            http.setRequestMethod("GET");
+            headers(http);
+            return body(http);
+        } finally {
+            http.disconnect();
+        }
+    }
+
+    private static String send(String url, String json) throws Exception {
+        HttpURLConnection http = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            http.setConnectTimeout(8000);
+            http.setReadTimeout(15000);
+            http.setRequestMethod("POST");
+            http.setDoOutput(true);
+            headers(http);
+            http.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+            http.setRequestProperty("Origin", "https://www.blitzer.de");
+            byte[] out = json.getBytes(StandardCharsets.UTF_8);
+            try (OutputStream os = http.getOutputStream()) {
+                os.write(out);
+            }
+            return body(http);
+        } finally {
+            http.disconnect();
+        }
+    }
+
+    private static void headers(HttpURLConnection http) {
+        http.setRequestProperty("User-Agent", AGENT);
+        http.setRequestProperty("Accept", "application/json");
+        http.setRequestProperty("Referer", REFERER);
+    }
+
+    private static String body(HttpURLConnection http) throws Exception {
+        int code = http.getResponseCode();
+        InputStream in = code >= 200 && code < 300 ? http.getInputStream() : http.getErrorStream();
+        String text = in == null ? "" : text(in);
+        if (code < 200 || code >= 300) {
+            String message = "";
+            try {
+                message = new JSONObject(text).optString("error", "");
+            } catch (Throwable ignored) {
+            }
+            if (message.isEmpty()) {
+                message = text.trim();
+                if (message.length() > 120) message = message.substring(0, 117) + "…";
+            }
+            throw new IllegalStateException(message.isEmpty() ? "HTTP " + code : message);
+        }
+        return text;
+    }
+
+    private static String text(InputStream in) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        return out.toString(StandardCharsets.UTF_8.name());
+    }
+
+    private static String enc(String s) {
+        try {
+            return URLEncoder.encode(s, "UTF-8");
+        } catch (Exception e) {
+            return s;
+        }
+    }
+
+    private static String error(Throwable t) {
+        return BlitzerDe.t("Kommentare konnten nicht geladen werden", "Comments could not be loaded")
+                + detail(t);
+    }
+
+    private static String postError(Throwable t) {
+        return BlitzerDe.t("Kommentar konnte nicht gesendet werden", "The comment could not be sent") + detail(t);
+    }
+
+    private static String detail(Throwable t) {
+        String m = t == null ? "" : t.getMessage();
+        if (m == null || m.trim().isEmpty()) m = t == null ? "" : t.getClass().getSimpleName();
+        return m.isEmpty() ? "" : " (" + m + ")";
+    }
+
+    private static void main(Callback cb, List<Comment> comments, String error) {
+        BlitzerDe.MAIN.post(() -> cb.done(comments == null ? Collections.emptyList() : comments, error));
+    }
+
+    private static void main(Posted cb, Comment comment, String error) {
+        BlitzerDe.MAIN.post(() -> cb.done(comment, error));
+    }
+
+    /** "09.12., 08:23" in Berlin time, or the raw value when it is not an ISO timestamp. */
+    static String when(String created) {
+        try {
+            SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT);
+            in.setTimeZone(TimeZone.getTimeZone("UTC"));
+            Date d = in.parse(created);
+            if (d == null) return created;
+            SimpleDateFormat out = new SimpleDateFormat("dd.MM., HH:mm", Locale.GERMANY);
+            out.setTimeZone(BlitzerText.BERLIN);
+            return out.format(d);
+        } catch (Throwable t) {
+            return created;
+        }
+    }
+}

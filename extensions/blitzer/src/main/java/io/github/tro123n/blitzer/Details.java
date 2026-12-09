@@ -5,12 +5,17 @@ import android.app.Dialog;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.text.Editable;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -18,7 +23,8 @@ import android.widget.TextView;
 /**
  * Everything Blitzer.de gives about one camera or hazard, in a sheet at the bottom of the screen: what and where, the
  * limit, when it was reported and last confirmed (and how often), the description, a jam's delay and length, a
- * closure's days -- and a button to Blitzer.de's own app (comments and confirming are only there).
+ * closure's days -- and, when switched on, the report's comments and a box to write one. Confirming stays in
+ * Blitzer.de's own app.
  */
 final class Details {
     private Details() {}
@@ -67,7 +73,7 @@ final class Details {
             if (!sure.isEmpty()) facts.add(new String[]{BlitzerDe.t("Verlässlichkeit", "Reliability"), sure});
             String way = cam.hazard() ? "" : BlitzerText.local(BlitzerText.direction(cam.desc + " " + cam.note));
             if (!way.isEmpty()) facts.add(new String[]{BlitzerDe.t("Misst", "Measures"), way});
-            if (cam.delay >= 60) facts.add(new String[]{BlitzerDe.t("Verzögerung", "Delay"), BlitzerText.delay(cam.delay, BlitzerDe.GERMAN)});
+            if (cam.delay >= 60) facts.add(new String[]{BlitzerDe.t("Zeitverlust", "Delay"), BlitzerText.delay(cam.delay, BlitzerDe.GERMAN)});
             if (cam.km > 0) facts.add(new String[]{BlitzerDe.t("Länge", "Length"), BlitzerDe.distance(cam.km * 1000)});
             if ("closure".equals(cam.code) && cam.from > 0) facts.add(new String[]{BlitzerDe.t("Gesperrt seit", "Closed since"), BlitzerDe.calendarDate("d.M.yyyy", cam.from)});
             if ("closure".equals(cam.code) && cam.until > 0) facts.add(new String[]{BlitzerDe.t("Bis", "Until"), BlitzerDe.calendarDate("d.M.yyyy", cam.until)});
@@ -98,9 +104,14 @@ final class Details {
                 sheet.addView(body);
             }
 
+            if (BlitzerDe.pref(a, BlitzerDe.KEY_COMMENTS)) addComments(a, sheet, d, cam);
+
             TextView src = text(a, 12, false, pal.onSurfaceVariant);
-            src.setText(BlitzerDe.t("Quelle: blitzer.de · Kommentare und Bestätigen gibt es in der Blitzer.de-App",
-                    "Source: blitzer.de · comments and confirming are in the Blitzer.de app"));
+            src.setText(BlitzerDe.pref(a, BlitzerDe.KEY_COMMENTS)
+                    ? BlitzerDe.t("Quelle: blitzer.de · Kommentare von der Blitzer.de-Karte",
+                    "Source: blitzer.de · comments from the Blitzer.de map")
+                    : BlitzerDe.t("Quelle: blitzer.de · Kommentare in den Einstellungen einschaltbar",
+                    "Source: blitzer.de · comments can be switched on in the settings"));
             src.setPadding(0, dp(a, 14), 0, dp(a, 12));
             sheet.addView(src);
 
@@ -284,6 +295,129 @@ final class Details {
         } catch (Throwable t) {
             BlitzerDe.log("waze details: " + t);
         }
+    }
+
+    /** The comments under a report, and a box to write one -- only when the user switched them on. */
+    private static void addComments(Activity a, LinearLayout sheet, Dialog d, BlitzerDe.Cam cam) {
+        TextView head = text(a, 15, true, pal.onSurface);
+        head.setText(BlitzerDe.t("Kommentare", "Comments"));
+        head.setPadding(0, dp(a, 14), 0, dp(a, 6));
+        sheet.addView(head);
+
+        LinearLayout list = new LinearLayout(a);
+        list.setOrientation(LinearLayout.VERTICAL);
+        sheet.addView(list);
+
+        TextView status = text(a, 13, false, pal.onSurfaceVariant);
+        status.setText(BlitzerDe.t("Kommentare werden geladen …", "Loading comments …"));
+        sheet.addView(status);
+
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        EditText input = new EditText(a);
+        input.setHint(BlitzerDe.t("Was siehst du vor Ort?", "What do you see there?"));
+        input.setTextColor(pal.onSurface);
+        input.setHintTextColor(pal.onSurfaceVariant);
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        input.setTypeface(Look.text(a));
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setMaxLines(3);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(500)});
+        input.setPadding(dp(a, 12), dp(a, 8), dp(a, 12), dp(a, 8));
+        GradientDrawable field = new GradientDrawable();
+        field.setColor(pal.cardHigh);
+        field.setCornerRadius(dp(a, 18));
+        input.setBackground(field);
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        il.rightMargin = dp(a, 8);
+        row.addView(input, il);
+
+        TextView send = button(a, "➤", accent(cam), true);
+        send.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        send.setEnabled(false);
+        send.setAlpha(0.45f);
+        send.setOnClickListener(v -> sendComment(a, cam, input, send, status, list));
+        row.addView(send, new LinearLayout.LayoutParams(dp(a, 48), dp(a, 48)));
+        sheet.addView(row);
+
+        TextView note = text(a, 11, false, pal.onSurfaceVariant);
+        note.setText(BlitzerDe.t("Öffentlich bei Blitzer.de · max. 500 Zeichen",
+                "Public on Blitzer.de · max. 500 characters"));
+        note.setPadding(0, dp(a, 4), 0, dp(a, 10));
+        sheet.addView(note);
+
+        input.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                boolean ready = s != null && s.toString().trim().length() > 0;
+                send.setEnabled(ready);
+                send.setAlpha(ready ? 1f : 0.45f);
+            }
+        });
+
+        Comments.load(cam, (comments, error) -> {
+            if (a.isFinishing() || !d.isShowing()) return;
+            list.removeAllViews();
+            if (error != null) {
+                status.setText(error);
+                return;
+            }
+            if (comments.isEmpty()) {
+                status.setText(BlitzerDe.t("Noch keine Kommentare. Schreib den ersten.",
+                        "No comments yet. Write the first one."));
+                return;
+            }
+            status.setText("");
+            for (Comments.Comment c : comments) addComment(a, list, c);
+        });
+    }
+
+    private static void sendComment(Activity a, BlitzerDe.Cam cam, EditText input, TextView send,
+                                    TextView status, LinearLayout list) {
+        String text = input.getText().toString().trim();
+        if (text.isEmpty() || !send.isEnabled()) return;
+        send.setEnabled(false);
+        send.setAlpha(0.45f);
+        status.setText(BlitzerDe.t("Wird gesendet …", "Sending …"));
+        Comments.post(cam, text, (comment, error) -> {
+            if (a.isFinishing()) return;
+            if (error != null) {
+                status.setText(error);
+                send.setEnabled(input.getText().toString().trim().length() > 0);
+                send.setAlpha(send.isEnabled() ? 1f : 0.45f);
+                return;
+            }
+            input.setText("");
+            if (list.getChildCount() == 0) status.setText("");
+            addComment(a, list, comment);
+            status.setText(BlitzerDe.t("Kommentar verschickt.", "Comment sent."));
+            send.setEnabled(false);
+            send.setAlpha(0.45f);
+        });
+    }
+
+    private static void addComment(Activity a, LinearLayout list, Comments.Comment c) {
+        LinearLayout bubble = new LinearLayout(a);
+        bubble.setOrientation(LinearLayout.VERTICAL);
+        bubble.setPadding(dp(a, 12), dp(a, 8), dp(a, 12), dp(a, 8));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(pal.cardHigh);
+        bg.setCornerRadius(dp(a, 14));
+        bubble.setBackground(bg);
+        TextView body = text(a, 14, false, pal.onSurface);
+        body.setText(c.text);
+        bubble.addView(body);
+        TextView meta = text(a, 11, false, pal.onSurfaceVariant);
+        meta.setText(Comments.when(c.created));
+        meta.setPadding(0, dp(a, 4), 0, 0);
+        bubble.addView(meta);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        bl.bottomMargin = dp(a, 6);
+        list.addView(bubble, bl);
     }
 
     /** [d] shows [sheet] at the bottom of the screen, dimming the map a little. */

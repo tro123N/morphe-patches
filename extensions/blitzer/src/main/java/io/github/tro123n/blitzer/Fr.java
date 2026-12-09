@@ -1098,6 +1098,22 @@ final class Fr {
                 "À partir de 20 km/h, avec ou sans itinéraire : Blitzer.de reconnaît grâce aux routes d’OpenStreetMap la chaussée sur laquelle tu roules et n’avertit pas des radars et dangers sur la chaussée opposée (autoroute, routes à chaussées séparées). Sur les routes ordinaires, chaque radar reste – Blitzer.de n’indique pas dans quel sens il mesure. La première fois dans une zone, une connexion Internet est brièvement nécessaire");
         M.put("Seit dem Start %s Mal eine Warnung der Gegenrichtung weggelassen", "Depuis le démarrage, %s avertissements du sens opposé ignorés");
         M.put("Datenquelle: Blitzer.de-App", "Source des données : application Blitzer.de");
+        M.put("Kommentare anzeigen und schreiben", "Afficher et écrire des commentaires");
+        M.put("Lädt die Kommentare zu einer Meldung und erlaubt, direkt aus Maps zu kommentieren. Kommentare sind öffentlich bei Blitzer.de. Standard: aus.",
+                "Charge les commentaires d’un signalement et permet de commenter directement depuis Maps. Les commentaires sont publics sur Blitzer.de. Par défaut : désactivé.");
+        M.put("Kommentare", "Commentaires");
+        M.put("Kommentare werden geladen …", "Chargement des commentaires …");
+        M.put("Was siehst du vor Ort?", "Que vois-tu sur place ?");
+        M.put("Öffentlich bei Blitzer.de · max. 500 Zeichen", "Public sur Blitzer.de · max. 500 caractères");
+        M.put("Noch keine Kommentare. Schreib den ersten.", "Pas encore de commentaires. Écris le premier.");
+        M.put("Wird gesendet …", "Envoi …");
+        M.put("Kommentar verschickt.", "Commentaire envoyé.");
+        M.put("Kommentare für diese Meldung nicht verfügbar", "Commentaires indisponibles pour ce signalement");
+        M.put("Kommentar konnte nicht gesendet werden", "Le commentaire n’a pas pu être envoyé");
+        M.put("Kommentare konnten nicht geladen werden", "Les commentaires n’ont pas pu être chargés");
+        M.put("Quelle: blitzer.de · Kommentare von der Blitzer.de-Karte", "Source : blitzer.de · commentaires de la carte Blitzer.de");
+        M.put("Quelle: blitzer.de · Kommentare in den Einstellungen einschaltbar", "Source : blitzer.de · commentaires activables dans les réglages");
+        M.put("Zeitverlust", "Perte de temps");
         M.put("Feste Blitzer als Datenbank, mobile Blitzer und Gefahren alle 5 Minuten – direkt aus den Servern der App. An (Standard); aus: die Website.",
                 "Radars fixes sous forme de base de données, radars mobiles et dangers toutes les 5 minutes – directement depuis les serveurs de l’application. Activé (par défaut) ; désactivé : le site web.");
         M.put("Standard ist die App. Aus: die Website. An: Kameras und Gefahren aus den Datenbanken der App, Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte.",

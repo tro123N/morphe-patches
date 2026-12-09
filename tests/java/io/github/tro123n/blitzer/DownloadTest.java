@@ -194,7 +194,10 @@ public class DownloadTest {
         BlitzerDe.Cam msg = null;
         for (List<BlitzerDe.Cam> l : ((Map<Long, List<BlitzerDe.Cam>>) get("HTILES")).values()) for (BlitzerDe.Cam c : l) if ("vwd".equals(c.code)) msg = c;
         check("traffic message stored, not shown before it applies", msg != null && !BlitzerDe.shown(msg) && msg.from > 0);
-        check("traffic message's name and symbol", msg != null && BlitzerDe.nameOf(msg).equals("Verkehrsmeldung") && BlitzerDe.emojiOf(msg).equals("🚧"));
+        check("traffic message's name and symbol", msg != null && BlitzerDe.nameOf(msg).equals("Baustelle") && BlitzerDe.emojiOf(msg).equals("🚧"));
+        check("generic obstacle with the app's words becomes a broken-down vehicle",
+                BlitzerText.trafficName("Pannenfahrzeug auf dem Standstreifen", "").equals("Pannenfahrzeug"));
+        check("comment time in Berlin", Comments.when("2026-12-09T07:49:30Z").equals("09.12., 08:49"));
 
         // Live: a mobile camera in view goes, a jam moves, a closure comes; one far away goes too (it must stay).
         Map<String, Object> goneCam = null, farCam = null, jam = null;

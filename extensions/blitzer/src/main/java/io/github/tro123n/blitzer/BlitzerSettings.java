@@ -1748,6 +1748,9 @@ public final class BlitzerSettings extends Activity {
         appNote.setTextSize(13);
         appNote.setPadding(dp(20), 0, dp(20), dp(8));
         body.addView(appNote);
+        blitzerSwitch(body, BlitzerDe.KEY_COMMENTS, BlitzerDe.t("Kommentare anzeigen und schreiben", "Show and write comments"),
+                BlitzerDe.t("Lädt die Kommentare zu einer Meldung und erlaubt, direkt aus Maps zu kommentieren. Kommentare sind öffentlich bei Blitzer.de. Standard: aus.",
+                        "Loads a report's comments and lets you comment straight from Maps. Comments are public on Blitzer.de. Default: off."));
         blitzerSwitch(body, BlitzerDe.KEY_FOLLOW, BlitzerDe.t("Der Karte folgen", "Follow the map"),
                 BlitzerDe.t("Lädt die Blitzer dort, wo du hinschaust, zuerst genau deinen Ausschnitt", "Loads the cameras where you look, your view first"));
         blitzerSwitch(body, BlitzerDe.KEY_SEARCH_BUTTON, BlitzerDe.t("Knopf „In diesem Gebiet suchen“", "Search this area button"),

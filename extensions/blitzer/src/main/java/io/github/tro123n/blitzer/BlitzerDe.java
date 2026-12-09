@@ -95,7 +95,7 @@ public final class BlitzerDe {
             KEY_HAZARD_NOWARN = "blitzer_hazard_nowarn", KEY_MENU_FR = "blitzer_menu_fr",
             KEY_DRIVE = "blitzer_drive_mode", KEY_DRIVE_HOW = "blitzer_drive_how2", KEY_DRIVE_BUTTON_AT = "blitzer_drive_button_at2", KEY_DRIVE_LINE = "blitzer_drive_line", KEY_DRIVE_FOLLOW = "blitzer_drive_follow", KEY_DRIVE_STYLE = "blitzer_drive_style",
             KEY_DRIVE_AWAKE = "blitzer_drive_awake", KEY_DIRECTION = "blitzer_direction_filter", KEY_DIRECTION_OSM = "blitzer_direction_osm", KEY_DRIVE_X = "blitzer_drive_x", KEY_DRIVE_Y = "blitzer_drive_y",
-            KEY_APP = "blitzer_app_source";
+            KEY_APP = "blitzer_app_source", KEY_COMMENTS = "blitzer_comments";
 
     private static final Map<String, Boolean> DEFAULTS = new HashMap<>();
 
@@ -884,6 +884,8 @@ public final class BlitzerDe {
         String desc = "";
         /** A traffic message's symbol, worked out once from its words. */
         String symbol;
+        /** The website POI's key, backend and content, for its comments; "" when not known yet. */
+        String key = "", backend = "", content = "";
 
         Cam(long id, double lat, double lng, String code, int vmax, long reported, boolean confirmed, String where, int group) {
             this(id, lat, lng, code, vmax, reported, confirmed, where, group, "");
@@ -2382,6 +2384,10 @@ public final class BlitzerDe {
                 where = street.isEmpty() ? city : city.isEmpty() ? street : street + ", " + city;
             }
             Cam cam = new Cam(id, lat, lng, code, vmax, reported(p, now), confirmed, where, group, note(p, info));
+            cam.key = p.optString("key", "").trim();
+            cam.backend = p.optString("backend", "").trim();
+            cam.content = p.optString("content", "").trim();
+            if (cam.content.isEmpty()) cam.content = rawId;
             if ("closure".equals(code)) {
                 cam.line = p.optString("polyline", "").trim();
                 JSONObject closure = p.optJSONObject("closure");
@@ -2510,7 +2516,8 @@ public final class BlitzerDe {
                 a.put(new JSONArray().put(cam.id).put(cam.lat).put(cam.lng).put(cam.code).put(cam.vmax)
                         .put(cam.reported).put(cam.confirmed ? 1 : 0).put(cam.where).put(cam.note).put(cam.line)
                         .put(cam.delay).put(cam.km).put(cam.from).put(cam.until).put(cam.dayFrom).put(cam.dayUntil)
-                        .put(cam.confirmedAt).put(cam.confirmations).put(cam.desc));
+                        .put(cam.confirmedAt).put(cam.confirmations).put(cam.desc)
+                        .put(cam.key).put(cam.backend).put(cam.content));
             }
             // Written aside and then put in place: killed half way, the old file stays whole.
             File target = file(dir, key), tmp = new File(dir, target.getName() + ".tmp");
@@ -2548,6 +2555,9 @@ public final class BlitzerDe {
             cam.confirmedAt = x.optLong(16, 0);
             cam.confirmations = x.optInt(17, 0);
             cam.desc = x.optString(18, "");
+            cam.key = x.optString(19, "");
+            cam.backend = x.optString(20, "");
+            cam.content = x.optString(21, "");
             if ("vwd".equals(code) && x.length() <= 12) times(cam, BlitzerText.validity(cam.note));   // kept before 1.13
             cams.add(cam);
         }
@@ -4057,7 +4067,15 @@ public final class BlitzerDe {
     }
 
     static String nameOf(Cam cam) {
-        if (cam.hazard()) return hazardLabels()[cam.group - 100];
+        if (cam.hazard()) {
+            String fallback = hazardLabels()[cam.group - 100];
+            // The website's generic obstacle/jam type often carries the app's precise kind only in its words.
+            if ("23".equals(cam.code) || "vwd".equals(cam.code)) {
+                String name = BlitzerText.trafficName(cam.desc + " " + cam.note, "");
+                if (!name.isEmpty()) return name;
+            }
+            return fallback;
+        }
         switch (cam.code) {
             case "2": case "11": return t("Rotlicht-Kontrolle", "Red light check");
             case "3": return t("Gewichtskontrolle", "Weight check");
@@ -4115,7 +4133,15 @@ public final class BlitzerDe {
             if (symbol == null) cam.symbol = symbol = BlitzerText.trafficSymbol(cam.note);
             return symbol;
         }
-        if (cam.hazard()) return HAZARD_EMOJI[cam.group - 100];
+        if (cam.hazard()) {
+            // A generic obstacle that Blitzer.de's words name more precisely (a broken-down vehicle, an accident ...)
+            // gets that symbol too, as the app shows it.
+            if ("23".equals(cam.code)) {
+                String symbol = BlitzerText.trafficSymbol(cam.desc + " " + cam.note);
+                if (!"⚠️".equals(symbol)) return symbol;
+            }
+            return HAZARD_EMOJI[cam.group - 100];
+        }
         if (BY_KIND) return EMOJI[cam.group];
         return fixed(cam) ? EMOJI_FIXED : EMOJI_MOBILE;
     }

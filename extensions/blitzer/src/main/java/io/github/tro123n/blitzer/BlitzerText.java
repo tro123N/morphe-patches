@@ -184,6 +184,34 @@ final class BlitzerText {
         return "⚠️";
     }
 
+    /**
+     * What a generic obstacle ("Hindernis") or a traffic message is really about, in Blitzer.de's own words: the app
+     * names a broken-down vehicle, an accident, roadworks ... while the website's type stays "23"/"vwd".
+     */
+    static String trafficName(String text, String fallback) {
+        String s = text == null ? "" : text.toLowerCase(Locale.GERMAN);
+        if (s.contains("pannenfahrzeug") || s.contains("liegengeblieben") || s.contains("panne")
+                || s.contains("fahrzeug mit defekt") || s.contains("defektes fahrzeug")) {
+            return BlitzerDe.t("Pannenfahrzeug", "Broken-down vehicle");
+        }
+        if (s.contains("unfall")) return BlitzerDe.t("Unfall", "Accident");
+        if (s.contains("baustelle") || s.contains("bauarbeiten") || s.contains("arbeiten")) {
+            return BlitzerDe.t("Baustelle", "Roadworks");
+        }
+        if (s.contains("stau") || s.contains("stockend")) return BlitzerDe.t("Stau", "Jam");
+        if (s.contains("glätte") || s.contains("glatteis") || s.contains("schnee")) {
+            return BlitzerDe.t("Glätte", "Slippery road");
+        }
+        if (s.contains("nebel") || s.contains("sicht")) return BlitzerDe.t("Sichtbehinderung", "Poor visibility");
+        if (s.contains("sperrung") || s.contains("gesperrt") || s.contains("vollsperrung")) {
+            return BlitzerDe.t("Sperrung", "Closure");
+        }
+        if (s.contains("hindernis") || s.contains("gegenstand") || s.contains("fahrbahn")) {
+            return BlitzerDe.t("Hindernis", "Obstacle");
+        }
+        return fallback == null ? "" : fallback;
+    }
+
     /** "+12 Min." for a jam's delay in seconds (whole minutes, as Blitzer.de's app shows it); "" under a minute. */
     /** "Richtung Zentrum", "Fahrtrichtung Köln", "stadteinwärts", "in beide Richtungen" in a camera's description. */
     private static final Pattern CLOCK = Pattern.compile("[T ](\\d{2}):(\\d{2})");

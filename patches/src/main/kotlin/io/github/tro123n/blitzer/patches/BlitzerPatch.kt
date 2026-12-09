@@ -221,6 +221,8 @@ val blitzerPatch = bytecodePatch(
     description = "Blitzer.de in Google Maps: Live-Blitzer, Kontrollen, feste Blitzer, Staus, Baustellen und Gefahren " +
         "als Pins auf Maps' eigener Karte, standardmäßig direkt aus den Servern der Blitzer.de-App (deren Schlüssel " +
         "und SQLite-Datenbanken; Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte), optional von der Website, " +
+        "Stau mit Zeitverlust und Länge, Gefahren mit dem genauen Namen der App (Pannenfahrzeug statt Hindernis), " +
+        "Kommentare optional direkt aus Maps lesen und schreiben, " +
         "Warnungen auf der Route (Kästchen oben rechts mit Countdown, Ton, Ansage, Vibration), Fahrmodus " +
         "ohne Route (warnt auf dem Weg, den du wahrscheinlich fährst), Sperrungen umfahren, optional Waze-Meldungen " +
         "(blau markiert). Alles in den eigenen Einstellungen schaltbar (Deutsch, Englisch, Französisch). Für die " +
