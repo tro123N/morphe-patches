@@ -1,3 +1,9 @@
+## [2.36.0](https://github.com/tro123N/morphe-patches/compare/v2.35.0...v2.36.0) (2026-12-09)
+
+### ✨ New Features
+
+* **blitzer:** Website-Fallback und dunkle Navigation ([da8aa97](https://github.com/tro123N/morphe-patches/commit/da8aa97493856994968d7d81902eb741d23110c1))
+
 ## [2.35.0](https://github.com/tro123N/morphe-patches/compare/v2.34.0...v2.35.0) (2026-12-09)
 
 ### ✨ New Features
