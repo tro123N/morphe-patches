@@ -1,3 +1,10 @@
+## [2.35.0](https://github.com/tro123N/morphe-patches/compare/v2.34.0...v2.35.0) (2026-12-09)
+
+### ✨ New Features
+
+* **blitzer:** App-Datenquelle standardmäßig an ([074f9f5](https://github.com/tro123N/morphe-patches/commit/074f9f5652c21e6653192fd10a8ba52641c74b40))
+* **blitzer:** Kommentare und genauere Gefahrennamen ([d95da9b](https://github.com/tro123N/morphe-patches/commit/d95da9bb5e6178c656d723a823142ac5e8b68930))
+
 ## [2.34.0](https://github.com/tro123N/morphe-patches/compare/v2.33.0...v2.34.0) (2026-12-09)
 
 ### ✨ New Features
