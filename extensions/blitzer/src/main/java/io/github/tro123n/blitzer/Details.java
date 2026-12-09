@@ -309,8 +309,15 @@ final class Details {
         sheet.addView(list);
 
         TextView status = text(a, 13, false, pal.onSurfaceVariant);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(0, dp(a, 8), 0, dp(a, 10));
         status.setText(BlitzerDe.t("Kommentare werden geladen …", "Loading comments …"));
         sheet.addView(status);
+
+        TextView write = text(a, 14, true, pal.onSurface);
+        write.setText(BlitzerDe.t("Kommentar schreiben", "Write a comment"));
+        write.setPadding(dp(a, 12), dp(a, 10), dp(a, 12), dp(a, 4));
+        sheet.addView(write);
 
         LinearLayout row = new LinearLayout(a);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -366,8 +373,8 @@ final class Details {
                 return;
             }
             if (comments.isEmpty()) {
-                status.setText(BlitzerDe.t("Noch keine Kommentare. Schreib den ersten.",
-                        "No comments yet. Write the first one."));
+                status.setText(BlitzerDe.t("Was siehst du vor Ort? Schreib den ersten Kommentar.",
+                        "What do you see there? Write the first comment."));
                 return;
             }
             status.setText("");

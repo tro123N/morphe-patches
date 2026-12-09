@@ -1742,8 +1742,8 @@ public final class BlitzerSettings extends Activity {
                 BlitzerDe.t("Feste Blitzer als Datenbank, mobile Blitzer und Gefahren alle 5 Minuten – direkt aus den Servern der App. An (Standard); aus: die Website.",
                         "Fixed cameras as a database, mobile cameras and hazards every 5 minutes -- straight from the app's servers. On (default); off: the website."));
         TextView appNote = new TextView(this);
-        appNote.setText(BlitzerDe.t("Standard ist die App. Aus: die Website. An: Kameras und Gefahren aus den Datenbanken der App, Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte.",
-                "Default is the app. Off: the website. On: cameras and hazards from the app's databases, closure lines and traffic messages from the app's map."));
+        appNote.setText(BlitzerDe.t("Standard ist die App. Aus: die Website. An: Kameras und Gefahren aus den Datenbanken der App, Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte. Fällt die App-Quelle aus, antwortet automatisch die Website.",
+                "Default is the app. Off: the website. On: cameras and hazards from the app's databases, closure lines and traffic messages from the app's map. If the app source fails, the website answers automatically."));
         appNote.setTextColor(summary());
         appNote.setTextSize(13);
         appNote.setPadding(dp(20), 0, dp(20), dp(8));

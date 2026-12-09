@@ -198,6 +198,13 @@ public class DownloadTest {
         check("generic obstacle with the app's words becomes a broken-down vehicle",
                 BlitzerText.trafficName("Pannenfahrzeug auf dem Standstreifen", "").equals("Pannenfahrzeug"));
         check("comment time in Berlin", Comments.when("2026-12-09T07:49:30Z").equals("09.12., 08:49"));
+        set("APP", true);
+        set("appFailedAt", System.currentTimeMillis() + 60_000L);
+        check("app source falls back to the website", BlitzerDe.appFallback() && !BlitzerDe.appSource());
+        set("appFailedAt", 0L);
+        check("app source is tried again after the fallback", BlitzerDe.appSource());
+        set("APP", false);
+        check("card look has a dark-while-navigating choice", BlitzerDe.cardLookLabels().length == 4);
 
         // Live: a mobile camera in view goes, a jam moves, a closure comes; one far away goes too (it must stay).
         Map<String, Object> goneCam = null, farCam = null, jam = null;

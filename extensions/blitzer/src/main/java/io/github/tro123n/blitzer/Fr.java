@@ -825,6 +825,7 @@ final class Fr {
         M.put("Maps' Hinweis beim Start der Navigation erscheint gar nicht erst; die Navigation geht direkt weiter", "L’avis de Maps au début de la navigation ne s’affiche pas du tout ; la navigation continue directement");
         M.put("Wie Maps (hell, dunkel, nachts dunkel)", "Comme Maps (clair, sombre, sombre la nuit)");
         M.put("Dunkel", "Sombre");
+        M.put("Dunkel während der Navigation", "Sombre pendant la navigation");
         M.put("< 1 Min.", "< 1 min");
         M.put("%s Min.", "%s min");
         M.put("%s Std.", "%s h");
@@ -1104,6 +1105,8 @@ final class Fr {
         M.put("Kommentare", "Commentaires");
         M.put("Kommentare werden geladen …", "Chargement des commentaires …");
         M.put("Was siehst du vor Ort?", "Que vois-tu sur place ?");
+        M.put("Was siehst du vor Ort? Schreib den ersten Kommentar.", "Que vois-tu sur place ? Écris le premier commentaire.");
+        M.put("Kommentar schreiben", "Écrire un commentaire");
         M.put("Öffentlich bei Blitzer.de · max. 500 Zeichen", "Public sur Blitzer.de · max. 500 caractères");
         M.put("Noch keine Kommentare. Schreib den ersten.", "Pas encore de commentaires. Écris le premier.");
         M.put("Wird gesendet …", "Envoi …");
@@ -1116,8 +1119,8 @@ final class Fr {
         M.put("Zeitverlust", "Perte de temps");
         M.put("Feste Blitzer als Datenbank, mobile Blitzer und Gefahren alle 5 Minuten – direkt aus den Servern der App. An (Standard); aus: die Website.",
                 "Radars fixes sous forme de base de données, radars mobiles et dangers toutes les 5 minutes – directement depuis les serveurs de l’application. Activé (par défaut) ; désactivé : le site web.");
-        M.put("Standard ist die App. Aus: die Website. An: Kameras und Gefahren aus den Datenbanken der App, Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte.",
-                "L’application est la valeur par défaut. Désactivé : le site web. Activé : radars et dangers depuis les bases de données de l’application, lignes de fermeture et messages de circulation depuis la carte de l’application.");
+        M.put("Standard ist die App. Aus: die Website. An: Kameras und Gefahren aus den Datenbanken der App, Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte. Fällt die App-Quelle aus, antwortet automatisch die Website.",
+                "L’application est la valeur par défaut. Désactivé : le site web. Activé : radars et dangers depuis les bases de données de l’application, lignes de fermeture et messages de circulation depuis la carte de l’application. Si la source de l’application échoue, le site web répond automatiquement.");
         M.put("Aus der App-Datenbank, in wenigen Minuten", "Depuis la base de données de l’application, en quelques minutes");
         M.put(" alt", " d’ancienneté");
         M.put("nicht geladen", "non chargée");

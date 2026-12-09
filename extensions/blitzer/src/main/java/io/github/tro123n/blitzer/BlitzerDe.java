@@ -223,7 +223,8 @@ public final class BlitzerDe {
     }
 
     static String[] cardLookLabels() {
-        return new String[]{t("Wie Maps (hell, dunkel, nachts dunkel)", "Like Maps (light, dark, dark at night)"), t("Dunkel", "Dark"), t("Hell", "Light")};
+        return new String[]{t("Wie Maps (hell, dunkel, nachts dunkel)", "Like Maps (light, dark, dark at night)"), t("Dunkel", "Dark"),
+                t("Hell", "Light"), t("Dunkel während der Navigation", "Dark while navigating")};
     }
 
     /** Which messenger a report goes to Blitzer.de's traffic desk through (0: ask each time, with both buttons). */
@@ -397,12 +398,16 @@ public final class BlitzerDe {
     /** The screen-off guard (Pocket): on, its pattern, and when (0: screen off or locked, 1: always). */
     static volatile boolean POCKET = true;
     static volatile int POCKET_PATTERN, POCKET_WHEN;
-    /** The card's look: 0 as Maps is (dark in Maps' dark mode and, navigating, after sunset where you drive; the default), 1 dark, 2 light. */
+    /** The card's look: 0 as Maps is (dark in Maps' dark mode and, navigating, after sunset where you drive; the default),
+     *  1 dark, 2 light, 3 dark while navigating. */
     static volatile int CARD_LOOK;
     /** Until when closures are steered around though the setting is off: the card's button was tapped. */
     static volatile long closuresForcedUntil;
     /** Whether the data comes from Blitzer.de's own app (its key and servers) instead of the website's map API. */
     static volatile boolean APP = true;
+    /** After the app's servers fail, the website answers for this long before the app is tried again. */
+    private static final long APP_FALLBACK_MS = 5 * 60_000L;
+    private static volatile long appFailedAt;
     static volatile boolean ON, MAP, ALERT, FOLLOW, CONFIRMED_ONLY, FLASH, HAZARD_WARN, VOICE, CHIME, VIBRATE, SPEED_CARD,
             SECTION, BACKGROUND, SERVICE, CHIP, NEW, MERGE, ALTERNATIVES, AVOID, AVOID_ALL, SAVER, BY_KIND, DRAG = true,
             BADGE_VERTICAL, CHIP_VERTICAL, SEARCH_BUTTON = true, LIVE = true, SPEED_PINS = true, AVOID_CLOSURES, CLOSURE_LINES = true;
@@ -443,6 +448,16 @@ public final class BlitzerDe {
     /** On unless switched off: whoever patches Maps with this wants it. */
     public static boolean enabled(Context c) {
         return prefs(c).getBoolean(KEY_ON, true);
+    }
+
+    /** Whether this request should use the app source (not the temporary website fallback). */
+    static boolean appSource() {
+        return APP && System.currentTimeMillis() >= appFailedAt;
+    }
+
+    /** App source selected, but its last failure still routes requests to the website. */
+    static boolean appFallback() {
+        return APP && !appSource();
     }
 
     static boolean pref(Context c, String key) {
@@ -801,6 +816,7 @@ public final class BlitzerDe {
         lastError = null;
         failures = 0;
         retryAt = 0;
+        appFailedAt = 0;
         AppData.sourceChanged();
         ROUTE_WORK.execute(BlitzerDe::rematchRoute);
         redraw();
@@ -1812,7 +1828,7 @@ public final class BlitzerDe {
     private static volatile long tilesNotBefore, routeNotBefore;
 
     private static boolean held(Job j) {
-        if (APP) return false;   // the app's data is local: no request limit to keep for what is near
+        if (appSource()) return false;   // the app's data is local: no request limit to keep for what is near
         long now = System.currentTimeMillis();
         if (j.family == F_FIXED) return now < offlineNotBefore;
         if (j.prio == P_ROUTE) return now < routeNotBefore;
@@ -1864,7 +1880,8 @@ public final class BlitzerDe {
                 }
                 Set<Long> touched = new HashSet<>();
                 try {
-                    asking = APP ? "Blitzer.de-App" : wk.job.family == F_FIXED ? "www.blitzer.de (offline)" : "www.blitzer.de";
+                    asking = appSource() ? "Blitzer.de-App" : APP ? "www.blitzer.de (Fallback)"
+                            : wk.job.family == F_FIXED ? "www.blitzer.de (offline)" : "www.blitzer.de";
                     answer(wk, touched);
                     lastSuccess = System.currentTimeMillis();
                     failures = 0;
@@ -1976,7 +1993,7 @@ public final class BlitzerDe {
 
     /** How long to wait before a request of [j] stays within its share of the budget; 0: none. */
     private static long budgetWait(Job j) {
-        if (APP) return 0;   // the app's own downloads keep their own, small limit (AppData)
+        if (appSource()) return 0;   // the app's own downloads keep their own, small limit (AppData)
         long now = System.currentTimeMillis();
         while (!SENT.isEmpty() && now - SENT.peekFirst() > BUDGET_WINDOW) SENT.pollFirst();
         int cap = j.family == F_FIXED ? BUDGET - OFFLINE_HEADROOM : j.prio >= P_TILES ? BUDGET - TILES_HEADROOM
@@ -2021,12 +2038,21 @@ public final class BlitzerDe {
      * quarters on both sides (its points may lie on either). Squares that changed go into [touched].
      */
     private static void answer(Work wk, Set<Long> touched) throws Exception {
-        if (APP) {
-            AppData.answer(wk, touched);
-            // The app's own map (its WebView) draws closures and traffic messages from the website's map API; the
-            // SQLite databases do not carry them. Same requests as the app's map, with its user agent and cookie.
-            if (wk.job.family != F_FIXED && wk.job.kind <= K_ROUTE) AppData.extras(wk, touched);
-            return;
+        if (appSource()) {
+            try {
+                AppData.answer(wk, touched);
+                // The app's own map (its WebView) draws closures and traffic messages from the website's map API; the
+                // SQLite databases do not carry them. Same requests as the app's map, with its user agent and cookie.
+                if (wk.job.family != F_FIXED && wk.job.kind <= K_ROUTE) AppData.extras(wk, touched);
+                appFailedAt = 0;
+                return;
+            } catch (Wait w) {
+                throw w;
+            } catch (Exception t) {
+                appFailedAt = System.currentTimeMillis() + APP_FALLBACK_MS;
+                asking = "www.blitzer.de (Fallback)";
+                log("app source failed, website fallback for " + APP_FALLBACK_MS / 60_000 + " min: " + t);
+            }
         }
         Job j = wk.job;
         double s = wk.s, w = wk.w, n = wk.n, e = wk.e, mLat = (s + n) / 2, mLng = (w + e) / 2;
