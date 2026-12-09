@@ -2394,8 +2394,8 @@ public final class BlitzerDe {
     private static final long DETAIL_MISS_MS = 10 * 60_000L;
 
     /**
-     * The app's SQLite rows carry no report/confirmation time, description or counter. The app's own map gets them
-     * from Blitzer.de's map API, so ask there for the point under the sheet -- once, cached by the app id.
+     * The app's SQLite rows carry no report/confirmation time, description, delay/length or precise place. The app's
+     * own map gets them from Blitzer.de's map API, so ask there for the point under the sheet -- once, cached by id.
      */
     static void details(Cam cam, java.util.function.Consumer<Cam> done) {
         if (!needsDetails(cam)) {
@@ -2445,14 +2445,24 @@ public final class BlitzerDe {
             }
         }
         if (best == null) return null;
-        Cam out = new Cam(cam);
+        Cam out = new Cam(cam.id, cam.lat, cam.lng, cam.code, cam.vmax, best.reported, cam.confirmed,
+                best.where.isEmpty() ? cam.where : best.where, cam.group,
+                best.note.isEmpty() ? cam.note : best.note);
         out.reported = best.reported;
         out.confirmedAt = best.confirmedAt;
-        out.confirmations = Math.max(out.confirmations, best.confirmations);
+        out.confirmations = Math.max(cam.confirmations, best.confirmations);
+        out.delay = best.delay;
+        out.km = best.km;
+        out.line = best.line.isEmpty() ? cam.line : best.line;
+        out.from = best.from;
+        out.until = best.until;
+        out.dayFrom = best.dayFrom;
+        out.dayUntil = best.dayUntil;
         if (!best.desc.isEmpty()) out.desc = best.desc;
-        if (out.key.isEmpty()) out.key = best.key;
-        if (out.backend.isEmpty()) out.backend = best.backend;
-        if (out.content.isEmpty()) out.content = best.content;
+        out.symbol = best.symbol;
+        out.key = cam.key.isEmpty() ? best.key : cam.key;
+        out.backend = cam.backend.isEmpty() ? best.backend : cam.backend;
+        out.content = cam.content.isEmpty() ? best.content : cam.content;
         return out;
     }
 
