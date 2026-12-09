@@ -77,6 +77,7 @@ public class AppDataTest {
                     && "Stau · +6 Min.".equals(BlitzerDe.title(got.get(0))));
             DownloadTest.check("app map jam: length and report times", got.get(0).km == 3.9 && got.get(0).reported > 0
                     && got.get(0).confirmedAt > 0 && got.get(0).confirmations == 3);
+            DownloadTest.check("app map jam: length in the pin details", BlitzerDe.details(got.get(0)).contains("3,9 km"));
             DownloadTest.check("app map hazard: precise name", "Pannenfahrzeug".equals(BlitzerDe.nameOf(got.get(1))));
 
             @SuppressWarnings("unchecked")
