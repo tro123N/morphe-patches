@@ -66,7 +66,7 @@ final class Details {
             java.util.List<String[]> facts = new java.util.ArrayList<>();
             if (cam.vmax > 0 && !cam.hazard()) facts.add(new String[]{BlitzerDe.t("Tempo", "Limit"), cam.vmax + " km/h"});
             if (BlitzerDe.fixed(cam)) facts.add(new String[]{BlitzerDe.t("Art", "Kind"), BlitzerDe.t("fest installiert", "fixed")});
-            else if (cam.reported > 0) facts.add(new String[]{BlitzerDe.t("Gemeldet", "Reported"), BlitzerDe.stamp(cam.reported) + BlitzerDe.t(" Uhr", "")});
+            if (cam.reported > 0) facts.add(new String[]{BlitzerDe.t("Gemeldet", "Reported"), BlitzerDe.stamp(cam.reported) + BlitzerDe.t(" Uhr", "")});
             if (cam.confirmedAt > 0 && !BlitzerDe.fixed(cam)) {
                 facts.add(new String[]{BlitzerDe.t("Zuletzt bestätigt", "Last confirmed"), BlitzerDe.stamp(cam.confirmedAt) + BlitzerDe.t(" Uhr", "")});
             } else if (!BlitzerDe.fixed(cam)) {
@@ -556,8 +556,13 @@ final class Details {
     private static Look.Palette pal = Look.DARK;
 
     private static Look.Palette palette(Activity a) {
-        // As Maps looks now: dark in its dark mode, and navigating at night (its navigation turns dark then).
-        return Look.of(BlitzerBanner.mapsDark(a));
+        // As Maps looks now: dark in its dark mode, and during navigation the sheet stays dark as the card does.
+        return Look.of(dark(BlitzerBanner.mapsDark(a), Gps.navigatingNow()));
+    }
+
+    /** Whether the detail sheet is dark: Maps' own dark mode, or any navigation (the card's dark navigation look). */
+    static boolean dark(boolean mapsDark, boolean navigating) {
+        return mapsDark || navigating;
     }
 
     private static View fact(Activity a, String[] f) {

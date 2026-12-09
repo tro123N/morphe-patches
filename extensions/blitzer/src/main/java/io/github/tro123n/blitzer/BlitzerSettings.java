@@ -456,12 +456,14 @@ public final class BlitzerSettings extends Activity {
             PAGE_BLITZER_HAZARDS = "blitzer_hazards", PAGE_BLITZER_WARN = "blitzer_warn", PAGE_BLITZER_CARD = "blitzer_card",
             PAGE_BLITZER_ROUTE = "blitzer_route", PAGE_BLITZER_WAZE = "blitzer_waze", PAGE_BLITZER_DATA = "blitzer_data",
             PAGE_BLITZER_DIAG = "blitzer_diag", PAGE_BLITZER_FREE = "blitzer_free", PAGE_BLITZER_DISTANCE = "blitzer_distance",
+            PAGE_BLITZER_SOURCE = "blitzer_source",
             // Pages of earlier versions, still opened by old shortcuts and links.
             PAGE_BLITZER_MAP = "blitzer_map", PAGE_BLITZER_DRIVE = "blitzer_drive", PAGE_BLITZER_OFFLINE = "blitzer_offline",
             PAGE_BLITZER_MORE = "blitzer_more", PAGE_BLITZER_SETUP = "blitzer_setup";
     /** Every page, in the order of the main page (and of a search's results). */
     private static final String[] PAGES = {PAGE_BLITZER_CAMS, PAGE_BLITZER_HAZARDS, PAGE_BLITZER_WARN, PAGE_BLITZER_DISTANCE,
-            PAGE_BLITZER_CARD, PAGE_BLITZER_ROUTE, PAGE_BLITZER_FREE, PAGE_BLITZER_WAZE, PAGE_BLITZER_DATA, PAGE_BLITZER_DIAG};
+            PAGE_BLITZER_CARD, PAGE_BLITZER_ROUTE, PAGE_BLITZER_FREE, PAGE_BLITZER_WAZE, PAGE_BLITZER_SOURCE, PAGE_BLITZER_DATA,
+            PAGE_BLITZER_DIAG};
 
     /** The titles of Blitzer.de's pages. */
     static String blitzerTitle(String page) {
@@ -474,7 +476,8 @@ public final class BlitzerSettings extends Activity {
             case PAGE_BLITZER_ROUTE: return BlitzerDe.t("🛣️ Route", "🛣️ Route");
             case PAGE_BLITZER_FREE: return BlitzerDe.t("🚗 Fahrmodus (ohne Route)", "🚗 Drive mode (no route)");
             case PAGE_BLITZER_WAZE: return BlitzerDe.t("🔵 Waze", "🔵 Waze");
-            case PAGE_BLITZER_DATA: return BlitzerDe.t("🔄 Laden, offline und Sprache", "🔄 Loading, offline and language");
+            case PAGE_BLITZER_SOURCE: return BlitzerDe.t("🔄 Datenquelle", "🔄 Data source");
+            case PAGE_BLITZER_DATA: return BlitzerDe.t("🔄 Offline, Updates und Sprache", "🔄 Offline, updates and language");
             case PAGE_BLITZER_DIAG: return BlitzerDe.t("🩺 Diagnose und Hilfe", "🩺 Diagnostics and help");
             case PAGE_BLITZER_SETUP: return BlitzerDe.t("🧭 Einrichtung", "🧭 Setup");
             default: return "Blitzer.de";
@@ -498,8 +501,9 @@ public final class BlitzerSettings extends Activity {
             case PAGE_BLITZER_FREE: return BlitzerDe.t("Knopf auf der Karte: warnt auf deinem Weg wie auf einer Route, Linie, Karte folgt, Bildschirm an",
                     "A button on the map: warns on your way as on a route, line, map follows, screen on");
             case PAGE_BLITZER_WAZE: return BlitzerDe.t("Waze-Meldungen blau dazu, nur hier", "Waze's alerts in blue, only here");
-            case PAGE_BLITZER_DATA: return BlitzerDe.t("Automatisch neu laden (alle … Minuten), der Karte folgen, Suchknopf, Datensparen, offline, Sprache",
-                    "Reload by itself (every … minutes), follow the map, search button, data saver, offline, language");
+            case PAGE_BLITZER_SOURCE: return BlitzerDe.agent(BlitzerDe.t("App oder Website, Website-Ersatz, jede Minute, der Karte folgen, Suchknopf, Datensparen",
+                    "App or website, website fallback, every minute, follow the map, search button, data saver"));
+            case PAGE_BLITZER_DATA: return BlitzerDe.t("Offline, Sprache, Updates, Sicherung", "Offline, language, updates, backup");
             case PAGE_BLITZER_DIAG: return BlitzerDe.t("Was in deiner Maps-Version läuft, melden, Statistik, Protokoll",
                     "What runs in your Maps version, report, statistics, log");
             default: return null;
@@ -528,6 +532,7 @@ public final class BlitzerSettings extends Activity {
             case PAGE_BLITZER_ROUTE: buildRoute(body); return;
             case PAGE_BLITZER_FREE: buildDrive(body); return;
             case PAGE_BLITZER_WAZE: buildWaze(body); return;
+            case PAGE_BLITZER_SOURCE: buildSource(body); return;
             case PAGE_BLITZER_OFFLINE: case PAGE_BLITZER_MORE: case PAGE_BLITZER_DATA: buildData(body); return;
             case PAGE_BLITZER_DIAG: buildDiagnose(body); buildHelp(body); return;
             case PAGE_BLITZER_SETUP: buildSetup(body); return;
@@ -1678,7 +1683,45 @@ public final class BlitzerSettings extends Activity {
                 }));
     }
 
-    /** Loading: following the map, the search button, live, reloading, data saver; offline; language. */
+    /** All data-source settings on one page, so the app source, its risk and the fallback are easy to find. */
+    private void buildSource(LinearLayout body) {
+        heading(body, "🔄 " + BlitzerDe.t("Datenquelle", "Data source"));
+        blitzerSwitch(body, BlitzerDe.KEY_APP, BlitzerDe.t("Datenquelle: Blitzer.de-App", "Data source: Blitzer.de app"),
+                BlitzerDe.agent(BlitzerDe.t("Feste Blitzer als Datenbank, mobile Blitzer und Gefahren alle 2 Minuten – direkt aus den Servern der App. An (Standard); aus: die Website.",
+                        "Fixed cameras as a database, mobile cameras and hazards every 2 minutes -- straight from the app's servers. On (default); off: the website.")));
+        TextView appNote = new TextView(this);
+        appNote.setText(BlitzerDe.agent(BlitzerDe.t("Standard ist die App. Aus: die Website. An: Kameras und Gefahren aus den Datenbanken der App, Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte. Die App-Quelle fragt mit Schlüssel, Version und Sitzung wie die App selbst.",
+                "Default is the app. Off: the website. On: cameras and hazards from the app's databases, closure lines and traffic messages from the app's map. The app source asks with the app's key, version and session, like the app itself.")));
+        appNote.setTextColor(summary());
+        appNote.setTextSize(13);
+        appNote.setPadding(dp(20), 0, dp(20), dp(8));
+        body.addView(appNote);
+        blitzerSwitch(body, BlitzerDe.KEY_FALLBACK, BlitzerDe.t("Website-Ersatz, wenn die App-Quelle ausfällt", "Website fallback when the app source fails"),
+                BlitzerDe.agent(BlitzerDe.t("Fällt die App-Quelle aus (Schlüssel abgelaufen, 429, offline), antworten für einige Minuten die Website-Anfragen; danach wird die App wieder versucht. Standard: aus.",
+                        "If the app source fails (key expired, 429, offline), website requests answer for a few minutes; then the app is tried again. Default: off.")));
+        note(body, BlitzerDe.t("Der App-Schlüssel kann sich mit einem App-Update ändern. Dann meldet die App-Quelle „App-Schlüssel abgelaufen“; der Website-Ersatz hält die Karte gefüllt. Kein clientseitiges Verhalten kann eine Sperre der Server-IP verhindern – Anfragen bleiben deshalb im Umfang der App.",
+                "The app key can change with an app update. Then the app source says \"app key expired\"; the website fallback keeps the map filled. No client-side behaviour can prevent a server-side IP block -- requests therefore stay within the app's volume."));
+
+        heading(body, BlitzerDe.t("Automatisch neu laden", "Reload by itself"));
+        blitzerChoice(body, BlitzerDe.KEY_INTERVAL, BlitzerDe.t("Alles neu laden (auch feste Blitzer und Baustellen)", "Reload everything (fixed cameras and roadworks too)"),
+                BlitzerDe.intervalLabels(), 0);
+        blitzerSwitch(body, BlitzerDe.KEY_LIVE, BlitzerDe.t("Mobile Blitzer, Kontrollen und Gefahren jede Minute", "Mobile cameras, checks and hazards every minute"),
+                BlitzerDe.t("Was du auf der Karte siehst, um dich und die Strecke voraus wird zusätzlich jede Minute mit Blitzer.de abgeglichen – Neues erscheint, Weggefallenes verschwindet. Vor jeder Route wird die ganze Strecke geprüft. Aus: nur im Abstand darüber",
+                        "What the map shows, around you and the road ahead is also compared with Blitzer.de every minute -- new ones show, gone ones go. Before each route, all of it is checked. Off: only at the interval above"));
+        note(body, BlitzerDe.t("Läuft, solange Maps offen ist (oder im Hintergrund warnt) – auch ohne dass du die Karte bewegst. ⟳ im Kästchen lädt sofort alles neu. Der Punkt im Kästchen zeigt, wie aktuell es ist (antippen: warum).",
+                "Runs while Maps is open (or warns in the background) -- also without moving the map. ⟳ on the card reloads everything at once. The dot on the card shows how fresh it is (tap: why)."));
+
+        heading(body, BlitzerDe.t("Karte", "Map"));
+        blitzerSwitch(body, BlitzerDe.KEY_FOLLOW, BlitzerDe.t("Der Karte folgen", "Follow the map"),
+                BlitzerDe.t("Lädt die Blitzer dort, wo du hinschaust, zuerst genau deinen Ausschnitt", "Loads the cameras where you look, your view first"));
+        blitzerSwitch(body, BlitzerDe.KEY_SEARCH_BUTTON, BlitzerDe.t("Knopf „In diesem Gebiet suchen“", "Search this area button"),
+                BlitzerDe.t("Eigener Knopf oben in der Mitte, sobald du die Karte in ein Gebiet ohne geladene Blitzer schiebst; verschiebbar",
+                        "Its own button at the top middle once you move the map somewhere not loaded; can be moved"));
+        blitzerSwitch(body, BlitzerDe.KEY_SAVER, BlitzerDe.t("Datensparmodus", "Data saver"),
+                BlitzerDe.t("Im Stand wird um dich nichts neu geladen; Karte, Suche und Route laden weiter",
+                        "Standing still, nothing around you is reloaded; the map, searches and routes still load"));
+    }
+
     private void buildData(LinearLayout body) {
         heading(body, "⚡ " + BlitzerDe.t("Leistung", "Performance"));
         int hz = FrameRate.fastestHz(this);
@@ -1728,38 +1771,9 @@ public final class BlitzerSettings extends Activity {
                     }
                 });
 
-        heading(body, BlitzerDe.t("Automatisch neu laden", "Reload by itself"));
-        blitzerChoice(body, BlitzerDe.KEY_INTERVAL, BlitzerDe.t("Alles neu laden (auch feste Blitzer und Baustellen)", "Reload everything (fixed cameras and roadworks too)"),
-                BlitzerDe.intervalLabels(), 2);
-        blitzerSwitch(body, BlitzerDe.KEY_LIVE, BlitzerDe.t("Mobile Blitzer, Kontrollen und Gefahren jede Minute", "Mobile cameras, checks and hazards every minute"),
-                BlitzerDe.t("Was du auf der Karte siehst, um dich und die Strecke voraus wird zusätzlich jede Minute mit Blitzer.de abgeglichen – Neues erscheint, Weggefallenes verschwindet. Vor jeder Route wird die ganze Strecke geprüft. Aus: nur im Abstand darüber",
-                        "What the map shows, around you and the road ahead is also compared with Blitzer.de every minute -- new ones show, gone ones go. Before each route, all of it is checked. Off: only at the interval above"));
-        note(body, BlitzerDe.t("Läuft, solange Maps offen ist (oder im Hintergrund warnt) – auch ohne dass du die Karte bewegst. ⟳ im Kästchen lädt sofort alles neu. Der Punkt im Kästchen zeigt, wie aktuell es ist (antippen: warum).",
-                "Runs while Maps is open (or warns in the background) -- also without moving the map. ⟳ on the card reloads everything at once. The dot on the card shows how fresh it is (tap: why)."));
-
-        heading(body, BlitzerDe.t("Laden", "Loading"));
-        blitzerSwitch(body, BlitzerDe.KEY_APP, BlitzerDe.t("Datenquelle: Blitzer.de-App", "Data source: Blitzer.de app"),
-                BlitzerDe.agent(BlitzerDe.t("Feste Blitzer als Datenbank, mobile Blitzer und Gefahren alle 5 Minuten – direkt aus den Servern der App. An (Standard); aus: die Website.",
-                        "Fixed cameras as a database, mobile cameras and hazards every 5 minutes -- straight from the app's servers. On (default); off: the website.")));
-        TextView appNote = new TextView(this);
-        appNote.setText(BlitzerDe.agent(BlitzerDe.t("Standard ist die App. Aus: die Website. An: Kameras und Gefahren aus den Datenbanken der App, Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte. Fällt die App-Quelle aus, antwortet automatisch die Website.",
-                "Default is the app. Off: the website. On: cameras and hazards from the app's databases, closure lines and traffic messages from the app's map. If the app source fails, the website answers automatically.")));
-        appNote.setTextColor(summary());
-        appNote.setTextSize(13);
-        appNote.setPadding(dp(20), 0, dp(20), dp(8));
-        body.addView(appNote);
         blitzerSwitch(body, BlitzerDe.KEY_COMMENTS, BlitzerDe.t("Kommentare anzeigen und schreiben", "Show and write comments"),
                 BlitzerDe.agent(BlitzerDe.t("Lädt die Kommentare zu einer Meldung und erlaubt, direkt aus Maps zu kommentieren. Kommentare sind öffentlich bei Blitzer.de. Standard: aus.",
                         "Loads a report's comments and lets you comment straight from Maps. Comments are public on Blitzer.de. Default: off.")));
-        blitzerSwitch(body, BlitzerDe.KEY_FOLLOW, BlitzerDe.t("Der Karte folgen", "Follow the map"),
-                BlitzerDe.t("Lädt die Blitzer dort, wo du hinschaust, zuerst genau deinen Ausschnitt", "Loads the cameras where you look, your view first"));
-        blitzerSwitch(body, BlitzerDe.KEY_SEARCH_BUTTON, BlitzerDe.t("Knopf „In diesem Gebiet suchen“", "Search this area button"),
-                BlitzerDe.t("Eigener Knopf oben in der Mitte, sobald du die Karte in ein Gebiet ohne geladene Blitzer schiebst; verschiebbar",
-                        "Its own button at the top middle once you move the map somewhere not loaded; can be moved"));
-
-        blitzerSwitch(body, BlitzerDe.KEY_SAVER, BlitzerDe.t("Datensparmodus", "Data saver"),
-                BlitzerDe.t("Im Stand wird um dich nichts neu geladen; Karte, Suche und Route laden weiter",
-                        "Standing still, nothing around you is reloaded; the map, searches and routes still load"));
 
         heading(body, BlitzerDe.t("Offline", "Offline"));
         LinearLayout offline = rowBase(BlitzerDe.t("Feste Blitzer offline", "Fixed cameras offline"), BlitzerDe.offlineStatus(this));

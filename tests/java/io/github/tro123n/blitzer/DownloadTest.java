@@ -199,11 +199,21 @@ public class DownloadTest {
                 BlitzerText.trafficName("Pannenfahrzeug auf dem Standstreifen", "").equals("Pannenfahrzeug"));
         check("comment time in Berlin", Comments.when("2026-12-09T07:49:30Z").equals("09.12., 08:49"));
         set("APP", true);
+        set("FALLBACK", false);
         set("appFailedAt", System.currentTimeMillis() + 60_000L);
-        check("app source falls back to the website", BlitzerDe.appFallback() && !BlitzerDe.appSource());
+        check("fallback is off by default: no website answer", !BlitzerDe.appFallback() && !BlitzerDe.appSource());
+        set("FALLBACK", true);
+        check("app source falls back to the website when enabled", BlitzerDe.appFallback() && !BlitzerDe.appSource());
         set("appFailedAt", 0L);
         check("app source is tried again after the fallback", BlitzerDe.appSource());
+        set("FALLBACK", false);
         set("APP", false);
+        check("detail sheet is dark while navigating", Details.dark(false, true) && Details.dark(true, false)
+                && !Details.dark(false, false));
+        long parsed = AppData.parseTime("2026-12-09 11:43:02", System.currentTimeMillis());
+        check("app timestamps: date and time parsed", parsed > 0);
+        check("app timestamps: epoch seconds parsed", AppData.parseTime("1765276982", System.currentTimeMillis()) > 0);
+        check("app numbers: decimal comma", AppData.number("50,0", 0) == 50 && AppData.number("80 km/h", 0) == 80);
         check("card look has a dark-while-navigating choice", BlitzerDe.cardLookLabels().length == 4);
         BlitzerDe.Cam appMobile = AppData.camera(77L, 51.4, 6.7, 1, "50", "Teststraße", 3, false);
         BlitzerDe.Cam appFixed = AppData.camera(78L, 51.4, 6.7, 1, "50", "Teststraße", 0, true);

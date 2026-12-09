@@ -56,6 +56,23 @@ public class AppDataTest {
         BlitzerDe.Cam section = AppData.camera(9, 51.5, 6.7, 12, "80", "", 0, true);
         DownloadTest.check("app section start", section != null && "112".equals(section.code) && section.group == BlitzerDe.G_SECTION
                 && section.vmax == 80);
+        BlitzerDe.Cam mobileSection = AppData.camera(9, 51.5, 6.7, 12, "80", "", 0, false);
+        DownloadTest.check("app mobile section start", mobileSection != null && "112".equals(mobileSection.code)
+                && mobileSection.group == BlitzerDe.G_SECTION && mobileSection.vmax == 80);
+        DownloadTest.check("app mobile freshness is two minutes", AppData.MOBILE_TTL == 2 * 60_000L);
+        long stampNow = System.currentTimeMillis();
+        DownloadTest.check("app timestamps: ISO with zone", AppData.parseTime("2026-12-09T11:43:02Z", stampNow) > 0);
+        DownloadTest.check("app timestamps: clock time", AppData.parseTime("11:43", stampNow) > 0);
+        DownloadTest.check("app timestamps: epoch milliseconds", AppData.parseTime("1765276982000", stampNow) > 0);
+        DownloadTest.check("app timestamps: garbage is zero", AppData.parseTime("keine Zeit", stampNow) == 0);
+        DownloadTest.check("app rows: invalid coordinates skipped", AppData.camera(9, 100, 6.7, 1, "50", "", 0, false) == null
+                && AppData.camera(9, 51.5, 200, 1, "50", "", 0, false) == null);
+        DownloadTest.check("app rows: absurd speed ignored", AppData.camera(9, 51.5, 6.7, 1, "999", "", 0, false).vmax == 0);
+        for (int type : new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 25, 26, 99}) {
+            BlitzerDe.Cam cam = AppData.camera(9, 51.5, 6.7, type, "50", "", 0, false);
+            DownloadTest.check("app mobile type " + type + " becomes a camera", cam != null
+                    && BlitzerDe.groupFor(cam.code, BlitzerDe.F_ALL) >= 0);
+        }
 
         try {
             org.json.JSONArray pois = new org.json.JSONArray("[{\"id\":\"1\",\"lat\":52.0,\"lng\":8.0,"

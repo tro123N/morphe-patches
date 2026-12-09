@@ -27,6 +27,28 @@ final class Fr {
 
     private static void a0() {
         M.put("", "");
+        M.put("Website-Ersatz", "remplacement par le site");
+        M.put("Website-Ersatz (App-Quelle ausgefallen)", "remplacement par le site (source de l’app en panne)");
+        M.put("🔄 Datenquelle", "🔄 Source des données");
+        M.put("App oder Website, Website-Ersatz, jede Minute, der Karte folgen, Suchknopf, Datensparen",
+                "Application ou site, remplacement par le site, chaque minute, suivre la carte, bouton de recherche, économie de données");
+        M.put("Offline, Sprache, Updates, Sicherung", "Hors ligne, langue, mises à jour, sauvegarde");
+        M.put("Datenquelle", "Source des données");
+        M.put("Feste Blitzer als Datenbank, mobile Blitzer und Gefahren alle 2 Minuten – direkt aus den Servern der App. An (Standard); aus: die Website.",
+                "Radars fixes sous forme de base de données, radars mobiles et dangers toutes les 2 minutes – directement depuis les serveurs de l’app. Activé (par défaut) ; désactivé : le site.");
+        M.put("Standard ist die App. Aus: die Website. An: Kameras und Gefahren aus den Datenbanken der App, Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte. Die App-Quelle fragt mit Schlüssel, Version und Sitzung wie die App selbst.",
+                "Par défaut, l’application. Désactivé : le site. Activé : caméras et dangers depuis les bases de données de l’app, lignes de fermeture et messages de trafic depuis la carte de l’app. La source de l’app interroge avec la clé, la version et la session de l’app.");
+        M.put("Website-Ersatz, wenn die App-Quelle ausfällt", "Remplacement par le site si la source de l’app tombe en panne");
+        M.put("Fällt die App-Quelle aus (Schlüssel abgelaufen, 429, offline), antworten für einige Minuten die Website-Anfragen; danach wird die App wieder versucht. Standard: aus.",
+                "Si la source de l’app tombe en panne (clé expirée, 429, hors ligne), les requêtes du site répondent pendant quelques minutes ; ensuite l’app est réessayée. Par défaut : désactivé.");
+        M.put("Der App-Schlüssel kann sich mit einem App-Update ändern. Dann meldet die App-Quelle „App-Schlüssel abgelaufen“; der Website-Ersatz hält die Karte gefüllt. Kein clientseitiges Verhalten kann eine Sperre der Server-IP verhindern – Anfragen bleiben deshalb im Umfang der App.",
+                "La clé de l’app peut changer lors d’une mise à jour. La source de l’app signale alors « clé de l’app expirée » ; le remplacement par le site garde la carte remplie. Aucun comportement côté client ne peut empêcher un blocage de l’IP du serveur – les requêtes restent donc dans le volume de l’app.");
+        M.put("Karte", "Carte");
+        M.put("App-Schlüssel abgelaufen – Website verwenden", "clé de l’app expirée – utiliser le site");
+        M.put("zuletzt ", "dernière ");
+        M.put(" Anfragen, ", " requêtes, ");
+        M.put(" Fehler", " erreurs");
+        M.put(" unbekannte Typen", " types inconnus");
         M.put(" (30 Tage gültig)", " (valable 30 jours)");
         M.put(" (antippen)", " (toucher)");
         M.put(" (antippen: Diagnose)", " (toucher : diagnostic)");
@@ -731,6 +753,7 @@ final class Fr {
         M.put("📳 Bildschirm aus: Vibrationswarnung", "📳 Écran éteint : alerte par vibration");
         M.put("📷 Blitzer", "📷 Radars");
         M.put("🔄 Laden, offline und Sprache", "🔄 Chargement, hors ligne et langue");
+        M.put("🔄 Offline, Updates und Sprache", "🔄 Hors ligne, mises à jour et langue");
         M.put("🔋 Energiesparmodus ausschalten", "🔋 Désactiver l’économiseur de batterie");
         M.put("🔍 Einstellung suchen, z. B. Sperrung, Ton, Zoom", "🔍 Chercher un réglage, p. ex. fermeture, son, zoom");
         M.put("🔔 Wie gewarnt wird", "🔔 Comment avertir");

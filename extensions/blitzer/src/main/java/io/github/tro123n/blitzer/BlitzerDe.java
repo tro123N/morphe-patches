@@ -95,7 +95,7 @@ public final class BlitzerDe {
             KEY_HAZARD_NOWARN = "blitzer_hazard_nowarn", KEY_MENU_FR = "blitzer_menu_fr",
             KEY_DRIVE = "blitzer_drive_mode", KEY_DRIVE_HOW = "blitzer_drive_how2", KEY_DRIVE_BUTTON_AT = "blitzer_drive_button_at2", KEY_DRIVE_LINE = "blitzer_drive_line", KEY_DRIVE_FOLLOW = "blitzer_drive_follow", KEY_DRIVE_STYLE = "blitzer_drive_style",
             KEY_DRIVE_AWAKE = "blitzer_drive_awake", KEY_DIRECTION = "blitzer_direction_filter", KEY_DIRECTION_OSM = "blitzer_direction_osm", KEY_DRIVE_X = "blitzer_drive_x", KEY_DRIVE_Y = "blitzer_drive_y",
-            KEY_APP = "blitzer_app_source", KEY_COMMENTS = "blitzer_comments";
+            KEY_APP = "blitzer_app_source", KEY_COMMENTS = "blitzer_comments", KEY_FALLBACK = "blitzer_app_fallback";
 
     private static final Map<String, Boolean> DEFAULTS = new HashMap<>();
 
@@ -405,9 +405,12 @@ public final class BlitzerDe {
     static volatile long closuresForcedUntil;
     /** Whether the data comes from Blitzer.de's own app (its key and servers) instead of the website's map API. */
     static volatile boolean APP = true;
+    /** Optional: after the app's servers fail, the website answers instead (default off, as every new setting). */
+    static volatile boolean FALLBACK;
     /** After the app's servers fail, the website answers for this long before the app is tried again. */
     private static final long APP_FALLBACK_MS = 5 * 60_000L;
     private static volatile long appFailedAt;
+    private static volatile int appFailures;
     static volatile boolean ON, MAP, ALERT, FOLLOW, CONFIRMED_ONLY, FLASH, HAZARD_WARN, VOICE, CHIME, VIBRATE, SPEED_CARD,
             SECTION, BACKGROUND, SERVICE, CHIP, NEW, MERGE, ALTERNATIVES, AVOID, AVOID_ALL, SAVER, BY_KIND, DRAG = true,
             BADGE_VERTICAL, CHIP_VERTICAL, SEARCH_BUTTON = true, LIVE = true, SPEED_PINS = true, AVOID_CLOSURES, CLOSURE_LINES = true;
@@ -433,7 +436,7 @@ public final class BlitzerDe {
     /** Counts every change of the data or the settings (BlitzerRoute works its cameras out again). */
     static volatile int DATA;
     static volatile String EMOJI_FIXED = SYMBOL_FIXED, EMOJI_MOBILE = SYMBOL_MOBILE;
-    static volatile long TTL = 5 * 60_000L, MUTED_UNTIL;
+    static volatile long TTL = 2 * 60_000L, MUTED_UNTIL;
     /** The live refresh: cameras around you and on the route just ahead this fresh. */
     static final long LIVE_MS = 60_000L;
     static volatile Set<String> COUNTRIES = Collections.emptySet();
@@ -457,7 +460,7 @@ public final class BlitzerDe {
 
     /** App source selected, but its last failure still routes requests to the website. */
     static boolean appFallback() {
-        return APP && !appSource();
+        return APP && FALLBACK && !appSource();
     }
 
     /** Marks descriptions added by the agent; deliberately not translated. */
@@ -585,7 +588,9 @@ public final class BlitzerDe {
     static void settingsChanged(Context c) {
         boolean wasApp = APP;
         APP = pref(c, KEY_APP);
-        if (wasApp != APP) sourceChanged();
+        boolean wasFallback = FALLBACK;
+        FALLBACK = pref(c, KEY_FALLBACK);
+        if (wasApp != APP || (wasFallback && !FALLBACK)) sourceChanged();
         Gps.refresh(c);
         try {
             Pocket.settingsChanged(c.getApplicationContext() != null ? c.getApplicationContext() : c);
@@ -629,7 +634,13 @@ public final class BlitzerDe {
         Fr.ON = pref(c, KEY_MENU_FR);
         boolean wasApp = APP;
         APP = pref(c, KEY_APP);
+        boolean wasFallback = FALLBACK;
+        FALLBACK = pref(c, KEY_FALLBACK);
         if (wasApp != APP && cleaned) sourceChanged();
+        else if (wasFallback && !FALLBACK && appFailedAt != 0) {
+            appFailedAt = 0;
+            appFailures = 0;
+        }
         ON = enabled(c);
         MAP = ON && pref(c, KEY_MAP);
         NAV_PINS = pref(c, KEY_NAV_PINS);
@@ -671,7 +682,7 @@ public final class BlitzerDe {
             INCOMPLETE.clear();
         }
         HAZARDS = hazards;
-        TTL = INTERVAL_MINUTES[choice(c, KEY_INTERVAL, INTERVAL_MINUTES.length, 2)] * 60_000L;
+        TTL = INTERVAL_MINUTES[choice(c, KEY_INTERVAL, INTERVAL_MINUTES.length, 0)] * 60_000L;
         WARN = choice(c, KEY_WARN, WARN_METRES.length, 0);
         CLOSURE_REACH = choice(c, KEY_CLOSURE_REACH, HAZARD_METRES.length, 0);
         HAZARD_REACH = choice(c, KEY_HAZARD_REACH, HAZARD_METRES.length, 0);
@@ -824,6 +835,7 @@ public final class BlitzerDe {
         failures = 0;
         retryAt = 0;
         appFailedAt = 0;
+        appFailures = 0;
         AppData.sourceChanged();
         ROUTE_WORK.execute(BlitzerDe::rematchRoute);
         redraw();
@@ -2097,6 +2109,17 @@ public final class BlitzerDe {
         }
     }
 
+    /** The app source failed and the optional fallback is on: the website answers, with an exponential pause. */
+    private static void fallbackAfter(Exception cause) {
+        appFailures = Math.min(8, appFailures + 1);
+        long wait = Math.min(30 * 60_000L, APP_FALLBACK_MS << Math.min(3, appFailures - 1));
+        appFailedAt = System.currentTimeMillis() + wait;
+        asking = "www.blitzer.de (Fallback)";
+        String key = AppData.keyError();
+        log("app source failed" + (key != null ? " (" + key + ")" : "") + ", website fallback for "
+                + wait / 60_000 + " min: " + cause);
+    }
+
     /**
      * One box of a job (network thread): one request. Blitzer.de answers at most a few dozen points a box: where more
      * lie close together it sends one grouped point instead (type 1000, "counter" points; once "cluster"). Whatever part
@@ -2111,13 +2134,14 @@ public final class BlitzerDe {
                 // without ever dropping rows a partial map answer does not know.
                 AppData.answer(wk, touched);
                 appFailedAt = 0;
+                appFailures = 0;
                 return;
             } catch (Wait w) {
-                throw w;
+                if (!FALLBACK) throw w;
+                fallbackAfter(w);
             } catch (Exception t) {
-                appFailedAt = System.currentTimeMillis() + APP_FALLBACK_MS;
-                asking = "www.blitzer.de (Fallback)";
-                log("app source failed, website fallback for " + APP_FALLBACK_MS / 60_000 + " min: " + t);
+                if (!FALLBACK) throw t;
+                fallbackAfter(t);
             }
         }
         Job j = wk.job;
@@ -4627,7 +4651,11 @@ public final class BlitzerDe {
         // a tap again and again would only make longer.
         boolean told = lastError != null && lastError.startsWith("HTTP 429");
         if (!budgetPause && !told) retryAt = 0;
-        if (APP) AppData.retry();
+        if (APP) {
+            AppData.retry();
+            appFailedAt = 0;
+            appFailures = 0;
+        }
         failures = 0;
         lastPump = 0;
         pump();
@@ -5157,6 +5185,7 @@ public final class BlitzerDe {
 
     /** The same in a line, for the Blitzer.de page. */
     static String loadLine() {
+        if (appFallback()) return "↩ " + t("Website-Ersatz", "website fallback");
         long[] f = freshness();
         long now = System.currentTimeMillis();
         switch ((int) f[0]) {
@@ -5206,6 +5235,8 @@ public final class BlitzerDe {
             }
         }
         StringBuilder b = new StringBuilder();
+        if (appFallback()) b.append(t("Website-Ersatz (App-Quelle ausgefallen)", "website fallback (app source failed)")).append(" · ");
+        else if (APP && AppData.keyExpired()) b.append(AppData.keyError()).append(" · ");
         if (cams == 0 && focus() == null) b.append(t("Wartet auf deinen Standort oder die Karte", "Waiting for your location or the map"));
         else b.append(cams).append(t(" Blitzer (", " cameras (")).append(cams - mobile).append(t(" fest, ", " fixed, ")).append(mobile)
                 .append(t(" mobil)", " mobile)")).append(hazards > 0 ? f(", %s Gefahren", ", %s hazards", hazards) : "")
