@@ -1,3 +1,9 @@
+## [2.37.0](https://github.com/tro123N/morphe-patches/compare/v2.36.0...v2.37.0) (2026-12-09)
+
+### ✨ New Features
+
+* **blitzer:** Meldezeiten, Pin-Fallback und Agent-Hinweise ([8eb81d0](https://github.com/tro123N/morphe-patches/commit/8eb81d036d460f20f52f754d18962dd744ac2028))
+
 ## [2.36.0](https://github.com/tro123N/morphe-patches/compare/v2.35.0...v2.36.0) (2026-12-09)
 
 ### ✨ New Features

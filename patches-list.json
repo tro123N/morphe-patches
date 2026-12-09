@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.36.0",
+  "version": "2.37.0",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -250,7 +250,7 @@
     },
     {
       "name": "Blitzer.de Morphe patch",
-      "description": "Blitzer.de in Google Maps: Live-Blitzer, Kontrollen, feste Blitzer, Staus, Baustellen und Gefahren als Pins auf Maps' eigener Karte, standardmäßig direkt aus den Servern der Blitzer.de-App (deren Schlüssel und SQLite-Datenbanken; Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte), optional von der Website (bei Ausfall der App-Quelle automatisch), Stau mit Zeitverlust und Länge, Gefahren mit dem genauen Namen der App (Pannenfahrzeug statt Hindernis), Kommentare optional direkt aus Maps lesen und schreiben, Kästchen wahlweise dunkel während der Navigation, Warnungen auf der Route (Kästchen oben rechts mit Countdown, Ton, Ansage, Vibration), Fahrmodus ohne Route (warnt auf dem Weg, den du wahrscheinlich fährst), Sperrungen umfahren, optional Waze-Meldungen (blau markiert). Alles in den eigenen Einstellungen schaltbar (Deutsch, Englisch, Französisch). Für die Google-Maps-Patches von bearinmind (github.com/bearinmindcat/morphe-patches): zusammen mit ihnen patchen. Ohne feste Versionsliste: was eine Maps-Version nicht hergibt, fällt einzeln weg (Einstellungen > Diagnose).",
+      "description": "Blitzer.de in Google Maps: Live-Blitzer, Kontrollen, feste Blitzer, Staus, Baustellen und Gefahren als Pins auf Maps' eigener Karte, standardmäßig direkt aus den Servern der Blitzer.de-App (deren Schlüssel und SQLite-Datenbanken; Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte), optional von der Website (bei Ausfall der App-Quelle automatisch), Stau mit Zeitverlust und Länge, Gefahren mit dem genauen Namen der App (Pannenfahrzeug statt Hindernis), Kommentare optional direkt aus Maps lesen und schreiben, Kästchen wahlweise dunkel während der Navigation, Warnungen auf der Route (Kästchen oben rechts mit Countdown, Ton, Ansage, Vibration), Fahrmodus ohne Route (warnt auf dem Weg, den du wahrscheinlich fährst), Sperrungen umfahren, optional Waze-Meldungen (blau markiert). Alles in den eigenen Einstellungen schaltbar (Deutsch, Englisch, Französisch). Für die Google-Maps-Patches von bearinmind (github.com/bearinmindcat/morphe-patches): zusammen mit ihnen patchen. Ohne feste Versionsliste: was eine Maps-Version nicht hergibt, fällt einzeln weg (Einstellungen > Diagnose). · aus openhands agent",
       "default": true,
       "category": null,
       "dependencies": [
