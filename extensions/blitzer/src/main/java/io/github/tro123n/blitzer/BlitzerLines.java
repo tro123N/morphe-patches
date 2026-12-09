@@ -333,21 +333,21 @@ public final class BlitzerLines {
      */
     static List<double[]> stretches(BlitzerDe.Route r) {
         List<double[]> out = new ArrayList<>();
-        int length = BlitzerDe.STRETCH_METRES[BlitzerDe.STRETCH];
         // Muted for a while: shown still (muting silences, it does not hide).
-        if (r == null || length <= 0 || stretchColour() == 0 || !BlitzerDe.ON || !BlitzerDe.ALERT || BlitzerWarn.countryMuted()) return out;
-        List<Double> at = new ArrayList<>();
+        if (r == null || stretchColour() == 0 || !BlitzerDe.ON || !BlitzerDe.ALERT || BlitzerWarn.countryMuted()) return out;
+        // Each camera's warning zone (BlitzerDe.zoneMetres): where its warning comes, as on Maps' route.
+        List<double[]> at = new ArrayList<>();
         for (Map.Entry<Long, Double> e : r.along.entrySet()) {
             BlitzerDe.Cam cam = r.cams.get(e.getKey());
             if (cam == null || cam.hazard() || !BlitzerDe.warnable(cam) || BlitzerWarn.muted(cam) || BlitzerWarn.dismissed(cam)) continue;
             // A camera of the other carriageway (Direction): not warned about, so no colour before it either.
             if (Direction.active() && Direction.otherSide(cam, BlitzerWarn.bearingAt(r, e.getValue()))) continue;
-            at.add(e.getValue());
+            at.add(new double[]{e.getValue(), BlitzerDe.zoneMetres(cam)});
         }
-        java.util.Collections.sort(at);
+        at.sort((x, y) -> Double.compare(x[0], y[0]));
         double total = r.cum[r.cum.length - 1];
-        for (double a : at) {
-            double from = Math.max(0, a - length), to = Math.min(total, a);
+        for (double[] c : at) {
+            double a = c[0], from = Math.max(0, a - c[1]), to = Math.min(total, a);
             if (to - from < 10) continue;
             double[] last = out.isEmpty() ? null : out.get(out.size() - 1);
             if (last != null && from <= last[1]) last[1] = Math.max(last[1], to);

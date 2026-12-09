@@ -342,16 +342,20 @@ public final class BlitzerRoute {
         BlitzerDe.log("route colour: " + added + " " + what);
     }
 
-    /** [camera - length, camera] for each camera on a driving route's line, merged where they meet; or null. */
+    /**
+     * [camera - its warning's zone, camera] for each camera on a driving route's line (BlitzerDe.zoneMetres: where its
+     * warning comes, as far as the camera symbol steps out of the card), merged where they meet; or null.
+     */
     private static List<int[]> ranges(Object renderable) {
-        int length = BlitzerDe.STRETCH_METRES[BlitzerDe.STRETCH];
-        if (length <= 0 || !active()) return null;
+        if (!active()) return null;
         Object mode = mode(renderable);
         if (!(mode instanceof Enum) || !DRIVING.contains(((Enum<?>) mode).name())) return null;
         Line line = lineOf(line(renderable));
         if (line == null || line.cams.length == 0) return null;
         List<int[]> ranges = new ArrayList<>();
-        for (int at : line.cams) {
+        for (int i = 0; i < line.cams.length; i++) {
+            int at = line.cams[i], length = i < line.zones.length ? line.zones[i] : 0;
+            if (length <= 0) continue;
             int from = Math.max(0, at - length), to = Math.min(line.total, at);
             if (to - from < MIN_PIECE_M) continue;
             int[] last = ranges.isEmpty() ? null : ranges.get(ranges.size() - 1);
@@ -377,6 +381,8 @@ public final class BlitzerRoute {
         final int[] offsets;
         final int total;
         int[] cams = new int[0];
+        /** Each camera's warning zone (metres), as cams. */
+        int[] zones = new int[0];
         int data = -1;
 
         Line(double[] points, int[] offsets) {
@@ -404,7 +410,7 @@ public final class BlitzerRoute {
         }
         int data = BlitzerDe.DATA;
         if (line.data != data) {
-            line.cams = cameras(line);
+            cameras(line);
             line.data = data;
         }
         return line;
@@ -429,8 +435,8 @@ public final class BlitzerRoute {
         return ((long) Math.floor(lat / CELL)) << 32 | (((long) Math.floor(lng / CELL)) & 0xffffffffL);
     }
 
-    /** Where the cameras warned about lie on [line], in metres from its start, sorted. */
-    private static int[] cameras(Line line) {
+    /** Where the cameras warned about lie on [line] (metres from its start, sorted) and each one's zone: into [line]. */
+    private static void cameras(Line line) {
         double[] p = line.points;
         int n = p.length / 2;
         double s = 90, w = 180, nn = -90, e = -180;
@@ -441,7 +447,11 @@ public final class BlitzerRoute {
             e = Math.max(e, p[2 * i + 1]);
         }
         List<BlitzerDe.Cam> cams = BlitzerDe.routeCameras(s - PAD, w - PAD, nn + PAD, e + PAD);
-        if (cams.isEmpty()) return new int[0];
+        if (cams.isEmpty()) {
+            line.cams = new int[0];
+            line.zones = new int[0];
+            return;
+        }
         // The line's segments by cell, each in every cell its box (plus the match distance) touches.
         Map<Long, List<Integer>> grid = new HashMap<>();
         for (int i = 0; i + 1 < n; i++) {
@@ -459,7 +469,7 @@ public final class BlitzerRoute {
                 }
             }
         }
-        List<Integer> found = new ArrayList<>();
+        List<int[]> found = new ArrayList<>();
         for (BlitzerDe.Cam cam : cams) {
             List<Integer> segments = grid.get(cell(cam.lat, cam.lng));
             if (segments == null) continue;
@@ -480,11 +490,16 @@ public final class BlitzerRoute {
                 for (int m : mine) if (Math.abs(m - at) < 60) seen = true;
                 if (!seen) mine.add(at);
             }
-            found.addAll(mine);
+            int zone = BlitzerDe.zoneMetres(cam);
+            for (int m : mine) found.add(new int[]{m, zone});
         }
-        int[] out = new int[found.size()];
-        for (int i = 0; i < out.length; i++) out[i] = found.get(i);
-        Arrays.sort(out);
-        return out;
+        found.sort((x, y) -> Integer.compare(x[0], y[0]));
+        int[] at = new int[found.size()], zones = new int[found.size()];
+        for (int i = 0; i < at.length; i++) {
+            at[i] = found.get(i)[0];
+            zones[i] = found.get(i)[1];
+        }
+        line.cams = at;
+        line.zones = zones;
     }
 }

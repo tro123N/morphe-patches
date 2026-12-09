@@ -235,6 +235,8 @@ final class BlitzerWarn {
         // On the route the preview looks further ahead than the warning; off it, as far as the warning. What shows
         // now is looked for until it is passed, however the distances change meanwhile.
         double ahead = BlitzerDe.BADGE ? Math.max(reach, lead) : reach;
+        // A camera's own zone may reach further than the warning at your speed (its limit is higher): looked for so far.
+        ahead = Math.max(ahead, BlitzerDe.zoneMax());
         if (lastCam != null && lastMetres < 50_000) ahead = Math.max(ahead, lastMetres + 150);
         Hit hit = routeHit(l, ahead);
         // No route of Maps': the drive mode's way ahead is one (Drive); else the line you are driving along.
@@ -321,8 +323,9 @@ final class BlitzerWarn {
             if (firstAt.size() > 200) firstAt.clear();
             if (BlitzerDe.FLASH) BlitzerBanner.flash(color);
             count("warn", cam);
-        } else if (!cam.hazard() && secondDue(cam.id, hit.metres) && secondDone.add(cam.id)) {
-            boolean second = BlitzerDe.SECOND > 0 && hit.metres <= BlitzerDe.SECOND_METRES[BlitzerDe.SECOND];
+        } else if (!cam.hazard() && secondDue(cam, hit.metres) && secondDone.add(cam.id)) {
+            int lastStretch = BlitzerDe.LAST_AGAIN ? BlitzerDe.lastMetres(cam) : 0;
+            boolean second = lastStretch > 0 && hit.metres <= lastStretch;
             if (second && BlitzerDe.CHIME) Chime.camera();
             if (second && BlitzerDe.VOICE) BlitzerVoice.sayAfter(BlitzerDe.t("Noch ", "") + spoken(hit.metres, true) + BlitzerDe.t("", " to go"),
                     BlitzerDe.CHIME && !Mute.muted() ? Chime.CAMERA_MS : 0);
@@ -384,15 +387,16 @@ final class BlitzerWarn {
     }
 
     /**
-     * Whether the second warning is due [metres] before camera [id]: the second warning's distance (the setting), or
-     * the screen-off guard's near pattern 200 m before it -- unless the first warning came that close already.
+     * Whether the second warning is due [metres] before [cam]: at the start of its last metres when "warn once more" is
+     * on, or the screen-off guard's near pattern 200 m before it -- unless the first warning came that close already.
      */
-    private static boolean secondDue(long id, double metres) {
-        Double first = firstAt.get(id);
+    private static boolean secondDue(BlitzerDe.Cam cam, double metres) {
+        Double first = firstAt.get(cam.id);
         // The first warning came that close already (you turned into the road just before it): no second one a
         // second later -- it would chime and speak twice in a row.
-        if (BlitzerDe.SECOND > 0 && metres <= BlitzerDe.SECOND_METRES[BlitzerDe.SECOND]) {
-            return first == null || first > BlitzerDe.SECOND_METRES[BlitzerDe.SECOND] + 80;
+        int lastStretch = BlitzerDe.LAST_AGAIN ? BlitzerDe.lastMetres(cam) : 0;
+        if (lastStretch > 0 && metres <= lastStretch) {
+            return first == null || first > lastStretch + 80;
         }
         if (!Pocket.on() || metres > Pocket.NEAR_METRES) return false;
         return first == null || first > Pocket.NEAR_METRES + 80;
@@ -416,7 +420,7 @@ final class BlitzerWarn {
      */
     private static void badge(BlitzerDe.Cam cam, String icon, Hit hit, int color, boolean loud) {
         boolean here = hit.onRoute || BlitzerDe.BADGE_FREE;
-        int stretch = BlitzerDe.STRETCH_METRES[BlitzerDe.STRETCH];
+        int stretch = BlitzerDe.lastMetres(cam);   // never longer than its warning's zone
         int stretchColor = BlitzerDe.STRETCH_COLORS[BlitzerDe.STRETCH_COLOR];
         // The last metres: from their start until passed -- 60 m of GPS wobble back over their start change nothing.
         boolean last = stretch > 0 && (hit.metres <= stretch || (cam.id == stretchFor && hit.metres <= stretch + 60));
@@ -744,7 +748,8 @@ final class BlitzerWarn {
      * kind, else by itself at least 600 m ahead -- a tailback's end 1.5 km, at speed a minute's drive (up to 3 km).
      */
     private static double reachFor(BlitzerDe.Cam cam, double reach) {
-        if (!cam.hazard()) return reach;
+        // A camera: its own zone (the coloured line before it) -- 25 s at its limit by itself, more at more speed.
+        if (!cam.hazard()) return Math.max(reach, BlitzerDe.zoneMetres(cam));
         int set = BlitzerDe.hazardReach(cam);
         if (set > 0) return set;
         if (cam.group == 100) return Math.max(reach, Math.min(3000, Math.max(1500, cruise * 60)));

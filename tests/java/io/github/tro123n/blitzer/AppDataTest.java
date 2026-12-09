@@ -176,6 +176,34 @@ public class AppDataTest {
         System.exit(DownloadTest.fails == 0 ? 0 : 1);
     }
 
+    /**
+     * One warning zone per camera, the stages in order: the warning (and the coloured line, and the symbol stepping out)
+     * 25 s ahead at the camera's limit by itself, more at more speed; the last metres never before it.
+     */
+    private static void zones() throws Exception {
+        int warnWas = BlitzerDe.WARN, stretchWas = BlitzerDe.STRETCH;
+        try {
+            BlitzerDe.WARN = 0;
+            BlitzerDe.STRETCH = 3;   // the last 300 m
+            BlitzerDe.Cam town = new BlitzerDe.Cam(BlitzerDe.FLAG | 1, 51.5, 6.7, "1", 50, 0, true, "", BlitzerDe.G_MOBILE);
+            BlitzerDe.Cam road = new BlitzerDe.Cam(BlitzerDe.FLAG | 2, 51.5, 6.7, "107", 100, 0, true, "", BlitzerDe.G_FIXED);
+            BlitzerDe.Cam unknown = new BlitzerDe.Cam(BlitzerDe.FLAG | 3, 51.5, 6.7, "1", 0, 0, true, "", BlitzerDe.G_MOBILE);
+            DownloadTest.check("zone by itself: 25 s at the camera's limit (50: 350 m, 100: 690 m)",
+                    BlitzerDe.zoneMetres(town) == 350 && BlitzerDe.zoneMetres(road) == 690);
+            DownloadTest.check("zone by itself without a limit: the shortest (300 m)", BlitzerDe.zoneMetres(unknown) == 300);
+            DownloadTest.check("zones reach at most 1.2 km", BlitzerDe.zoneMax() == 1200);
+            DownloadTest.check("last metres inside the zone: 300 m of 350 m", BlitzerDe.lastMetres(town) == 300);
+            BlitzerDe.WARN = 1;      // 200 m
+            DownloadTest.check("warning fixed at 200 m: every zone 200 m, the last metres not before it",
+                    BlitzerDe.zoneMetres(road) == 200 && BlitzerDe.lastMetres(road) == 200 && BlitzerDe.zoneMax() == 200);
+            BlitzerDe.STRETCH = 0;
+            DownloadTest.check("last metres off: none", BlitzerDe.lastMetres(road) == 0);
+        } finally {
+            BlitzerDe.WARN = warnWas;
+            BlitzerDe.STRETCH = stretchWas;
+        }
+    }
+
     /** One of Maps' buttons as the card's look sees it: what shows, and the touch frame (the same here). */
     private static int[] button(int l, int t, int r, int b) {
         return new int[]{l, t, r, b, l, t, r, b};
@@ -322,6 +350,7 @@ public class AppDataTest {
         }
 
         column();
+        zones();
 
         @SuppressWarnings("unchecked")
         java.util.Map<String, Boolean> defaults = (java.util.Map<String, Boolean>) DownloadTest.get("DEFAULTS");

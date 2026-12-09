@@ -423,6 +423,9 @@ final class BlitzerBanner {
             row.setGravity(Gravity.CENTER_VERTICAL);
             ring = new CardParts.IconRing(a, Math.round(dp(a, 46) * scale));
             row.addView(ring);
+            // Room above and below the symbol for it to step out (stepOut, its spring's peak included), inside the card.
+            int room = Math.round(dp(a, 46) * scale * (STEP_SCALE - 1f) * 0.6f) + 1;
+            row.setPadding(0, room, 0, room);
             // The metres fill the row (a fixed width): counting down never lays the window out again. Their digits all
             // one width (tnum): the number does not wobble as it counts.
             distance = text(a, 26 * scale, big);
@@ -932,6 +935,12 @@ final class BlitzerBanner {
             activity();
             if (panelOpen) setPanel(false);
         }
+        // The warning's zone (as far as the coloured line before it): the camera symbol out of the card, back once passed.
+        long outFor = alert && !shownSection ? alertId : Long.MIN_VALUE;
+        if (outFor != steppedOutFor) {
+            steppedOutFor = outFor;
+            stepOut(b, outFor != Long.MIN_VALUE);
+        }
         // A new warning: once. Shown already as the preview, it only grows its details there; else a short pulse --
         // or, when chosen, over the screen's width for 5 seconds.
         if (alert && alertId != burstFor) {
@@ -943,6 +952,35 @@ final class BlitzerBanner {
         if (opened) line(b);
         b.setContentDescription("Blitzer.de: " + (alert ? aTitle + ", " : "") + BlitzerDe.distance(metres)
                 + (vmax > 0 ? ", " + BlitzerDe.f("Tempolimit %s", "Speed limit %s", vmax) : ""));
+    }
+
+    /** How big the camera symbol gets as it steps out of the card. */
+    static final float STEP_SCALE = 1.16f;
+    /** The camera whose symbol stepped out (Long.MIN_VALUE: none). */
+    private static long steppedOutFor = Long.MIN_VALUE;
+
+    /**
+     * The warning came -- the coloured line on the route starts here: the camera symbol steps out of the card, growing
+     * with a little spring and a light passing over it (ColorOS 17: elastic, light that answers); [out] false: back
+     * in, once it is passed. Its row leaves room for it, so nothing of it is cut.
+     */
+    private static void stepOut(CardView b, boolean out) {
+        try {
+            View r = b.ring;
+            r.animate().cancel();
+            r.setPivotX(0f);
+            r.setPivotY(r.getHeight() > 0 ? r.getHeight() / 2f : dpf(b.getContext(), 23) * b.scale);
+            if (out) {
+                r.animate().scaleX(STEP_SCALE).scaleY(STEP_SCALE).setDuration(420)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
+                b.ring.shine();
+                Trace.event("card: symbol steps out");
+            } else {
+                r.animate().scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(Look.Motion.CHANGE).start();
+            }
+        } catch (Throwable t) {
+            BlitzerDe.log("card step out: " + t);
+        }
     }
 
     /** The symbol of the warning shown, and whether it is the section control (no ring then: its gauge shows). */
@@ -4173,6 +4211,7 @@ final class BlitzerBanner {
                 faded = false;
                 dragging = false;
                 evadeX = evadeY = evadeSeen = 0;
+                steppedOutFor = Long.MIN_VALUE;
                 shownMode = -1;
                 extraShown = "";
                 extraRows.clear();

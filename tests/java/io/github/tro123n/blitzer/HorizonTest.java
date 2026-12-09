@@ -284,20 +284,24 @@ public class HorizonTest {
         DownloadTest.check("the second after the turn, 2 km along: " + a2, a2 != null && Math.abs(a2 - 2000) < 40);
         List<Object[]> list = BlitzerDe.driveList();
         DownloadTest.check("the card's list of the way: " + list.size(), list.size() == 2 && Math.abs((Double) list.get(0)[1] - 500) < 30);
-        // The last metres before each camera, coloured on the blue line as on a route (the route's colour and metres).
+        // Each camera's warning zone, coloured on the blue line as on a route (the route's colour; the warning's metres).
         DownloadTest.set("ALERT", true);
         BlitzerDe.ROUTE_COLOUR = 1;
-        BlitzerDe.STRETCH = 2;   // 200 m
+        BlitzerDe.STRETCH = 2;   // the last 200 m: the card's colour, not the line's length
+        int warnWas = BlitzerDe.WARN;
+        BlitzerDe.WARN = 1;      // warning 200 m ahead
         List<double[]> st = r == null ? java.util.Collections.emptyList() : BlitzerLines.stretches(r);
         double here0 = r == null ? 0 : Drive.hereOn(r);
-        DownloadTest.check("drive line: 200 m coloured before each camera: " + st.size(), st.size() == 2
+        DownloadTest.check("drive line: the warning's 200 m coloured before each camera: " + st.size(), st.size() == 2
                 && Math.abs(st.get(0)[1] - here0 - 500) < 30 && Math.abs(st.get(0)[1] - st.get(0)[0] - 200) < 1);
         double[] pc = st.isEmpty() ? new double[0] : BlitzerLines.piece(r.line, r.cum, st.get(0)[0], st.get(0)[1]);
         DownloadTest.check("drive line: the piece is 200 m long (" + Math.round(BlitzerDe.length(pc)) + ")", pc.length >= 4 && Math.abs(BlitzerDe.length(pc) - 200) < 3);
         BlitzerDe.STRETCH = 0;
-        DownloadTest.check("drive line: metres off: nothing coloured", r != null && BlitzerLines.stretches(r).isEmpty());
+        DownloadTest.check("drive line: last metres off -- the line stays, it is the warning's zone", r != null && BlitzerLines.stretches(r).size() == 2);
         BlitzerDe.STRETCH = 3;
-        DownloadTest.check("drive line: 300 m chosen: 300 m", r != null && Math.abs(BlitzerLines.stretches(r).get(0)[1] - BlitzerLines.stretches(r).get(0)[0] - 300) < 1);
+        BlitzerDe.WARN = 2;      // warning 300 m ahead
+        DownloadTest.check("drive line: warning at 300 m: 300 m", r != null && Math.abs(BlitzerLines.stretches(r).get(0)[1] - BlitzerLines.stretches(r).get(0)[0] - 300) < 1);
+        BlitzerDe.WARN = warnWas;
         BlitzerDe.ROUTE_COLOUR = 0;
         DownloadTest.check("drive line: colour off: nothing coloured", r != null && BlitzerLines.stretches(r).isEmpty());
         BlitzerDe.ROUTE_COLOUR = 6;

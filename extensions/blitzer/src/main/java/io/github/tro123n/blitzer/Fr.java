@@ -1168,5 +1168,18 @@ final class Fr {
         M.put("Meldung wird gesendet …", "Signalement en cours d’envoi …");
         M.put("Meldung gesendet", "Signalement envoyé");
         M.put("Meldung nicht gesendet", "Signalement non envoyé");
+        M.put("Drei Stufen, eine nach der anderen, jede nur einmal: Vorschau im Kästchen (mit dem Streifen, auf dem der Blitzer zu dir wandert) → Warnung (Ton, Ansage oder Vibration, wie unter 🔔 eingestellt): ab hier ist die Route davor eingefärbt und das Kamerasymbol tritt aus dem Kästchen → letzte Meter: das Kästchen nimmt die Farbe an. Keine Stufe kommt früher als die davor. „Automatisch“ warnt 25 Sekunden vorher – beim Tempolimit des Blitzers, schneller entsprechend früher; bremst du, bleibt, was schon da ist, bis du vorbei bist.",
+                "Trois étapes, l’une après l’autre, chacune une seule fois : l’aperçu dans l’encadré (avec la bande sur laquelle le radar vient vers toi) → l’alerte (son, annonce ou vibration, comme réglé sous 🔔) : à partir de là, l’itinéraire avant le radar est coloré et le symbole du radar sort de l’encadré → les derniers mètres : l’encadré prend la couleur. Aucune étape ne vient avant la précédente. « Automatique » avertit 25 secondes avant – à la limitation du radar, plus tôt si tu roules plus vite ; si tu freines, ce qui est affiché reste jusqu’à ce que tu sois passé.");
+        M.put("Ab hier zeigt das Kästchen alles dazu (was es ist, seit wann, dein Tempo), das Kamerasymbol tritt heraus, die Route davor ist eingefärbt und die Warnung kommt, so wie unter 🔔 eingestellt – einmal",
+                "À partir d’ici, l’encadré montre tout (ce que c’est, depuis quand, ta vitesse), le symbole du radar sort, l’itinéraire avant lui est coloré et l’alerte arrive, comme réglé sous 🔔 – une fois");
+        M.put("Das Kästchen nimmt diese Farbe an, bis du vorbei bist – nie früher als die Warnung (bei einer kürzeren Warnung ab der Warnung)",
+                "L’encadré prend cette couleur jusqu’à ce que tu sois passé – jamais avant l’alerte (avec une alerte plus courte, dès l’alerte)");
+        M.put("Am Anfang der letzten Meter noch mal warnen", "Avertir encore une fois au début des derniers mètres");
+        M.put("Noch einmal Ton, Ansage oder Vibration – nicht, wenn die Warnung schon so nah kam, und nicht, wenn du inzwischen langsam genug bist",
+                "Encore une fois son, annonce ou vibration – pas si l’alerte est déjà venue aussi près, ni si tu roules assez lentement entre-temps");
+        M.put("letzte %s in Farbe, noch mal gewarnt", "derniers %s en couleur, averti encore une fois");
+        M.put("Warnung und Linie ab %s", "alerte et ligne dès %s");
+        M.put("Maps färbt seine Route vor jedem Blitzer ein – so weit, wie die Warnung reicht (📏 Abstände). ",
+                "Maps colore son itinéraire avant chaque radar – aussi loin que porte l’alerte (📏 Distances). ");
     }
 }

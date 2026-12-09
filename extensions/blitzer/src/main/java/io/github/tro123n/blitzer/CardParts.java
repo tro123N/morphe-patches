@@ -42,6 +42,11 @@ final class CardParts {
         private int glyph = -1, fill, ink, ring, track, size;
         private String emoji = "";
         private float progress = -1f;
+        /** The light passing over the disc (0 to 1), -1: none. */
+        private float shine = -1f;
+        private ValueAnimator shining;
+        private final android.graphics.Path disc = new android.graphics.Path();
+        private final Paint light = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         IconRing(Context c, int size) {
             super(c);
@@ -68,6 +73,28 @@ final class CardParts {
             this.ring = ring;
             this.track = track;
             invalidate();
+        }
+
+        /**
+         * One light passing over the disc, from its top left to its bottom right (ColorOS 17's light moving over a
+         * surface): the moment the symbol steps out of the card.
+         */
+        void shine() {
+            if (shining != null) shining.cancel();
+            shining = ValueAnimator.ofFloat(0f, 1f);
+            shining.setDuration(700);
+            shining.setInterpolator(Look.Motion.CHANGE);
+            shining.addUpdateListener(an -> {
+                shine = (Float) an.getAnimatedValue();
+                invalidate();
+            });
+            shining.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(android.animation.Animator an) {
+                    shine = -1f;
+                    invalidate();
+                }
+            });
+            shining.start();
         }
 
         /** How far along the way to it (0 to 1); below 0: not known, the ring empty. */
@@ -110,6 +137,18 @@ final class CardParts {
                 emojiPaint.setTextSize(inner * 1.05f);
                 Paint.FontMetrics m = emojiPaint.getFontMetrics();
                 c.drawText(emoji, cx, cy - (m.ascent + m.descent) / 2f, emojiPaint);
+            }
+            if (shine >= 0f && shine <= 1f) {
+                // A soft diagonal band of light, inside the disc only.
+                disc.reset();
+                disc.addCircle(cx, cy, inner, android.graphics.Path.Direction.CW);
+                int saved = c.save();
+                c.clipPath(disc);
+                float band = s * 0.45f, x = -band + shine * (s + 2 * band);
+                light.setShader(new android.graphics.LinearGradient(x - band, x - band, x + band, x + band,
+                        new int[]{0x00FFFFFF, 0x73FFFFFF, 0x00FFFFFF}, null, android.graphics.Shader.TileMode.CLAMP));
+                c.drawRect(0, 0, getWidth(), getHeight(), light);
+                c.restoreToCount(saved);
             }
         }
     }

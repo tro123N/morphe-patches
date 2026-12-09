@@ -1335,20 +1335,20 @@ public final class BlitzerSettings extends Activity {
         body.addView(row);
     }
 
-    /** The distances in a line: the preview's, the warning's, the second warning, the last metres. */
+    /** The distances in a line: the preview's, the warning's, the last metres (with "once more"). */
     private String distancesNow() {
         int lead = BlitzerDe.choice(this, BlitzerDe.KEY_LEAD, BlitzerDe.LEAD_METRES.length, 0);
         int warn = BlitzerDe.choice(this, BlitzerDe.KEY_WARN, BlitzerDe.WARN_METRES.length, 0);
-        int second = BlitzerDe.SECOND_METRES[BlitzerDe.choice(this, BlitzerDe.KEY_SECOND, BlitzerDe.SECOND_METRES.length, 0)];
         int stretch = BlitzerDe.STRETCH_METRES[BlitzerDe.choice(this, BlitzerDe.KEY_STRETCH, BlitzerDe.STRETCH_METRES.length, 2)];
+        boolean again = BlitzerDe.prefs(this).getBoolean(BlitzerDe.KEY_LAST_AGAIN, false);
         java.util.List<String> parts = new java.util.ArrayList<>();
         parts.add(!BlitzerDe.pref(this, BlitzerDe.KEY_BADGE) ? BlitzerDe.t("Vorschau aus", "Preview off")
                 : lead == 0 ? BlitzerDe.t("Vorschau automatisch", "Preview by speed")
                 : BlitzerDe.f("Vorschau ab %s", "Preview from %s", CardBrain.spanLabel(BlitzerDe.LEAD_METRES[lead])));
         parts.add(warn == 0 ? BlitzerDe.t("Warnung automatisch", "Warning by speed")
                 : BlitzerDe.f("Warnung bei %s", "Warning at %s", metresLabel(BlitzerDe.WARN_METRES[warn])));
-        if (second > 0) parts.add(BlitzerDe.f("zweite bei %s", "second at %s", second + " m"));
-        if (stretch > 0) parts.add(BlitzerDe.f("letzte %s in Farbe", "last %s in colour", stretch + " m"));
+        if (stretch > 0) parts.add(again ? BlitzerDe.f("letzte %s in Farbe, noch mal gewarnt", "last %s in colour, warned once more", stretch + " m")
+                : BlitzerDe.f("letzte %s in Farbe", "last %s in colour", stretch + " m"));
         return android.text.TextUtils.join(" · ", parts);
     }
 
@@ -1372,25 +1372,25 @@ public final class BlitzerSettings extends Activity {
         plan.setText(planText());
         body.addView(plan);
         syncers.add(() -> plan.setText(planText()));
-        note(body, BlitzerDe.t("Alles erscheint einmal: im Kästchen, zusammen mit dem Streifen, auf dem es zu dir wandert. Dort wächst es zur Warnung (mit Ton, Ansage oder Vibration, wie unter 🔔 eingestellt) und färbt sich auf den letzten Metern – Route und Pins zeigen es auf der Karte. „Automatisch“ richtet sich nach deinem Tempo der letzten Minute: bremst du, bleibt, was schon da ist, bis du vorbei bist.",
-                "Everything comes once: in the card, together with the strip on which it moves to you. There it grows into the warning (with chime, voice or vibration, as set under 🔔) and takes its colour over the last metres -- the route and the pins show it on the map. \"By speed\" goes by your speed of the last minute: braking, what is there stays until you are past."));
+        note(body, BlitzerDe.t("Drei Stufen, eine nach der anderen, jede nur einmal: Vorschau im Kästchen (mit dem Streifen, auf dem der Blitzer zu dir wandert) → Warnung (Ton, Ansage oder Vibration, wie unter 🔔 eingestellt): ab hier ist die Route davor eingefärbt und das Kamerasymbol tritt aus dem Kästchen → letzte Meter: das Kästchen nimmt die Farbe an. Keine Stufe kommt früher als die davor. „Automatisch“ warnt 25 Sekunden vorher – beim Tempolimit des Blitzers, schneller entsprechend früher; bremst du, bleibt, was schon da ist, bis du vorbei bist.",
+                "Three stages, one after the other, each once: the preview in the card (with the strip on which the camera moves to you) → the warning (chime, voice or vibration, as set under 🔔): from here the route before it is coloured and the camera symbol steps out of the card → the last metres: the card takes the colour. No stage comes before the one ahead of it. \"By speed\" warns 25 seconds ahead -- at the camera's limit, earlier when faster; braking, what is there stays until you are past."));
 
         heading(body, BlitzerDe.t("Blitzer und Polizei", "Cameras and police"));
         leadRow(body);
         distanceChoice(body, BlitzerDe.KEY_WARN, BlitzerDe.t("Warnung: Ton, Ansage, Vibration", "Warning: chime, voice, vibration"),
-                BlitzerDe.warnLabels(), 0, BlitzerDe.t("Ab hier zeigt das Kästchen alles dazu (was es ist, seit wann, dein Tempo) und es kommt die Warnung, so wie unter 🔔 eingestellt – einmal",
-                        "From here the card shows all about it (what it is, since when, your speed) and the warning comes, as set under 🔔 -- once"));
-        distanceChoice(body, BlitzerDe.KEY_SECOND, BlitzerDe.t("Zweite Warnung kurz davor", "Second warning close to it"), BlitzerDe.secondLabels(), 0,
-                BlitzerDe.t("Noch einmal Ton, Ansage oder Vibration – nicht, wenn die erste schon so nah kam, und nicht, wenn du inzwischen langsam genug bist",
-                        "Chime, voice or vibration once more -- not when the first came that close already, nor when you are slow enough by then"));
+                BlitzerDe.warnLabels(), 0, BlitzerDe.t("Ab hier zeigt das Kästchen alles dazu (was es ist, seit wann, dein Tempo), das Kamerasymbol tritt heraus, die Route davor ist eingefärbt und die Warnung kommt, so wie unter 🔔 eingestellt – einmal",
+                        "From here the card shows all about it (what it is, since when, your speed), the camera symbol steps out, the route before it is coloured and the warning comes, as set under 🔔 -- once"));
         distanceChoice(body, BlitzerDe.KEY_SPEEDING, BlitzerDe.t("Nur bei zu schnellem Fahren", "Only when speeding"), BlitzerDe.speedingLabels(), 0,
                 BlitzerDe.t("Darunter bleibt es bei der Vorschau. Kam die Warnung und du bremst, bleibt sie bis zum Blitzer stehen (dein Tempo dann grün)",
                         "Below, it stays the preview. Once the warning came and you brake, it stays until the camera (your speed green then)"));
 
         heading(body, BlitzerDe.t("Letzte Meter", "Last metres"));
         distanceChoice(body, BlitzerDe.KEY_STRETCH, BlitzerDe.t("Letzte Meter in Farbe", "Last metres in colour"), BlitzerDe.stretchLabels(), 2,
-                BlitzerDe.t("Die Route davor und – mit Vorschau – das Kästchen nehmen diese Farbe an, bis du vorbei bist",
-                        "The route before it and -- with the preview -- the card take this colour until you are past"));
+                BlitzerDe.t("Das Kästchen nimmt diese Farbe an, bis du vorbei bist – nie früher als die Warnung (bei einer kürzeren Warnung ab der Warnung)",
+                        "The card takes this colour until you are past -- never before the warning (with a shorter warning, from the warning on)"));
+        blitzerSwitch(body, BlitzerDe.KEY_LAST_AGAIN, BlitzerDe.t("Am Anfang der letzten Meter noch mal warnen", "Warn once more where the last metres start"),
+                BlitzerDe.t("Noch einmal Ton, Ansage oder Vibration – nicht, wenn die Warnung schon so nah kam, und nicht, wenn du inzwischen langsam genug bist",
+                        "Chime, voice or vibration once more -- not when the warning came that close already, nor when you are slow enough by then"));
         blitzerChoice(body, BlitzerDe.KEY_STRETCH_COLOR, BlitzerDe.t("Farbe", "Colour"), BlitzerDe.stretchColorLabels(), 0);
         blitzerSwitch(body, BlitzerDe.KEY_GLOW, BlitzerDe.t("Bildschirmrand leuchtet", "Screen edges glow"),
                 BlitzerDe.t("Auf den letzten Metern leuchtet zusätzlich der Rand in dieser Farbe, bis du vorbei bist; die Route in der Mitte bleibt frei",
@@ -1414,7 +1414,7 @@ public final class BlitzerSettings extends Activity {
         int lead = BlitzerDe.choice(this, BlitzerDe.KEY_LEAD, BlitzerDe.LEAD_METRES.length, 0);
         int warn = BlitzerDe.choice(this, BlitzerDe.KEY_WARN, BlitzerDe.WARN_METRES.length, 0);
         boolean preview = BlitzerDe.pref(this, BlitzerDe.KEY_BADGE);
-        int second = BlitzerDe.SECOND_METRES[BlitzerDe.choice(this, BlitzerDe.KEY_SECOND, BlitzerDe.SECOND_METRES.length, 0)];
+        boolean again = BlitzerDe.prefs(this).getBoolean(BlitzerDe.KEY_LAST_AGAIN, false);
         int stretch = BlitzerDe.STRETCH_METRES[BlitzerDe.choice(this, BlitzerDe.KEY_STRETCH, BlitzerDe.STRETCH_METRES.length, 2)];
         StringBuilder b = new StringBuilder();
         for (int kmh : new int[]{50, 100, 130}) {
@@ -1422,9 +1422,10 @@ public final class BlitzerSettings extends Activity {
             int w = BlitzerDe.warnMetres(warn, mps);
             java.util.List<String> parts = new java.util.ArrayList<>();
             if (preview) parts.add(BlitzerDe.f("im Kästchen ab %s", "in the card from %s", CardBrain.spanLabel(BlitzerDe.leadMetres(lead, warn, mps))));
-            parts.add(BlitzerDe.f("Warnung bei %s", "warning at %s", metresLabel(w)));
-            if (second > 0) parts.add(BlitzerDe.f("noch mal bei %s", "again at %s", second + " m"));
-            if (stretch > 0) parts.add(BlitzerDe.f("letzte %s in Farbe", "last %s in colour", stretch + " m"));
+            parts.add(BlitzerDe.f("Warnung und Linie ab %s", "warning and line from %s", metresLabel(w)));
+            int last = Math.min(stretch, w);   // never before the warning
+            if (last > 0) parts.add(again ? BlitzerDe.f("letzte %s in Farbe, noch mal gewarnt", "last %s in colour, warned once more", last + " m")
+                    : BlitzerDe.f("letzte %s in Farbe", "last %s in colour", last + " m"));
             if (b.length() > 0) b.append('\n');
             b.append(kmh).append(" km/h: ").append(android.text.TextUtils.join(" · ", parts));
         }
@@ -1592,8 +1593,8 @@ public final class BlitzerSettings extends Activity {
             if (own) blitzerChoice(body, BlitzerDe.KEY_ROUTE_WIDTH, BlitzerDe.t("Breite der Farbe", "Width of the colour"), BlitzerDe.routeWidthLabels(), 1);
             TextView routeNote = new TextView(this);
             String why = BlitzerRoute.paintProblem();
-            routeNote.setText(BlitzerDe.t("Maps färbt seine Route auf den letzten Metern vor jedem Blitzer ein. ",
-                    "Maps colours its route over the last metres before each camera. ")
+            routeNote.setText(BlitzerDe.t("Maps färbt seine Route vor jedem Blitzer ein – so weit, wie die Warnung reicht (📏 Abstände). ",
+                    "Maps colours its route before each camera -- as far as the warning reaches (📏 Distances). ")
                     + (own ? BlitzerDe.t("Orange und Rot sind Maps' Verkehrsfarben und lassen echten Verkehr stehen. Lila, Pink, Türkis und Gelb gehen über Maps' Verkehr. Fehlt die Route vor einem Blitzer, bitte Orange wählen und Protokoll schicken. ",
                     "Purple, pink, turquoise and yellow go over Maps' traffic; orange and red are Maps' traffic colours and leave real traffic as it is. ")
                     : BlitzerDe.f("Eigene Farben gehen in dieser Version nicht%s, dafür Orange. ", "Own colours do not work in this version%s, orange instead. ",

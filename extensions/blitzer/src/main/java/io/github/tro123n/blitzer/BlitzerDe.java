@@ -72,7 +72,8 @@ public final class BlitzerDe {
             KEY_FOLLOW = "blitzer_cameras_follow", KEY_INTERVAL = "blitzer_cameras_interval", KEY_SHOW = "blitzer_cameras_show",
             KEY_WARN_KINDS = "blitzer_warn_kinds", KEY_CONFIRMED = "blitzer_cameras_confirmed", KEY_WARN = "blitzer_cameras_warn",
             KEY_FLASH = "blitzer_cameras_flash", KEY_HAZARDS = "blitzer_hazards2", KEY_HAZARD_WARN = "blitzer_hazards_warn",
-            KEY_SPEEDING = "blitzer_speeding", KEY_SECOND = "blitzer_second", KEY_VOICE = "blitzer_voice", KEY_VOLUME = "blitzer_volume",
+            KEY_SPEEDING = "blitzer_speeding", KEY_SECOND = "blitzer_second", KEY_LAST_AGAIN = "blitzer_last_again",
+            KEY_VOICE = "blitzer_voice", KEY_VOLUME = "blitzer_volume",
             KEY_CHIME = "blitzer_chime", KEY_VIBRATE = "blitzer_vibrate", KEY_SPEED_CARD = "blitzer_speed_card",
             KEY_SECTION = "blitzer_section", KEY_CARD_POS = "blitzer_card_pos", KEY_CARD_SIZE = "blitzer_card_size", KEY_NAV_CAM_SIZE = "blitzer_nav_cam_size",
             KEY_CARD_ALPHA = "blitzer_card_alpha", KEY_BACKGROUND = "blitzer_background", KEY_SERVICE = "blitzer_service",
@@ -130,6 +131,7 @@ public final class BlitzerDe {
     static volatile boolean CARD_STATUS_TEXT, CARD_IN_VIEW;
     static int CLOSURE_REACH, HAZARD_REACH;
     static final int[] SPEEDING_TOLERANCE = {-1, 0, 5, 10, 15, 20};
+    /** The old second warning's distances (until 2.42: its own setting; now the last metres' "warn once more"). */
     static final int[] SECOND_METRES = {0, 100, 200, 300};
     static final int[] VOLUME_PERCENT = {100, 75, 50, 25};
     static final int[] CARD_ALPHA_PERCENT = {100, 90, 75, 60};
@@ -210,8 +212,47 @@ public final class BlitzerDe {
                 t("Ab 15 km/h darüber", "From 15 km/h above"), t("Ab 20 km/h darüber", "From 20 km/h above")};
     }
 
-    static String[] secondLabels() {
-        return new String[]{t("Aus", "Off"), t("Bei 100 m", "At 100 m"), t("Bei 200 m", "At 200 m"), t("Bei 300 m", "At 300 m")};
+    /**
+     * Once: the old second warning (its own distance, 100 to 300 m -- a second setting for the same last stretch) becomes
+     * the last metres' "warn once more" at that distance.
+     */
+    static void migrateSecond(SharedPreferences p) {
+        if (!p.contains(KEY_SECOND)) return;
+        int second;
+        try {
+            second = p.getInt(KEY_SECOND, 0);
+        } catch (ClassCastException e) {
+            second = 0;
+        }
+        SharedPreferences.Editor e = p.edit().remove(KEY_SECOND);
+        if (second > 0 && second < STRETCH_METRES.length) e.putInt(KEY_STRETCH, second).putBoolean(KEY_LAST_AGAIN, true);
+        e.apply();
+    }
+
+    /**
+     * The warning's zone before [cam] (metres): from where its warning comes to the camera -- as set, or by itself for
+     * the speed you drive there: 25 seconds at its limit where known, at your speed of the last while when that is more.
+     * The route's coloured line covers it, and the camera symbol steps out of the card in it.
+     */
+    static int zoneMetres(Cam cam) {
+        int set = WARN_METRES[Math.max(0, Math.min(WARN_METRES.length - 1, WARN))];
+        if (set > 0) return set;
+        double mps = BlitzerWarn.cruise();
+        if (Double.isNaN(mps)) mps = 0;
+        if (cam != null && !cam.hazard() && cam.vmax > 0) mps = Math.max(mps, cam.vmax / 3.6);
+        return CardBrain.autoWarn(mps);
+    }
+
+    /** The farthest a camera's zone reaches now: how far ahead to look for one. */
+    static int zoneMax() {
+        int set = WARN_METRES[Math.max(0, Math.min(WARN_METRES.length - 1, WARN))];
+        return set > 0 ? set : CardBrain.autoWarn(Double.MAX_VALUE);
+    }
+
+    /** The last metres before [cam] (0: off): as set, never longer than its warning's zone -- they come after it. */
+    static int lastMetres(Cam cam) {
+        int set = STRETCH_METRES[Math.max(0, Math.min(STRETCH_METRES.length - 1, STRETCH))];
+        return set <= 0 ? 0 : Math.min(set, zoneMetres(cam));
     }
 
     static String[] volumeLabels() {
@@ -423,7 +464,9 @@ public final class BlitzerDe {
 
     /** In the card (CARD_*), warned about (WARN_*): see KEY_CARD_KINDS. */
     static volatile int CARD_KINDS = SHOW_ALL, CARD_HAZARDS = H_ALL, WARN_HAZARDS = 0;
-    static volatile int SHOW = SHOW_ALL, WARN_KINDS = SHOW_ALL, HAZARDS = H_DEFAULT, WARN, SPEEDING, SECOND, VOLUME,
+    /** At the start of the last metres, the warning once more (chime, voice, vibration as set). */
+    static volatile boolean LAST_AGAIN;
+    static volatile int SHOW = SHOW_ALL, WARN_KINDS = SHOW_ALL, HAZARDS = H_DEFAULT, WARN, SPEEDING, VOLUME,
             CARD_POS, CARD_SIZE = 1, CARD_ALPHA = 1, CHIP_POS = 1, MAX_AGE, LEAD, BADGE_POS, STRETCH = 2, STRETCH_COLOR,
             ROUTE_COLOUR = 1, ROUTE_WIDTH = 1, PIN_ZOOM = 4;
     /** Where the badge and the button were moved to, as parts of the screen; -1: not moved. */
@@ -690,7 +733,8 @@ public final class BlitzerDe {
         CLOSURE_REACH = choice(c, KEY_CLOSURE_REACH, HAZARD_METRES.length, 0);
         HAZARD_REACH = choice(c, KEY_HAZARD_REACH, HAZARD_METRES.length, 0);
         SPEEDING = choice(c, KEY_SPEEDING, SPEEDING_TOLERANCE.length, 0);
-        SECOND = choice(c, KEY_SECOND, SECOND_METRES.length, 0);
+        migrateSecond(p);
+        LAST_AGAIN = p.getBoolean(KEY_LAST_AGAIN, false);
         VOLUME = choice(c, KEY_VOLUME, VOLUME_PERCENT.length, 0);
         CARD_POS = choice(c, KEY_CARD_POS, 3, 0);
         CARD_SIZE = choice(c, KEY_CARD_SIZE, 3, 1);
