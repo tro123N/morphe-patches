@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-09T21:49:03",
-  "description": "## [2.41.0](https://github.com/tro123N/morphe-patches/compare/v2.40.0...v2.41.0) (2026-12-09)\n\n### 🐛 Bug Fixes\n\n* **blitzer:** App-Quelle lädt wieder schnell – Website-Ersatz wieder aus, nie beim eigenen Anfrage-Limit ([5c14298](https://github.com/tro123N/morphe-patches/commit/5c14298a0e70ac69825af7878ad829141dc62ed2))\n\n### ✨ New Features\n\n* **blitzer:** Kästchen in Maps' Knopf-Spalte, Detailfenster wie in der Claude-App, Kommentare im Blitzer.de-Format ([a819287](https://github.com/tro123N/morphe-patches/commit/a8192873cf15c6ba92aed22572e5f884060d10c6))",
-  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.41.0/patches-2.41.0.mpp",
+  "created_at": "2026-12-09T23:18:58",
+  "description": "## [2.42.0](https://github.com/tro123N/morphe-patches/compare/v2.41.0...v2.42.0) (2026-12-09)\n\n### ✨ New Features\n\n* **blitzer:** Blitzer.de-Direktmeldung neben WhatsApp und Telegram ([2113272](https://github.com/tro123N/morphe-patches/commit/211327254bf17e143116df2722abae73c2789f56))",
+  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.42.0/patches-2.42.0.mpp",
   "signature_download_url": "",
-  "version": "2.41.0"
+  "version": "2.42.0"
 }

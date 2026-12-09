@@ -1,3 +1,9 @@
+## [2.42.0](https://github.com/tro123N/morphe-patches/compare/v2.41.0...v2.42.0) (2026-12-09)
+
+### ✨ New Features
+
+* **blitzer:** Blitzer.de-Direktmeldung neben WhatsApp und Telegram ([2113272](https://github.com/tro123N/morphe-patches/commit/211327254bf17e143116df2722abae73c2789f56))
+
 ## [2.41.0](https://github.com/tro123N/morphe-patches/compare/v2.40.0...v2.41.0) (2026-12-09)
 
 ### 🐛 Bug Fixes
