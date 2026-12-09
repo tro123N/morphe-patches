@@ -1,3 +1,9 @@
+## [2.40.0](https://github.com/tro123N/morphe-patches/compare/v2.39.0...v2.40.0) (2026-12-09)
+
+### ✨ New Features
+
+* **blitzer:** App-Quelle findet ihre Meldung auf der Karte, ehrliche Verlässlichkeit, Anhänger erkannt ([66e545a](https://github.com/tro123N/morphe-patches/commit/66e545af95cf59415877c22238df72ebdf585c2d))
+
 ## [2.38.4](https://github.com/tro123N/morphe-patches/compare/v2.38.3...v2.38.4) (2026-12-09)
 
 ### 🐛 Bug Fixes
