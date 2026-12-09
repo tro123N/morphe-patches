@@ -100,6 +100,51 @@ public class AppDataTest {
             DownloadTest.check("app hazards: map row replaces the database row",
                     after != null && after.size() == 1 && after.get(0).id == webJam.id
                             && after.get(0).delay == 360 && "A59, Duisburg".equals(after.get(0).where));
+
+            BlitzerDe.Cam appRoad = new BlitzerDe.Cam(BlitzerDe.FLAG | (1L << 42) | 11,
+                    51.447526, 6.77702, "22", 0, 0, true, "Ruhrdeich", 102);
+            BlitzerDe.Cam appOnly = new BlitzerDe.Cam(BlitzerDe.FLAG | (1L << 42) | 12,
+                    51.50, 6.70, "20", 0, 0, true, "A40", 100);
+            BlitzerDe.Cam webRoad = new BlitzerDe.Cam(BlitzerDe.FLAG | 13,
+                    51.447526, 6.77702, "26", 0, now, true, "Ruhrdeich", 106);
+            webRoad.desc = "Dauerbaustelle";
+            BlitzerDe.Cam webClosure = new BlitzerDe.Cam(BlitzerDe.FLAG | 14,
+                    51.44, 6.76, "closure", 0, 0, true, "", 108);
+            java.util.List<BlitzerDe.Cam> merged = AppData.mergeHazards(
+                    java.util.Arrays.asList(appRoad, appOnly),
+                    java.util.Arrays.asList(webRoad, webClosure));
+            DownloadTest.check("app hazards: map enriches, app-only rows stay", merged.size() == 3
+                    && merged.get(0).id == webRoad.id && merged.get(0).code.equals("26")
+                    && merged.get(1).id == appOnly.id && merged.get(2).id == webClosure.id);
+
+            htiles.put(key, java.util.Collections.singletonList(webJam));
+            BlitzerDe.Job partial = new BlitzerDe.Job(BlitzerDe.F_ALL, 0, BlitzerDe.K_VIEW,
+                    new double[]{51.44, 6.77, 51.46, 6.79}, 1, -1);
+            partial.hazardsComplete = false;
+            partial.complete = false;
+            BlitzerDe.store(partial, java.util.Collections.singletonList(
+                    new double[]{51.44, 6.77, 51.46, 6.79}), java.util.Collections.emptyList(),
+                    java.util.Collections.singletonList(appOnly), new java.util.HashSet<>(), false);
+            after = htiles.get(key);
+            DownloadTest.check("incomplete app answer keeps stored hazards", after != null && after.size() == 1
+                    && after.get(0).id == webJam.id);
+
+            BlitzerDe.Cam oldClosure = new BlitzerDe.Cam(BlitzerDe.FLAG | 15,
+                    51.45, 6.78, "closure", 0, 0, true, "", 108);
+            BlitzerDe.Cam newClosure = new BlitzerDe.Cam(BlitzerDe.FLAG | 16,
+                    51.451, 6.781, "closure", 0, 0, true, "", 108);
+            htiles.put(key, java.util.Arrays.asList(webJam, oldClosure));
+            BlitzerDe.Job large = new BlitzerDe.Job(BlitzerDe.F_ALL, 0, BlitzerDe.K_TILES,
+                    new double[]{51.44, 6.77, 51.46, 6.79}, 1, -1);
+            large.hazardsClosureOnly = true;
+            large.hazardsComplete = true;
+            large.complete = true;
+            BlitzerDe.store(large, java.util.Collections.singletonList(
+                    new double[]{51.44, 6.77, 51.46, 6.79}), java.util.Collections.emptyList(),
+                    java.util.Collections.singletonList(newClosure), new java.util.HashSet<>(), false);
+            after = htiles.get(key);
+            DownloadTest.check("large app box replaces closures, keeps other hazards", after != null && after.size() == 2
+                    && after.get(0).id == webJam.id && after.get(1).id == newClosure.id);
         } catch (Exception e) {
             DownloadTest.check("app map details: " + e, false);
         }

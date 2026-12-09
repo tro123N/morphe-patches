@@ -56,6 +56,7 @@ final class Fr {
         M.put(" Std. ", " h ");
         M.put(" Teile", " parties");
         M.put(" Teile noch gar nicht", " parties pas encore du tout");
+        M.put(" Teile unvollständig (die App-Quelle hatte sie noch nicht)", " parties incomplètes (la source de l’app ne les avait pas encore)");
         M.put(" Teilen gab Blitzer.de nur als Gruppe (zu weit herausgezoomt)", " parties que Blitzer.de n’a donné qu’en groupes (trop dézoomé)");
         M.put(" Uhr", " h");
         M.put(" Warnungen, ", " avertissements, ");

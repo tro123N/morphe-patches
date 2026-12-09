@@ -668,6 +668,7 @@ public final class BlitzerDe {
             WHOLE_LIVE.clear();
             PART_ALL.clear();
             PART_LIVE.clear();
+            INCOMPLETE.clear();
         }
         HAZARDS = hazards;
         TTL = INTERVAL_MINUTES[choice(c, KEY_INTERVAL, INTERVAL_MINUTES.length, 2)] * 60_000L;
@@ -810,6 +811,7 @@ public final class BlitzerDe {
         WHOLE_LIVE.clear();
         PART_ALL.clear();
         PART_LIVE.clear();
+        INCOMPLETE.clear();
         ALL_WANTED.clear();
         TILE_WANTED.clear();
         RESTORED.clear();
@@ -1567,6 +1569,8 @@ public final class BlitzerDe {
      * then (counted as "in groups") -- not by a whole download of half an hour ago, as if the refresh had not happened.
      */
     private static final Map<Long, Long> PART_ALL = new ConcurrentHashMap<>(), PART_LIVE = new ConcurrentHashMap<>();
+    /** Cells whose last app answer was incomplete (a category missing): never "aktuell" until a complete answer. */
+    private static final Map<Long, Long> INCOMPLETE = new ConcurrentHashMap<>();
     /**
      * Per cell / per square: everything there wanted again from this time on (the refresh button): until answered
      * after it, the cell is not fresh -- not even by its square's download, which may be minutes old.
@@ -1585,14 +1589,25 @@ public final class BlitzerDe {
             WHOLE_LIVE.clear();
             PART_ALL.clear();
             PART_LIVE.clear();
+            INCOMPLETE.clear();
         }
         long at = j.firstAnswerAt;
+        if (INCOMPLETE.size() > 200_000) INCOMPLETE.clear();
         for (long y = y0; y <= y1; y++) {
             for (long x = x0; x <= x1; x++) {
                 // Only cells the download covered entirely.
                 double s = y * CELL - 90, w = x * CELL - 180;
                 if (s < r[0] - 1e-9 || w < r[1] - 1e-9 || s + CELL > r[2] + 1e-9 || w + CELL > r[3] + 1e-9) continue;
                 long key = cellKey(y, x);
+                if (!j.complete) {
+                    INCOMPLETE.put(key, at);
+                    PART_LIVE.merge(key, at, Math::max);
+                    if (j.family == F_ALL) PART_ALL.merge(key, at, Math::max);
+                    continue;
+                }
+                // Only a complete F_ALL answer covers every category; an F_LIVE answer does not ask for long-term
+                // roadworks and must not clear an F_ALL answer's missing-hazard mark.
+                if (j.complete && j.family == F_ALL) INCOMPLETE.remove(key);
                 if (j.partCells.contains(key)) {
                     PART_LIVE.merge(key, at, Math::max);
                     if (j.family == F_ALL) PART_ALL.merge(key, at, Math::max);
@@ -1601,6 +1616,23 @@ public final class BlitzerDe {
                 WHOLE_LIVE.merge(key, at, Math::max);
                 if (j.family == F_ALL) WHOLE_ALL.merge(key, at, Math::max);
             }
+        }
+    }
+
+    /** The cells [r] touches (an incomplete app answer): not current until a complete answer comes. */
+    private static void markIncomplete(double[] r, long at) {
+        long a = tile(r[0], r[1]), b = tile(r[2] - 1e-9, r[3] - 1e-9);
+        if (((b >>> 32) - (a >>> 32) + 1) * ((b & 0xffffffffL) - (a & 0xffffffffL) + 1) > 20_000) return;
+        for (long y = a >>> 32; y <= b >>> 32; y++) {
+            for (long x = a & 0xffffffffL; x <= (b & 0xffffffffL); x++) INCOMPLETE.put(y << 32 | x, at);
+        }
+    }
+
+    private static void clearIncomplete(double[] r) {
+        long a = tile(r[0], r[1]), b = tile(r[2] - 1e-9, r[3] - 1e-9);
+        if (((b >>> 32) - (a >>> 32) + 1) * ((b & 0xffffffffL) - (a & 0xffffffffL) + 1) > 20_000) return;
+        for (long y = a >>> 32; y <= b >>> 32; y++) {
+            for (long x = a & 0xffffffffL; x <= (b & 0xffffffffL); x++) INCOMPLETE.remove(y << 32 | x);
         }
     }
 
@@ -1703,7 +1735,7 @@ public final class BlitzerDe {
     // ---- downloading: one queue, the most urgent first ---------------------------------------------
 
     /** What a download is for, and how urgent it is (lower first). */
-    private static final int K_VIEW = 0, K_GPS = 1, K_AHEAD = 2, K_STEER = 3, K_ROUTE = 4, K_TILES = 5, K_OFFLINE = 6;
+    static final int K_VIEW = 0, K_GPS = 1, K_AHEAD = 2, K_STEER = 3, K_ROUTE = 4, K_TILES = 5, K_OFFLINE = 6;
     private static final int P_VIEW = 0, P_GPS = 1, P_AHEAD = 2, P_STEER = 2, P_ROUTE = 3, P_TILES = 4, P_ROUTE_TILES = 5, P_OFFLINE = 9;
 
     /** One download: a box and what of it; done when every grouped quarter it led to is answered too. */
@@ -1722,6 +1754,11 @@ public final class BlitzerDe {
         /** The cells an answer of it left with groups in (not whole), and when it was first answered. */
         final Set<Long> partCells = Collections.synchronizedSet(new HashSet<>());
         volatile long firstAnswerAt;
+        /**
+         * App source only: whether the map API's hazards for this job arrived completely, and whether every category
+         * the job asked for (fixed/mobile cameras, hazards) is there. The website's own jobs leave both true.
+         */
+        volatile boolean hazardsComplete = true, complete = true, hazardsClosureOnly;
 
         Job(int family, int prio, int kind, double[] box, int maxDepth, long block) {
             this.family = family; this.prio = prio; this.kind = kind; this.box = box; this.maxDepth = maxDepth; this.block = block;
@@ -1999,7 +2036,8 @@ public final class BlitzerDe {
             if (j.block >= 0) {
                 if (answered) {
                     long now = System.currentTimeMillis();
-                    for (long key : blockTiles(j.block)) FETCHED.put(key, now);
+                    long at = j.complete ? now : Math.max(0, now - Math.max(60_000L, TTL) + 60_000L);
+                    for (long key : blockTiles(j.block)) FETCHED.put(key, at);
                 }
                 if (j.kind == K_TILES) QUEUED_BLOCKS.remove(j.block);
             }
@@ -2069,10 +2107,9 @@ public final class BlitzerDe {
     private static void answer(Work wk, Set<Long> touched) throws Exception {
         if (appSource()) {
             try {
+                // AppData.answer shows the app's SQLite rows first, then merges the map's richer hazards and closures
+                // without ever dropping rows a partial map answer does not know.
                 AppData.answer(wk, touched);
-                // The app's own map (its WebView) draws hazards, closures and traffic messages from the website's map API;
-                // the SQLite databases do not carry their details. Same requests as the app's map, with its user agent and cookie.
-                if (wk.job.family != F_FIXED && wk.job.kind <= K_ROUTE) AppData.extras(wk, touched);
                 appFailedAt = 0;
                 return;
             } catch (Wait w) {
@@ -2229,12 +2266,38 @@ public final class BlitzerDe {
             return;
         }
         Set<String> codes = new HashSet<>(java.util.Arrays.asList(types(j.family).split(",")));
+        // An incomplete app answer must not remove the rich map hazards already stored: the app's SQLite rows are
+        // only a fallback when the map API could not answer. A large map box asks the map only for closures; its
+        // app database already holds every other hazard, so those rows must stay untouched.
+        if (!j.hazardsComplete) codes.removeAll(java.util.Arrays.asList(HAZARD_CODES));
+        else if (j.hazardsClosureOnly) {
+            codes.removeAll(java.util.Arrays.asList(HAZARD_CODES));
+            for (int i = 0; i < HAZARD_CODES.length; i++) {
+                if (("closure".equals(HAZARD_CODES[i]) || "vwd".equals(HAZARD_CODES[i])) && (HAZARDS & (1 << i)) != 0) {
+                    codes.add(HAZARD_CODES[i]);
+                }
+            }
+        }
         for (double[] r : whole) replace(r, codes, got, !keepOld, touched);
         for (double[] r : part) replace(r, codes, got, false, touched);
         long now = System.currentTimeMillis();
+        // Incomplete: ask again in about a minute, but do not call the cells whole in the freshness line.
+        long marked = j.complete ? now : Math.max(0, now - Math.max(60_000L, TTL) + 60_000L);
         if (j.kind != K_TILES && j.kind != K_STEER) {
-            for (double[] r : whole) markCells(r, j.family, now);
-            for (double[] r : part) markCells(r, j.family, now);
+            for (double[] r : whole) markCells(r, j.family, marked);
+            for (double[] r : part) markCells(r, j.family, marked);
+        }
+        // The first app store is deliberately incomplete while the map's hazards are fetched. Mark that at once,
+        // not only when the job finishes, so the card cannot call those cells current in between.
+        if (j.family == F_ALL || j.family == F_LIVE) {
+            for (double[] r : whole) {
+                if (j.complete && j.family == F_ALL) clearIncomplete(r);
+                else if (!j.complete) markIncomplete(r, marked);
+            }
+            for (double[] r : part) {
+                if (j.complete && j.family == F_ALL) clearIncomplete(r);
+                else if (!j.complete) markIncomplete(r, marked);
+            }
         }
         // For the card's freshness line: when the download first answered, and where groups were left.
         if (j.firstAnswerAt == 0) j.firstAnswerAt = now;
@@ -2282,7 +2345,8 @@ public final class BlitzerDe {
         List<Cam> base = old != null ? old : kind == CAMS && FTILES.containsKey(key) ? FTILES.get(key) : Collections.emptyList();
         Map<Long, Cam> fresh = new java.util.LinkedHashMap<>();
         for (Cam cam : got) {
-            if (cam.hazard() == (kind == HAZ) && tile(cam.lat, cam.lng) == key && inside(r, cam.lat, cam.lng)) fresh.put(cam.id, cam);
+            if (codes.contains(cam.code) && cam.hazard() == (kind == HAZ) && tile(cam.lat, cam.lng) == key
+                    && inside(r, cam.lat, cam.lng)) fresh.put(cam.id, cam);
         }
         if (old == null && fresh.isEmpty() && (!replaceOld || base.isEmpty())) return false;
         List<Cam> out = new ArrayList<>(base.size() + fresh.size());
@@ -2801,6 +2865,17 @@ public final class BlitzerDe {
     static List<Cam> hazardsOf(long key) {
         List<Cam> h = HTILES.get(key);
         return h != null ? h : Collections.emptyList();
+    }
+
+    /** Whether any hazard is stored in [r]: an incomplete app answer then keeps the old ones instead of adding rows. */
+    static boolean hasHazards(double[] r) {
+        long a = tile(r[0], r[1]), b = tile(r[2] - 1e-9, r[3] - 1e-9);
+        for (long y = a >>> 32; y <= b >>> 32; y++) {
+            for (long x = a & 0xffffffffL; x <= (b & 0xffffffffL); x++) {
+                for (Cam cam : hazardsOf(y << 32 | x)) if (inside(r, cam.lat, cam.lng)) return true;
+            }
+        }
+        return false;
     }
 
     /** Every square with something loaded, cameras and hazards. */
@@ -4700,6 +4775,7 @@ public final class BlitzerDe {
      */
     private static long[] freshnessOf(boolean anyway, boolean aroundYou) {
         if (!ON) return new long[]{FRESH_NONE, 0};
+        freshIncomplete = 0;
         long now = System.currentTimeMillis();
         if (retryAt > now && !anyway) {
             boolean limit = budgetPause || (lastError != null && lastError.startsWith("HTTP 429"));
@@ -4752,13 +4828,28 @@ public final class BlitzerDe {
                 }
             }
             if (never) return new long[]{loading || onItsWay ? FRESH_LOADING : FRESH_PARTLY, 0};
+            if (incompleteIn(box[0], box[1], box[2], box[3])) {
+                freshIncomplete = 1;
+                return new long[]{FRESH_PARTLY, oldest};
+            }
             return new long[]{loading ? FRESH_LOADING : FRESH_OLDER, oldest};
         }
         freshCells = n.nCells;
         freshNever = n.nNever;
         freshPartly = n.nPartly;
         freshPending = n.nPending;
+        freshIncomplete = n.nIncomplete;
         return judge(n, loading, v != null && SystemClock.uptimeMillis() - v.at < 2000, now);
+    }
+
+    /** Whether a cell inside [s,w,n,e] was left incomplete by an app answer (a category missing). */
+    private static boolean incompleteIn(double s, double w, double n, double e) {
+        for (Long key : INCOMPLETE.keySet()) {
+            long y = key >>> 32, x = key & 0xffffffffL;
+            double cs = y * CELL - 90, cw = x * CELL - 180;
+            if (cs < n && cs + CELL > s && cw < e && cw + CELL > w) return true;
+        }
+        return false;
     }
 
     /**
@@ -4769,19 +4860,19 @@ public final class BlitzerDe {
      */
     private static long[] judge(CellCount n, boolean loading, boolean justMoved, long now) {
         boolean fewGroups = n.partly && n.nPartly * 10 <= n.nCells;
-        boolean complete = !n.never && (!n.partly || fewGroups) && !n.onItsWay && n.oldest != Long.MAX_VALUE;
+        boolean complete = !n.never && !n.incomplete && (!n.partly || fewGroups) && !n.onItsWay && n.oldest != Long.MAX_VALUE;
         if (complete && now - n.oldest < FRESH_MS) return new long[]{FRESH_NOW, n.oldest};
         if (loading || n.onItsWay) return new long[]{FRESH_LOADING, 0};
         if (n.never && !n.partly && justMoved) return new long[]{FRESH_LOADING, 0};
-        if (n.never || (n.partly && !fewGroups)) return new long[]{FRESH_PARTLY, n.oldest == Long.MAX_VALUE ? 0 : n.oldest};
+        if (n.never || n.incomplete || (n.partly && !fewGroups)) return new long[]{FRESH_PARTLY, n.oldest == Long.MAX_VALUE ? 0 : n.oldest};
         return new long[]{FRESH_OLDER, n.oldest};
     }
 
     /** What the live grid's cells looked at say: never downloaded whole, only in groups, on their way, the oldest answer. */
     private static final class CellCount {
         long oldest = Long.MAX_VALUE;
-        boolean never, partly, onItsWay;
-        int nCells, nNever, nPartly, nPending;
+        boolean never, partly, onItsWay, incomplete;
+        int nCells, nNever, nPartly, nPending, nIncomplete;
     }
 
     /** Cell [y], [x] of the live grid counted into [n]. */
@@ -4799,6 +4890,10 @@ public final class BlitzerDe {
         }
         boolean pending = c != null && (c[2] > now || c[3] > now);
         n.nCells++;
+        if (INCOMPLETE.containsKey(key)) {
+            n.incomplete = true;
+            n.nIncomplete++;
+        }
         if (all <= 0) {
             // Never downloaded whole: on its way, answered with groups left, or not at all.
             boolean answered = any > 0 || (c != null && (c[0] > 0 || c[1] > 0)) || FETCHED.containsKey((y >> 4) << 32 | (x >> 4));
@@ -4834,6 +4929,7 @@ public final class BlitzerDe {
      */
     static long[] cardFreshness(boolean choosing, boolean driving) {
         if (!ON) return new long[]{FRESH_NONE, 0};
+        freshIncomplete = 0;
         long now = System.currentTimeMillis();
         long[] f;
         List<Route> offered = ROUTES;
@@ -4980,8 +5076,8 @@ public final class BlitzerDe {
         return Double.POSITIVE_INFINITY;
     }
 
-    /** The last freshness's parts of the view: all, never downloaded, only in groups, on their way (the card explains). */
-    private static volatile int freshCells, freshNever, freshPartly, freshPending;
+    /** The last freshness's parts of the view: all, never downloaded, only in groups, on their way, incomplete (the card explains). */
+    private static volatile int freshCells, freshNever, freshPartly, freshPending, freshIncomplete;
 
     /** Why the dot has its colour, in words (the card's status line, tapped). */
     static String freshnessWhy() {
@@ -5027,6 +5123,9 @@ public final class BlitzerDe {
                 if (freshPartly > 0) b.append(freshPartly).append(t(" von ", " of ")).append(freshCells)
                         .append(t(" Teilen gab Blitzer.de nur als Gruppe (zu weit herausgezoomt)", " parts Blitzer.de gave only as groups (zoomed out too far)"));
                 if (freshNever > 0) b.append(freshPartly > 0 ? "; " : "").append(freshNever).append(t(" Teile noch gar nicht", " parts not yet at all"));
+                if (freshIncomplete > 0) b.append(freshPartly > 0 || freshNever > 0 ? "; " : "").append(freshIncomplete)
+                        .append(t(" Teile unvollständig (die App-Quelle hatte sie noch nicht)",
+                                " parts incomplete (the app source did not have them yet)"));
                 return b.append(t(". Näher heranzoomen lädt sie einzeln.", ". Zoom in to load them one by one.")).toString();
             }
             case FRESH_FAR:
