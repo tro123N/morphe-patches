@@ -35,9 +35,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * the mobile cameras and hazards around a place. The app's key is in its properties file; the answers are the
  * same SQLite files the app itself stores (data-ssl.atudo.net).
  *
- * The app's own map (its WebView) draws closures and traffic messages from the website's map API, not from
- * the SQLite databases; extras() asks that same API with the app's user agent and cookie, so the app source
- * has them too. The source choice "Website" still uses BlitzerDe's own web answer.
+ * The app's own map (its WebView) draws hazards, closures and traffic messages from the website's map API,
+ * not from the SQLite databases; extras() asks that same API with the app's user agent and cookie, so the app
+ * source has their details too. The source choice "Website" still uses BlitzerDe's own web answer.
  */
 final class AppData {
     private AppData() {}
@@ -145,9 +145,10 @@ final class AppData {
     }
 
     /**
-     * Closures (with their polyline) and traffic messages from the app's map. The app's WebView loads
-     * www.blitzer.de/karte; its map API is what draws those lines, so the same request, with the app's user
-     * agent and the vl_einsatz=app cookie, keeps the app source complete.
+     * Hazards, closures (with their polyline) and traffic messages from the app's map. The app's WebView loads
+     * www.blitzer.de/karte; its map API is what draws those, so the same request, with the app's user agent
+     * and the vl_einsatz=app cookie, gives the app source the same details (delay, length, report times,
+     * "Pannenfahrzeug") as the website.
      */
     static void extras(BlitzerDe.Work wk, Set<Long> touched) throws Exception {
         if (App.context() == null) return;
@@ -159,7 +160,7 @@ final class AppData {
         HttpURLConnection http = null;
         try {
             beforeHttp();
-            http = (HttpURLConnection) new URL(BlitzerDe.API + "?type=closure,vwd&z=18&box=" + box).openConnection();
+            http = (HttpURLConnection) new URL(BlitzerDe.API + "?type=" + hazardTypes() + "&z=18&box=" + box).openConnection();
             http.setConnectTimeout(8000);
             http.setReadTimeout(15000);
             http.setRequestMethod("GET");
@@ -185,7 +186,7 @@ final class AppData {
             if (pois != null) {
                 List<BlitzerDe.Cam> got = new ArrayList<>();
                 BlitzerDe.parse(pois, BlitzerDe.F_ALL, got);
-                got.removeIf(cam -> !("closure".equals(cam.code) || "vwd".equals(cam.code)));
+                got.removeIf(cam -> !isHazard(cam.code));
                 if (!got.isEmpty()) BlitzerDe.replaceHazards(new double[]{s, w, n, e}, got, touched);
             }
             if (EXTRA_AT.size() > 5_000) EXTRA_AT.clear();
@@ -197,6 +198,20 @@ final class AppData {
         } finally {
             if (http != null) http.disconnect();
         }
+    }
+
+    private static String hazardTypes() {
+        StringBuilder b = new StringBuilder();
+        for (String code : BlitzerDe.HAZARD_CODES) {
+            if (b.length() > 0) b.append(',');
+            b.append(code);
+        }
+        return b.toString();
+    }
+
+    private static boolean isHazard(String code) {
+        for (String known : BlitzerDe.HAZARD_CODES) if (known.equals(code)) return true;
+        return false;
     }
 
     // ---- the fixed cameras' database ---------------------------------------------------------------

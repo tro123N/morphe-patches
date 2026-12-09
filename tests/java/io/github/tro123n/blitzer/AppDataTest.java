@@ -64,8 +64,43 @@ public class AppDataTest {
             BlitzerDe.parse(pois, BlitzerDe.F_ALL, got);
             DownloadTest.check("app map closure line", got.size() == 1 && "closure".equals(got.get(0).code)
                     && "abc".equals(got.get(0).line) && got.get(0).hazard());
+
+            org.json.JSONArray hazards = new org.json.JSONArray("["
+                    + "{\"id\":\"159471871\",\"lat\":51.44979,\"lng\":6.778794,\"type\":20,"
+                    + "\"counter\":3,\"create_date\":\"2026-12-09 11:43:02\",\"confirm_date\":\"2026-12-09 12:07:02\","
+                    + "\"info\":{\"length\":3.9,\"delay\":360},\"address\":{\"street\":\"A59\",\"city\":\"Duisburg\"}},"
+                    + "{\"id\":\"23\",\"lat\":51.45,\"lng\":6.78,\"type\":23,"
+                    + "\"info\":{\"desc\":\"Pannenfahrzeug\"},\"address\":{\"street\":\"A59\"}}]");
+            got.clear();
+            BlitzerDe.parse(hazards, BlitzerDe.F_ALL, got);
+            DownloadTest.check("app map jam: delay in the pin", got.size() == 2 && got.get(0).delay == 360
+                    && "Stau · +6 Min.".equals(BlitzerDe.title(got.get(0))));
+            DownloadTest.check("app map jam: length and report times", got.get(0).km == 3.9 && got.get(0).reported > 0
+                    && got.get(0).confirmedAt > 0 && got.get(0).confirmations == 3);
+            DownloadTest.check("app map hazard: precise name", "Pannenfahrzeug".equals(BlitzerDe.nameOf(got.get(1))));
+
+            @SuppressWarnings("unchecked")
+            java.util.Map<Long, java.util.List<BlitzerDe.Cam>> htiles =
+                    (java.util.Map<Long, java.util.List<BlitzerDe.Cam>>) DownloadTest.get("HTILES");
+            long key = BlitzerDe.tile(51.45, 6.78);
+            BlitzerDe.Cam appJam = new BlitzerDe.Cam(BlitzerDe.FLAG | (1L << 42) | 7, 51.45, 6.78, "20",
+                    0, 0, true, "A59", 100);
+            htiles.put(key, java.util.Collections.singletonList(appJam));
+            long now = System.currentTimeMillis();
+            BlitzerDe.Cam webJam = new BlitzerDe.Cam(BlitzerDe.FLAG | 8, 51.45, 6.78, "20",
+                    0, now - 60_000L, true, "A59, Duisburg", 100);
+            webJam.confirmedAt = now;
+            webJam.confirmations = 3;
+            webJam.delay = 360;
+            webJam.km = 3.9;
+            BlitzerDe.replaceHazards(new double[]{51.44, 6.77, 51.46, 6.79},
+                    java.util.Collections.singletonList(webJam), new java.util.HashSet<>());
+            java.util.List<BlitzerDe.Cam> after = htiles.get(key);
+            DownloadTest.check("app hazards: map row replaces the database row",
+                    after != null && after.size() == 1 && after.get(0).id == webJam.id
+                            && after.get(0).delay == 360 && "A59, Duisburg".equals(after.get(0).where));
         } catch (Exception e) {
-            DownloadTest.check("app map closure line: " + e, false);
+            DownloadTest.check("app map details: " + e, false);
         }
 
         System.out.println(DownloadTest.fails == 0 ? "ALL PASSED" : DownloadTest.fails + " FAILED");

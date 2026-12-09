@@ -2070,8 +2070,8 @@ public final class BlitzerDe {
         if (appSource()) {
             try {
                 AppData.answer(wk, touched);
-                // The app's own map (its WebView) draws closures and traffic messages from the website's map API; the
-                // SQLite databases do not carry them. Same requests as the app's map, with its user agent and cookie.
+                // The app's own map (its WebView) draws hazards, closures and traffic messages from the website's map API;
+                // the SQLite databases do not carry their details. Same requests as the app's map, with its user agent and cookie.
                 if (wk.job.family != F_FIXED && wk.job.kind <= K_ROUTE) AppData.extras(wk, touched);
                 appFailedAt = 0;
                 return;
@@ -2241,9 +2241,12 @@ public final class BlitzerDe {
         for (double[] r : part) markPart(j, r);
     }
 
-    /** Closures and traffic messages from the app's map: only those codes in [r] are replaced, cameras stay. */
+    /**
+     * Hazards, closures and traffic messages from the app's map: only those codes in [r] are replaced, cameras
+     * stay. The app's SQLite rows carry no delay, length, report times or precise hazard name; the map API does.
+     */
     static void replaceHazards(double[] r, List<Cam> got, Set<Long> touched) {
-        replace(r, new HashSet<>(java.util.Arrays.asList("closure", "vwd")), got, true, touched);
+        replace(r, new HashSet<>(java.util.Arrays.asList(HAZARD_CODES)), got, true, touched);
     }
 
     private static boolean insideAny(List<double[]> rects, Cam cam) {
