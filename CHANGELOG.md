@@ -1,3 +1,9 @@
+## [2.34.0](https://github.com/tro123N/morphe-patches/compare/v2.33.0...v2.34.0) (2026-12-09)
+
+### ✨ New Features
+
+* **blitzer:** App-Datenquelle optional, Linien und Typen aus der App ([f65f488](https://github.com/tro123N/morphe-patches/commit/f65f4881104d0a68b400387f02bdf9da44859833))
+
 ## [2.33.0](https://github.com/tro123N/morphe-patches/compare/v2.32.0...v2.33.0) (2026-12-08)
 
 ### ✨ New Features
