@@ -1,3 +1,9 @@
+## [2.38.0](https://github.com/tro123N/morphe-patches/compare/v2.37.0...v2.38.0) (2026-12-09)
+
+### ✨ New Features
+
+* **blitzer:** Detailfenster mit Zieh-Griff ([f6d3abf](https://github.com/tro123N/morphe-patches/commit/f6d3abfabca301df32680b105dd3195473de6f08))
+
 ## [2.37.0](https://github.com/tro123N/morphe-patches/compare/v2.36.0...v2.37.0) (2026-12-09)
 
 ### ✨ New Features
