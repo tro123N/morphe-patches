@@ -1,3 +1,13 @@
+## [2.41.0](https://github.com/tro123N/morphe-patches/compare/v2.40.0...v2.41.0) (2026-12-09)
+
+### 🐛 Bug Fixes
+
+* **blitzer:** App-Quelle lädt wieder schnell – Website-Ersatz wieder aus, nie beim eigenen Anfrage-Limit ([5c14298](https://github.com/tro123N/morphe-patches/commit/5c14298a0e70ac69825af7878ad829141dc62ed2))
+
+### ✨ New Features
+
+* **blitzer:** Kästchen in Maps' Knopf-Spalte, Detailfenster wie in der Claude-App, Kommentare im Blitzer.de-Format ([a819287](https://github.com/tro123N/morphe-patches/commit/a8192873cf15c6ba92aed22572e5f884060d10c6))
+
 ## [2.40.0](https://github.com/tro123N/morphe-patches/compare/v2.39.0...v2.40.0) (2026-12-09)
 
 ### ✨ New Features
