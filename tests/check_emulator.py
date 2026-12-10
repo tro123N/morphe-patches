@@ -103,7 +103,9 @@ else:
         if not any(t == '✅ Pins auf der Karte' for t in diag):
             must.append('Maps drew its places with our pins before the Diagnose page opened, which does not show the pins hook as in use')
 found = texts('06-settings-search')
-if not any(t == 'Sperrungen umfahren' for t in found) or not any('Warnabstand für Sperrungen' in t for t in found):
+# The closure settings as they are named now (the red line, the avoid button, avoiding by itself).
+closure_rows = ('Sperrungen als rote Linie', 'Knopf „Sperrung umfahren“ im Kästchen', 'Sperrungen von selbst umfahren')
+if sum(1 for row in closure_rows if any(t.startswith(row) for t in found)) < 2:
     must.append('searching the settings for "Sperrung" did not find the closure settings')
 else:
     info.append('the settings\' search finds the closure settings')
