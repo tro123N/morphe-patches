@@ -132,10 +132,12 @@ else:
 card = any(t.startswith('Blitzer.de') for t in texts('02-map') + texts('03-map-moved'))
 (info if card else may).append('the card is on the map' if card else 'no card on the map (Maps\' map screen not reached?)')
 if card:
-    switch = any(t == 'Blitzer auf der Karte' for t in texts('02-map') + texts('03-map-moved'))
+    # Small on the map with nothing to tell (a button like Maps' own): its switch and refresh show once it is tapped.
+    opened = texts('02-map') + texts('03-map-moved') + texts('04-card-tap')
+    switch = any(t == 'Blitzer auf der Karte' for t in opened)
     (info if switch else must).append('the card has its switch for the cameras on the map' if switch else
                                       'the card has no switch for the cameras on the map')
-    again = any(t == 'Aktualisieren' for t in texts('02-map') + texts('03-map-moved'))
+    again = any(t == 'Aktualisieren' for t in opened)
     (info if again else must).append('the card has its refresh button' if again else 'the card has no refresh button')
 if blitzer(r'blitzer\.de: steer: Maps builds its directions requests through the hook'):
     info.append('Maps built a directions request through the directions hook (no error)')
