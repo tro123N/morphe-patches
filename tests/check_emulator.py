@@ -134,7 +134,8 @@ card = any(t.startswith('Blitzer.de') for t in texts('02-map') + texts('03-map-m
 if card:
     # Small on the map with nothing to tell (a button like Maps' own): its switch and refresh show once it is tapped.
     opened = texts('02-map') + texts('03-map-moved') + texts('04-card-tap')
-    switch = any(t == 'Blitzer auf der Karte' for t in opened)
+    # The quick switch for the pins: "📍 Pins" in the card's actions ("Pins: an" / "Pins: aus" to a screen reader).
+    switch = any(t in ('Pins', 'Blitzer auf der Karte') or t.startswith(('Pins: ', 'Pins:')) for t in opened)
     (info if switch else must).append('the card has its switch for the cameras on the map' if switch else
                                       'the card has no switch for the cameras on the map')
     again = any(t == 'Aktualisieren' for t in opened)
