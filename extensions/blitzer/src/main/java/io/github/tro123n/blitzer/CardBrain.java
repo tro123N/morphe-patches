@@ -454,6 +454,14 @@ final class CardBrain {
         return x * x * ((k + 1f) * x + k) + 1f;
     }
 
+    /** [text] with every number as "#" ("Frei für 12,5 km" -> "Frei für # km"): what a message says, its numbers aside. */
+    static String skeleton(CharSequence text) {
+        if (text == null) return "";
+        return NUMBER.matcher(text).replaceAll("#");
+    }
+
+    private static final java.util.regex.Pattern NUMBER = java.util.regex.Pattern.compile("\\d+(?:[.,]\\d+)*");
+
     /** No place found (clearTop). */
     static final int NOWHERE = Integer.MIN_VALUE;
 

@@ -56,6 +56,12 @@ public class PlaceTest {
         DownloadTest.check("spring: out of range held", CardBrain.springOut(-3f, 2f) == 0f && CardBrain.springOut(7f, 2f) == 1f
                 && CardBrain.springOut(Float.NaN, 2f) == 1f);
 
+        // A message's skeleton: its numbers aside -- "Frei für 5 km" and "Frei für 4 km" say the same, a warning another.
+        DownloadTest.check("skeleton: numbers aside", CardBrain.skeleton("Frei für 12,5 km").equals("Frei für # km")
+                && CardBrain.skeleton("Frei für 5 km").equals(CardBrain.skeleton("Frei für 40 km"))
+                && !CardBrain.skeleton("Frei für 5 km").equals(CardBrain.skeleton("Blitzer in 400 m"))
+                && CardBrain.skeleton(null).isEmpty() && CardBrain.skeleton("1.200 m").equals("# m"));
+
         if (DownloadTest.fails > 0) {
             System.out.println(DownloadTest.fails + " FAILED");
             System.exit(1);
