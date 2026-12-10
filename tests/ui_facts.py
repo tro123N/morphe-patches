@@ -61,6 +61,10 @@ def main():
         print(f"  CARD AWAY FROM THE RIGHT EDGE: its right edge at {x2} of {width}")
     if not covered and x2 >= width * 0.8:
         print("  card at the right edge, clear of Maps' buttons")
+    # Small (a button like Maps' own): how well it lines up with Maps' buttons at the edge (their right edges).
+    if (x2 - x1) <= width * 0.2 and edge:
+        rights = sorted(n['box'][2] for n in edge)
+        print(f"  small card's right edge {x2} vs Maps' buttons' {rights[len(rights) // 2]} (median)")
 
 
 if __name__ == '__main__':
