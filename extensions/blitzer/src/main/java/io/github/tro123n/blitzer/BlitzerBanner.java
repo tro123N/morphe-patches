@@ -1050,7 +1050,7 @@ final class BlitzerBanner {
         // Your speed: a green pill within the limit; too fast, a red one, so it is seen at a glance.
         boolean pill = alert && aTooFast && aSpeed != null;
         b.pill = pill;
-        b.speedPill.setColor(pill ? p.error : last ? Look.alpha(Look.on(hStretchColor), 0.2f) : p.tertiaryContainer);
+        pillTo(b, pill ? p.error : last ? Look.alpha(Look.on(hStretchColor), 0.2f) : p.tertiaryContainer);
         inkOf(b.speed, pill ? p.onError : last ? Look.on(hStretchColor) : p.onTertiaryContainer);
         boolean opened = setOpen(b.alert, true);
         // Open already, a line came or went (the warning's details as it grows out of the preview): the card's
@@ -1125,6 +1125,48 @@ final class BlitzerBanner {
     /** Passed: the tick shows until then (uptime; 0: not passing). */
     private static long passingUntil;
     private static final Runnable PASSED_END = BlitzerBanner::render;
+
+    /** The speed pill's colour as shown and as wanted, and the blend between them. */
+    private static int pillShown, pillWant;
+    private static android.animation.ValueAnimator pilling;
+
+    /**
+     * The speed pill [to] a colour: within the limit to too fast (green to red) and back it blends (0.22 s) instead of
+     * switching -- the moment is seen, not a flicker.
+     */
+    private static void pillTo(CardView b, int to) {
+        try {
+            if (to == pillWant) {
+                // The same: set again unless it is on its way there (a card built anew has its own pill).
+                if (pilling == null || !pilling.isRunning()) {
+                    b.speedPill.setColor(to);
+                    pillShown = to;
+                }
+                return;
+            }
+            int from = pillShown;
+            pillWant = to;
+            if (pilling != null) pilling.cancel();
+            if (from == 0 || from == to || !android.animation.ValueAnimator.areAnimatorsEnabled() || !b.speed.isShown()) {
+                b.speedPill.setColor(to);
+                pillShown = to;
+                return;
+            }
+            android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            an.setDuration(220);
+            an.setInterpolator(Look.Motion.CHANGE);
+            an.addUpdateListener(x -> {
+                int c = Look.mix(from, to, (Float) x.getAnimatedValue());
+                pillShown = c;
+                b.speedPill.setColor(c);
+            });
+            pilling = an;
+            an.start();
+        } catch (Throwable t) {
+            b.speedPill.setColor(to);
+            pillShown = pillWant = to;
+        }
+    }
 
     /** [v] shakes its head: a few quick, fading swings to the side (too fast) -- seen without reading. */
     private static void shake(View v) {
