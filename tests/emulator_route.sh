@@ -166,22 +166,57 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
 LOGCAT=$!
 
+# Blitzer.de's settings at page $1: our activity where the manifest declares it, else in the licences screen's place.
+settings() {
+    local extra=()
+    [ -n "${1:-}" ] && extra=(--es io.github.tro123n.blitzer.page "$1")
+    adb shell am start -W -n "$PKG/io.github.tro123n.blitzer.BlitzerSettings" "${extra[@]}" > "$OUT/settings-start.txt" 2>&1
+    if grep -q "does not exist" "$OUT/settings-start.txt"; then
+        adb shell am start -W -a io.github.tro123n.blitzer.SETTINGS \
+            -n "$PKG/com.google.android.libraries.social.licenses.LicenseActivity" "${extra[@]}" >> "$OUT/settings-start.txt" 2>&1
+    fi
+}
+# The setup skipped, as a new user who wants the standard: its page opened (if Maps did not yet), "Überspringen".
+skip_setup() {
+    for _ in 1 2 3; do
+        dump setup
+        if ! grep -qE "Willkommen bei Blitzer|Schritt [0-9]+ von" "$OUT/setup.xml" 2>/dev/null; then
+            settings blitzer_setup
+            sleep 6
+        fi
+        tap_text "Überspringen" && sleep 4
+        grep -q "setup skipped" "$OUT/logcat.txt" 2>/dev/null && { echo "setup skipped (the preset)"; return 0; }
+    done
+    echo "setup: not skipped"
+}
+# The app's own recording (Diagnose), its lines into the system log (tag BlitzerTrace): the card's moves with times.
+trace_on() {
+    settings blitzer_diag
+    sleep 5
+    tap_text "Aufnahme starten" && sleep 4   # it closes the settings by itself: back in Maps
+}
+
 step "map"
 fix "$SLAT" "$SLNG"
 adb shell am start -W -a android.intent.action.VIEW -d "geo:$SLAT,$SLNG?z=15" -n "$MAPS" > "$OUT/start.txt" 2>&1
 sleep 45
 shot r01-map-start
 dump r01-map-start
-# Past Maps' first-run screens and Blitzer.de's setup (skipped: the preset, the standard settings).
-for label in "Überspringen" "Skip" "Ich stimme zu" "Akzeptieren" "Accept" "Verstanden" "Got it" "OK" "Nicht jetzt" "Not now" "Zustimmen" "Agree"; do
+# Past Maps' first-run screens.
+for label in "Ich stimme zu" "Akzeptieren" "Accept" "Verstanden" "Got it" "Nicht jetzt" "Not now" "Zustimmen" "Agree"; do
     tap_text "$label" && sleep 3
 done
+skip_setup
+adb shell am start -W -a android.intent.action.VIEW -d "geo:$SLAT,$SLNG?z=15" -n "$MAPS" > /dev/null 2>&1
 for i in $(seq 1 10); do
     fix "$(python3 -c "print($SLAT + $i * 0.00002)")" "$(python3 -c "print($SLNG + $i * 0.00002)")"
     sleep 2
 done
 fix "$SLAT" "$SLNG"
-sleep 15
+trace_on
+# Blitzer.de's answers come with a limit per minutes: the first look round uses it up. Standing here until the way
+# ahead is loaded, as a phone would have it from earlier drives.
+sleep 200
 shot r02-map
 dump r02-map
 python3 tests/ui_facts.py "$OUT/r02-map.xml" "r02-map (route)"
@@ -193,7 +228,7 @@ adb shell cat "/data/data/$PKG/shared_prefs/blitzer_de.xml" > "$OUT/prefs-start.
 drive() {
     local name=$1 kmh=$2
     step "$name: drive at $kmh km/h"
-    python3 tests/route_drive.py "$ROUTE" "$kmh" "$OUT" "$name" 1300
+    python3 tests/route_drive.py "$ROUTE" "$kmh" "$OUT" "$name" 99999
     adb shell cat "/data/data/$PKG/shared_prefs/blitzer_de.xml" > "$OUT/$name-prefs.xml" 2>&1
 }
 
@@ -203,6 +238,10 @@ sleep 3
 fix "$SLAT" "$SLNG"
 adb shell am start -W -a android.intent.action.VIEW -d "geo:$SLAT,$SLNG?z=15" -n "$MAPS" > /dev/null 2>&1
 sleep 30
+dump d2-start
+grep -qE "Willkommen bei Blitzer|Schritt [0-9]+ von" "$OUT/d2-start.xml" 2>/dev/null && tap_text "Überspringen" && sleep 4
+trace_on
+sleep 20
 shot d2-start
 drive d2 "$((VMAX + 30))"
 
@@ -212,7 +251,7 @@ sleep 2
 kill "$LOGCAT" 2>/dev/null
 adb logcat -d -b crash > "$OUT/crash.txt" 2>&1
 echo "---- card lines (route) ----"
-grep -E "blitzer\.de: card|BlitzerTest" "$OUT/logcat.txt" 2>/dev/null | cut -c1-230 | tail -150
+grep -E "blitzer\.de: card|BlitzerTest|BlitzerTrace: (card|Kästchen)" "$OUT/logcat.txt" 2>/dev/null | cut -c1-230 | tail -200
 echo "---- crashes ----"
 grep -E "FATAL EXCEPTION|E AndroidRuntime" -A8 "$OUT/crash.txt" "$OUT/logcat.txt" 2>/dev/null | cut -c1-220 | head -60
 echo "---- Blitzer.de's lines while driving (route) ----"

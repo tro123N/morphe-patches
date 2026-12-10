@@ -1437,22 +1437,34 @@ final class CardParts {
             }
         }
 
-        /** The warning zone's bloom over the ring (0 to 1, as the card grows out of it), -1: none. */
+        /** The bloom over the ring as the card grows out of it (0 to 1), -1: none; purple ([zoneWarn]) or light. */
         private float zone = -1f;
+        private boolean zoneWarn;
         /** The point of light's glow, and what it was made for. */
         private android.graphics.Shader headShader;
         private float headKey = Float.NaN;
 
         /**
-         * The warning zone reached ([z] 0 to 1 of its bloom; below 0: none) -- the "Licht-Ring" design: the ring turns
-         * purple once, a purple glow blooms round it and settles, its point of light goes out. The card growing out
-         * of the button drives it (its morph), the button drawn by it then.
+         * The ring full ([z] 0 to 1 of its bloom; below 0: none) -- the "Licht-Ring" design: the warning zone reached
+         * ([warn]), the ring turns purple once, a purple glow blooms round it and settles, its point of light goes out;
+         * a camera come into the card's reach, the same in its own light, brighter. The card growing out of the
+         * button drives it (its morph), the button drawn by it then.
          */
-        void setZone(float z) {
+        void setZone(float z, boolean warn) {
             float to = z < 0 || Float.isNaN(z) ? -1f : Math.min(1f, z);
-            if (Math.abs(to - zone) < 0.002f) return;
+            if (Math.abs(to - zone) < 0.002f && warn == zoneWarn) return;
             zone = to;
+            zoneWarn = warn;
             invalidate();
+        }
+
+        /** The bloom's colours: the ring's and its glow's -- the warning zone's purple, else its own light, brighter. */
+        private int zoneRing() {
+            return zoneWarn ? ZONE : FULL;
+        }
+
+        private int zoneHalo() {
+            return zoneWarn ? HALO : LIGHT;
         }
 
         /**
@@ -1525,7 +1537,7 @@ final class CardParts {
             if (p <= 0) return;
             boolean onLight = Look.luminance(card) > 0.5;
             // In the zone the light turns purple (the design's 0.2 s), and a purple glow blooms round the ring.
-            int col = z >= 0 ? Look.mix(LIGHT, ZONE, CardBrain.span(z, 0f, 0.15f)) : LIGHT;
+            int col = z >= 0 ? Look.mix(LIGHT, zoneRing(), CardBrain.span(z, 0f, 0.15f)) : LIGHT;
             if (z >= 0) bloom(c, s, cx, cy, rr, stroke, z);
             arc.set(cx - rr, cy - rr, cx + rr, cy + rr);
             paint.setColor(col);
@@ -1577,7 +1589,7 @@ final class CardParts {
             int saved = c.save();
             clipButton(c, s, cx, cy);
             light.setShader(new android.graphics.RadialGradient(cx, cy, outer,
-                    new int[]{Look.alpha(HALO, 0f), Look.alpha(HALO, a), Look.alpha(HALO, 0f)},
+                    new int[]{Look.alpha(zoneHalo(), 0f), Look.alpha(zoneHalo(), a), Look.alpha(zoneHalo(), 0f)},
                     new float[]{inner / outer, rr / outer, 1f}, android.graphics.Shader.TileMode.CLAMP));
             c.drawCircle(cx, cy, outer, light);
             c.restoreToCount(saved);
@@ -1600,7 +1612,7 @@ final class CardParts {
 
         /** The ring's colour as the button shows it now (its freshness; purple in the warning zone), its alpha with it. */
         int ringColor() {
-            if (zone >= 0) return Look.mix(LIGHT, ZONE, CardBrain.span(zone, 0f, 0.15f));
+            if (zone >= 0) return Look.mix(LIGHT, zoneRing(), CardBrain.span(zone, 0f, 0.15f));
             int base = dot != 0 ? dot : Look.alpha(ink, 0.3f);
             return Look.alpha(base, ring >= 0 ? 0.35f : 0.6f);
         }
@@ -1634,12 +1646,32 @@ final class CardParts {
             c.restoreToCount(saved);
         }
 
-        /** The pill with [label] (the seconds of a wait) on [color] at the upper right, at [k] of its size. */
+        /**
+         * The pill with [label] (the seconds of a wait) on [color] at the upper right, at [k] of its size -- all of it
+         * inside the button, a little in from its edge.
+         */
         private void drawCorner(Canvas c, float s, float w, float cx, float cy, float edge, String label, int color, float k) {
             text.setTextSize(s * 0.2f);
-            float r = s * 0.14f, tw = text.measureText(label);
-            float half = Math.max(r, tw / 2f + s * 0.06f);
-            float bx = Math.min(w - half - edge, cx + s * 0.2f), by = cy - s * 0.24f;
+            float r = s * 0.14f, tw = text.measureText(label), by = cy - s * 0.24f;
+            // Inside the button's shape and clear of its edge (its border never over it): the middle of its round end
+            // no further right than that shape allows there -- round as Maps' buttons, or their rounded square.
+            float q = r + edge + Math.max(edge, s * 0.06f);
+            float right = cx + s / 2f, top = cy - s / 2f;
+            float rb = Look.mapsRect() ? Math.min(s / 2f, dp(this, Look.RECT_DP)) : s / 2f;
+            float maxEnd = right - q;
+            if (rb > q && by < top + rb) {
+                float dy = top + rb - by;
+                maxEnd = right - rb + (float) Math.sqrt(Math.max(0f, (rb - q) * (rb - q) - dy * dy));
+            }
+            // As wide as there is room for (as far left of the middle as right of it): a long one in smaller letters.
+            float most = Math.max(r, maxEnd - cx + r), half = Math.max(r, tw / 2f + s * 0.06f);
+            if (half > most) {
+                float f = Math.max(0.6f, (most - s * 0.06f) * 2f / Math.max(1f, tw));
+                text.setTextSize(s * 0.2f * f);
+                tw = text.measureText(label);
+                half = Math.max(r, Math.min(most, tw / 2f + s * 0.06f));
+            }
+            float bx = Math.min(maxEnd - (half - r), cx + s * 0.2f);
             int saved = c.save();
             c.scale(k, k, bx, by);
             paint.setColor(card);
@@ -1668,7 +1700,7 @@ final class CardParts {
         private static final int LIGHT = 0xFF8AB4F8;
         /** The point of light's glow on a dark button, its core on a light one (white would vanish there). */
         private static final int GLOW = 0xFFAECBFA, CORE_ON_LIGHT = 0xFF1A73E8;
-        /** The warning zone: the ring's purple and its glow's (the design's). */
-        private static final int ZONE = 0xFFC58AF9, HALO = 0xFFA142F4;
+        /** The warning zone: the ring's purple and its glow's (the design's); full of light: the ring's light, brighter. */
+        private static final int ZONE = 0xFFC58AF9, HALO = 0xFFA142F4, FULL = 0xFFD2E3FC;
     }
 }

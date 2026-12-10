@@ -1049,7 +1049,8 @@ final class BlitzerBanner {
         // Something to warn about: big again (a short tick when it was small and nothing buzzed), the drive's look --
         // at once in its full width, in one movement with its growing.
         if (mini) {
-            bloomNext = alert;   // the warning zone: the button's ring blooms purple as it grows (Licht-Ring)
+            // The button's ring full as it grows (Licht-Ring): purple once in the warning zone, else in its own light.
+            bloomNext = alert ? 2 : 1;
             setMini(b, false);
             if (alert && !BlitzerDe.VIBRATE) b.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
         }
@@ -2675,8 +2676,8 @@ final class BlitzerBanner {
             mini = on;
             Trace.event(on ? "card: small (nothing to tell)" : "card: big again");
             Context c = b.getContext();
-            boolean bloom = bloomNext;
-            bloomNext = false;
+            int bloom = bloomNext;
+            bloomNext = 0;
             if (on) {
                 if (panelOpen) setPanel(false);
                 if (gliding != null) gliding.cancel();
@@ -2695,7 +2696,7 @@ final class BlitzerBanner {
                     // Fließend (the design): the card shrinks into the button -- what it says goes first, sliding
                     // away, then its shape closes round the symbol, its edge narrowing into the button's ring. The
                     // button as such at its end (miniLayout).
-                    morph(b, false, size, false);
+                    morph(b, false, size, 0);
                 } else {
                     clearMorph(b);   // a morph half way (now spread, held ...): over, the button at once
                     miniLayout(b, size, true);
@@ -2807,8 +2808,8 @@ final class BlitzerBanner {
     private static android.animation.ValueAnimator morphing;
     /** The warning zone's purple bloom over the button as it starts to grow (Licht-Ring), running. */
     private static android.animation.ValueAnimator blooming;
-    /** The next growing is for a warning: the button's ring blooms purple first. */
-    private static boolean bloomNext;
+    /** The next growing is for a camera come near: the button's ring blooms first -- 1 in its light, 2 purple (a warning). */
+    private static int bloomNext;
     /** The symbol steps out once the card has grown (stepOut waits for the morph). */
     private static boolean stepAfterMorph;
     /** The morph's picture over the card. */
@@ -2832,7 +2833,7 @@ final class BlitzerBanner {
      * while -- cut to the morph's shape, its contents faded and slid as the morph has them; the button's look, its
      * ring becoming the card's edge and the gliding symbol drawn over it (MorphLook). From where a morph running is.
      */
-    private static void morph(CardView b, boolean grow, int size, boolean bloom) {
+    private static void morph(CardView b, boolean grow, int size, int bloom) {
         Context c = b.getContext();
         float slide = dpf(c, 10);
         boolean fresh = morphing == null;
@@ -2874,10 +2875,11 @@ final class BlitzerBanner {
         android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat(0f, 1f);
         an.setDuration(grow ? Motion.ms(720) : Motion.ms(620));
         an.setInterpolator(new android.view.animation.LinearInterpolator());   // the morph's phases ease themselves
-        if (grow && bloom && k0 < 0.01f) {
-            // The warning zone reached: the button's ring turns purple and glows once before it grows (Licht-Ring).
+        if (grow && bloom > 0 && k0 < 0.01f) {
+            // A camera come near: the button's ring, full, glows once before it grows (Licht-Ring) -- purple for the
+            // warning zone, else in its own light.
             an.setStartDelay(Motion.ms(200));
-            bloom(b);
+            bloom(b, bloom == 2);
         }
         MorphLook look = morphLook;
         an.addUpdateListener(x -> {
@@ -2912,19 +2914,19 @@ final class BlitzerBanner {
         Trace.event(grow ? "card: grows out of the button" : "card: shrinks into the button");
     }
 
-    /** The warning zone's bloom over the button: its ring purple, a glow out and settling (1.1 s; the design's). */
-    private static void bloom(CardView b) {
+    /** The bloom over the button: its ring full, a glow out and settling (1.1 s; the design's) -- [warn]: purple. */
+    private static void bloom(CardView b, boolean warn) {
         if (blooming != null) blooming.cancel();
         android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat(0f, 1f);
         an.setDuration(Motion.ms(1100));
         an.setInterpolator(new android.view.animation.LinearInterpolator());
         an.addUpdateListener(x -> {
-            b.face.setZone((Float) x.getAnimatedValue());
+            b.face.setZone((Float) x.getAnimatedValue(), warn);
             b.invalidate();
         });
         an.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator x) {
-                b.face.setZone(-1f);
+                b.face.setZone(-1f, warn);
                 if (blooming == an) blooming = null;
                 b.invalidate();
             }
@@ -2969,7 +2971,7 @@ final class BlitzerBanner {
             b.invalidateOutline();
             b.shape.setStroke(b.edgeW, b.edgeColor);
             b.ring.setAlpha(1f);
-            b.face.setZone(-1f);
+            b.face.setZone(-1f, false);
             b.invalidate();
         } catch (Throwable t) {
             BlitzerDe.log("card morph clear: " + t);
@@ -5541,7 +5543,8 @@ final class BlitzerBanner {
                 if (morphing != null) morphing.cancel();
                 morphing = null;             // no morph of the card before, nor its symbol's step
                 morphLook = null;
-                stepAfterMorph = bloomNext = false;
+                stepAfterMorph = false;
+                bloomNext = 0;
                 if (stepping != null) stepping.cancel();
                 stepping = null;
                 pillWant = pillShown = 0;    // its own pill and colours: set afresh
@@ -6276,7 +6279,8 @@ final class BlitzerBanner {
         if (blooming != null) blooming.cancel();
         blooming = null;
         morphLook = null;
-        stepAfterMorph = bloomNext = false;
+        stepAfterMorph = false;
+        bloomNext = 0;
         sheetView = new WeakReference<>(null);
         tinyShown = "";
         if (cornering != null) cornering.cancel();

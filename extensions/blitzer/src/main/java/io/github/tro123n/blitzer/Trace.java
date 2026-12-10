@@ -152,6 +152,12 @@ public final class Trace {
             LINES.addLast(line);
             while (LINES.size() > MAX) LINES.pollFirst();
         }
+        // Into the system log too (tag BlitzerTrace): read beside a screen video with adb, as the emulator's tests do.
+        try {
+            android.util.Log.d("BlitzerTrace", what);
+        } catch (Throwable ignored) {
+            // No log (the tests' JVM): the recording itself has it.
+        }
     }
 
     /** Every second: the camera, navigation, the pins and the card. */

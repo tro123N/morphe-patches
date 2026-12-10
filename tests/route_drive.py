@@ -108,6 +108,9 @@ def main():
     threads = []
     note("%s: drive %.0f m at %.0f km/h, camera at %.0f m (%s)" % (name, length, kmh, cam_at, json.dumps(route.get("info"), ensure_ascii=False)), log)
     rec = None
+    rec_at = 0.0
+    part = ""
+    parts = []
     t0 = time.time()
     s = 0.0
     k = 1
@@ -122,11 +125,21 @@ def main():
         course = bearing(pts[k - 1], pts[k])
         fix(lat, lng, mps if s < length else 0.0, course)
         to_cam = cam_at - s
-        if rec is None and to_cam <= rec_from:
-            adb("shell", "rm", "-f", "/sdcard/%s.mp4" % name)
+        if to_cam <= rec_from and (rec is None or time.time() - rec_at > 170):
+            # The screen in parts of under three minutes (screenrecord's limit), one after the other.
+            if rec is not None:
+                adb("shell", "pkill", "-INT", "screenrecord", timeout=10)
+                try:
+                    rec.wait(timeout=10)
+                except Exception:  # noqa: BLE001
+                    rec.kill()
+                parts.append(part)
+            part = "%s-%d" % (name, len(parts) + 1)
+            adb("shell", "rm", "-f", "/sdcard/%s.mp4" % part)
             rec = subprocess.Popen(["adb", "shell", "screenrecord", "--size", "540x1200", "--bit-rate", "1500000",
-                                    "--time-limit", "175", "/sdcard/%s.mp4" % name])
-            note("%s: recording from %.0f m before the camera" % (name, to_cam), log)
+                                    "--time-limit", "175", "/sdcard/%s.mp4" % part])
+            rec_at = time.time()
+            note("%s: recording %s from %.0f m before the camera" % (name, part, to_cam), log)
         for m in marks:
             if m not in shots_done and to_cam <= m:
                 shots_done.add(m)
@@ -152,14 +165,16 @@ def main():
     for t in threads:
         t.join(timeout=60)
     if rec is not None:
-        # Ends the recording cleanly (its file closed), then fetches it.
+        # Ends the recording cleanly (its file closed), then fetches every part.
         adb("shell", "pkill", "-INT", "screenrecord", timeout=10)
         try:
             rec.wait(timeout=20)
         except Exception:  # noqa: BLE001
             rec.kill()
+        parts.append(part)
         time.sleep(2)
-        adb("pull", "/sdcard/%s.mp4" % name, os.path.join(out, name + ".mp4"), timeout=120)
+        for p in parts:
+            adb("pull", "/sdcard/%s.mp4" % p, os.path.join(out, p + ".mp4"), timeout=120)
     note("%s: done" % name, log)
 
 
