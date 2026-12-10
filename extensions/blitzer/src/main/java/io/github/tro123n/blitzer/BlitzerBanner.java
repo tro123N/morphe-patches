@@ -3822,14 +3822,14 @@ final class BlitzerBanner {
     }
 
     /**
-     * The rows of [g] come in one after the other, each from a little below, fading up (ColorOS 17: a list unfolds,
-     * it does not just appear) -- all in within a quarter of a second.
+     * The rows of [g] come in one after the other, each from a little above, fading up -- the way the actions unfold,
+     * downwards (ColorOS 17: a list unfolds, it does not just appear) -- all in within a quarter of a second.
      */
     private static void stagger(ViewGroup g) {
         try {
             if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return;
             int n = g.getChildCount();
-            float dy = dpf(g.getContext(), 8);
+            float dy = -dpf(g.getContext(), 6);
             long step = n > 1 ? Math.min(28, 200 / (n - 1)) : 0;
             for (int i = 0; i < n; i++) {
                 View row = g.getChildAt(i);
