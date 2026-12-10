@@ -1161,6 +1161,7 @@ final class Fr {
         M.put("Gesehen seit", "Vu depuis");
         M.put("unbekannt", "inconnue");
         M.put("Melden", "Signaler");
+        M.put("vorbei", "passé");
         M.put("Zum Melden in Blitzer.de geöffnet", "Ouvert dans Blitzer.de pour signaler");
         M.put("Geht an die Verkehrsredaktion von Blitzer.de – per Messenger mit Hinweis und Adresse, direkt ohne beides.",
                 "Envoyé à la rédaction trafic de Blitzer.de – par messagerie avec la note et l’adresse, directement sans les deux.");
