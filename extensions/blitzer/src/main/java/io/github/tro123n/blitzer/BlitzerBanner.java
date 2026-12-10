@@ -5281,8 +5281,12 @@ final class BlitzerBanner {
                             int width = lp.width > 0 ? lp.width : view.getWidth();
                             float fx = (card ? left + width : left) / (float) parent.getWidth();
                             float fy = top / (float) parent.getHeight();
-                            // Let go near the right edge: it is at the edge (magnetic) -- where Maps' buttons stand.
-                            if (card && parent.getWidth() - (left + width) <= dp(a, 28)) fx = 1f;
+                            // Let go near the right edge: it is at the edge (magnetic) -- where Maps' buttons stand,
+                            // with a light tick as it snaps there.
+                            if (card && parent.getWidth() - (left + width) <= dp(a, 28)) {
+                                fx = 1f;
+                                tick(view);
+                            }
                             // Navigating, the card has a place of its own.
                             boolean nav = card && Gps.navigatingNow();
                             BlitzerDe.prefs(a).edit().putFloat(nav ? BlitzerDe.KEY_CHIP_NAV_X : keyX, fx)
