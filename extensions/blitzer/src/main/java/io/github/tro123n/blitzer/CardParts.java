@@ -399,14 +399,6 @@ final class CardParts {
                 }
                 c.drawCircle(cx, cy + dy, rs, shade);
             }
-            // The last metres: a light ring going out from the disc to the edge, fading as it goes.
-            if (wave >= 0f) {
-                float rw = inner + (s / 2f - inner) * wave;
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(stroke * (1.4f - wave));
-                paint.setColor(Look.alpha(curRing, 0.55f * (1f - wave)));
-                c.drawCircle(cx, cy, rw, paint);
-            }
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(stroke);
             paint.setStrokeCap(Paint.Cap.ROUND);
@@ -436,6 +428,16 @@ final class CardParts {
             float breath = wave >= 0f ? 0.035f * (float) Math.sin(Math.PI * Math.min(1f, wave * 2f)) : 0f;
             float rd = inner * (1f + breath);
             c.drawCircle(cx, cy, rd, paint);
+            // The last metres: a ring of light goes out over the disc from its middle to its rim, fading as it goes --
+            // a ping, again and again (inside the disc: around it there is no room to see one).
+            if (wave >= 0f) {
+                int ping = Look.on(curFill);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(1.5f, stroke * (0.9f - 0.5f * wave)));
+                paint.setColor(Look.alpha(ping, 0.42f * (1f - wave)));
+                c.drawCircle(cx, cy, rd * (0.3f + 0.68f * wave), paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
             // The symbol: the new one springs in from small as the old one shrinks away (both fade).
             float base = inner * 1.24f;
             if (morph < 1f && (oldGlyph >= 0 || !oldEmoji.isEmpty())) {
