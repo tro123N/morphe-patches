@@ -376,6 +376,18 @@ final class CardParts {
         }
 
         @Override
+        protected void onVisibilityChanged(View changed, int visibility) {
+            super.onVisibilityChanged(changed, visibility);
+            // Out of sight (the card folded away or covered): no rings running for nobody; back with it.
+            if (visibility != VISIBLE || !isShown()) {
+                if (waving != null) waving.cancel();
+            } else if (urgent && waving == null) {
+                urgent = false;
+                setUrgent(true, false);
+            }
+        }
+
+        @Override
         protected void onMeasure(int w, int h) {
             setMeasuredDimension(square(size, w), square(size, h));
         }
