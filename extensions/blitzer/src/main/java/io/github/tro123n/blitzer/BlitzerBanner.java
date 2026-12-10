@@ -888,6 +888,8 @@ final class BlitzerBanner {
                     && isOpen(b.alert) && b.alert.getVisibility() == View.VISIBLE) {
                 passingUntil = now + 750;
                 if (counter != null) counter.cancel();
+                if (coaster != null) coaster.cancel();
+                BlitzerDe.MAIN.removeCallbacks(COAST);
                 put(b.distance, BlitzerDe.t("vorbei", "passed"));
                 metresStep = Long.MIN_VALUE;   // the next metres are written whatever they are
                 b.ring.setUrgent(false, false);
@@ -915,6 +917,9 @@ final class BlitzerBanner {
             inkAll(b, p.onSurface, p.onSurfaceVariant);
             shownMetres = -1;
             if (counter != null) counter.cancel();
+            if (coaster != null) coaster.cancel();
+            BlitzerDe.MAIN.removeCallbacks(COAST);
+            countTarget = -1;
             if (closed) {
                 line(b);
                 fillBand(b);   // the strip lets go of it at once
@@ -4131,11 +4136,33 @@ final class BlitzerBanner {
      * bar over the last [stretch] metres; another item, or a jump, shows at once.
      */
     private static void count(double target, long item, int stretch) {
+        long now = SystemClock.uptimeMillis();
+        boolean fresh = item != shownFor || Math.abs(target - countTarget) > 0.5;
+        // Drawn again without news (no new fix): coasting on, it keeps coasting.
+        if (!fresh && coaster != null && coaster.isRunning()) return;
+        if (fresh) {
+            countTarget = target;
+            countTargetAt = now;
+        }
+        countStretch = stretch;
+        if (coaster != null) coaster.cancel();
+        BlitzerDe.MAIN.removeCallbacks(COAST);
         if (counter != null) counter.cancel();
         double from = shownMetres;
         if (from < 0 || item != shownFor || Math.abs(from - target) > 400 || target > from) {
+            boolean back = from >= 0 && item == shownFor && fresh && target > from && target - from < 80;
             shownFor = item;
-            setMetres(target, stretch);
+            if (back) {
+                // Coasted a little too far (the fix came late): back up quickly, not a jump.
+                counter = android.animation.ValueAnimator.ofFloat((float) from, (float) target);
+                counter.setDuration(250);
+                counter.setInterpolator(Look.Motion.CHANGE);
+                counter.addUpdateListener(an -> setMetres((Float) an.getAnimatedValue(), stretch));
+                counter.start();
+            } else {
+                setMetres(target, stretch);
+            }
+            BlitzerDe.MAIN.postDelayed(COAST, COAST_AFTER_MS);
             return;
         }
         counter = android.animation.ValueAnimator.ofFloat((float) from, (float) target);
@@ -4143,6 +4170,43 @@ final class BlitzerBanner {
         counter.setInterpolator(new android.view.animation.LinearInterpolator());
         counter.addUpdateListener(an -> setMetres((Float) an.getAnimatedValue(), stretch));
         counter.start();
+        BlitzerDe.MAIN.postDelayed(COAST, COAST_AFTER_MS);
+    }
+
+    /** The last metres BlitzerWarn gave (a fix's), when they changed (uptime), and the stretch they were shown with. */
+    private static double countTarget = -1;
+    private static long countTargetAt;
+    private static int countStretch;
+    private static android.animation.ValueAnimator coaster;
+    /** No news this long after a fix's metres: they coast on (COAST). */
+    private static final long COAST_AFTER_MS = 1700;
+    private static final Runnable COAST = BlitzerBanner::coast;
+
+    /**
+     * No fix for a while (a tunnel, the GPS lost for a moment, fixes far apart): the metres go on counting down at your
+     * last speed instead of standing still -- for at most 10 s and never below 15 m; the next fix sets them right.
+     */
+    private static void coast() {
+        try {
+            CardView b = box.get();
+            if (b == null || shownMetres < 20 || !isOpen(b.alert) || passingUntil != 0) return;
+            if (SystemClock.uptimeMillis() - countTargetAt < COAST_AFTER_MS - 50) return;   // news came meanwhile
+            float mps = BlitzerWarn.speed() / 3.6f;
+            if (Float.isNaN(mps) || mps < 3f) return;
+            double from = shownMetres, to = Math.max(15, from - mps * 10);
+            if (from - to < 1) return;
+            if (counter != null) counter.cancel();
+            int stretch = countStretch;
+            android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat((float) from, (float) to);
+            an.setDuration(Math.max(1, Math.round((from - to) / mps * 1000)));
+            an.setInterpolator(new android.view.animation.LinearInterpolator());
+            an.addUpdateListener(x -> setMetres((Float) x.getAnimatedValue(), stretch));
+            coaster = an;
+            an.start();
+            Trace.event("card: no fix, the metres coast on at " + Math.round(mps * 3.6f) + " km/h");
+        } catch (Throwable t) {
+            BlitzerDe.log("card coast: " + t);
+        }
     }
 
     /** The 5-metre step the metres were last written for: their text changes only at such a step, not every frame. */
@@ -5415,6 +5479,9 @@ final class BlitzerBanner {
         BlitzerDe.MAIN.removeCallbacks(PASS_END);
         BlitzerDe.MAIN.removeCallbacks(SHEET_WATCH);
         BlitzerDe.MAIN.removeCallbacks(WAIT_TICK);
+        BlitzerDe.MAIN.removeCallbacks(COAST);
+        BlitzerDe.MAIN.removeCallbacks(PASSED_END);
+        if (coaster != null) coaster.cancel();
         sheetView = new WeakReference<>(null);
         tinyShown = "";
         if (cornering != null) cornering.cancel();
