@@ -258,9 +258,15 @@ shot 03-map-moved
 
 step "card long press"
 # The card itself (described "Blitzer.de: ..."), not the first text that merely contains the name (a pin's label).
-tap_text "Blitzer.de:" && sleep 5   # Maps under ARM translation can take a moment for the card to open
-shot 04-card-tap
+# Open (its actions close by themselves after 10 s): looked at after 2 s -- once more 2 s later if it is still small
+# (Maps under ARM translation can take a moment).
+tap_text "Blitzer.de:" && sleep 2
 dump 04-card-tap
+if grep -q "antippen: öffnen" "$OUT/04-card-tap.xml" 2>/dev/null; then
+    sleep 2
+    dump 04-card-tap
+fi
+shot 04-card-tap
 python3 tests/ui_facts.py "$OUT/04-card-tap.xml" "04-card-tap ($(basename "$OUT"))"
 
 # Blitzer.de's settings at page $1: our activity where the manifest declares it, else in the licences screen's place.
