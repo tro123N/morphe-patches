@@ -74,8 +74,8 @@ final class CardParts {
      * The warning's symbol on a disc in its colour, in a ring that closes as you get there (the way from where it
      * first showed). Its kind at a glance, how near at a glance. It moves as ColorOS 17 does: a new symbol springs in
      * while the old one gives way, colours flow into each other, it lifts out of the card with a shadow under it, the
-     * ring is drawn round as it comes, a light rides the ring's end, light rings go out from it over the last metres
-     * and a flash goes over it as they begin -- a Blitzer flashes. Never anything that could stop Maps drawing.
+     * ring is drawn round as it comes, a light rides the ring's end, rings of light run over its disc over the last
+     * metres and a flash goes over it as they begin -- a Blitzer flashes. Never anything that could stop Maps drawing.
      */
     static final class IconRing extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -107,7 +107,7 @@ final class CardParts {
         /** How far the symbol stands out of the card (0 to 1): the shadow under it. */
         private float lift;
         private ValueAnimator lifting;
-        /** The last metres: light rings going out from the disc, one after the other ([wave] 0 to 1; -1: none). */
+        /** The last metres: rings of light running over the disc, one after the other ([wave] 0 to 1; -1: none). */
         private boolean urgent;
         private float wave = -1f;
         private ValueAnimator waving;
@@ -223,8 +223,8 @@ final class CardParts {
         }
 
         /**
-         * The last metres ([on]): light rings go out from the disc one after the other, a little quicker the faster
-         * you drive ([fast]) -- seen from the corner of an eye. Off: the one going out finishes, no new one.
+         * The last metres ([on]): rings of light run over the disc one after the other, a little quicker the faster
+         * you drive ([fast]) -- seen from the corner of an eye. Off: the one running finishes, no new one.
          */
         void setUrgent(boolean on, boolean fast) {
             if (on == urgent && (!on || waving != null)) return;
