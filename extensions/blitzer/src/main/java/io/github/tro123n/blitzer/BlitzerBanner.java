@@ -1125,7 +1125,9 @@ final class BlitzerBanner {
             float alpha = faded ? 0.35f : 1f;
             b.setAlpha(0f);
             b.animate().cancel();
-            b.animate().scaleX(1f).scaleY(1f).alpha(alpha).setDuration(200).setInterpolator(Look.Motion.ENTER).withLayer().start();
+            // A soft spring as it settles (ColorOS 17's fluid motion), quicker at speed.
+            b.animate().scaleX(1f).scaleY(1f).alpha(alpha).setDuration(Motion.ms(280))
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(1.1f)).withLayer().start();
         } catch (Throwable t) {
             b.setScaleX(1f);
             b.setScaleY(1f);
@@ -5121,10 +5123,34 @@ final class BlitzerBanner {
                 squashTo(v, 1f, 1f, Motion.ms(420),
                         tension > 0 ? new android.view.animation.OvershootInterpolator(tension) : Look.Motion.CHANGE);
             }
+            sink(v, down, tension);
         } catch (Throwable t) {
             v.setScaleX(1f);
             v.setScaleY(1f);
+            v.setTranslationZ(0f);
         }
+    }
+
+    private static final java.util.Map<View, android.animation.Animator> SINK = new java.util.WeakHashMap<>();
+
+    /**
+     * Pressed, it sinks towards the map a little (its shadow draws in); let go, it rises back with the same spring --
+     * felt as much as seen. Never below the map's own layer: at most its own elevation down.
+     */
+    private static void sink(View v, boolean down, float tension) {
+        android.animation.Animator old = SINK.remove(v);
+        if (old != null) old.cancel();
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            v.setTranslationZ(0f);
+            return;
+        }
+        float to = down ? -Math.min(v.getElevation(), dpf(v.getContext(), 2.5f)) : 0f;
+        android.animation.ObjectAnimator z = android.animation.ObjectAnimator.ofFloat(v, View.TRANSLATION_Z, to);
+        z.setDuration(down ? 90 : Motion.ms(420));
+        z.setInterpolator(down ? Look.Motion.CHANGE
+                : tension > 0 ? new android.view.animation.OvershootInterpolator(tension) : Look.Motion.CHANGE);
+        SINK.put(v, z);
+        z.start();
     }
 
     /** The press and stretch animations running, by view (their own: the card's other scale animations stay as they are). */
