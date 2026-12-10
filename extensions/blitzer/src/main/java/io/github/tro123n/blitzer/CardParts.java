@@ -1230,6 +1230,12 @@ final class CardParts {
         private float checkK = 1f, cornerK = 1f, morph = 1f, glint = -1f;
         private int oldGlyph = -1;
         private ValueAnimator checking, cornering, morphing, glinting;
+        /** The tick or the pill that just went, shrinking away ([leave] 1 to 0). */
+        private float leave;
+        private boolean leftCheck;
+        private String leftCorner = "";
+        private int leftCornerColor;
+        private ValueAnimator leaving;
         private final android.graphics.Path round = new android.graphics.Path();
         private final Paint light = new Paint(Paint.ANTI_ALIAS_FLAG);
         /** The ring's trail of light, and what its shader was made for (made again only when that changes). */
@@ -1289,6 +1295,15 @@ final class CardParts {
                 if (!c.isEmpty() && this.corner.isEmpty() && move) {
                     cornering = run(this, cornering, 300, new android.view.animation.OvershootInterpolator(2f), v -> cornerK = v, () -> cornerK = 1f);
                     cornerK = 0f;
+                }
+                // The tick or the wait's pill goes, nothing in its place: it shrinks away instead of vanishing.
+                boolean tickGoes = this.check && !check, pillGoes = !this.check && !this.corner.isEmpty() && c.isEmpty();
+                if ((tickGoes || pillGoes) && !check && c.isEmpty() && move) {
+                    leftCheck = tickGoes;
+                    leftCorner = pillGoes ? this.corner : "";
+                    leftCornerColor = this.cornerColor;
+                    leaving = run(this, leaving, 200, Look.Motion.EXIT, v -> leave = 1f - v, () -> leave = 0f);
+                    leave = 1f;
                 }
                 this.glyph = glyph;
                 this.check = check;
@@ -1366,7 +1381,7 @@ final class CardParts {
         protected void onDetachedFromWindow() {
             stop();
             // Nothing keeps running for a button that is gone: all as it should end.
-            for (ValueAnimator a : new ValueAnimator[]{checking, cornering, morphing, glinting}) {
+            for (ValueAnimator a : new ValueAnimator[]{checking, cornering, morphing, glinting, leaving}) {
                 if (a != null) a.end();
             }
             super.onDetachedFromWindow();
@@ -1410,32 +1425,13 @@ final class CardParts {
             float edge = Math.max(1.5f, s * 0.035f);
             paint.setStyle(Paint.Style.FILL);
             if (check) {
-                float r = s * 0.15f, bx = cx + s * 0.21f, by = cy - s * 0.21f;
-                int saved = c.save();
-                c.scale(checkK, checkK, bx, by);
-                paint.setColor(card);
-                c.drawCircle(bx, by, r + edge, paint);
-                paint.setColor(tick);
-                c.drawCircle(bx, by, r, paint);
-                Glyph.draw(c, Icons.CHECK, bx, by, r * 1.5f, Look.on(tick));
-                c.restoreToCount(saved);
+                drawCheck(c, s, cx, cy, edge, checkK);
             } else if (!corner.isEmpty()) {
-                text.setTextSize(s * 0.2f);
-                float r = s * 0.14f, tw = text.measureText(corner);
-                float half = Math.max(r, tw / 2f + s * 0.06f);
-                float bx = Math.min(getWidth() - half - edge, cx + s * 0.2f), by = cy - s * 0.24f;
-                int saved = c.save();
-                c.scale(cornerK, cornerK, bx, by);
-                paint.setColor(card);
-                rect.set(bx - half - edge, by - r - edge, bx + half + edge, by + r + edge);
-                c.drawRoundRect(rect, r + edge, r + edge, paint);
-                paint.setColor(cornerColor != 0 ? cornerColor : badge);
-                rect.set(bx - half, by - r, bx + half, by + r);
-                c.drawRoundRect(rect, r, r, paint);
-                text.setColor(Look.on(cornerColor != 0 ? cornerColor : badge));
-                Paint.FontMetrics m = text.getFontMetrics();
-                c.drawText(corner, bx, by - (m.ascent + m.descent) / 2f, text);
-                c.restoreToCount(saved);
+                drawCorner(c, s, cx, cy, edge, corner, cornerColor, cornerK);
+            } else if (leave > 0.01f) {
+                // What was there goes the way it came: shrinking away.
+                if (leftCheck) drawCheck(c, s, cx, cy, edge, leave);
+                else if (!leftCorner.isEmpty()) drawCorner(c, s, cx, cy, edge, leftCorner, leftCornerColor, leave);
             }
             // The freshness as the ring's colour (the dot it was), breathing while it loads; the next camera's way
             // to the card as light along it.
@@ -1475,6 +1471,40 @@ final class CardParts {
                 c.drawCircle(hx, hy, stroke * 0.95f, paint);
             }
             paint.setStyle(Paint.Style.FILL);
+        }
+
+        /** The green tick at the upper right, at [k] of its size. */
+        private void drawCheck(Canvas c, float s, float cx, float cy, float edge, float k) {
+            float r = s * 0.15f, bx = cx + s * 0.21f, by = cy - s * 0.21f;
+            int saved = c.save();
+            c.scale(k, k, bx, by);
+            paint.setColor(card);
+            c.drawCircle(bx, by, r + edge, paint);
+            paint.setColor(tick);
+            c.drawCircle(bx, by, r, paint);
+            Glyph.draw(c, Icons.CHECK, bx, by, r * 1.5f, Look.on(tick));
+            c.restoreToCount(saved);
+        }
+
+        /** The pill with [label] (the seconds of a wait) on [color] at the upper right, at [k] of its size. */
+        private void drawCorner(Canvas c, float s, float cx, float cy, float edge, String label, int color, float k) {
+            text.setTextSize(s * 0.2f);
+            float r = s * 0.14f, tw = text.measureText(label);
+            float half = Math.max(r, tw / 2f + s * 0.06f);
+            float bx = Math.min(getWidth() - half - edge, cx + s * 0.2f), by = cy - s * 0.24f;
+            int saved = c.save();
+            c.scale(k, k, bx, by);
+            paint.setColor(card);
+            rect.set(bx - half - edge, by - r - edge, bx + half + edge, by + r + edge);
+            c.drawRoundRect(rect, r + edge, r + edge, paint);
+            int fill = color != 0 ? color : badge;
+            paint.setColor(fill);
+            rect.set(bx - half, by - r, bx + half, by + r);
+            c.drawRoundRect(rect, r, r, paint);
+            text.setColor(Look.on(fill));
+            Paint.FontMetrics m = text.getFontMetrics();
+            c.drawText(label, bx, by - (m.ascent + m.descent) / 2f, text);
+            c.restoreToCount(saved);
         }
 
         /** [glyph] [size] wide at [k] of it, in [color], centred on [cx], [cy]. */
