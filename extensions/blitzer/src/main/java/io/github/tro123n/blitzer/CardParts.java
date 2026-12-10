@@ -33,7 +33,10 @@ final class CardParts {
 
     /**
      * The warning's symbol on a disc in its colour, in a ring that closes as you get there (the way from where it
-     * first showed). Its kind at a glance, how near at a glance.
+     * first showed). Its kind at a glance, how near at a glance. It moves as ColorOS 17 does: a new symbol springs in
+     * while the old one gives way, colours flow into each other, it lifts out of the card with a shadow under it, the
+     * ring is drawn round as it comes, a light rides the ring's end, light rings go out from it over the last metres
+     * and a flash goes over it as they begin -- a Blitzer flashes. Never anything that could stop Maps drawing.
      */
     static final class IconRing extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -47,6 +50,35 @@ final class CardParts {
         private ValueAnimator shining;
         private final android.graphics.Path disc = new android.graphics.Path();
         private final Paint light = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint shade = new Paint(Paint.ANTI_ALIAS_FLAG);
+        /** What the shadow's shader was made for (it is made again only when that changes, not every frame). */
+        private float shadeKey = Float.NaN;
+        /** Something drawn already: the first symbol and colours come without a transition. */
+        private boolean shown;
+        /** The symbol before the last change, giving way while the new one springs in ([morph] 0 to 1; 1: done). */
+        private int oldGlyph = -1, oldInk;
+        private String oldEmoji = "";
+        private float morph = 1f;
+        private ValueAnimator morphing;
+        /** The colours being left for the ones set, by [blend] (0 to 1; 1: the ones set). */
+        private int fromFill, fromInk, fromRing, fromTrack;
+        private float blend = 1f;
+        private ValueAnimator blending;
+        /** How far the symbol stands out of the card (0 to 1): the shadow under it. */
+        private float lift;
+        private ValueAnimator lifting;
+        /** The last metres: light rings going out from the disc, one after the other ([wave] 0 to 1; -1: none). */
+        private boolean urgent;
+        private float wave = -1f;
+        private ValueAnimator waving;
+        /** A camera's flash over the disc (1 fading to 0). */
+        private float flash;
+        private ValueAnimator flashing;
+        /** Coming in: the ring drawn round from the top ([drawn] 0 to 1; 1: whole). */
+        private float drawn = 1f;
+        private ValueAnimator drawing;
+        /** Passed: the symbol gives way to a tick (set by passed(), undone by the next set()). */
+        private boolean done;
 
         IconRing(Context c, int size) {
             super(c);
@@ -62,16 +94,63 @@ final class CardParts {
             invalidate();
         }
 
+        /** Whether moving is wanted at all: not when the system's animations are switched off (then all is at once). */
+        private boolean moving() {
+            try {
+                return ValueAnimator.areAnimatorsEnabled() && isShown() && getWidth() > 0;
+            } catch (Throwable t) {
+                return false;
+            }
+        }
+
         /** [glyph] (none: [emoji], a symbol of the settings' own) in [ink] on a disc of [fill]; the ring [ring] on [track]. */
         void set(int glyph, String emoji, int fill, int ink, int ring, int track) {
             String e = emoji == null ? "" : emoji;
-            if (glyph == this.glyph && e.equals(this.emoji) && fill == this.fill && ink == this.ink && ring == this.ring && track == this.track) return;
+            boolean sameSymbol = glyph == this.glyph && e.equals(this.emoji) && !done;
+            boolean sameColours = fill == this.fill && ink == this.ink && ring == this.ring && track == this.track;
+            if (sameSymbol && sameColours) return;
+            boolean animate = shown && moving();
+            if (!sameColours) {
+                if (animate) {
+                    // From the colours as they show now (half way through another change, too).
+                    fromFill = Look.mix(fromFill, this.fill, blend);
+                    fromInk = Look.mix(fromInk, this.ink, blend);
+                    fromRing = Look.mix(fromRing, this.ring, blend);
+                    fromTrack = Look.mix(fromTrack, this.track, blend);
+                    blending = run(blending, 300, Look.Motion.CHANGE, v -> blend = v, () -> blend = 1f);
+                    blend = 0f;
+                } else {
+                    stop(blending);
+                    blend = 1f;
+                }
+            }
+            if (!sameSymbol) {
+                boolean had = this.glyph >= 0 || !this.emoji.isEmpty() || done;
+                if (animate && had) {
+                    oldGlyph = done ? Icons.CHECK : this.glyph;
+                    oldEmoji = done ? "" : this.emoji;
+                    oldInk = Look.mix(fromInk, this.ink, blend);
+                    morphing = run(morphing, 340, new LinearInterpolator(), v -> morph = v, () -> morph = 1f);
+                    morph = 0f;
+                } else {
+                    stop(morphing);
+                    morph = 1f;
+                }
+            }
+            done = false;
             this.glyph = glyph;
             this.emoji = e;
             this.fill = fill;
             this.ink = ink;
             this.ring = ring;
             this.track = track;
+            if (!shown) {
+                fromFill = fill;
+                fromInk = ink;
+                fromRing = ring;
+                fromTrack = track;
+            }
+            shown = true;
             invalidate();
         }
 
@@ -80,29 +159,166 @@ final class CardParts {
          * surface): the moment the symbol steps out of the card.
          */
         void shine() {
-            if (shining != null) shining.cancel();
-            shining = ValueAnimator.ofFloat(0f, 1f);
-            shining.setDuration(700);
-            shining.setInterpolator(Look.Motion.CHANGE);
-            shining.addUpdateListener(an -> {
-                shine = (Float) an.getAnimatedValue();
+            if (!moving()) return;
+            shining = run(shining, 700, Look.Motion.CHANGE, v -> shine = v, () -> shine = -1f);
+            shine = 0f;
+        }
+
+        /**
+         * Out of the card ([up]) or back in: its shadow grows under it as it rises, with the same spring as its size
+         * ([ms], [tension]: BlitzerBanner's step out) -- it stands above the card, not just bigger.
+         */
+        void setLifted(boolean up, long ms, float tension) {
+            float to = up ? 1f : 0f;
+            if (!moving()) {
+                stop(lifting);
+                lift = to;
+                invalidate();
+                return;
+            }
+            float from = lift;
+            android.animation.TimeInterpolator curve = up ? new android.view.animation.OvershootInterpolator(Math.max(0f, tension))
+                    : Look.Motion.CHANGE;
+            lifting = run(lifting, ms, curve, v -> lift = Math.max(0f, from + (to - from) * v), () -> lift = to);
+        }
+
+        /**
+         * The last metres ([on]): light rings go out from the disc one after the other, a little quicker the faster
+         * you drive ([fast]) -- seen from the corner of an eye. Off: the one going out finishes, no new one.
+         */
+        void setUrgent(boolean on, boolean fast) {
+            if (on == urgent && (!on || waving != null)) return;
+            urgent = on;
+            if (!on) return;   // the wave running ends by itself (onRepeat)
+            if (!moving() || !isAttachedToWindow()) return;
+            stop(waving);
+            ValueAnimator w = ValueAnimator.ofFloat(0f, 1f);
+            w.setDuration(fast ? 900 : 1200);
+            w.setRepeatCount(ValueAnimator.INFINITE);
+            w.setInterpolator(new android.view.animation.DecelerateInterpolator(1.4f));
+            w.addUpdateListener(an -> {
+                wave = (Float) an.getAnimatedValue();
                 invalidate();
             });
-            shining.addListener(new android.animation.AnimatorListenerAdapter() {
-                @Override public void onAnimationEnd(android.animation.Animator an) {
-                    shine = -1f;
+            w.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override public void onAnimationRepeat(android.animation.Animator an) {
+                    if (!urgent) an.cancel();
+                }
+                @Override public void onAnimationCancel(android.animation.Animator an) {
+                    wave = -1f;
+                    if (waving == an) waving = null;
                     invalidate();
                 }
             });
-            shining.start();
+            waving = w;
+            w.start();
+        }
+
+        /** A flash over the disc, bright at once and fading: a Blitzer flashes -- when its last metres begin. */
+        void flash() {
+            if (!moving()) return;
+            flashing = run(flashing, 420, new android.view.animation.DecelerateInterpolator(1.6f), v -> flash = 1f - v, () -> flash = 0f);
+            flash = 1f;
+        }
+
+        /** A new warning comes: the ring drawn round from the top as the symbol springs in. */
+        void arrive() {
+            if (!moving()) return;
+            drawing = run(drawing, 460, Look.Motion.ENTER, v -> drawn = v, () -> drawn = 1f);
+            drawn = 0f;
+            if (glyph >= 0 || !emoji.isEmpty()) {
+                // The symbol from small, as out of nothing (no old one to give way).
+                oldGlyph = -1;
+                oldEmoji = "";
+                morphing = run(morphing, 380, new LinearInterpolator(), v -> morph = v, () -> morph = 1f);
+                morph = 0f;
+            }
+        }
+
+        /** Passed: the ring closes, the symbol gives way to a tick, a light goes over it -- done, until the next set(). */
+        void passed() {
+            if (done) return;
+            if (!moving()) {
+                done = true;
+                progress = 1f;
+                invalidate();
+                return;
+            }
+            oldGlyph = glyph;
+            oldEmoji = emoji;
+            oldInk = Look.mix(fromInk, ink, blend);
+            done = true;
+            float from = Math.max(0f, progress);
+            morphing = run(morphing, 340, new LinearInterpolator(), v -> {
+                morph = v;
+                progress = from + (1f - from) * Math.min(1f, v * 1.6f);
+            }, () -> {
+                morph = 1f;
+                progress = 1f;
+            });
+            morph = 0f;
+            shine();
         }
 
         /** How far along the way to it (0 to 1); below 0: not known, the ring empty. */
         void setProgress(float p) {
-            float q = p < 0 ? -1f : Math.max(0f, Math.min(1f, p));
+            if (done) return;   // passed: it stays closed until the next warning
+            float q = p < 0 || Float.isNaN(p) ? -1f : Math.max(0f, Math.min(1f, p));
             if (Math.abs(q - progress) < 0.004f) return;
             progress = q;
             invalidate();
+        }
+
+        /** [a] started again (the one before stopped): [ms] long, [curve], each frame [frame], at its end [end]. */
+        private ValueAnimator run(ValueAnimator a, long ms, android.animation.TimeInterpolator curve,
+                                  java.util.function.Consumer<Float> frame, Runnable end) {
+            stop(a);
+            ValueAnimator n = ValueAnimator.ofFloat(0f, 1f);
+            n.setDuration(Math.max(1, ms));
+            n.setInterpolator(curve);
+            n.addUpdateListener(an -> {
+                try {
+                    frame.accept((Float) an.getAnimatedValue());
+                } catch (Throwable ignored) {
+                }
+                invalidate();
+            });
+            n.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(android.animation.Animator an) {
+                    try {
+                        end.run();
+                    } catch (Throwable ignored) {
+                    }
+                    invalidate();
+                }
+            });
+            n.start();
+            return n;
+        }
+
+        private static void stop(ValueAnimator a) {
+            if (a != null) a.cancel();
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            // Nothing keeps running for a card that is gone; all as it should end.
+            for (ValueAnimator a : new ValueAnimator[]{morphing, blending, lifting, flashing, drawing, shining}) {
+                if (a != null) a.end();
+            }
+            stop(waving);
+            waving = null;
+            wave = -1f;
+            super.onDetachedFromWindow();
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            if (urgent && waving == null) {
+                urgent = false;
+                setUrgent(true, false);
+            }
         }
 
         @Override
@@ -114,42 +330,119 @@ final class CardParts {
         protected void onDraw(Canvas c) {
             float s = Math.min(getWidth(), getHeight());
             if (s <= 0) return;
+            try {
+                draw(c, s);
+            } catch (Throwable t) {
+                // A frame of the symbol lost, never Maps' picture.
+            }
+        }
+
+        private void draw(Canvas c, float s) {
             float cx = getWidth() / 2f, cy = getHeight() / 2f;
             float stroke = Math.max(2f, s * 0.07f);
             float r = s / 2f - stroke / 2f;
+            int curFill = Look.mix(fromFill, fill, blend), curInk = Look.mix(fromInk, ink, blend);
+            int curRing = Look.mix(fromRing, ring, blend), curTrack = Look.mix(fromTrack, track, blend);
+            float inner = s / 2f - stroke * 1.8f;
+            // Lifted out of the card: a soft shadow under the disc, a little below it.
+            if (lift > 0.01f) {
+                float l = Math.min(1.2f, lift), dy = s * 0.045f * l, rs = inner * (1.02f + 0.16f * l);
+                float key = cx * 31f + (cy + dy) * 17f + rs * 7f + Math.min(1f, l);
+                if (shadeKey != key || shade.getShader() == null) {
+                    shadeKey = key;
+                    shade.setShader(new android.graphics.RadialGradient(cx, cy + dy, rs,
+                            new int[]{Look.alpha(0xFF000000, 0.34f * Math.min(1f, l)), 0x00000000}, new float[]{0.62f, 1f},
+                            android.graphics.Shader.TileMode.CLAMP));
+                }
+                c.drawCircle(cx, cy + dy, rs, shade);
+            }
+            // The last metres: a light ring going out from the disc to the edge, fading as it goes.
+            if (wave >= 0f) {
+                float rw = inner + (s / 2f - inner) * wave;
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(stroke * (1.4f - wave));
+                paint.setColor(Look.alpha(curRing, 0.55f * (1f - wave)));
+                c.drawCircle(cx, cy, rw, paint);
+            }
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(stroke);
             paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setColor(track);
-            c.drawCircle(cx, cy, r, paint);
-            if (progress > 0) {
-                arc.set(cx - r, cy - r, cx + r, cy + r);
-                paint.setColor(ring);
-                c.drawArc(arc, -90f, 360f * progress, false, paint);
+            paint.setColor(curTrack);
+            arc.set(cx - r, cy - r, cx + r, cy + r);
+            if (drawn >= 1f) c.drawCircle(cx, cy, r, paint);
+            else if (drawn > 0f) c.drawArc(arc, -90f, 360f * drawn, false, paint);
+            float p = Math.min(progress, drawn >= 1f ? 1f : Math.max(0f, drawn));
+            if (p > 0) {
+                paint.setColor(curRing);
+                c.drawArc(arc, -90f, 360f * p, false, paint);
+                // A light riding the ring's end (ColorOS 17's luminous head), while it closes.
+                if (p < 0.995f && !done) {
+                    double a = Math.toRadians(-90 + 360 * p);
+                    float hx = cx + r * (float) Math.cos(a), hy = cy + r * (float) Math.sin(a);
+                    paint.setStyle(Paint.Style.FILL);
+                    boolean lightRing = Look.luminance(curRing) > 0.55;
+                    paint.setColor(Look.alpha(lightRing ? curTrack : 0xFFFFFFFF, 0.28f));
+                    c.drawCircle(hx, hy, stroke * 1.05f, paint);
+                    paint.setColor(lightRing ? Look.mix(curRing, 0xFF000000, 0.18f) : Look.mix(curRing, 0xFFFFFFFF, 0.75f));
+                    c.drawCircle(hx, hy, stroke * 0.42f, paint);
+                }
             }
-            float inner = s / 2f - stroke * 1.8f;
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(fill);
-            c.drawCircle(cx, cy, inner, paint);
-            if (glyph >= 0) {
-                Glyph.draw(c, glyph, cx, cy, inner * 1.24f, ink);
-            } else if (!emoji.isEmpty()) {
-                emojiPaint.setTextSize(inner * 1.05f);
-                Paint.FontMetrics m = emojiPaint.getFontMetrics();
-                c.drawText(emoji, cx, cy - (m.ascent + m.descent) / 2f, emojiPaint);
+            paint.setColor(curFill);
+            // The disc breathes a little with the light rings going out.
+            float breath = wave >= 0f ? 0.035f * (float) Math.sin(Math.PI * Math.min(1f, wave * 2f)) : 0f;
+            float rd = inner * (1f + breath);
+            c.drawCircle(cx, cy, rd, paint);
+            // The symbol: the new one springs in from small as the old one shrinks away (both fade).
+            float base = inner * 1.24f;
+            if (morph < 1f && (oldGlyph >= 0 || !oldEmoji.isEmpty())) {
+                float out = Math.min(1f, morph / 0.55f);
+                drawSymbol(c, oldGlyph, oldEmoji, cx, cy, base, 1f - 0.45f * out, Look.alpha(oldInk, Look.alphaOf(oldInk) * (1f - out)), inner);
             }
-            if (shine >= 0f && shine <= 1f) {
-                // A soft diagonal band of light, inside the disc only.
+            float in = morph >= 1f ? 1f : Math.max(0f, (morph - 0.25f) / 0.75f);
+            if (in > 0f) {
+                float k = morph >= 1f ? 1f : CardBrain.springOut(in, 2.2f);
+                int g = done ? Icons.CHECK : glyph;
+                String e = done ? "" : emoji;
+                drawSymbol(c, g, e, cx, cy, base, 0.55f + 0.45f * k, Look.alpha(curInk, Look.alphaOf(curInk) * Math.min(1f, in * 1.6f)), inner);
+            }
+            if ((shine >= 0f && shine <= 1f) || flash > 0.01f) {
                 disc.reset();
                 disc.addCircle(cx, cy, inner, android.graphics.Path.Direction.CW);
                 int saved = c.save();
                 c.clipPath(disc);
-                float band = s * 0.45f, x = -band + shine * (s + 2 * band);
-                light.setShader(new android.graphics.LinearGradient(x - band, x - band, x + band, x + band,
-                        new int[]{0x00FFFFFF, 0x73FFFFFF, 0x00FFFFFF}, null, android.graphics.Shader.TileMode.CLAMP));
-                c.drawRect(0, 0, getWidth(), getHeight(), light);
+                if (shine >= 0f && shine <= 1f) {
+                    // A soft diagonal band of light, inside the disc only.
+                    float band = s * 0.45f, x = -band + shine * (s + 2 * band);
+                    light.setShader(new android.graphics.LinearGradient(x - band, x - band, x + band, x + band,
+                            new int[]{0x00FFFFFF, 0x73FFFFFF, 0x00FFFFFF}, null, android.graphics.Shader.TileMode.CLAMP));
+                    c.drawRect(0, 0, getWidth(), getHeight(), light);
+                }
+                if (flash > 0.01f) {
+                    // The flash: white from the middle out, all over the disc for an instant.
+                    light.setShader(new android.graphics.RadialGradient(cx, cy, inner * 1.2f,
+                            new int[]{Look.alpha(0xFFFFFFFF, 0.9f * flash), Look.alpha(0xFFFFFFFF, 0.35f * flash)}, null,
+                            android.graphics.Shader.TileMode.CLAMP));
+                    c.drawRect(0, 0, getWidth(), getHeight(), light);
+                }
                 c.restoreToCount(saved);
             }
+        }
+
+        /** [glyph] (or [emoji]) [base] wide at [k] of its size, in [color]. */
+        private void drawSymbol(Canvas c, int glyph, String emoji, float cx, float cy, float base, float k, int color, float inner) {
+            if (Look.alphaOf(color) <= 0.01f) return;
+            int saved = c.save();
+            c.scale(k, k, cx, cy);
+            if (glyph >= 0) {
+                Glyph.draw(c, glyph, cx, cy, base, color);
+            } else if (emoji != null && !emoji.isEmpty()) {
+                emojiPaint.setTextSize(inner * 1.05f);
+                emojiPaint.setAlpha(Math.round(255 * Look.alphaOf(color)));
+                Paint.FontMetrics m = emojiPaint.getFontMetrics();
+                c.drawText(emoji, cx, cy - (m.ascent + m.descent) / 2f, emojiPaint);
+            }
+            c.restoreToCount(saved);
         }
     }
 

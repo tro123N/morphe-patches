@@ -159,6 +159,11 @@ final class Look {
         return r;
     }
 
+    /** [color]'s own alpha, 0..1. */
+    static float alphaOf(int color) {
+        return ((color >>> 24) & 0xFF) / 255f;
+    }
+
     /** [color] with [alpha] (0..1) instead of its own. */
     static int alpha(int color, float alpha) {
         return (Math.round(Math.max(0f, Math.min(1f, alpha)) * 255) << 24) | (color & 0x00FFFFFF);

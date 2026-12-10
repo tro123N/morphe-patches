@@ -836,6 +836,31 @@ final class BlitzerBanner {
         show(b.rule, line ? View.VISIBLE : View.GONE);
         Look.Palette p = b.look;
         if (!warn) {
+            // Passed it -- the warning ended at it, not somewhere before: the ring closes, a tick, a light, for a
+            // moment; then the card folds. Not when it ended further off (another route, the warning switched off).
+            long now = SystemClock.uptimeMillis();
+            float kmh = BlitzerWarn.speed();
+            double near = Float.isNaN(kmh) ? 80 : Math.max(80, kmh / 3.6 * 3);
+            if (passingUntil == 0 && shownId != Long.MIN_VALUE && shownMetres >= 0 && shownMetres < near && !shownSection
+                    && isOpen(b.alert) && b.alert.getVisibility() == View.VISIBLE) {
+                passingUntil = now + 750;
+                if (counter != null) counter.cancel();
+                b.ring.setUrgent(false, false);
+                b.ring.passed();
+                steppedOutFor = Long.MIN_VALUE;
+                stepOut(b, false);
+                Trace.event("card: passed");
+                BlitzerDe.MAIN.removeCallbacks(PASSED_END);
+                BlitzerDe.MAIN.postDelayed(PASSED_END, 770);
+                return;
+            }
+            if (passingUntil > now) return;   // the tick shows a little longer
+            passingUntil = 0;
+            b.ring.setUrgent(false, false);
+            if (steppedOutFor != Long.MIN_VALUE) {
+                steppedOutFor = Long.MIN_VALUE;
+                stepOut(b, false);
+            }
             boolean closed = setOpen(b.alert, false);
             if (wide) setWide(false, false);
             burstFor = Long.MIN_VALUE;
@@ -854,6 +879,11 @@ final class BlitzerBanner {
             }
             b.setContentDescription("Blitzer.de: " + CardBrain.spoken(b.main.getText()));
             return;
+        }
+        // A new one while the tick of the last showed: that is over at once.
+        if (passingUntil != 0) {
+            passingUntil = 0;
+            BlitzerDe.MAIN.removeCallbacks(PASSED_END);
         }
         // Something to warn about: big again (a short tick when it was small and nothing buzzed), the drive's look --
         // at once in its full width, in one movement with its growing.
@@ -897,6 +927,13 @@ final class BlitzerBanner {
         if (newItem || !isOpen(b.alert) || bandOn) fillBand(b);
         // The last stretch before it: in its colour (with a bar filling up to it where the strip does not show).
         boolean last = ahead && (!alert || same) && hStretch > 0 && hLast;
+        // Its last metres begin: a flash goes over the symbol (once per camera -- a Blitzer flashes), and light rings
+        // go out from it while they last.
+        if (last && hId != flashedFor) {
+            flashedFor = hId;
+            b.ring.flash();
+        }
+        b.ring.setUrgent(last, highway);
         int shade;
         if (last) {
             int ink = Look.on(hStretchColor);
@@ -934,7 +971,19 @@ final class BlitzerBanner {
             itemShown = item;
             activity();
             if (panelOpen) setPanel(false);
+            // A new one (not the warning growing out of its own preview): its ring drawn round, its symbol springing in.
+            if (!previewed) b.ring.arrive();
         }
+        // Too fast in the warning: your speed shakes its head, once (again only after a few seconds).
+        if (alert && aTooFast && aSpeed != null && (alertId != shookFor || SystemClock.uptimeMillis() - shookAt > 6000)) {
+            boolean first = alertId != shookFor;
+            shookFor = alertId;
+            if (first || !wasTooFast) {
+                shookAt = SystemClock.uptimeMillis();
+                shake(b.speed);
+            }
+        }
+        wasTooFast = alert && aTooFast;
         // The warning's zone (as far as the coloured line before it): the camera symbol out of the card, back once passed.
         long outFor = alert && !shownSection ? alertId : Long.MIN_VALUE;
         if (outFor != steppedOutFor) {
@@ -981,6 +1030,35 @@ final class BlitzerBanner {
     static final float STEP_SCALE = 1.16f;
     /** The camera whose symbol stepped out (Long.MIN_VALUE: none). */
     private static long steppedOutFor = Long.MIN_VALUE;
+    /** The camera whose last metres flashed (once each), whose too fast shook the speed, and when. */
+    private static long flashedFor = Long.MIN_VALUE, shookFor = Long.MIN_VALUE, shookAt;
+    private static boolean wasTooFast;
+    /** Passed: the tick shows until then (uptime; 0: not passing). */
+    private static long passingUntil;
+    private static final Runnable PASSED_END = BlitzerBanner::render;
+
+    /** [v] shakes its head: a few quick, fading swings to the side (too fast) -- seen without reading. */
+    private static void shake(View v) {
+        try {
+            if (!android.animation.ValueAnimator.areAnimatorsEnabled() || v.getVisibility() != View.VISIBLE) return;
+            float amp = dpf(v.getContext(), 5);
+            android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            an.setDuration(420);
+            an.setInterpolator(new android.view.animation.LinearInterpolator());
+            an.addUpdateListener(x -> {
+                float t = (Float) x.getAnimatedValue();
+                v.setTranslationX(amp * (float) Math.sin(t * Math.PI * 6) * (1f - t));
+            });
+            an.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(android.animation.Animator x) {
+                    v.setTranslationX(0f);
+                }
+            });
+            an.start();
+        } catch (Throwable t) {
+            v.setTranslationX(0f);
+        }
+    }
 
     /**
      * The warning came -- the coloured line on the route starts here: the camera symbol steps out of the card, growing
@@ -994,13 +1072,17 @@ final class BlitzerBanner {
             r.setPivotX(0f);
             r.setPivotY(r.getHeight() > 0 ? r.getHeight() / 2f : dpf(b.getContext(), 23) * b.scale);
             if (out) {
-                // Gently in town, livelier at speed (Motion).
-                r.animate().scaleX(STEP_SCALE).scaleY(STEP_SCALE).setDuration(Motion.ms(460))
-                        .setInterpolator(new android.view.animation.OvershootInterpolator(Math.min(2.6f, Motion.tension(1.5f)))).start();
+                // Gently in town, livelier at speed (Motion); its shadow grows under it with the same spring.
+                long ms = Motion.ms(460);
+                float tension = Math.min(2.6f, Motion.tension(1.5f));
+                r.animate().scaleX(STEP_SCALE).scaleY(STEP_SCALE).setDuration(ms)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(tension)).start();
+                b.ring.setLifted(true, ms, tension);
                 b.ring.shine();
                 Trace.event("card: symbol steps out");
             } else {
                 r.animate().scaleX(1f).scaleY(1f).setDuration(Motion.ms(240)).setInterpolator(Look.Motion.CHANGE).start();
+                b.ring.setLifted(false, Motion.ms(240), 0f);
             }
         } catch (Throwable t) {
             BlitzerDe.log("card step out: " + t);
