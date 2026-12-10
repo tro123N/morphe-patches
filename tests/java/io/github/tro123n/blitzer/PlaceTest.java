@@ -29,6 +29,14 @@ public class PlaceTest {
                 CardBrain.clearTop(850, 510, 800, maxBottom, column, gap) == CardBrain.NOWHERE);
         DownloadTest.check("placed between buttons by hand: up into the free room above them",
                 CardBrain.clearTop(1300, 150, minTop, maxBottom, column, gap) == 1060 - gap - 150);
+        // "Dann:" hanging below the banner in the card's stretch (395..525): the card stays under it too; all of it does
+        // not fit above the compass then -- what it always shows (330 px) does, under "Dann:".
+        List<int[]> withThen = new ArrayList<>(column);
+        withThen.add(new int[]{395, 525});
+        DownloadTest.check("under \"Dann:\" too: all of it does not fit",
+                CardBrain.clearTop(450, 510, minTop, maxBottom, withThen, gap) == CardBrain.NOWHERE);
+        DownloadTest.check("under \"Dann:\": what it always shows goes just below it",
+                CardBrain.clearTop(450, 330, minTop, maxBottom, withThen, gap) == 525 + gap);
         DownloadTest.check("as near up as down: up",
                 CardBrain.clearTop(950, 100, 0, 2000, spans(950, 1050), 0) == 850);
         DownloadTest.check("nearer down than up: down",
