@@ -4184,7 +4184,8 @@ final class BlitzerBanner {
 
     /**
      * No fix for a while (a tunnel, the GPS lost for a moment, fixes far apart): the metres go on counting down at your
-     * last speed instead of standing still -- for at most 10 s and never below 15 m; the next fix sets them right.
+     * last speed instead of standing still -- from 30 km/h on, for at most 6 s or 120 m, never below 15 m; the next fix
+     * sets them right.
      */
     private static void coast() {
         try {
@@ -4192,8 +4193,10 @@ final class BlitzerBanner {
             if (b == null || shownMetres < 20 || !isOpen(b.alert) || passingUntil != 0) return;
             if (SystemClock.uptimeMillis() - countTargetAt < COAST_AFTER_MS - 50) return;   // news came meanwhile
             float mps = BlitzerWarn.speed() / 3.6f;
-            if (Float.isNaN(mps) || mps < 3f) return;
-            double from = shownMetres, to = Math.max(15, from - mps * 10);
+            // Only driving on (not crawling, where a stop is near), and not far: standing in a tunnel's jam must not
+            // count it down by hundreds of metres.
+            if (Float.isNaN(mps) || mps < 8f) return;
+            double from = shownMetres, to = Math.max(15, from - Math.min(120, mps * 6));
             if (from - to < 1) return;
             if (counter != null) counter.cancel();
             int stretch = countStretch;
