@@ -44,6 +44,18 @@ public class PlaceTest {
         DownloadTest.check("no height", CardBrain.clearTop(500, 0, 0, 2000, spans(), 10) == CardBrain.NOWHERE);
         DownloadTest.check("past the bottom: up to fit", CardBrain.clearTop(1900, 200, 0, 2000, spans(), 0) == 1800);
 
+        // The spring the symbol comes in with: from 0 to 1, a little past 1 on the way with tension, never without.
+        float most = 0f, mostFlat = 0f;
+        for (int i = 0; i <= 100; i++) {
+            most = Math.max(most, CardBrain.springOut(i / 100f, 2.2f));
+            mostFlat = Math.max(mostFlat, CardBrain.springOut(i / 100f, 0f));
+        }
+        DownloadTest.check("spring: 0 at the start, 1 at the end", CardBrain.springOut(0f, 2.2f) == 0f && CardBrain.springOut(1f, 2.2f) == 1f);
+        DownloadTest.check("spring: past 1 on the way (" + most + ")", most > 1.05f && most < 1.3f);
+        DownloadTest.check("spring without tension: never past 1", mostFlat <= 1f);
+        DownloadTest.check("spring: out of range held", CardBrain.springOut(-3f, 2f) == 0f && CardBrain.springOut(7f, 2f) == 1f
+                && CardBrain.springOut(Float.NaN, 2f) == 1f);
+
         if (DownloadTest.fails > 0) {
             System.out.println(DownloadTest.fails + " FAILED");
             System.exit(1);

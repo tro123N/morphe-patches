@@ -444,6 +444,16 @@ final class CardBrain {
         return w < 360 * density || h < 400 * density;
     }
 
+    /**
+     * A spring's way from 0 to 1 at [t] (0 to 1): past 1 a little, then back -- as Android's OvershootInterpolator, the
+     * more the higher [tension] (0: none). Out of range [t] is held to it.
+     */
+    static float springOut(float t, float tension) {
+        float x = (Float.isNaN(t) ? 1f : Math.max(0f, Math.min(1f, t))) - 1f;
+        float k = Math.max(0f, tension);
+        return x * x * ((k + 1f) * x + k) + 1f;
+    }
+
     /** No place found (clearTop). */
     static final int NOWHERE = Integer.MIN_VALUE;
 
