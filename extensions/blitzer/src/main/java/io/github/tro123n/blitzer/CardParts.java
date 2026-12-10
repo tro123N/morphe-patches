@@ -1307,9 +1307,11 @@ final class CardParts {
                 round.addCircle(cx, cy, s * 0.42f, android.graphics.Path.Direction.CW);
                 int saved = c.save();
                 c.clipPath(round);
+                // In the ring's light blue: seen on Maps' light button as on its dark one (white would vanish on light).
                 float band = s * 0.4f, x = -band + glint * (s + 2 * band);
                 light.setShader(new android.graphics.LinearGradient(x - band, x - band, x + band, x + band,
-                        new int[]{0x00FFFFFF, 0x66FFFFFF, 0x00FFFFFF}, null, android.graphics.Shader.TileMode.CLAMP));
+                        new int[]{Look.alpha(LIGHT, 0f), Look.alpha(LIGHT, 0.5f), Look.alpha(LIGHT, 0f)}, null,
+                        android.graphics.Shader.TileMode.CLAMP));
                 c.drawRect(0, 0, getWidth(), getHeight(), light);
                 c.restoreToCount(saved);
             }
