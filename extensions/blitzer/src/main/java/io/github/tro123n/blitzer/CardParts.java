@@ -494,7 +494,8 @@ final class CardParts {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         private int value, size;
-        private String label = "";
+        /** The limit's number as wanted, and as drawn now (the old one until the sign has turned half way). */
+        private String label = "", shown = "";
 
         LimitSign(Context c, int size, Typeface face) {
             super(c);
@@ -519,11 +520,11 @@ final class CardParts {
             setContentDescription(v > 0 ? BlitzerDe.f("Tempolimit %s", "Speed limit %s", v) : null);
             if (was > 0 && v > 0 && moving()) {
                 // Another limit: the sign turns over, the new number on its back (as a sign on a post, seen turning).
-                String next = String.valueOf(v);
+                label = String.valueOf(v);
                 animate().cancel();
                 setScaleY(1f);   // a spring-in cut short ends whole
                 animate().scaleX(0f).setDuration(110).setInterpolator(Look.Motion.CHANGE).withEndAction(() -> {
-                    label = next;
+                    shown = label;
                     invalidate();
                     animate().scaleX(1f).setDuration(220)
                             .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).start();
@@ -534,6 +535,7 @@ final class CardParts {
             setScaleX(1f);
             setScaleY(1f);
             label = v > 0 ? String.valueOf(v) : "";
+            shown = label;
             invalidate();
         }
 
@@ -547,14 +549,24 @@ final class CardParts {
         }
 
         @Override
+        protected void onDetachedFromWindow() {
+            animate().cancel();
+            setScaleX(1f);
+            setScaleY(1f);
+            shown = label;
+            super.onDetachedFromWindow();
+        }
+
+        @Override
         public void setVisibility(int visibility) {
             boolean appears = visibility == VISIBLE && getVisibility() != VISIBLE;
             super.setVisibility(visibility);
             if (!appears || label.isEmpty()) return;
             try {
                 if (!ValueAnimator.areAnimatorsEnabled()) return;
-                // A sign comes up: it springs in from small.
+                // A sign comes up: it springs in from small (with the number it has now).
                 animate().cancel();
+                shown = label;
                 setScaleX(0.55f);
                 setScaleY(0.55f);
                 animate().scaleX(1f).scaleY(1f).setDuration(320)
@@ -573,7 +585,7 @@ final class CardParts {
         @Override
         protected void onDraw(Canvas c) {
             float s = Math.min(getWidth(), getHeight());
-            if (s <= 0 || label.isEmpty()) return;
+            if (s <= 0 || shown.isEmpty()) return;
             float cx = getWidth() / 2f, cy = getHeight() / 2f, r = s / 2f - 1f;
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(0xFFFFFFFF);
@@ -587,9 +599,9 @@ final class CardParts {
             paint.setStrokeWidth(Math.max(1f, s * 0.02f));
             paint.setColor(0x33000000);
             c.drawCircle(cx, cy, r, paint);
-            text.setTextSize(s * (label.length() >= 3 ? 0.34f : 0.44f));
+            text.setTextSize(s * (shown.length() >= 3 ? 0.34f : 0.44f));
             Paint.FontMetrics m = text.getFontMetrics();
-            c.drawText(label, cx, cy - (m.ascent + m.descent) / 2f, text);
+            c.drawText(shown, cx, cy - (m.ascent + m.descent) / 2f, text);
         }
     }
 
