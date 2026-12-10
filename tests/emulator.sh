@@ -257,7 +257,8 @@ sleep 10
 shot 03-map-moved
 
 step "card long press"
-tap_text "Blitzer.de" && sleep 2
+# The card itself (described "Blitzer.de: ..."), not the first text that merely contains the name (a pin's label).
+tap_text "Blitzer.de:" && sleep 2
 shot 04-card-tap
 dump 04-card-tap
 python3 tests/ui_facts.py "$OUT/04-card-tap.xml" "04-card-tap ($(basename "$OUT"))"
