@@ -2240,6 +2240,9 @@ final class BlitzerBanner {
         int waitColor = f[0] == BlitzerDe.FRESH_OFFLINE ? DOT_RED : DOT_AMBER;
         b.face.set(glyph, clear, wait, waitColor, dot, dot == DOT_BLUE);
         b.face.setRing(miniRing(m));
+        // Fresh data just came (it was loading): a light goes over the symbol once.
+        if (miniFreshWas == BlitzerDe.FRESH_LOADING && (f[0] == BlitzerDe.FRESH_NOW || f[0] == BlitzerDe.FRESH_OLDER)) b.face.glint();
+        miniFreshWas = f[0];
         String what = muted ? BlitzerDe.t("stumm", "muted") : clear ? CardBrain.spoken(b.main.getText()) : "Blitzer.de";
         b.face.setContentDescription("Blitzer.de: " + what + ", " + CardBrain.spoken(st) + BlitzerDe.t(" – antippen: öffnen", " – tap: open"));
         if (mini) b.setContentDescription(b.face.getContentDescription());
@@ -2321,6 +2324,9 @@ final class BlitzerBanner {
             BlitzerDe.log("card small: " + t);
         }
     }
+
+    /** The freshness the small card last showed (to see fresh data come). */
+    private static long miniFreshWas = -1;
 
     /** When the card last grew from the button (uptime): the strip opening just then grows out of it. */
     private static long bigSince;
