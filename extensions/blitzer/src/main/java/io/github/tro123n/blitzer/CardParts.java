@@ -92,6 +92,7 @@ final class CardParts {
         private final Paint shade = new Paint(Paint.ANTI_ALIAS_FLAG);
         /** What the shadow's shader was made for (it is made again only when that changes, not every frame). */
         private float shadeKey = Float.NaN;
+        private int shadeTint;
         /** Something drawn already: the first symbol and colours come without a transition. */
         private boolean shown;
         /** The symbol before the last change, giving way while the new one springs in ([morph] 0 to 1; 1: done). */
@@ -386,11 +387,14 @@ final class CardParts {
             // Lifted out of the card: a soft shadow under the disc, a little below it.
             if (lift > 0.01f) {
                 float l = Math.min(1.2f, lift), dy = s * 0.045f * l, rs = inner * (1.02f + 0.16f * l);
+                // Tinted a little with the disc's colour, as a coloured thing casts it.
+                int tint = Look.mix(0xFF000000, curFill, 0.3f);
                 float key = cx * 31f + (cy + dy) * 17f + rs * 7f + Math.min(1f, l);
-                if (shadeKey != key || shade.getShader() == null) {
+                if (shadeKey != key || shadeTint != tint || shade.getShader() == null) {
                     shadeKey = key;
+                    shadeTint = tint;
                     shade.setShader(new android.graphics.RadialGradient(cx, cy + dy, rs,
-                            new int[]{Look.alpha(0xFF000000, 0.34f * Math.min(1f, l)), 0x00000000}, new float[]{0.62f, 1f},
+                            new int[]{Look.alpha(tint, 0.36f * Math.min(1f, l)), Look.alpha(tint, 0f)}, new float[]{0.62f, 1f},
                             android.graphics.Shader.TileMode.CLAMP));
                 }
                 c.drawCircle(cx, cy + dy, rs, shade);
