@@ -32,6 +32,45 @@ final class CardParts {
     }
 
     /**
+     * [old] stopped (its end run), a new run from 0 to 1 started: [ms] long along [curve], each frame [frame] and [v]
+     * drawn again, at its end (or when stopped) [end]. Nothing of it can throw into Maps.
+     */
+    static ValueAnimator run(View v, ValueAnimator old, long ms, android.animation.TimeInterpolator curve,
+                             java.util.function.Consumer<Float> frame, Runnable end) {
+        if (old != null) old.cancel();
+        ValueAnimator n = ValueAnimator.ofFloat(0f, 1f);
+        n.setDuration(Math.max(1, ms));
+        n.setInterpolator(curve);
+        n.addUpdateListener(an -> {
+            try {
+                frame.accept((Float) an.getAnimatedValue());
+            } catch (Throwable ignored) {
+            }
+            v.invalidate();
+        });
+        n.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator an) {
+                try {
+                    end.run();
+                } catch (Throwable ignored) {
+                }
+                v.invalidate();
+            }
+        });
+        n.start();
+        return n;
+    }
+
+    /** Whether [v] should move: shown, laid out, and the system's animations on (off: everything at once). */
+    static boolean moving(View v) {
+        try {
+            return ValueAnimator.areAnimatorsEnabled() && v.isShown() && v.getWidth() > 0;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
      * The warning's symbol on a disc in its colour, in a ring that closes as you get there (the way from where it
      * first showed). Its kind at a glance, how near at a glance. It moves as ColorOS 17 does: a new symbol springs in
      * while the old one gives way, colours flow into each other, it lifts out of the card with a shadow under it, the
@@ -1051,6 +1090,15 @@ final class CardParts {
         /** How far the next camera has come towards the card's reach (0 to 1), -1: none ahead -- the ring calm. */
         private float ring = -1f;
         private final RectF arc = new RectF();
+        /**
+         * Its small moves (ColorOS 17): the tick and the seconds' pill spring in ([checkK], [cornerK] 0 to 1), the
+         * symbol gives way to another ([oldGlyph], [morph] 0 to 1), a light goes over it as fresh data comes ([glint]).
+         */
+        private float checkK = 1f, cornerK = 1f, morph = 1f, glint = -1f;
+        private int oldGlyph = -1;
+        private ValueAnimator checking, cornering, morphing, glinting;
+        private final android.graphics.Path round = new android.graphics.Path();
+        private final Paint light = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         MiniFace(Context c, int size, Typeface face) {
             super(c);
@@ -1089,6 +1137,23 @@ final class CardParts {
         void set(int glyph, boolean check, String corner, int cornerColor, int dot, boolean pulsing) {
             String c = corner == null ? "" : corner;
             if (glyph != this.glyph || check != this.check || !c.equals(this.corner) || cornerColor != this.cornerColor || dot != this.dot) {
+                boolean move = moving(this);
+                // Another symbol (the camera, the drive mode's car, the crossed-out bell): the old one gives way.
+                if (glyph != this.glyph && move) {
+                    oldGlyph = this.glyph;
+                    morphing = run(this, morphing, 320, new LinearInterpolator(), v -> morph = v, () -> morph = 1f);
+                    morph = 0f;
+                }
+                // The route known clear: the tick springs in.
+                if (check && !this.check && move) {
+                    checking = run(this, checking, 380, new android.view.animation.OvershootInterpolator(2.4f), v -> checkK = v, () -> checkK = 1f);
+                    checkK = 0f;
+                }
+                // A wait begins: its pill springs in.
+                if (!c.isEmpty() && this.corner.isEmpty() && move) {
+                    cornering = run(this, cornering, 300, new android.view.animation.OvershootInterpolator(2f), v -> cornerK = v, () -> cornerK = 1f);
+                    cornerK = 0f;
+                }
                 this.glyph = glyph;
                 this.check = check;
                 this.corner = c;
@@ -1097,6 +1162,13 @@ final class CardParts {
                 invalidate();
             }
             setPulsing(pulsing && dot != 0);
+        }
+
+        /** Fresh data came: a light goes over the symbol once (ColorOS 17's light answering) -- seen, not read. */
+        void glint() {
+            if (!moving(this)) return;
+            glinting = run(this, glinting, 650, Look.Motion.CHANGE, v -> glint = v, () -> glint = -1f);
+            glint = 0f;
         }
 
         /**
@@ -1157,6 +1229,10 @@ final class CardParts {
         @Override
         protected void onDetachedFromWindow() {
             stop();
+            // Nothing keeps running for a button that is gone: all as it should end.
+            for (ValueAnimator a : new ValueAnimator[]{checking, cornering, morphing, glinting}) {
+                if (a != null) a.end();
+            }
             super.onDetachedFromWindow();
         }
 
@@ -1170,21 +1246,48 @@ final class CardParts {
             float s = Math.min(getWidth(), getHeight());
             if (s <= 0) return;
             float cx = getWidth() / 2f, cy = getHeight() / 2f;
-            Glyph.draw(c, glyph, cx, cy, s * 0.46f, ink);
+            float gs = s * 0.46f;
+            if (morph < 1f && oldGlyph >= 0) {
+                // The old symbol shrinks away and fades; the new one springs in from small.
+                float out = Math.min(1f, morph / 0.55f);
+                scaled(c, oldGlyph, cx, cy, gs, 1f - 0.45f * out, Look.alpha(ink, Look.alphaOf(ink) * (1f - out)));
+                float in = Math.max(0f, (morph - 0.25f) / 0.75f);
+                if (in > 0f) scaled(c, glyph, cx, cy, gs, 0.55f + 0.45f * CardBrain.springOut(in, 2.2f),
+                        Look.alpha(ink, Look.alphaOf(ink) * Math.min(1f, in * 1.6f)));
+            } else {
+                Glyph.draw(c, glyph, cx, cy, gs, ink);
+            }
+            if (glint >= 0f && glint <= 1f) {
+                // A soft diagonal band of light over the symbol, inside the button only.
+                round.reset();
+                round.addCircle(cx, cy, s * 0.42f, android.graphics.Path.Direction.CW);
+                int saved = c.save();
+                c.clipPath(round);
+                float band = s * 0.4f, x = -band + glint * (s + 2 * band);
+                light.setShader(new android.graphics.LinearGradient(x - band, x - band, x + band, x + band,
+                        new int[]{0x00FFFFFF, 0x66FFFFFF, 0x00FFFFFF}, null, android.graphics.Shader.TileMode.CLAMP));
+                c.drawRect(0, 0, getWidth(), getHeight(), light);
+                c.restoreToCount(saved);
+            }
             float edge = Math.max(1.5f, s * 0.035f);
             paint.setStyle(Paint.Style.FILL);
             if (check) {
                 float r = s * 0.15f, bx = cx + s * 0.21f, by = cy - s * 0.21f;
+                int saved = c.save();
+                c.scale(checkK, checkK, bx, by);
                 paint.setColor(card);
                 c.drawCircle(bx, by, r + edge, paint);
                 paint.setColor(tick);
                 c.drawCircle(bx, by, r, paint);
                 Glyph.draw(c, Icons.CHECK, bx, by, r * 1.5f, Look.on(tick));
+                c.restoreToCount(saved);
             } else if (!corner.isEmpty()) {
                 text.setTextSize(s * 0.2f);
                 float r = s * 0.14f, tw = text.measureText(corner);
                 float half = Math.max(r, tw / 2f + s * 0.06f);
                 float bx = Math.min(getWidth() - half - edge, cx + s * 0.2f), by = cy - s * 0.24f;
+                int saved = c.save();
+                c.scale(cornerK, cornerK, bx, by);
                 paint.setColor(card);
                 rect.set(bx - half - edge, by - r - edge, bx + half + edge, by + r + edge);
                 c.drawRoundRect(rect, r + edge, r + edge, paint);
@@ -1194,6 +1297,7 @@ final class CardParts {
                 text.setColor(Look.on(cornerColor != 0 ? cornerColor : badge));
                 Paint.FontMetrics m = text.getFontMetrics();
                 c.drawText(corner, bx, by - (m.ascent + m.descent) / 2f, text);
+                c.restoreToCount(saved);
             }
             // The freshness as the ring's colour (the dot it was), breathing while it loads; the next camera's way
             // to the card as light along it.
@@ -1218,6 +1322,15 @@ final class CardParts {
                 c.drawCircle(hx, hy, stroke * 0.95f, paint);
             }
             paint.setStyle(Paint.Style.FILL);
+        }
+
+        /** [glyph] [size] wide at [k] of it, in [color], centred on [cx], [cy]. */
+        private static void scaled(Canvas c, int glyph, float cx, float cy, float size, float k, int color) {
+            if (Look.alphaOf(color) <= 0.01f) return;
+            int saved = c.save();
+            c.scale(k, k, cx, cy);
+            Glyph.draw(c, glyph, cx, cy, size, color);
+            c.restoreToCount(saved);
         }
 
         /** The light on the ring: a clear light blue, readable on Maps' dark and light cards. */
