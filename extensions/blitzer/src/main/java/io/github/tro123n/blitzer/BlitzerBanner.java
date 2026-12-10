@@ -1086,13 +1086,14 @@ final class BlitzerBanner {
                 // Gently in town, livelier at speed (Motion); its shadow grows under it with the same spring.
                 long ms = Motion.ms(460);
                 float tension = Math.min(2.6f, Motion.tension(1.5f));
-                r.animate().scaleX(STEP_SCALE).scaleY(STEP_SCALE).setDuration(ms)
+                // It rises a little too, out of the card's plane -- its shadow stays behind on the card.
+                r.animate().scaleX(STEP_SCALE).scaleY(STEP_SCALE).translationY(-dpf(b.getContext(), 2)).setDuration(ms)
                         .setInterpolator(new android.view.animation.OvershootInterpolator(tension)).start();
                 b.ring.setLifted(true, ms, tension);
                 b.ring.shine();
                 Trace.event("card: symbol steps out");
             } else {
-                r.animate().scaleX(1f).scaleY(1f).setDuration(Motion.ms(240)).setInterpolator(Look.Motion.CHANGE).start();
+                r.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(Motion.ms(240)).setInterpolator(Look.Motion.CHANGE).start();
                 b.ring.setLifted(false, Motion.ms(240), 0f);
             }
         } catch (Throwable t) {
