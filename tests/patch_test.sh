@@ -19,6 +19,9 @@ for apkm in "$APKM_DIR"/*.apkm "$APKM_DIR"/*.apk; do
     mkdir -p "$dir"
     runs=("ours")
     [ -n "${THEIRS_MPP:-}" ] && runs+=("theirs" "seq" "both" "both-rev" "renamed")
+    # MOUNTABLE=1: this bundle with Google's package name kept (no package name change, no microG): mountable over
+    # Google's own Maps (its signature: Google's servers answer, routes come) for the emulator's route test.
+    [ "${MOUNTABLE:-}" = 1 ] && runs+=("mountable")
     for run in "${runs[@]}"; do
         input=$apkm
         case $run in
@@ -28,6 +31,7 @@ for apkm in "$APKM_DIR"/*.apkm "$APKM_DIR"/*.apk; do
             both-rev) bundles=(-p "$OURS_MPP" -p "$THEIRS_MPP") ;;
             renamed) bundles=(-p "$OURS_MPP" -e "Blitzer.de Morphe patch" -p "$THEIRS_MPP" -e "Change package name" --exclusive) ;;
             seq) bundles=(-p "$OURS_MPP"); input="$dir/theirs.apk" ;;
+            mountable) bundles=(-p "$OURS_MPP" -d "Change package name" -d "Add microG-RE support") ;;
         esac
         [ -f "$input" ] || { echo "== $name: $run: no $input" | tee "$dir/$run.log"; continue; }
         echo "== $name: $run"
