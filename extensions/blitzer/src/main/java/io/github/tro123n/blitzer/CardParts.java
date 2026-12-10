@@ -1109,6 +1109,9 @@ final class CardParts {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private float average, limit;
+        /** The average as drawn: it glides to each new one (0.6 s) instead of jumping once a second; -1: none yet. */
+        private float shownAverage = -1f;
+        private ValueAnimator gliding;
         private int ok, bad, track, mark, height;
 
         SectionBar(Context c, int height) {
@@ -1128,9 +1131,23 @@ final class CardParts {
         void set(double average, double limit) {
             float a = (float) Math.max(0, average), l = (float) Math.max(0, limit);
             if (Math.abs(a - this.average) < 0.2f && l == this.limit) return;
+            boolean glide = shownAverage >= 0 && l == this.limit && moving(this);
             this.average = a;
             this.limit = l;
-            invalidate();
+            if (!glide) {
+                if (gliding != null) gliding.cancel();
+                shownAverage = a;
+                invalidate();
+                return;
+            }
+            float from = shownAverage;
+            gliding = run(this, gliding, 600, Look.Motion.CHANGE, v -> shownAverage = from + (a - from) * v, () -> shownAverage = a);
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            if (gliding != null) gliding.end();
+            super.onDetachedFromWindow();
         }
 
         @Override
@@ -1143,13 +1160,15 @@ final class CardParts {
             int w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0 || limit <= 0) return;
             float bar = h * 0.5f, top = (h - bar) / 2f, r = bar / 2f;
+            float avg = shownAverage >= 0 ? shownAverage : average;
             float most = Math.max(limit * 1.25f, average * 1.05f);
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(track);
             rect.set(0, top, w, top + bar);
             c.drawRoundRect(rect, r, r, paint);
-            float x = Math.max(bar, w * Math.min(1f, average / most));
-            paint.setColor(average > limit ? bad : ok);
+            float x = Math.max(bar, w * Math.min(1f, avg / most));
+            // Its colour turns as it crosses the limit -- within 1 % either side of it, not at a jump.
+            paint.setColor(Look.mix(ok, bad, Math.max(0f, Math.min(1f, (avg - limit) / (limit * 0.02f) + 0.5f))));
             rect.set(0, top, x, top + bar);
             c.drawRoundRect(rect, r, r, paint);
             float at = w * limit / most;
