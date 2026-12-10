@@ -248,6 +248,7 @@ done
 sleep 20
 shot 02-map
 dump 02-map
+python3 tests/ui_facts.py "$OUT/02-map.xml" "02-map ($(basename "$OUT"))"
 
 step "zoom out"
 adb shell input swipe 500 1200 500 1400 300 2>/dev/null
@@ -310,6 +311,7 @@ step "navigation"
 fix 51.4836 6.7860
 wander 51.4836 6.7860
 navigation 09-navigation
+python3 tests/ui_facts.py "$OUT/09-navigation.xml" "09-navigation ($(basename "$OUT"))"
 step "drive"
 for i in $(seq 1 30); do
     fix "$(python3 -c "print(51.4836 - $i * 0.0004)")" "$(python3 -c "print(6.7860 + $i * 0.0016)")"
@@ -317,6 +319,7 @@ for i in $(seq 1 30); do
 done
 shot 10-driving
 dump 10-driving
+python3 tests/ui_facts.py "$OUT/10-driving.xml" "10-driving ($(basename "$OUT"))"
 sleep 10
 
 step "end"
@@ -324,6 +327,10 @@ adb shell am force-stop "$PKG"
 sleep 2
 kill "$LOGCAT" 2>/dev/null
 adb logcat -d -b crash > "$OUT/crash.txt" 2>&1
+# For the CI log (its artifacts may not be at hand): the card's own lines and anything that crashed.
+echo "---- card lines ($(basename "$OUT")) ----"
+grep -E "blitzer\.de: card" "$OUT/logcat.txt" 2>/dev/null | cut -c1-220 | tail -40
+grep -E "FATAL EXCEPTION|AndroidRuntime" -A8 "$OUT/crash.txt" "$OUT/logcat.txt" 2>/dev/null | cut -c1-220 | head -40
 
 # With bearinmind's settings in this Maps: Blitzer.de's rows on its "Waze & external data source" page, and the switch
 # that leaves Waze's alerts to Blitzer.de (bearinmind's Waze pins and chime off). The page is not exported: as root.

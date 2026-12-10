@@ -20,7 +20,14 @@ done
 # mounted over it (the stock manifest: started by the start hook, settings in the host screen). It takes the
 # emulator's own Maps out of the system image first.
 apkm=$(ls emulator-apks/*.apkm 2>/dev/null | head -1)
-if [ -f emulator-apks/ours.apk ] && [ -n "$apkm" ]; then
+AAPT2=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+ours_pkg=$([ -f emulator-apks/ours.apk ] && "$AAPT2" dump packagename emulator-apks/ours.apk 2>/dev/null | tr -d '\r' | tail -1)
+if [ -f emulator-apks/ours.apk ] && [ -n "$ours_pkg" ] && [ "$ours_pkg" != com.google.android.apps.maps ]; then
+    # This bundle renames Maps by itself now (bearinmind's package name change is in it): it installs beside the
+    # emulator's own Maps as it is -- mounting it over Google's Maps of another name cannot work.
+    echo "===== ours ($ours_pkg) ====="
+    bash tests/emulator.sh emulator-apks/ours.apk emulator-results/ours || echo "emulator run ours ended with $?"
+elif [ -f emulator-apks/ours.apk ] && [ -n "$apkm" ]; then
     echo "===== mount ====="
     MOUNT_APKM="$apkm" bash tests/emulator.sh emulator-apks/ours.apk emulator-results/mount || echo "emulator run mount ended with $?"
 fi
