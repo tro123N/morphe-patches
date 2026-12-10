@@ -1017,7 +1017,8 @@ final class BlitzerBanner {
         // go out from it while they last.
         if (last && hId != flashedFor) {
             flashedFor = hId;
-            b.ring.flash();
+            b.ring.setNight(b.dark);
+            b.ring.flash(b.dark ? 0.5f : 1f);   // at night softer: a white flash dazzles in a dark car
         }
         b.ring.setUrgent(last, highway);
         int shade;
@@ -1167,6 +1168,7 @@ final class BlitzerBanner {
                 r.animate().scaleX(STEP_SCALE).scaleY(STEP_SCALE).translationY(-dpf(b.getContext(), STEP_RISE_DP)).setDuration(ms)
                         .setInterpolator(new android.view.animation.OvershootInterpolator(tension)).start();
                 b.ring.setLifted(true, ms, tension);
+                b.ring.setNight(b.dark);
                 b.ring.shine();
                 Trace.event("card: symbol steps out");
             } else {
