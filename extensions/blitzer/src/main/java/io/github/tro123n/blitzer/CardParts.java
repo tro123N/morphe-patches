@@ -1185,6 +1185,9 @@ final class CardParts {
         private ValueAnimator checking, cornering, morphing, glinting;
         private final android.graphics.Path round = new android.graphics.Path();
         private final Paint light = new Paint(Paint.ANTI_ALIAS_FLAG);
+        /** The ring's trail of light, and what its shader was made for (made again only when that changes). */
+        private final Paint tail = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float tailFor = -1f, tailCx, tailCy;
 
         MiniFace(Context c, int size, Typeface face) {
             super(c);
@@ -1399,8 +1402,23 @@ final class CardParts {
             c.drawCircle(cx, cy, rr, paint);
             if (ring > 0) {
                 arc.set(cx - rr, cy - rr, cx + rr, cy + rr);
-                paint.setColor(LIGHT);
-                c.drawArc(arc, -90f, 360f * ring, false, paint);
+                // A trail of light behind its point: faint where it set out, bright at the point -- a comet, not a bar.
+                if (tailFor != ring || tailCx != cx || tailCy != cy || tail.getShader() == null) {
+                    tailFor = ring;
+                    tailCx = cx;
+                    tailCy = cy;
+                    android.graphics.SweepGradient g = new android.graphics.SweepGradient(cx, cy,
+                            new int[]{Look.alpha(LIGHT, 0.12f), LIGHT, Look.alpha(LIGHT, 0f)},
+                            new float[]{0f, ring, Math.min(1f, ring + 0.001f)});
+                    android.graphics.Matrix turn = new android.graphics.Matrix();
+                    turn.setRotate(-90f, cx, cy);
+                    g.setLocalMatrix(turn);
+                    tail.setShader(g);
+                }
+                tail.setStyle(Paint.Style.STROKE);
+                tail.setStrokeWidth(stroke);
+                tail.setStrokeCap(Paint.Cap.ROUND);
+                c.drawArc(arc, -90f, 360f * ring, false, tail);
                 double a = Math.toRadians(-90 + 360 * ring);
                 float hx = cx + rr * (float) Math.cos(a), hy = cy + rr * (float) Math.sin(a);
                 paint.setStyle(Paint.Style.FILL);
