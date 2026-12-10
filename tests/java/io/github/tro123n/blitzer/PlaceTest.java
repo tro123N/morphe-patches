@@ -1,0 +1,59 @@
+package io.github.tro123n.blitzer;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/** Where the card goes: clear of Maps' buttons, growing upwards rather than over them or into the map. */
+public class PlaceTest {
+    public static void main(String[] args) {
+        android.util.Log.QUIET = true;
+
+        // The navigation screen from the report: green banner down to 395, Maps' column of six round buttons on the
+        // right from 1060 down, the card at 35 % (850) -- with the dot's explanation open it is 510 px high.
+        List<int[]> column = spans(1060, 1205, 1265, 1420, 1475, 1625, 1685, 1835, 1890, 2045, 2100, 2255);
+        int gap = 22, minTop = 395 + gap, maxBottom = 2300;
+        int t = CardBrain.clearTop(850, 510, minTop, maxBottom, column, gap);
+        DownloadTest.check("grown card goes up under the banner, its bottom above the first button: " + t, t == 1060 - gap - 510);
+        DownloadTest.check("short card stays where it is", CardBrain.clearTop(850, 150, minTop, maxBottom, column, gap) == 850);
+        // Shrinking again: its top comes back down with its bottom where it was, until it is at its place.
+        int prev = Integer.MIN_VALUE;
+        boolean down = true;
+        for (int h = 510; h >= 150; h -= 30) {
+            int top = CardBrain.clearTop(850, h, minTop, maxBottom, column, gap);
+            down &= top >= prev && (top == 850 || top + h == 1060 - gap);
+            prev = top;
+        }
+        DownloadTest.check("shrinking: bottom stays above the button, top back down to its place", down && prev == 850);
+        DownloadTest.check("no room under the banner: nowhere (it goes aside then)",
+                CardBrain.clearTop(850, 510, 800, maxBottom, column, gap) == CardBrain.NOWHERE);
+        DownloadTest.check("placed between buttons by hand: up into the free room above them",
+                CardBrain.clearTop(1300, 150, minTop, maxBottom, column, gap) == 1060 - gap - 150);
+        DownloadTest.check("as near up as down: up",
+                CardBrain.clearTop(950, 100, 0, 2000, spans(950, 1050), 0) == 850);
+        DownloadTest.check("nearer down than up: down",
+                CardBrain.clearTop(1040, 100, 0, 2000, spans(950, 1050), 0) == 1050);
+        DownloadTest.check("overlapping things count as one",
+                CardBrain.clearTop(150, 100, 50, 1000, spans(100, 300, 200, 400), 0) == 400);
+        DownloadTest.check("a thing inside another does not open a gap",
+                CardBrain.clearTop(150, 50, 50, 1000, spans(80, 400, 200, 300), 0) == 400);
+        DownloadTest.check("below the band's top: down to it", CardBrain.clearTop(100, 100, 300, 1000, spans(), 0) == 300);
+        DownloadTest.check("band too low for the card", CardBrain.clearTop(100, 500, 300, 700, spans(), 0) == CardBrain.NOWHERE);
+        DownloadTest.check("nothing to keep clear of", CardBrain.clearTop(500, 200, 0, 2000, null, 10) == 500);
+        DownloadTest.check("broken spans ignored", CardBrain.clearTop(500, 200, 0, 2000, Arrays.asList(null, new int[]{5}, new int[]{900, 800}), 10) == 500);
+        DownloadTest.check("no height", CardBrain.clearTop(500, 0, 0, 2000, spans(), 10) == CardBrain.NOWHERE);
+        DownloadTest.check("past the bottom: up to fit", CardBrain.clearTop(1900, 200, 0, 2000, spans(), 0) == 1800);
+
+        if (DownloadTest.fails > 0) {
+            System.out.println(DownloadTest.fails + " FAILED");
+            System.exit(1);
+        }
+        System.out.println("PlaceTest passed");
+    }
+
+    private static List<int[]> spans(int... v) {
+        List<int[]> out = new ArrayList<>();
+        for (int i = 0; i + 1 < v.length; i += 2) out.add(new int[]{v[i], v[i + 1]});
+        return out;
+    }
+}
