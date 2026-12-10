@@ -727,6 +727,9 @@ final class CardParts {
         private float phase;
         private boolean wantPulse;
         private ValueAnimator pulse;
+        /** A wait (Blitzer.de's limit, no answer): how much of it is over (0 to 1) as wanted and as drawn; -1: none. */
+        private float wait = -1f, waitShown = -1f;
+        private ValueAnimator waiting;
 
         LiveDot(Context c, int size) {
             super(c);
@@ -738,6 +741,26 @@ final class CardParts {
             if (c == color) return;
             color = c;
             invalidate();
+        }
+
+        /**
+         * While a wait runs ([over]: how much of it is over, 0 to 1; below 0: none): a thin ring round the dot that
+         * empties as the next try comes nearer -- seen at a glance, the seconds beside it to read. It glides from one
+         * second to the next.
+         */
+        void setWait(float over) {
+            float to = over < 0 || Float.isNaN(over) ? -1f : Math.max(0f, Math.min(1f, over));
+            if (Math.abs(to - wait) < 0.002f) return;
+            wait = to;
+            if (to < 0 || waitShown < 0 || to < waitShown || !moving(this)) {
+                if (waiting != null) waiting.cancel();
+                waiting = null;
+                waitShown = to;
+                invalidate();
+                return;
+            }
+            float from = waitShown;
+            waiting = run(this, waiting, 950, new LinearInterpolator(), v -> waitShown = from + (to - from) * v, () -> waitShown = to);
         }
 
         void setPulsing(boolean on) {
@@ -779,6 +802,7 @@ final class CardParts {
         @Override
         protected void onDetachedFromWindow() {
             stop();
+            if (waiting != null) waiting.end();
             super.onDetachedFromWindow();
         }
 
@@ -799,7 +823,25 @@ final class CardParts {
             }
             paint.setColor(color);
             c.drawCircle(cx, cy, r, paint);
+            if (waitShown >= 0f) {
+                // What is left of the wait, as a ring round the dot emptying clockwise from the top.
+                float rr = s * 0.38f, w = Math.max(1.5f, s * 0.09f);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(w);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setColor(Look.alpha(color, 0.22f));
+                c.drawCircle(cx, cy, rr, paint);
+                float left = 1f - waitShown;
+                if (left > 0.003f) {
+                    paint.setColor(color);
+                    waitArc.set(cx - rr, cy - rr, cx + rr, cy + rr);
+                    c.drawArc(waitArc, -90f + 360f * waitShown, 360f * left, false, paint);
+                }
+                paint.setStyle(Paint.Style.FILL);
+            }
         }
+
+        private final RectF waitArc = new RectF();
     }
 
     /**
