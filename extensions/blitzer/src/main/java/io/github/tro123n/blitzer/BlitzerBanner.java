@@ -783,6 +783,43 @@ final class BlitzerBanner {
         return Math.round(255 * BlitzerDe.CARD_ALPHA_PERCENT[Math.max(0, Math.min(BlitzerDe.CARD_ALPHA_PERCENT.length - 1, BlitzerDe.CARD_ALPHA))] / 100f);
     }
 
+    /** The card's colour's alpha as shown and as wanted, and the fade between them. */
+    private static int shapeShown = -1, shapeWant = -1;
+    private static android.animation.ValueAnimator shaping;
+
+    /** The card's background [to] alpha (0..255) in Maps' card colour: a change of it fades over 0.3 s. */
+    private static void shapeAlpha(CardView b, int to) {
+        try {
+            if (to == shapeWant && (shaping == null || !shaping.isRunning())) {
+                b.shape.setColor((to << 24) | b.base());   // the colour itself may be new (day, night)
+                shapeShown = to;
+                return;
+            }
+            if (to == shapeWant) return;   // on its way there
+            int from = shapeShown < 0 ? to : shapeShown;
+            shapeWant = to;
+            if (shaping != null) shaping.cancel();
+            if (from == to || !android.animation.ValueAnimator.areAnimatorsEnabled() || b.getVisibility() != View.VISIBLE) {
+                b.shape.setColor((to << 24) | b.base());
+                shapeShown = to;
+                return;
+            }
+            android.animation.ValueAnimator an = android.animation.ValueAnimator.ofInt(from, to);
+            an.setDuration(300);
+            an.setInterpolator(Look.Motion.CHANGE);
+            an.addUpdateListener(x -> {
+                int v = (Integer) x.getAnimatedValue();
+                shapeShown = v;
+                b.shape.setColor((v << 24) | b.base());
+            });
+            shaping = an;
+            an.start();
+        } catch (Throwable t) {
+            b.shape.setColor((to << 24) | b.base());
+            shapeShown = shapeWant = to;
+        }
+    }
+
     /** Whether the avoid button is up (it alone keeps the card on the screen too). */
     private static boolean avoidOn;
     /** The spot held on the map ("Hier melden" in the card until reportUntil, uptime); null when none. */
@@ -807,7 +844,9 @@ final class BlitzerBanner {
     /** The card at rest: Maps' card colour (as see-through as chosen), its shadow black, the refresh button as always. */
     private static void restingLook(Activity a, CardView b) {
         Look.Palette p = b.look;
-        b.shape.setColor((alpha() << 24) | b.base());
+        // A warning is read at a glance: the card then at least 90 % solid, fading there and back (see-through as chosen
+        // otherwise).
+        shapeAlpha(b, alertOn && BlitzerDe.CARD ? Math.max(alpha(), 230) : alpha());
         b.shape.setStroke(b.dark ? Math.max(1, dp(a, 1)) : 0, b.dark ? b.hairline() : 0);
         b.refresh.setColors(p.cardHigh, p.onSurfaceVariant);
         b.rule.setBackgroundColor(p.outlineVariant);
@@ -948,6 +987,8 @@ final class BlitzerBanner {
         int shade;
         if (last) {
             int ink = Look.on(hStretchColor);
+            if (shaping != null) shaping.cancel();   // no fade of the resting colour over the last metres' one
+            shapeWant = -1;
             b.shape.setColor((hStretchColor & 0x00FFFFFF) | 0xF2000000);
             b.shape.setStroke(0, 0);
             ((GradientDrawable) b.bar.getBackground()).setColor(Look.alpha(ink, 0.3f));
