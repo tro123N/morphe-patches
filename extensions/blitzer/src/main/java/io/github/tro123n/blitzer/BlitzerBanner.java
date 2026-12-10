@@ -2270,7 +2270,7 @@ final class BlitzerBanner {
         activity();
         if (panelOpen) {
             BlitzerDe.MAIN.removeCallbacks(PANEL_CLOSE);
-            BlitzerDe.MAIN.postDelayed(PANEL_CLOSE, PANEL_MS);
+            BlitzerDe.MAIN.postDelayed(PANEL_CLOSE, panelMs());
         }
     }
 
@@ -3742,6 +3742,12 @@ final class BlitzerBanner {
     private static boolean panelOpen;
     private static final Runnable PANEL_CLOSE = () -> setPanel(false);
 
+    /** How long the actions stay open untouched: 10 s, from 60 km/h 6 s (nothing to fiddle with at speed). */
+    private static long panelMs() {
+        float kmh = BlitzerWarn.speed();
+        return !Float.isNaN(kmh) && kmh >= 60 ? 6_000 : PANEL_MS;
+    }
+
     /** The actions opening (filled for what is going on now) or closing; they close by themselves after 10 s. */
     private static void setPanel(boolean open) {
         try {
@@ -3763,7 +3769,7 @@ final class BlitzerBanner {
         panelOpen = open;
         if (open) {
             fillPanel(a, b);
-            BlitzerDe.MAIN.postDelayed(PANEL_CLOSE, PANEL_MS);
+            BlitzerDe.MAIN.postDelayed(PANEL_CLOSE, panelMs());
             if (!wide && cardWidth > 0 && b.getWidth() < cardWidth) widthTo(b, cardWidth);   // the actions need the room
         } else {
             snugSoon();
@@ -3897,7 +3903,7 @@ final class BlitzerBanner {
             paint.run();
             tick(v);
             BlitzerDe.MAIN.removeCallbacks(PANEL_CLOSE);
-            BlitzerDe.MAIN.postDelayed(PANEL_CLOSE, PANEL_MS);
+            BlitzerDe.MAIN.postDelayed(PANEL_CLOSE, panelMs());
             try {
                 flip.set(state[0]);
             } catch (Throwable t) {
