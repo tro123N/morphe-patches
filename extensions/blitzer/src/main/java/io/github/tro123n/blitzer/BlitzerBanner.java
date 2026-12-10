@@ -4921,6 +4921,10 @@ final class BlitzerBanner {
                 faded = false;
                 dragging = false;
                 evadeX = evadeY = evadeSeen = 0;
+                fitAt = slotAt = 0;          // the room and the column seen for the card before
+                passingUntil = 0;
+                pillWant = pillShown = 0;    // its own pill and colours: set afresh
+                shapeWant = shapeShown = -1;
                 steppedOutFor = Long.MIN_VALUE;
                 shownMode = -1;
                 extraShown = "";
