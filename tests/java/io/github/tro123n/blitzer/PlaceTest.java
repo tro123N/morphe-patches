@@ -52,6 +52,10 @@ public class PlaceTest {
         DownloadTest.check("no height", CardBrain.clearTop(500, 0, 0, 2000, spans(), 10) == CardBrain.NOWHERE);
         DownloadTest.check("past the bottom: up to fit", CardBrain.clearTop(1900, 200, 0, 2000, spans(), 0) == 1800);
 
+        // A card saved at the right edge (let go there, or the preset's 1): as far in as Maps' buttons, in their column.
+        DownloadTest.check("at the edge: 1 and just short of it", BlitzerBanner.atEdge(1f) && BlitzerBanner.atEdge(0.99f));
+        DownloadTest.check("not at the edge: put further in, or never moved", !BlitzerBanner.atEdge(0.9f) && !BlitzerBanner.atEdge(-1f));
+
         // The spring the symbol comes in with: from 0 to 1, a little past 1 on the way with tension, never without.
         float most = 0f, mostFlat = 0f;
         for (int i = 0; i <= 100; i++) {
