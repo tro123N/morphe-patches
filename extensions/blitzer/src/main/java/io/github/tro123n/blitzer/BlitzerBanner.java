@@ -768,6 +768,13 @@ final class BlitzerBanner {
         String key = dark + "|" + (dark && Look.mapsBlack()) + "|" + Look.mapsRect();
         NavPins.dark = dark;
         if (key.equals(b.getTag())) return false;
+        // Day to night (or Maps' look switched) while it shows: the card as it was fades away over its new colours,
+        // instead of everything changing colour at once.
+        android.graphics.drawable.BitmapDrawable before = null;
+        try {
+            if (b.getTag() != null && b.isShown() && b.getWidth() > 0 && android.animation.ValueAnimator.areAnimatorsEnabled()) before = snapshot(b);
+        } catch (Throwable ignored) {
+        }
         b.setTag(key);
         b.palette(dark);
         TextView sb = searchButton.get();
@@ -776,7 +783,31 @@ final class BlitzerBanner {
         extraShown = "";
         chipText = null;
         statusShown = null;
+        if (before != null) crossFade(b, before);
         return true;
+    }
+
+    /** [before] (a picture of [b] as it was) over [b], fading away (0.35 s): its new look comes up under it. */
+    private static void crossFade(View b, android.graphics.drawable.BitmapDrawable before) {
+        try {
+            before.setBounds(0, 0, b.getWidth(), b.getHeight());
+            b.getOverlay().add(before);
+            android.animation.ValueAnimator an = android.animation.ValueAnimator.ofInt(255, 0);
+            an.setDuration(350);
+            an.setInterpolator(Look.Motion.CHANGE);
+            an.addUpdateListener(x -> before.setAlpha((Integer) x.getAnimatedValue()));
+            an.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(android.animation.Animator x) {
+                    b.getOverlay().remove(before);
+                }
+            });
+            an.start();
+        } catch (Throwable t) {
+            try {
+                b.getOverlay().remove(before);
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     private static int alpha() {
