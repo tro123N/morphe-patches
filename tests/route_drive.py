@@ -64,12 +64,13 @@ def note(msg, log):
 
 
 def fix(lat, lng, mps, course):
-    now = datetime.datetime.utcnow()
-    hms = now.strftime("%H%M%S") + ".%02d" % (now.microsecond // 10000)
+    # As the emulator's GNSS takes them (goldfish's parser: whole seconds, the variation and its side given).
+    now = datetime.datetime.now(datetime.timezone.utc)
+    hms = now.strftime("%H%M%S")
     la, ns = coord(lat, "N", "S", 2)
     lo, ew = coord(lng, "E", "W", 3)
     gga = nmea("GPGGA,%s,%s,%s,%s,%s,1,10,0.8,40.0,M,47.0,M,," % (hms, la, ns, lo, ew))
-    rmc = nmea("GPRMC,%s,A,%s,%s,%s,%s,%.1f,%.1f,%s,,,A" % (hms, la, ns, lo, ew, mps * 1.943844, course, now.strftime("%d%m%y")))
+    rmc = nmea("GPRMC,%s,A,%s,%s,%s,%s,%.1f,%.1f,%s,0.0,E" % (hms, la, ns, lo, ew, mps * 1.943844, course, now.strftime("%d%m%y")))
     adb("emu", "geo", "nmea", gga, timeout=5)
     adb("emu", "geo", "nmea", rmc, timeout=5)
 

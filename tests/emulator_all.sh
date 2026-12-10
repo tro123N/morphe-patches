@@ -9,19 +9,17 @@ adb wait-for-device
 adb shell getprop ro.build.version.release
 adb shell getprop ro.product.cpu.abilist
 
-# ROUTE_ONLY=1: only the drive past a fixed camera with navigation (tests/emulator_route.sh), on this bundle built
-# with Google's package name (mountable.apk) mounted over Google's own Maps.
+# ROUTE_ONLY=1: only the drive past a fixed camera (tests/emulator_route.sh), on this bundle's Maps as users have it.
 if [ "${ROUTE_ONLY:-}" = 1 ]; then
-    apkm=$(ls emulator-apks/*.apkm 2>/dev/null | head -1)
-    if [ ! -f emulator-apks/mountable.apk ] || [ -z "$apkm" ]; then
-        echo "route test: no mountable.apk or stock APKM"; ls -la emulator-apks; exit 0
+    if [ ! -f emulator-apks/ours.apk ]; then
+        echo "route test: no ours.apk"; ls -la emulator-apks; exit 0
     fi
     mkdir -p emulator-results/route
     if ! python3 tests/route_pick.py 51.4296 6.7756 emulator-results/route/route.json | tee emulator-results/route/route-pick.txt; then
         echo "route test: no drive past a camera found"; exit 0
     fi
     echo "===== route ====="
-    bash tests/emulator_route.sh emulator-apks/mountable.apk "$apkm" emulator-results/route/route.json emulator-results/route \
+    bash tests/emulator_route.sh emulator-apks/ours.apk emulator-results/route/route.json emulator-results/route \
         || echo "emulator run route ended with $?"
     exit 0
 fi

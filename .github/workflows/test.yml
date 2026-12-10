@@ -113,7 +113,6 @@ jobs:
           # bearinmind's Maps patches are in this bundle now (vendor/bearinmind.txt): theirs beside it would be twice.
           export THEIRS_MPP=
           export APKM_DIR=apks OUT_DIR=patched
-          export MOUNTABLE=1
           bash tests/patch_test.sh
 
       - name: Check the results
@@ -131,7 +130,7 @@ jobs:
           mkdir -p emulator-apks
           ref=$(ls -d patched/*26.44.06* 2>/dev/null | head -1)
           [ -z "$ref" ] && ref=$(ls -d patched/* | head -1)
-          for v in renamed both seq ours mountable; do [ -f "$ref/$v.apk" ] && mv "$ref/$v.apk" "emulator-apks/$v.apk"; done
+          for v in renamed both seq ours; do [ -f "$ref/$v.apk" ] && mv "$ref/$v.apk" "emulator-apks/$v.apk"; done
           # The stock APKM of that version too, for the root mount run.
           apkm="apks/$(basename "$ref").apkm"
           [ -f "$apkm" ] && cp "$apkm" emulator-apks/stock.apkm

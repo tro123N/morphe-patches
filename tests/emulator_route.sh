@@ -1,20 +1,23 @@
 #!/bin/bash
-# A drive past a fixed camera with Maps' navigation, as a driver sees it -- movement on (animations at 1x), German:
-# Google's own Maps installed with its signature (Google's servers answer: routes come) and the patched APK, built
-# with Google's package name, bind-mounted over it (as Morphe Manager's root "mount" install); the setup skipped (the
-# preset: the standard settings); a fixed camera of Blitzer.de's on a fairly straight road (tests/route_pick.py);
-# navigation from about 2.5 km before it to just after it, driven by NMEA fixes with speed and heading
-# (tests/route_drive.py) -- once at the camera's limit, once a good deal faster -- with screenshots, UI dumps, a
+# A drive past a fixed camera, as a driver sees it -- movement on (animations at 1x), German: this bundle's Maps as
+# the phones have it; the setup skipped (the preset: the standard settings); a fixed camera of Blitzer.de's on a
+# fairly straight road (tests/route_pick.py);
+# a drive from about 2.5 km before it to just after it, by NMEA fixes with speed and heading
+# (tests/route_drive.py; the drive mode: Google gives the emulator no routes) -- once at the camera's limit, once a
+# good deal faster -- with screenshots, UI dumps, a
 # screen recording of the last stretch and the card's log lines in OUT.
 #
-#   tests/emulator_route.sh <patched apk (Google's package name)> <stock apkm> <route.json> <out dir>
+#   tests/emulator_route.sh <patched apk> <route.json> <out dir>
 set -uo pipefail
 APK=$1
-MOUNT_APKM=$2
-ROUTE=$3
-OUT=$4
+ROUTE=$2
+OUT=$3
 mkdir -p "$OUT"
-PKG=com.google.android.apps.maps
+# The package the APK installs as (this bundle's own name for Maps, as the phones have it).
+AAPT2=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+PKG=$("$AAPT2" dump packagename "$APK" 2>/dev/null | tr -d '\r' | tail -1)
+[ -n "$PKG" ] || PKG=com.google.android.apps.maps
+echo "package: $PKG" | tee "$OUT/package-name.txt"
 MAPS="$PKG/com.google.android.maps.MapsActivity"
 step() { echo "[$(date +%T)] $*"; adb shell log -t BlitzerTest "\"STEP $*\"" 2>/dev/null; }
 raw_dump() {
@@ -85,7 +88,7 @@ elif any(re.match(r'(Driving|Transit|Walking|Bicycling) mode:\s*$', t) for t in 
 elif re.search(r"connect to Maps|keine Verbindung|No route|Keine Route|find a route|calculate", joined, re.I):
     print('cannot')
 else:
-    for label in ('Dismiss', 'Schließen', 'Got it', 'Verstanden', 'OK', 'Continue', 'Weiter', 'Accept', 'Akzeptieren',
+    for label in ('Got it', 'Verstanden', 'OK', 'Continue', 'Weiter', 'Accept', 'Akzeptieren',
                   'Not now', 'Nicht jetzt', 'Skip', 'Überspringen', 'No thanks', 'Nein danke', 'Ich stimme zu'):
         if label in texts:
             print('tap ' + label)
@@ -135,36 +138,17 @@ adb shell wm dismiss-keyguard 2>/dev/null
 adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher > /dev/null 2>&1
 
 step "install"
-rm -rf /tmp/apkm && mkdir -p /tmp/apkm && unzip -q -o "$MOUNT_APKM" -d /tmp/apkm
-splits=(/tmp/apkm/base.apk /tmp/apkm/split_config.arm64_v8a.apk)
-for s in xxhdpi en de; do [ -f "/tmp/apkm/split_config.$s.apk" ] && splits+=("/tmp/apkm/split_config.$s.apk"); done
-boot() {
-    adb wait-for-device
-    until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 3; done
-    adb root > /dev/null 2>&1
-    sleep 3
-    adb wait-for-device
-    until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 3; done
-}
-boot
-# German, as the phone this is for (from the next start on).
+# German, as the phone this is for: the framework started again with it.
+adb root > /dev/null 2>&1
+sleep 3
+adb wait-for-device
 adb shell setprop persist.sys.locale de-DE
-if adb shell pm list packages -s | tr -d '\r' | grep -qx "package:$PKG"; then
-    sys=$(adb shell pm path "$PKG" | tr -d '\r' | head -1 | sed 's/package://')
-    echo "system Maps: $sys" | tee "$OUT/remount.txt"
-    adb shell avbctl disable-verification >> "$OUT/remount.txt" 2>&1
-    adb remount >> "$OUT/remount.txt" 2>&1
-    if grep -qiE "reboot|verity" "$OUT/remount.txt"; then
-        adb reboot
-        boot
-        adb remount >> "$OUT/remount.txt" 2>&1
-    fi
-    adb shell rm -rf "$(dirname "$sys")" >> "$OUT/remount.txt" 2>&1
-fi
-adb reboot
-boot
-adb shell pm path "$PKG" >> "$OUT/remount.txt" 2>&1
-cat "$OUT/remount.txt"
+adb shell stop
+sleep 2
+adb shell start
+sleep 10
+until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 3; done
+sleep 15
 adb shell settings put global window_animation_scale 1
 adb shell settings put global transition_animation_scale 1
 adb shell settings put global animator_duration_scale 1
@@ -172,23 +156,11 @@ adb shell svc power stayon true
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard 2>/dev/null
 echo "locale: $(adb shell getprop persist.sys.locale | tr -d '\r')"
-adb install-multiple -r -g "${splits[@]}" > "$OUT/install.txt" 2>&1
-stock=$(adb shell pm path "$PKG" | tr -d '\r' | grep '/base.apk' | head -1 | sed 's/package://')
-echo "stock base: $stock" | tee -a "$OUT/install.txt"
-if [ -z "$stock" ]; then
-    echo "setup failed: Google's Maps could not be installed" | tee "$OUT/setup-failed.txt"
-    cat "$OUT/install.txt"
-    exit 0
-fi
-adb push "$APK" /data/local/tmp/patched.apk > /dev/null
-adb shell "mkdir -p /data/adb/morphe && mv /data/local/tmp/patched.apk /data/adb/morphe/$PKG.apk && \
-    chmod 644 /data/adb/morphe/$PKG.apk && chown system:system /data/adb/morphe/$PKG.apk && \
-    chcon u:object_r:apk_data_file:s0 /data/adb/morphe/$PKG.apk && \
-    mount -o bind /data/adb/morphe/$PKG.apk $stock && \
-    for z in \$(pidof zygote zygote64); do nsenter -t \$z -m -- mount -o bind /data/adb/morphe/$PKG.apk $stock; done; \
-    pm compile --reset $PKG > /dev/null 2>&1; am force-stop $PKG; echo mounted" >> "$OUT/install.txt" 2>&1
+adb uninstall "$PKG" > /dev/null 2>&1
+adb install -r -g "$APK" > "$OUT/install.txt" 2>&1
 cat "$OUT/install.txt"
-adb shell dumpsys package "$PKG" | grep -E "versionName" > "$OUT/package.txt"
+adb shell appops set "$PKG" android:mock_location allow 2>/dev/null
+adb shell dumpsys package "$PKG" | grep -E "versionName|tro123n" > "$OUT/package.txt"
 
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
@@ -215,19 +187,11 @@ dump r02-map
 python3 tests/ui_facts.py "$OUT/r02-map.xml" "r02-map (route)"
 adb shell cat "/data/data/$PKG/shared_prefs/blitzer_de.xml" > "$OUT/prefs-start.xml" 2>&1
 
-# One drive: navigation from the start to the end, then the drive at $2 km/h; $1 its name.
+# One drive past the camera at $2 km/h, $1 its name. Without navigation: Google's servers give the emulator no map
+# and no routes (Google's own Maps neither) -- the drive mode does it, by itself from 20 km/h as a navigation (the
+# preset's), with the road ahead of its own.
 drive() {
     local name=$1 kmh=$2
-    step "$name: navigation"
-    fix "$SLAT" "$SLNG"
-    sleep 3
-    adb shell am start -W -a android.intent.action.VIEW -d "google.navigation:q=$ELAT,$ELNG\&mode=d" -n "$MAPS" > "$OUT/$name-nav-start.txt" 2>&1
-    sleep 12
-    settle "$name-nav" 180 guide
-    python3 tests/ui_facts.py "$OUT/$name-nav.xml" "$name-nav (route)"
-    if [ "$STATE" != guidance ]; then
-        echo "$name: no guidance ($STATE) -- driven all the same (the drive mode, without a route)"
-    fi
     step "$name: drive at $kmh km/h"
     python3 tests/route_drive.py "$ROUTE" "$kmh" "$OUT" "$name" 1300
     adb shell cat "/data/data/$PKG/shared_prefs/blitzer_de.xml" > "$OUT/$name-prefs.xml" 2>&1
@@ -236,8 +200,10 @@ drive() {
 drive d1 "$VMAX"
 adb shell am force-stop "$PKG"
 sleep 3
+fix "$SLAT" "$SLNG"
 adb shell am start -W -a android.intent.action.VIEW -d "geo:$SLAT,$SLNG?z=15" -n "$MAPS" > /dev/null 2>&1
-sleep 25
+sleep 30
+shot d2-start
 drive d2 "$((VMAX + 30))"
 
 step "end"
@@ -248,5 +214,7 @@ adb logcat -d -b crash > "$OUT/crash.txt" 2>&1
 echo "---- card lines (route) ----"
 grep -E "blitzer\.de: card|BlitzerTest" "$OUT/logcat.txt" 2>/dev/null | cut -c1-230 | tail -150
 echo "---- crashes ----"
-grep -E "FATAL EXCEPTION|AndroidRuntime" -A8 "$OUT/crash.txt" "$OUT/logcat.txt" 2>/dev/null | cut -c1-220 | head -60
+grep -E "FATAL EXCEPTION|E AndroidRuntime" -A8 "$OUT/crash.txt" "$OUT/logcat.txt" 2>/dev/null | cut -c1-220 | head -60
+echo "---- Blitzer.de's lines while driving (route) ----"
+grep -E "blitzer\.de: " "$OUT/logcat.txt" 2>/dev/null | grep -vE "pins: |loaded: |app: mobile |pausing for" | cut -c1-230 | tail -120
 echo "done: $(ls "$OUT" | wc -l) files"
