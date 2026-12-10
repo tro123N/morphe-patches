@@ -298,6 +298,10 @@ settings blitzer_diag
 sleep 5
 shot 07-diagnose
 dump 07-diagnose
+# Its rows go on below the screen: scrolled once more, for the rows further down.
+adb shell input swipe 500 1600 500 600 400
+sleep 2
+dump 07-diagnose-2
 
 step "settings toggle"
 settings blitzer_map
