@@ -259,6 +259,8 @@ shot 03-map-moved
 step "card long press"
 tap_text "Blitzer.de" && sleep 2
 shot 04-card-tap
+dump 04-card-tap
+python3 tests/ui_facts.py "$OUT/04-card-tap.xml" "04-card-tap ($(basename "$OUT"))"
 
 # Blitzer.de's settings at page $1: our activity where the manifest declares it, else in the licences screen's place.
 settings() {
