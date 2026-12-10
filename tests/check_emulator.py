@@ -183,7 +183,9 @@ if errors:
 # bearinmind's Waze page, where its settings are in this Maps: our rows, and the switch turning its Waze pins and chime off.
 if (out / 'waze-page-start.txt').exists():
     page = texts('12-waze-page')
-    if not any(t == 'Blitzer.de' for t in page) or not any(t == 'Waze-Meldungen nur über Blitzer.de' for t in page):
+    # The switch as it is named now ("Waze nur über Blitzer.de (hier alles aus)"), or as it was.
+    only = any(t.startswith(('Waze nur über Blitzer.de', 'Waze-Meldungen nur über Blitzer.de')) for t in page)
+    if not any(t == 'Blitzer.de' for t in page) or not only:
         must.append('bearinmind\'s "Waze & external data source" page does not show Blitzer.de\'s rows')
     else:
         info.append('bearinmind\'s Waze page shows Blitzer.de\'s rows')

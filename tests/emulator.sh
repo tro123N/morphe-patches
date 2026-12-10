@@ -351,7 +351,16 @@ if ! grep -qiE "Error|does not exist|Exception" /tmp/waze-page-start.txt; then
     sleep 8
     shot 12-waze-page
     dump 12-waze-page
-    tap_text "Waze-Meldungen nur über Blitzer.de" && sleep 8
+    # On already (a skipped setup turns it on): left as it is -- a tap would turn it off.
+    if ! python3 - "$OUT/12-waze-page.xml" <<'EOF3'
+import re, sys
+xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+switches = re.findall(r'<node [^>]*class="android.widget.Switch"[^>]*>', xml)
+sys.exit(0 if switches and 'checked="true"' in switches[0] else 1)
+EOF3
+    then
+        tap_text "Waze nur über Blitzer.de" && sleep 8
+    fi
     shot 13-waze-page-only
     dump 13-waze-page-only
     adb shell cat "/data/data/$PKG/shared_prefs/ungoogled_ui.xml" > "$OUT/their-prefs.xml" 2>&1
