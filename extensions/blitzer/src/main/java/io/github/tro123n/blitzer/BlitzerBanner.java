@@ -394,9 +394,16 @@ final class BlitzerBanner {
         final CardParts.IconRing ring;
         final CardParts.LimitSign sign;
         final CardParts.GlyphButton refresh;
-        final CardParts.LiveDot dot, pipDot;
+        final CardParts.LiveDot dot, pipDot, aDot;
         /** Beside the line: the freshness as a dot alone, the seconds until the next try small beside it (pipText). */
         final LinearLayout pip;
+        /**
+         * The same dot in the warning's row, for when the line's row has nothing to add during a warning ("Danach
+         * frei"): then that row folds away and only this dot stays -- the card a row smaller.
+         */
+        final LinearLayout aPip;
+        /** The line under the warning, with its room above and below (folding as one: no jump). */
+        final FrameLayout ruleBox;
         final TextView pipText;
         final CardParts.RouteBand band;
         final CardParts.SectionBar section;
@@ -445,6 +452,16 @@ final class BlitzerBanner {
             ll.leftMargin = dp(a, 8);
             sign.setVisibility(GONE);
             row.addView(sign, ll);
+            // The freshness dot, here only while the line's row below is folded away (nothing after the warning).
+            aPip = new LinearLayout(a);
+            aPip.setOrientation(HORIZONTAL);
+            aPip.setGravity(Gravity.CENTER_VERTICAL);
+            aPip.setPadding(dp(a, 8), dp(a, 8), 0, dp(a, 8));   // room for a finger
+            aDot = new CardParts.LiveDot(a, dp(a, 14));
+            aPip.addView(aDot, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            aPip.setClickable(true);
+            aPip.setVisibility(GONE);
+            row.addView(aPip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             alert.addView(row);
             title = wrap(text(a, 15 * scale, strong));
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -485,12 +502,13 @@ final class BlitzerBanner {
             bl.topMargin = dp(a, 10);
             bar.setVisibility(GONE);
             alert.addView(bar, bl);
-            // The line under the warning folds away with it (no jump as it closes).
+            // The line under the warning folds away with it (no jump as it closes) -- its room above and below inside
+            // its box, so that box folds as one when the line's row below goes (ruleBox).
             rule = new View(a);
-            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(a, 1)));
-            rl.topMargin = dp(a, 10);
-            rl.bottomMargin = dp(a, 8);
-            alert.addView(rule, rl);
+            ruleBox = new FrameLayout(a);
+            ruleBox.setPadding(0, dp(a, 10), 0, dp(a, 8));
+            ruleBox.addView(rule, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(a, 1))));
+            alert.addView(ruleBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             alert.setVisibility(GONE);
             addView(alert, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -908,8 +926,6 @@ final class BlitzerBanner {
         }
         // As wide as it now needs, shortly (a warning: at once in its full width, below).
         snugSoon();
-        show(b.idle, line ? View.VISIBLE : View.GONE);
-        show(b.rule, line ? View.VISIBLE : View.GONE);
         Look.Palette p = b.look;
         if (!warn) {
             // Passed it (BlitzerWarn says so -- not a warning that ended further off: another route, switched off):
@@ -934,6 +950,7 @@ final class BlitzerBanner {
             }
             if (passingUntil > now) return;   // the tick shows a little longer
             passingUntil = 0;
+            idleRow(b, line);   // the line's row back (it folded away for a warning with nothing after it)
             b.ring.setUrgent(false, false);
             if (steppedOutFor != Long.MIN_VALUE) {
                 steppedOutFor = Long.MIN_VALUE;
@@ -1053,6 +1070,7 @@ final class BlitzerBanner {
         pillTo(b, pill ? p.error : last ? Look.alpha(Look.on(hStretchColor), 0.2f) : p.tertiaryContainer);
         inkOf(b.speed, pill ? p.onError : last ? Look.on(hStretchColor) : p.onTertiaryContainer);
         boolean opened = setOpen(b.alert, true);
+        idleRow(b, line);
         // Open already, a line came or went (the warning's details as it grows out of the preview): the card's
         // height follows smoothly instead of jumping.
         if (!opened && parts != visibleParts(b)) resize(b.alert);
@@ -1536,6 +1554,104 @@ final class BlitzerBanner {
         snugSoon();
     }
 
+    /** The line's last text only said that nothing comes after the warning ("Danach frei", "… für 12 km", "wird geprüft"). */
+    private static boolean afterQuiet;
+    /** The line's row is folded away for that (only the dot stays, in the warning's row). */
+    private static boolean hushed;
+
+    /**
+     * Whether the line's row has nothing to add now: a warning (or what lies ahead) shows, and the line would only say
+     * that nothing comes after it -- the dot says how fresh that is. Not while the freshness is in words, or a wait's
+     * seconds or muted's symbol stand beside the dot (they stay, to be read), nor on the small card.
+     */
+    private static boolean hushWanted(CardView b) {
+        return !mini && afterQuiet && isOpen(b.alert) && b.alert.getVisibility() == View.VISIBLE
+                && ((alertOn && BlitzerDe.CARD) || (aheadOn && BlitzerDe.BADGE))
+                && b.statusRow.getVisibility() != View.VISIBLE && tinyShown.isEmpty();
+    }
+
+    /**
+     * The line's row ([line]: chosen) as it should be: there -- or, during a warning with nothing after it, folded away
+     * with the line above it, the freshness dot moving up into the warning's row: the card a row smaller. Folding both
+     * ways, so the card's edge glides. Never throws into Maps.
+     */
+    private static void idleRow(CardView b, boolean line) {
+        try {
+            if (!line) {
+                hushed = false;
+                unfold(b.idle, View.GONE);
+                unfold(b.ruleBox, View.GONE);
+                popPip(b, false);
+                return;
+            }
+            boolean hush = hushWanted(b);
+            if (hush != hushed) {
+                hushed = hush;
+                Trace.event(hush ? "card: the line's row folds away (nothing after the warning)" : "card: the line's row back");
+                setOpen(b.idle, !hush);
+                if (FOLDS.containsKey(b.alert)) {
+                    // The warning folding open or shut right now: the line under it goes (or comes) at once, and an
+                    // opening warning grows to its height without it (or with it) -- no jump at its end.
+                    unfold(b.ruleBox, hush ? View.GONE : View.VISIBLE);
+                    if (isOpen(b.alert)) fold(b.alert, true);
+                } else {
+                    setOpen(b.ruleBox, !hush);
+                }
+            } else if (!hush) {
+                if (!FOLDS.containsKey(b.idle)) show(b.idle, View.VISIBLE);
+                if (!FOLDS.containsKey(b.ruleBox)) show(b.ruleBox, View.VISIBLE);
+            }
+            popPip(b, hush && dotColor(statusShown == null ? "" : statusShown) != 0);
+        } catch (Throwable t) {
+            BlitzerDe.log("card line's row: " + t);
+            hushed = false;
+            unfold(b.idle, line ? View.VISIBLE : View.GONE);
+            unfold(b.ruleBox, line ? View.VISIBLE : View.GONE);
+            show(b.aPip, View.GONE);
+        }
+    }
+
+    /** [part] at once [visibility], whatever fold ran on it (its height its own again, nothing left half way). */
+    private static void unfold(View part, int visibility) {
+        android.animation.ValueAnimator running = FOLDS.remove(part);
+        if (running != null) {
+            running.cancel();
+            ViewGroup.LayoutParams l = part.getLayoutParams();
+            l.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            part.setLayoutParams(l);
+            part.setAlpha(1f);
+            part.setTranslationY(0f);
+        }
+        OPEN.remove(part);
+        show(part, visibility);
+    }
+
+    /** The dot in the warning's row coming ([on]: from small, with a little spring, as the row below folds) or going. */
+    private static void popPip(CardView b, boolean on) {
+        View v = b.aPip, d = b.aDot;
+        boolean shown = v.getVisibility() == View.VISIBLE;
+        if (on == shown) return;
+        try {
+            d.animate().cancel();
+            d.setAlpha(1f);
+            d.setScaleX(1f);
+            d.setScaleY(1f);
+            show(v, on ? View.VISIBLE : View.GONE);
+            if (!on || !android.animation.ValueAnimator.areAnimatorsEnabled()) return;
+            d.setAlpha(0f);
+            d.setScaleX(0.3f);
+            d.setScaleY(0.3f);
+            d.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(80).setDuration(Motion.ms(320))
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(Motion.tension(2f)))
+                    .withEndAction(() -> d.animate().setStartDelay(0)).start();
+        } catch (Throwable t) {
+            show(v, on ? View.VISIBLE : View.GONE);
+            d.setAlpha(1f);
+            d.setScaleX(1f);
+            d.setScaleY(1f);
+        }
+    }
+
     /**
      * The freshness as it shows now. In words, while quiet only when something is wrong with it (amber, red: muted,
      * offline ...); as the dot alone it is always there -- it is small.
@@ -1687,6 +1803,7 @@ final class BlitzerBanner {
 
     /** The line of what matters now. */
     private static CharSequence mainLine(CardView b) {
+        afterQuiet = false;
         if (!BlitzerDe.ON) return "Blitzer.de " + BlitzerDe.t("aus", "off");
         if (passLine != null && SystemClock.uptimeMillis() < passUntil) return colored(passLine, b.ok());
         if (wazeLine != null && SystemClock.uptimeMillis() < wazeUntil) return wazeLine;
@@ -1759,7 +1876,9 @@ final class BlitzerBanner {
         boolean showing = isOpen(b.alert) && (alertOn || aheadOn);
         double known = checked();
         if (showing) {
-            // After the one shown: clear -- as far as the route is known there, no further.
+            // After the one shown: clear -- as far as the route is known there, no further. Nothing the dot would not
+            // say as well: the row folds away for it (idleRow), the text stays for when it shows all the same.
+            afterQuiet = true;
             if (Double.isInfinite(known) || mode() == M_ROUTE) return BlitzerDe.t("Danach frei", "Clear after that");
             double after = known - (alertOn && BlitzerDe.CARD ? aMetres : hMetres);
             if (after >= 1000) return BlitzerDe.f("Danach frei für %s km", "Then clear for %s km", (long) Math.floor(after / 1000));
@@ -1825,6 +1944,7 @@ final class BlitzerBanner {
         List<Object[]> next = upcoming(b);
         if (next.isEmpty()) {
             double left = r.cum[r.cum.length - 1] - Drive.hereOn(r);
+            if (showing) afterQuiet = true;
             return showing ? car + BlitzerDe.t("Danach frei", "Clear after that")
                     : colored(car + "✓ " + BlitzerDe.t("Weg frei", "Way clear") + " · " + BlitzerDe.distance(Math.max(0, left)), b.ok());
         }
@@ -2203,6 +2323,8 @@ final class BlitzerBanner {
             put(b.status, Glyph.decorate(w, false, b.dark));
             b.pipDot.setColor(color);
             b.pipDot.setPulsing(color == DOT_BLUE && !words);
+            b.aDot.setColor(color);
+            b.aDot.setPulsing(color == DOT_BLUE);
             put(b.pipText, Glyph.decorate(small, false, b.dark));
             show(b.pipText, small.isEmpty() ? View.GONE : View.VISIBLE);
             inkOf(b.pipText, color == DOT_RED ? b.bad() : color == DOT_AMBER ? b.look.warning : b.soft());
@@ -2219,6 +2341,8 @@ final class BlitzerBanner {
         float over = waitOver();
         b.pipDot.setWait(over);
         b.dot.setWait(over);
+        b.aDot.setWait(over);
+        idleRow(b, BlitzerDe.CHIP);   // words or seconds to read keep the line's row; none, it may fold away
     }
 
     /** The wait the card shows ends then (wall clock; 0: none), and when it was first seen. */
@@ -2263,6 +2387,7 @@ final class BlitzerBanner {
      * cameras and hazards on discs in their colours.
      */
     private static void setChip(CardView b, CharSequence text) {
+        idleRow(b, BlitzerDe.CHIP);   // the line just worked out may have nothing to add to the warning
         TextView c = b.main;
         if (chipText != null && TextUtils.equals(chipText, text) && TextUtils.equals(c.getText(), text) && rowKey(chipText).equals(rowKey(text))) return;
         CharSequence was = chipText;
@@ -2433,6 +2558,11 @@ final class BlitzerBanner {
             if (on) {
                 if (panelOpen) setPanel(false);
                 if (gliding != null) gliding.cancel();
+                // The row holds the button's face: there, whatever folded it away.
+                hushed = false;
+                unfold(b.idle, View.VISIBLE);
+                unfold(b.ruleBox, View.VISIBLE);
+                show(b.aPip, View.GONE);
                 int size = miniSize(c);
                 b.face.setSize(size);
                 miniFace(b);
@@ -4871,6 +5001,7 @@ final class BlitzerBanner {
                 };
                 c.statusRow.setOnClickListener(why);
                 c.pip.setOnClickListener(why);
+                c.aPip.setOnClickListener(why);
                 c.hint.setOnClickListener(v -> {
                     HINT_END.run();
                     BlitzerSettings.open(a, BlitzerSettings.PAGE_BLITZER_DIAG);
@@ -4923,6 +5054,7 @@ final class BlitzerBanner {
                 evadeX = evadeY = evadeSeen = 0;
                 fitAt = slotAt = 0;          // the room and the column seen for the card before
                 passingUntil = 0;
+                hushed = afterQuiet = false; // its line's row there (a new card's own)
                 pillWant = pillShown = 0;    // its own pill and colours: set afresh
                 shapeWant = shapeShown = -1;
                 steppedOutFor = Long.MIN_VALUE;
