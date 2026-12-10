@@ -2619,7 +2619,7 @@ final class BlitzerBanner {
         int gap = dp(a, 8), dx = 0, dy = 0;
         android.graphics.Rect at = new android.graphics.Rect(home);
         // Small in its own place: one more of Maps' round buttons, in their column with their spacing.
-        android.graphics.Rect slot = mini && chipX() < 0 ? columnSlot(a, things, ph, home) : null;
+        android.graphics.Rect slot = mini && (chipX() < 0 || atEdge(chipX())) ? columnSlot(a, things, ph, home) : null;
         if (slot != null) at.set(slot);
         fitAt = 0;
         // Big: all of it clear of what stands in its stretch of the screen, at its side -- grown taller (a warning, the
@@ -2743,7 +2743,7 @@ final class BlitzerBanner {
         int gap = dp(a, 8), dy = 0, dx = 0;
         // Small in its own place: one more of Maps' round buttons, in their column with their spacing.
         android.graphics.Rect slot = null;
-        if (mini && chipX() < 0 && (lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.RIGHT) {
+        if (mini && (chipX() < 0 || atEdge(chipX())) && (lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.RIGHT) {
             int homeLeft = pw - lp.rightMargin - b.getWidth();
             slot = columnSlot(a, things, ph, new android.graphics.Rect(homeLeft, lp.topMargin, homeLeft + b.getWidth(), lp.topMargin + h));
             if (slot != null) {
@@ -3060,6 +3060,11 @@ final class BlitzerBanner {
         colSize = col[0];
         colCenterX = col[1];
         colStep = col[2];
+        // How far in Maps' buttons stand from the right edge: a card put at the edge stands as far in.
+        int rightmost = 0;
+        for (int[] m : colMembers) rightmost = Math.max(rightmost, m[2]);
+        int margin = walkW - rightmost;
+        if (rightmost > 0 && margin >= 0 && margin <= dp(c, 40)) edgeMargin = margin;
         String key = colMembers.size() + "/" + colSize + "/" + colStep;
         if (!key.equals(colLogged)) {
             colLogged = key;
@@ -4555,6 +4560,7 @@ final class BlitzerBanner {
                 builtCompact = decor.getWidth() > 0 && CardBrain.compact(screenW, screenH, dm.density);
                 if (builtCompact) scale = Math.min(scale, 0.85f);
                 CardView c = new CardView(a, scale);
+                edgeDefault = dp(a, 10);
                 // One width, always: it never creeps across the screen as its texts change.
                 cardWidth = widthFor(a, scale, screenW, screenH);
                 // Grown taller (whole texts, a button): never past the screen's bottom -- it moves up as far as needed.
@@ -5070,6 +5076,8 @@ final class BlitzerBanner {
                             int width = lp.width > 0 ? lp.width : view.getWidth();
                             float fx = (card ? left + width : left) / (float) parent.getWidth();
                             float fy = top / (float) parent.getHeight();
+                            // Let go near the right edge: it is at the edge (magnetic) -- where Maps' buttons stand.
+                            if (card && parent.getWidth() - (left + width) <= dp(a, 28)) fx = 1f;
                             // Navigating, the card has a place of its own.
                             boolean nav = card && Gps.navigatingNow();
                             BlitzerDe.prefs(a).edit().putFloat(nav ? BlitzerDe.KEY_CHIP_NAV_X : keyX, fx)
@@ -5091,6 +5099,13 @@ final class BlitzerBanner {
                                 placeCard(lp, parent.getWidth(), parent.getHeight(), fx, fy);
                                 if (mini) lp.width = width;
                                 view.setLayoutParams(lp);
+                                // From where it was let go to its place, gliding (not a jump).
+                                int jump = left - (parent.getWidth() - lp.rightMargin - width);
+                                if (jump != 0 && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                                    view.setTranslationX(jump);
+                                    view.animate().translationX(0f).setDuration(Motion.ms(280))
+                                            .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f)).start();
+                                }
                             }
                             if (box.get() != null) builtFor = buildKey();
                         }
@@ -5200,11 +5215,30 @@ final class BlitzerBanner {
         lp.gravity = Gravity.TOP | Gravity.RIGHT;
         lp.leftMargin = 0;
         lp.bottomMargin = 0;
-        lp.rightMargin = Math.max(0, Math.min(Math.max(0, w - cardWidth), Math.round((1 - Math.min(1f, fx)) * w)));
+        // Put at the right edge (by a finger, or so set): as far in as Maps' own buttons there, not on the screen's edge.
+        lp.rightMargin = atEdge(fx) ? edgeRight(w)
+                : Math.max(0, Math.min(Math.max(0, w - cardWidth), Math.round((1 - Math.min(1f, fx)) * w)));
         lp.topMargin = Math.max(0, Math.round(fy * h));
         homeTop = lp.topMargin;
         return true;
     }
+
+    /** Whether a card's saved right edge [fx] is the screen's right edge (let go there, or so set): see placeCard. */
+    static boolean atEdge(float fx) {
+        return fx >= 0.985f;
+    }
+
+    /**
+     * How far in from the screen's right edge a card at the edge sits: as Maps' buttons there (their right edge, seen in
+     * the last look), else 10 dp -- never more than a sixth of the window.
+     */
+    private static int edgeRight(int w) {
+        int px = edgeMargin >= 0 ? edgeMargin : edgeDefault;
+        return Math.max(0, Math.min(px, w / 6));
+    }
+
+    /** Maps' buttons' distance from the right edge (px, -1: not seen), and 10 dp as the default (set as the card is built). */
+    private static int edgeMargin = -1, edgeDefault;
 
     /** A moved view's place: [fx],[fy] parts of the screen; false when it was never moved. */
     static boolean placeMoved(FrameLayout.LayoutParams lp, int w, int h, float fx, float fy) {
