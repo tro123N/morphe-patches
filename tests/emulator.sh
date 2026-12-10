@@ -258,7 +258,7 @@ shot 03-map-moved
 
 step "card long press"
 # The card itself (described "Blitzer.de: ..."), not the first text that merely contains the name (a pin's label).
-tap_text "Blitzer.de:" && sleep 2
+tap_text "Blitzer.de:" && sleep 5   # Maps under ARM translation can take a moment for the card to open
 shot 04-card-tap
 dump 04-card-tap
 python3 tests/ui_facts.py "$OUT/04-card-tap.xml" "04-card-tap ($(basename "$OUT"))"
