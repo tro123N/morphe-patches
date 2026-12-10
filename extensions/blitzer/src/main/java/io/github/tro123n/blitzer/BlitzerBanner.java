@@ -2896,6 +2896,7 @@ final class BlitzerBanner {
         evadeX = dx;
         evadeY = dy;
         Trace.event("card: out of the way by " + dx + "," + dy);
+        logPlace("aside " + dx + "," + dy, b);
         if (evading != null) evading.cancel();
         android.animation.AnimatorSet set = new android.animation.AnimatorSet();
         set.playTogether(android.animation.ObjectAnimator.ofFloat(b, View.TRANSLATION_X, dx),
@@ -2914,6 +2915,24 @@ final class BlitzerBanner {
         });
         evading = set;
         set.start();
+    }
+
+    /** The last place written to the log, so that the same is written once only (Diagnose: where the card went). */
+    private static String placeLogged = "";
+
+    /** Where the card is and why ([why]): to the log when it changed -- for the Diagnose page, rare by nature. */
+    private static void logPlace(String why, View b) {
+        try {
+            if (!(b.getLayoutParams() instanceof FrameLayout.LayoutParams)) return;
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) b.getLayoutParams();
+            View parent = b.getParent() instanceof View ? (View) b.getParent() : null;
+            String line = "card: " + why + " (right " + lp.rightMargin + ", top " + lp.topMargin + ", w " + lp.width
+                    + (parent != null ? ", in " + parent.getWidth() + "x" + parent.getHeight() : "") + (mini ? ", small" : "") + ")";
+            if (line.equals(placeLogged)) return;
+            placeLogged = line;
+            BlitzerDe.log(line);
+        } catch (Throwable ignored) {
+        }
     }
 
     /** The card back at its own place at once (a drag starts, it is built again). */
@@ -4512,6 +4531,7 @@ final class BlitzerBanner {
         unevade(b);
         b.setLayoutParams(lp);
         Trace.event("card fitted to " + w + "x" + h + ": w=" + width);
+        logPlace("fitted", b);
         b.post(() -> keepCardOnScreen(b));
     }
 
@@ -4659,7 +4679,10 @@ final class BlitzerBanner {
                 FrameRate.neutral(c);   // its lines changing take no part in Android's choice of the screen's rate
                 box = new WeakReference<>(c);
                 builtFor = buildKey();
-                c.post(() -> keepCardOnScreen(c));
+                c.post(() -> {
+                    keepCardOnScreen(c);
+                    logPlace("built", c);
+                });
                 decor.getViewTreeObserver().addOnGlobalLayoutListener(LAID_OUT);
                 decor.addOnLayoutChangeListener(RESIZED);
                 BlitzerDe.MAIN.postDelayed(COVER, 300);
