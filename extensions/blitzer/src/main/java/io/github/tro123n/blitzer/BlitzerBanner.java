@@ -222,9 +222,15 @@ final class BlitzerBanner {
         if (b != null) line(b);
     };
 
+    /** The camera BlitzerWarn reported passed last (Long.MIN_VALUE: none), and when (uptime): the symbol's tick. */
+    private static volatile long passedId = Long.MIN_VALUE, passedAt;
+
     /** From BlitzerWarn (any thread): [cam] was just passed -- a tick on the card's line for 4 seconds. Cameras only. */
     static void passed(BlitzerDe.Cam cam) {
         if (cam == null || cam.hazard()) return;
+        // At once (before the card is drawn without it): its symbol shows the tick as the warning goes.
+        passedAt = SystemClock.uptimeMillis();
+        passedId = cam.id;
         String name = BlitzerDe.nameOf(cam);
         BlitzerDe.MAIN.post(() -> {
             CardView b = box.get();
@@ -836,15 +842,15 @@ final class BlitzerBanner {
         show(b.rule, line ? View.VISIBLE : View.GONE);
         Look.Palette p = b.look;
         if (!warn) {
-            // Passed it -- the warning ended at it, not somewhere before: the ring closes, a tick, a light, for a
-            // moment; then the card folds. Not when it ended further off (another route, the warning switched off).
+            // Passed it (BlitzerWarn says so -- not a warning that ended further off: another route, switched off):
+            // the ring closes, a tick, a light, "vorbei", for a moment; then the card folds.
             long now = SystemClock.uptimeMillis();
-            float kmh = BlitzerWarn.speed();
-            double near = Float.isNaN(kmh) ? 80 : Math.max(80, kmh / 3.6 * 3);
-            if (passingUntil == 0 && shownId != Long.MIN_VALUE && shownMetres >= 0 && shownMetres < near && !shownSection
+            if (passingUntil == 0 && shownId != Long.MIN_VALUE && shownId == passedId && now - passedAt < 3000 && !shownSection
                     && isOpen(b.alert) && b.alert.getVisibility() == View.VISIBLE) {
                 passingUntil = now + 750;
                 if (counter != null) counter.cancel();
+                put(b.distance, BlitzerDe.t("vorbei", "passed"));
+                metresStep = Long.MIN_VALUE;   // the next metres are written whatever they are
                 b.ring.setUrgent(false, false);
                 b.ring.passed();
                 steppedOutFor = Long.MIN_VALUE;
