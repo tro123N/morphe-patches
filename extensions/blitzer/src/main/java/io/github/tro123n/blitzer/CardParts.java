@@ -471,10 +471,55 @@ final class CardParts {
 
         void setValue(int v) {
             if (v == value) return;
+            int was = value;
             value = v;
-            label = v > 0 ? String.valueOf(v) : "";
             setContentDescription(v > 0 ? BlitzerDe.f("Tempolimit %s", "Speed limit %s", v) : null);
+            if (was > 0 && v > 0 && moving()) {
+                // Another limit: the sign turns over, the new number on its back (as a sign on a post, seen turning).
+                String next = String.valueOf(v);
+                animate().cancel();
+                setScaleY(1f);   // a spring-in cut short ends whole
+                animate().scaleX(0f).setDuration(110).setInterpolator(Look.Motion.CHANGE).withEndAction(() -> {
+                    label = next;
+                    invalidate();
+                    animate().scaleX(1f).setDuration(220)
+                            .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).start();
+                }).start();
+                return;
+            }
+            animate().cancel();
+            setScaleX(1f);
+            setScaleY(1f);
+            label = v > 0 ? String.valueOf(v) : "";
             invalidate();
+        }
+
+        /** Whether moving is wanted: shown, laid out, and the system's animations on. */
+        private boolean moving() {
+            try {
+                return ValueAnimator.areAnimatorsEnabled() && isShown() && getWidth() > 0;
+            } catch (Throwable t) {
+                return false;
+            }
+        }
+
+        @Override
+        public void setVisibility(int visibility) {
+            boolean appears = visibility == VISIBLE && getVisibility() != VISIBLE;
+            super.setVisibility(visibility);
+            if (!appears || label.isEmpty()) return;
+            try {
+                if (!ValueAnimator.areAnimatorsEnabled()) return;
+                // A sign comes up: it springs in from small.
+                animate().cancel();
+                setScaleX(0.55f);
+                setScaleY(0.55f);
+                animate().scaleX(1f).scaleY(1f).setDuration(320)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(2.2f)).start();
+            } catch (Throwable t) {
+                setScaleX(1f);
+                setScaleY(1f);
+            }
         }
 
         @Override
@@ -621,6 +666,10 @@ final class CardParts {
 
         private void start() {
             if (pulse != null) return;
+            try {
+                if (!ValueAnimator.areAnimatorsEnabled()) return;   // animations off: calm, no rings
+            } catch (Throwable ignored) {
+            }
             pulse = ValueAnimator.ofFloat(0f, 1f);
             pulse.setDuration(1400);
             pulse.setRepeatCount(ValueAnimator.INFINITE);
@@ -1071,6 +1120,10 @@ final class CardParts {
 
         private void start() {
             if (pulse != null) return;
+            try {
+                if (!ValueAnimator.areAnimatorsEnabled()) return;   // animations off: calm, no rings
+            } catch (Throwable ignored) {
+            }
             pulse = ValueAnimator.ofFloat(0f, 1f);
             pulse.setDuration(1400);
             pulse.setRepeatCount(ValueAnimator.INFINITE);

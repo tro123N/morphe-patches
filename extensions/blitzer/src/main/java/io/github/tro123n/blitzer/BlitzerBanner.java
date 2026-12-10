@@ -880,6 +880,11 @@ final class BlitzerBanner {
             b.setContentDescription("Blitzer.de: " + CardBrain.spoken(b.main.getText()));
             return;
         }
+        // A warning comes: the dot's explanation makes room for it at once (the warning matters more).
+        if (alert && isOpen(b.explain)) {
+            BlitzerDe.MAIN.removeCallbacks(EXPLAIN_END);
+            EXPLAIN_END.run();
+        }
         // A new one while the tick of the last showed: that is over at once.
         if (passingUntil != 0) {
             passingUntil = 0;
@@ -2102,12 +2107,32 @@ final class BlitzerBanner {
     private static void setChip(CardView b, CharSequence text) {
         TextView c = b.main;
         if (chipText != null && TextUtils.equals(chipText, text) && TextUtils.equals(c.getText(), text) && rowKey(chipText).equals(rowKey(text))) return;
+        CharSequence was = chipText;
         chipText = text;
         c.setText(Glyph.decorate(text, true, b.dark));
+        if (was != null && !mini && b.getVisibility() == View.VISIBLE) lineChanged(c, was, text);
         if (!mini) activity();   // something new: it stays big a while (small, it only counts on)
         if (routePulse) {
             routePulse = false;
             if (!mini && b.getVisibility() == View.VISIBLE) pulse(b);
+        }
+    }
+
+    /**
+     * The line says something new: it comes in from a little below, fading up (ColorOS 17: content flows in, it does
+     * not just swap) -- a whole new message more, only a number changing ("Frei für 5 km" to 4 km) a mere nudge.
+     */
+    private static void lineChanged(TextView v, CharSequence was, CharSequence now) {
+        try {
+            if (!android.animation.ValueAnimator.areAnimatorsEnabled() || !v.isShown()) return;
+            boolean other = !CardBrain.skeleton(was).equals(CardBrain.skeleton(now));
+            v.animate().cancel();
+            v.setTranslationY(dpf(v.getContext(), other ? 8 : 3));
+            v.setAlpha(other ? 0f : 0.6f);
+            v.animate().translationY(0f).alpha(1f).setDuration(Motion.ms(other ? 260 : 180)).setInterpolator(Look.Motion.ENTER).start();
+        } catch (Throwable t) {
+            v.setTranslationY(0f);
+            v.setAlpha(1f);
         }
     }
 
@@ -2725,6 +2750,12 @@ final class BlitzerBanner {
                 if (r.left >= right || r.right <= left) continue;
                 // Maps' bar along the bottom (the time and distance left): the card ends above it.
                 if (r.top > ph / 2 && r.width() > dp(a, 88)) maxBottom = Math.min(maxBottom, r.top - gap);
+                // What hangs below the green banner in the card's stretch (the next turn after it, "Dann:", the lanes):
+                // the card stays under that too, as it grows upwards.
+                if (lastTopBar > 0 && r.top <= lastTopBar + dp(a, 12) && r.bottom > lastTopBar && r.bottom < ph / 2) {
+                    spans.add(new int[]{r.top, r.bottom});
+                    continue;
+                }
                 if (r.right < pw - dp(a, 28) || r.width() > dp(a, 88) || r.height() > dp(a, 88) || r.top < lastTopBar) continue;
                 spans.add(new int[]{r.top, r.bottom});
             }
