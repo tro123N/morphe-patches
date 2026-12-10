@@ -437,7 +437,7 @@ final class BlitzerBanner {
             ring = new CardParts.IconRing(a, Math.round(dp(a, 46) * scale));
             row.addView(ring);
             // Room above and below the symbol for it to step out (stepOut, its spring's peak included), inside the card.
-            int room = Math.round(dp(a, 46) * scale * (STEP_SCALE - 1f) * 0.6f + dpf(a, STEP_RISE_DP + 0.5f)) + 1;
+            int room = Math.round(dp(a, 46) * scale * (STEP_PEAK - 1f) * 0.5f + dpf(a, STEP_RISE_DP + 0.5f)) + 1;
             row.setPadding(0, room, 0, room);
             // The metres fill the row (a fixed width): counting down never lays the window out again. Their digits all
             // one width (tnum): the number does not wobble as it counts.
@@ -1133,8 +1133,13 @@ final class BlitzerBanner {
         }
     }
 
-    /** How big the camera symbol gets as it steps out of the card, and how far it rises (dp; its row has room for both). */
-    static final float STEP_SCALE = 1.16f, STEP_RISE_DP = 1f;
+    /**
+     * How big the camera symbol gets as it steps out of the card, how big at most at its spring's peak (the design: 1.24,
+     * on the motorway a little more), and how far it rises (dp) -- its row has room for all of it.
+     */
+    static final float STEP_SCALE = 1.16f, STEP_PEAK = 1.27f, STEP_RISE_DP = 1f;
+    /** The step out running (its size, rise and shadow frame by frame). */
+    private static android.animation.ValueAnimator stepping;
     /** The camera whose symbol stepped out (Long.MIN_VALUE: none). */
     private static long steppedOutFor = Long.MIN_VALUE;
     /** The camera whose last metres flashed (once each), whose too fast shook the speed, and when. */
@@ -1210,33 +1215,80 @@ final class BlitzerBanner {
     }
 
     /**
-     * The warning came -- the coloured line on the route starts here: the camera symbol steps out of the card, growing
-     * with a little spring and a light passing over it (ColorOS 17: elastic, light that answers); [out] false: back
-     * in, once it is passed. Its row leaves room for it, so nothing of it is cut.
+     * The warning came -- the coloured line on the route starts here: the camera symbol steps out of the card as the
+     * "Heraustreten" design shows it -- up past its size with a spring you see, settling a little smaller, rising out of
+     * the card's plane with its shadow, a streak of light crossing it (ColorOS 17: elastic, light that answers); [out]
+     * false: back in, once it is passed. Its row leaves room for all of it, so nothing of it is cut.
      */
     private static void stepOut(CardView b, boolean out) {
         try {
             View r = b.ring;
             r.animate().cancel();
+            if (stepping != null) stepping.cancel();
+            stepping = null;
             r.setPivotX(0f);
             r.setPivotY(r.getHeight() > 0 ? r.getHeight() / 2f : dpf(b.getContext(), 23) * b.scale);
+            float rise = dpf(b.getContext(), STEP_RISE_DP);
+            if (!android.animation.ValueAnimator.areAnimatorsEnabled() || !r.isShown()) {
+                // No movement wanted (or not in sight): there at once.
+                float k = out ? STEP_SCALE : 1f;
+                r.setScaleX(k);
+                r.setScaleY(k);
+                r.setTranslationY(out ? -rise : 0f);
+                b.ring.setLift(out ? 1f : 0f);
+                return;
+            }
+            float from = r.getScaleX();
             if (out) {
-                // Gently in town, livelier at speed (Motion); its shadow grows under it with the same spring.
-                long ms = Motion.ms(460);
-                float tension = Math.min(2.6f, Motion.tension(1.5f));
-                // It rises a little too, out of the card's plane -- its shadow stays behind on the card.
-                r.animate().scaleX(STEP_SCALE).scaleY(STEP_SCALE).translationY(-dpf(b.getContext(), STEP_RISE_DP)).setDuration(ms)
-                        .setInterpolator(new android.view.animation.OvershootInterpolator(tension)).start();
-                b.ring.setLifted(true, ms, tension);
+                // The design: up to 1.24 with a spring you see, then 1.16 -- in town a little softer and slower, on
+                // the motorway quicker and livelier (Tempo-Gefühl). Its shadow and its rise follow its size; a streak
+                // of light crosses it just after it starts out.
+                float pace = Motion.pace(BlitzerWarn.speed());
+                float peak = STEP_SCALE + 0.07f + 0.04f * pace;
+                long up = Math.round(340 - 150 * pace), settle = Math.round(260 - 80 * pace);
+                float riseShare = up / (float) (up + settle);
+                android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat(0f, 1f);
+                an.setDuration(up + settle);
+                an.setInterpolator(new android.view.animation.LinearInterpolator());   // the keyframes ease themselves
+                an.addUpdateListener(x -> {
+                    float k = CardBrain.stepScale((Float) x.getAnimatedValue(), riseShare, from, peak, STEP_SCALE);
+                    float lift = (k - 1f) / (STEP_SCALE - 1f);
+                    r.setScaleX(k);
+                    r.setScaleY(k);
+                    r.setTranslationY(-rise * Math.max(0f, Math.min(1.3f, lift)));
+                    b.ring.setLift(lift);
+                });
+                stepping = an;
+                an.start();
                 b.ring.setNight(b.dark);
-                b.ring.shine();
+                b.ring.shine(Math.round(84 * (up / 340f)), Motion.ms(760));
                 Trace.event("card: symbol steps out");
             } else {
-                r.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(Motion.ms(240)).setInterpolator(Look.Motion.CHANGE).start();
-                b.ring.setLifted(false, Motion.ms(240), 0f);
+                // Back into the card: eased, as the design (0.42 s), quicker at speed.
+                float fromRise = r.getTranslationY();
+                android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat(0f, 1f);
+                an.setDuration(Motion.ms(420));
+                an.setInterpolator(new android.view.animation.LinearInterpolator());
+                an.addUpdateListener(x -> {
+                    float e = CardBrain.ease((Float) x.getAnimatedValue());
+                    float k = from + (1f - from) * e;
+                    r.setScaleX(k);
+                    r.setScaleY(k);
+                    r.setTranslationY(fromRise * (1f - e));
+                    b.ring.setLift((k - 1f) / (STEP_SCALE - 1f));
+                });
+                stepping = an;
+                an.start();
             }
         } catch (Throwable t) {
             BlitzerDe.log("card step out: " + t);
+            try {
+                b.ring.setScaleX(1f);
+                b.ring.setScaleY(1f);
+                b.ring.setTranslationY(0f);
+                b.ring.setLift(0f);
+            } catch (Throwable ignored) {
+            }
         }
     }
 
@@ -5739,6 +5791,8 @@ final class BlitzerBanner {
         BlitzerDe.MAIN.removeCallbacks(COAST);
         BlitzerDe.MAIN.removeCallbacks(PASSED_END);
         if (coaster != null) coaster.cancel();
+        if (stepping != null) stepping.cancel();
+        stepping = null;
         sheetView = new WeakReference<>(null);
         tinyShown = "";
         if (cornering != null) cornering.cancel();

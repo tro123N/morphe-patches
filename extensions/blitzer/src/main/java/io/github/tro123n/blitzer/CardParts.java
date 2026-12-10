@@ -195,13 +195,37 @@ final class CardParts {
         }
 
         /**
-         * One light passing over the disc, from its top left to its bottom right (ColorOS 17's light moving over a
-         * surface): the moment the symbol steps out of the card.
+         * One streak of light crossing the disc from left to right (ColorOS 17's light moving over a surface): the moment
+         * the symbol steps out of the card, or is passed.
          */
         void shine() {
+            shine(0, 700);
+        }
+
+        /**
+         * As the "Heraustreten" design: a narrow streak, leaning a little, crossing the disc -- after [delay] ms, [ms]
+         * long (the design: 84 ms after the symbol starts out, 756 ms), eased as there.
+         */
+        void shine(long delay, long ms) {
             if (!moving()) return;
-            shining = run(shining, 700, Look.Motion.CHANGE, v -> shine = v, () -> shine = -1f);
-            shine = 0f;
+            stop(shining);
+            shine = -1f;   // nothing yet while it waits
+            ValueAnimator n = ValueAnimator.ofFloat(0f, 1f);
+            n.setDuration(Math.max(1, ms));
+            n.setStartDelay(Math.max(0, delay));
+            n.setInterpolator(new LinearInterpolator());   // eased where it is drawn (CardBrain.ease)
+            n.addUpdateListener(an -> {
+                shine = (Float) an.getAnimatedValue();
+                invalidate();
+            });
+            n.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(android.animation.Animator an) {
+                    shine = -1f;
+                    invalidate();
+                }
+            });
+            shining = n;
+            n.start();
         }
 
         /** The light's strength for shine() and flash() at night ([dark]): softer in a dark car. */
@@ -210,6 +234,15 @@ final class CardParts {
         }
 
         private boolean night;
+
+        /** How far it stands out of the card now ([k]: 0 in it, 1 out; more at a spring's peak): the shadow under it. */
+        void setLift(float k) {
+            stop(lifting);
+            float to = Float.isNaN(k) ? 0f : Math.max(0f, k);
+            if (Math.abs(to - lift) < 0.003f) return;
+            lift = to;
+            invalidate();
+        }
 
         /**
          * Out of the card ([up]) or back in: its shadow grows under it as it rises, with the same spring as its size
@@ -483,10 +516,13 @@ final class CardParts {
                 int saved = c.save();
                 c.clipPath(disc);
                 if (shine >= 0f && shine <= 1f) {
-                    // A soft diagonal band of light, inside the disc only.
-                    float band = s * 0.45f, x = -band + shine * (s + 2 * band);
-                    light.setShader(new android.graphics.LinearGradient(x - band, x - band, x + band, x + band,
-                            new int[]{0x00FFFFFF, Look.alpha(0xFFFFFFFF, night ? 0.28f : 0.45f), 0x00FFFFFF}, null,
+                    // The design's streak: 14 of the disc's 34 wide, leaning 25 degrees, from well left of the disc to
+                    // well right of it -- bright in its middle, clear at its sides; inside the disc only.
+                    float e = CardBrain.ease(shine);
+                    float bx = cx + inner * (-3.41f + 6.59f * e), half = inner * 0.41f;
+                    float nx = 0.9063f, ny = 0.4226f;   // across the streak: cos 25, sin 25
+                    light.setShader(new android.graphics.LinearGradient(bx - nx * half, cy - ny * half, bx + nx * half, cy + ny * half,
+                            new int[]{0x00FFFFFF, Look.alpha(0xFFFFFFFF, night ? 0.34f : 0.55f), 0x00FFFFFF}, null,
                             android.graphics.Shader.TileMode.CLAMP));
                     c.drawRect(0, 0, getWidth(), getHeight(), light);
                 }

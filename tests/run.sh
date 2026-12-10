@@ -20,7 +20,7 @@ $JAVAC -cp "$ANDROID_JAR" -d "$OUT/main" $(find extensions/blitzer/src/main/java
 $JAVAC -cp "$ANDROID_JAR" -d "$OUT/fakes" $(find tests/fakes -name '*.java')
 $JAVAC -cp "$OUT/fakes:$OUT/main:$ANDROID_JAR" -d "$OUT/tests" $(find tests/java -name '*.java')
 TESTS=("$@")
-[ ${#TESTS[@]} -eq 0 ] && TESTS=(DownloadTest RouteTest BudgetTest Step2Test WazeTest TimesTest TextTest ReportTest DirectReportTest CardTest HorizonTest LevelTest SpeedTest LookTest AppDataTest PlaceTest)
+[ ${#TESTS[@]} -eq 0 ] && TESTS=(DownloadTest RouteTest BudgetTest Step2Test WazeTest TimesTest TextTest ReportTest DirectReportTest CardTest HorizonTest LevelTest SpeedTest LookTest AppDataTest PlaceTest MotionTest)
 failed=()
 for t in "${TESTS[@]}"; do
     echo "== $t"

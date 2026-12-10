@@ -478,6 +478,87 @@ final class CardBrain {
         return (float) Math.max(0.0, Math.min(1.0, gone / (double) total));
     }
 
+    // ---- the designs' movements ------------------------------------------------------------------
+
+    /**
+     * CSS's "ease" (cubic-bezier .25, .1, .25, 1) at [x] (0 to 1): how the designs' movements run between their
+     * keyframes -- quick off the mark, gently in.
+     */
+    static float ease(float x) {
+        return bezier(x, 0.25f, 0.1f, 0.25f, 1f);
+    }
+
+    /**
+     * The cubic bezier from (0, 0) to (1, 1) through ([x1], [y1]) and ([x2], [y2]) -- as CSS's cubic-bezier() -- at
+     * [x] (0 to 1): its y there (above 1 or below 0 where the curve overshoots).
+     */
+    static float bezier(float x, float x1, float y1, float x2, float y2) {
+        if (!(x > 0f)) return 0f;   // NaN too
+        if (x >= 1f) return 1f;
+        float t = x;
+        for (int i = 0; i < 8; i++) {
+            float d = slope(t, x1, x2), e = coord(t, x1, x2) - x;
+            if (Math.abs(e) < 1e-5f) break;
+            if (Math.abs(d) < 1e-6f) break;
+            t -= e / d;
+        }
+        if (!(t >= 0f && t <= 1f) || Math.abs(coord(t, x1, x2) - x) > 1e-3f) {
+            // Newton's steps strayed: halving instead (x along the curve only grows: one t for each x).
+            float lo = 0f, hi = 1f;
+            t = x;
+            for (int i = 0; i < 40; i++) {
+                if (coord(t, x1, x2) < x) lo = t;
+                else hi = t;
+                t = (lo + hi) / 2f;
+            }
+        }
+        return coord(t, y1, y2);
+    }
+
+    private static float coord(float t, float p1, float p2) {
+        float u = 1f - t;
+        return 3f * u * u * t * p1 + 3f * u * t * t * p2 + t * t * t;
+    }
+
+    private static float slope(float t, float p1, float p2) {
+        float u = 1f - t;
+        return 3f * u * u * p1 + 6f * u * t * (p2 - p1) + 3f * t * t * (1f - p2);
+    }
+
+    /**
+     * The camera symbol stepping out of the card, as the "Heraustreten" design has it: at [t] (0 to 1 of the whole
+     * movement) its size -- from [from] up to [peak] in the first [rise] of the time, then back to [rest]; each part
+     * eased as the design's keyframes (a little spring you see: 1 to 1.24 to 1.16 there).
+     */
+    static float stepScale(float t, float rise, float from, float peak, float rest) {
+        if (!(t > 0f)) return from;
+        if (t >= 1f) return rest;
+        float r = Math.max(0.05f, Math.min(0.95f, rise));
+        if (t < r) return from + (peak - from) * ease(t / r);
+        return peak + (rest - peak) * ease((t - r) / (1f - r));
+    }
+
+    /**
+     * Let go, springing back (the "Federnd" design): at [t] (0 to 1) the size on the way from [from] to [to] -- past
+     * it by [over] of the way, back short of it by [under], then still: 0.86 to 1.07 to 0.98 to 1 there.
+     */
+    static float springBack(float t, float from, float to, float over, float under) {
+        if (!(t > 0f)) return from;
+        if (t >= 1f) return to;
+        float way = to - from, hi = to + way * over, lo = to - way * under;
+        // The design's beats: 14, 10 and 8 parts of its 2.6 s.
+        if (t < 0.4375f) return from + (hi - from) * ease(t / 0.4375f);
+        if (t < 0.75f) return hi + (lo - hi) * ease((t - 0.4375f) / 0.3125f);
+        return lo + (to - lo) * ease((t - 0.75f) / 0.25f);
+    }
+
+    /** [x] between [lo] and [hi] as 0 to 1 (outside: 0 or 1; NaN: 0) -- a part of a longer movement. */
+    static float span(float x, float lo, float hi) {
+        if (!(x > lo)) return 0f;
+        if (x >= hi || hi <= lo) return 1f;
+        return (x - lo) / (hi - lo);
+    }
+
     /** No place found (clearTop). */
     static final int NOWHERE = Integer.MIN_VALUE;
 
