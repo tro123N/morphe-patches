@@ -2595,7 +2595,7 @@ final class BlitzerBanner {
         resize(b.explain);
     }
 
-    /** The status line tapped: not green, why (folding open for 12 s); green, as a tap on the card. */
+    /** The status line tapped: not green, why (folding open for 12 s, 7 s at speed); green, as a tap on the card. */
     private static void statusTapped(CardView b) {
         activity();
         // Muted: the tap gives the sound back (the line says so).
@@ -2624,7 +2624,9 @@ final class BlitzerBanner {
         put(b.explain, explainText(b));
         setOpen(b.explain, true);
         BlitzerDe.MAIN.removeCallbacks(EXPLAIN_END);
-        BlitzerDe.MAIN.postDelayed(EXPLAIN_END, 12_000);
+        // Long text is read standing or in town; at speed it goes sooner (eyes on the road): 12 s, from 60 km/h 7 s.
+        float kmh = BlitzerWarn.speed();
+        BlitzerDe.MAIN.postDelayed(EXPLAIN_END, !Float.isNaN(kmh) && kmh >= 60 ? 7_000 : 12_000);
         Trace.event("card: status explained");
     }
 
