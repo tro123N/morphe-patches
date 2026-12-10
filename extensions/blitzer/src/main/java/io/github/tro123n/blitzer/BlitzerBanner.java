@@ -430,7 +430,7 @@ final class BlitzerBanner {
             ring = new CardParts.IconRing(a, Math.round(dp(a, 46) * scale));
             row.addView(ring);
             // Room above and below the symbol for it to step out (stepOut, its spring's peak included), inside the card.
-            int room = Math.round(dp(a, 46) * scale * (STEP_SCALE - 1f) * 0.6f) + 1;
+            int room = Math.round(dp(a, 46) * scale * (STEP_SCALE - 1f) * 0.6f + dpf(a, STEP_RISE_DP + 0.5f)) + 1;
             row.setPadding(0, room, 0, room);
             // The metres fill the row (a fixed width): counting down never lays the window out again. Their digits all
             // one width (tnum): the number does not wobble as it counts.
@@ -1078,8 +1078,8 @@ final class BlitzerBanner {
         }
     }
 
-    /** How big the camera symbol gets as it steps out of the card. */
-    static final float STEP_SCALE = 1.16f;
+    /** How big the camera symbol gets as it steps out of the card, and how far it rises (dp; its row has room for both). */
+    static final float STEP_SCALE = 1.16f, STEP_RISE_DP = 1f;
     /** The camera whose symbol stepped out (Long.MIN_VALUE: none). */
     private static long steppedOutFor = Long.MIN_VALUE;
     /** The camera whose last metres flashed (once each), whose too fast shook the speed, and when. */
@@ -1128,7 +1128,7 @@ final class BlitzerBanner {
                 long ms = Motion.ms(460);
                 float tension = Math.min(2.6f, Motion.tension(1.5f));
                 // It rises a little too, out of the card's plane -- its shadow stays behind on the card.
-                r.animate().scaleX(STEP_SCALE).scaleY(STEP_SCALE).translationY(-dpf(b.getContext(), 2)).setDuration(ms)
+                r.animate().scaleX(STEP_SCALE).scaleY(STEP_SCALE).translationY(-dpf(b.getContext(), STEP_RISE_DP)).setDuration(ms)
                         .setInterpolator(new android.view.animation.OvershootInterpolator(tension)).start();
                 b.ring.setLifted(true, ms, tension);
                 b.ring.shine();
