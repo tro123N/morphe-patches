@@ -76,7 +76,7 @@ elif not any('Blitzer' in t and '📷' in t for t in settings) or not any('Sperr
     must.append('the settings opened without their feature pages ("📷 Blitzer", "⛔ Sperrungen …")')
 else:
     info.append(f'settings: {len(settings)} texts on screen')
-diag = texts('07-diagnose')
+diag = texts('07-diagnose') + texts('07-diagnose-2')   # its rows go on below the screen: scrolled once
 (info if any('Aufnahme starten' in t for t in diag) else must).append(
     'Diagnose offers the troubleshooting recording' if any('Aufnahme starten' in t for t in diag) else 'Diagnose has no recording button')
 if not any('Pins auf der Karte' in t for t in diag):
