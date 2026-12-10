@@ -633,11 +633,13 @@ final class CardParts {
             invalidate();
         }
 
-        /** Turning ([on]) while it works, or still. */
+        /** Turning ([on]) while it works, or still -- finishing its turn, slowing into place (never a jump back). */
         void spin(boolean on) {
             if (on) {
-                if (spinner != null) return;
-                spinner = ValueAnimator.ofFloat(0f, 360f);
+                if (spinner != null && spinner.getRepeatCount() == ValueAnimator.INFINITE) return;
+                float start = angle % 360f;   // on from where it is (slowing just then), not from the top
+                if (spinner != null) spinner.cancel();
+                spinner = ValueAnimator.ofFloat(start, start + 360f);
                 spinner.setDuration(900);
                 spinner.setRepeatCount(ValueAnimator.INFINITE);
                 spinner.setInterpolator(new LinearInterpolator());
@@ -647,16 +649,40 @@ final class CardParts {
                 });
                 spinner.start();
             } else {
-                if (spinner != null) spinner.cancel();
-                spinner = null;
-                angle = 0f;
-                invalidate();
+                ValueAnimator was = spinner;
+                if (was == null || was.getRepeatCount() != ValueAnimator.INFINITE) return;   // still, or slowing already
+                was.cancel();
+                float from = angle % 360f;
+                if (!moving(this) || from <= 1f) {
+                    spinner = null;
+                    angle = 0f;
+                    invalidate();
+                    return;
+                }
+                ValueAnimator end = ValueAnimator.ofFloat(from, 360f);
+                end.setDuration(Math.max(120, Math.round((360f - from) / 360f * 700)));
+                end.setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f));
+                end.addUpdateListener(an -> {
+                    angle = (Float) an.getAnimatedValue();
+                    invalidate();
+                });
+                end.addListener(new android.animation.AnimatorListenerAdapter() {
+                    @Override public void onAnimationEnd(android.animation.Animator an) {
+                        angle = 0f;
+                        if (spinner == an) spinner = null;
+                        invalidate();
+                    }
+                });
+                spinner = end;
+                end.start();
             }
         }
 
         @Override
         protected void onDetachedFromWindow() {
-            spin(false);
+            if (spinner != null) spinner.cancel();
+            spinner = null;
+            angle = 0f;
             super.onDetachedFromWindow();
         }
 
