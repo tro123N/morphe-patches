@@ -3605,8 +3605,12 @@ final class BlitzerBanner {
         }
         lp.height = from;
         part.setLayoutParams(lp);
-        // Opening from nothing: it fades in from clear; otherwise from where it is now.
-        if (open && (from == 0 || part.getVisibility() != View.VISIBLE)) part.setAlpha(0f);
+        // Opening from nothing: it fades in from clear -- and slides down a little into its room as that opens (ColorOS
+        // 17: content flows in, it is not uncovered); otherwise from where it is now.
+        boolean fresh = open && (from == 0 || part.getVisibility() != View.VISIBLE);
+        if (fresh) part.setAlpha(0f);
+        float slide = fresh ? -dpf(part.getContext(), 6) : part.getTranslationY();
+        part.setTranslationY(slide);
         part.setVisibility(View.VISIBLE);
         final int end = to;
         android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofInt(from, to);
@@ -3620,6 +3624,7 @@ final class BlitzerBanner {
             part.setLayoutParams(l);
             float f = an.getAnimatedFraction();
             part.setAlpha(end == 0 ? alphaFrom * (1f - f) : alphaFrom + (1f - alphaFrom) * f);
+            part.setTranslationY(slide * (1f - f));
         });
         anim.addListener(new android.animation.AnimatorListenerAdapter() {
             private boolean cancelled;
@@ -3631,6 +3636,7 @@ final class BlitzerBanner {
                 l.height = ViewGroup.LayoutParams.WRAP_CONTENT;
                 part.setLayoutParams(l);
                 part.setAlpha(1f);
+                part.setTranslationY(0f);
                 if (end == 0) part.setVisibility(View.GONE);
             }
         });
