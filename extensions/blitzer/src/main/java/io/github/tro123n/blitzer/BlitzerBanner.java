@@ -2171,6 +2171,34 @@ final class BlitzerBanner {
         }
         show(b.statusRow, words && t.length() > 0 ? View.VISIBLE : View.GONE);
         show(b.pip, !words && !mini && color != 0 ? View.VISIBLE : View.GONE);
+        // A wait running (Blitzer.de's limit, no answer): the dot's ring empties towards the next try.
+        float over = waitOver();
+        b.pipDot.setWait(over);
+        b.dot.setWait(over);
+    }
+
+    /** The wait the card shows ends then (wall clock; 0: none), and when it was first seen. */
+    private static long waitUntil, waitSince;
+
+    /** How much of the wait running now is over (0 to 1), -1 for none: the dot's ring (LiveDot.setWait). */
+    private static float waitOver() {
+        try {
+            long[] f = freshness();
+            long now = System.currentTimeMillis();
+            if ((f[0] != BlitzerDe.FRESH_LIMIT && f[0] != BlitzerDe.FRESH_OFFLINE) || f[1] <= now) {
+                waitUntil = 0;
+                return -1f;
+            }
+            // Another wait, or a longer one than the last: it starts now.
+            if (f[1] != waitUntil) {
+                if (waitUntil == 0 || f[1] > waitUntil + 1500 || waitSince >= f[1]) waitSince = now;
+                waitUntil = f[1];
+            }
+            long total = Math.max(1, waitUntil - waitSince);
+            return CardBrain.waitOver(now - waitSince, total);
+        } catch (Throwable t) {
+            return -1f;
+        }
     }
 
     /** Whether two lines' dots have one colour (the same words can come in another colour). */

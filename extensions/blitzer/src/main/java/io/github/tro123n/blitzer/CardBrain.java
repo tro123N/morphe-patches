@@ -462,6 +462,12 @@ final class CardBrain {
 
     private static final java.util.regex.Pattern NUMBER = java.util.regex.Pattern.compile("\\d+(?:[.,]\\d+)*");
 
+    /** How much of a wait [total] ms long is over after [gone] ms: 0 to 1 (never more, never less). */
+    static float waitOver(long gone, long total) {
+        if (total <= 0) return 1f;
+        return (float) Math.max(0.0, Math.min(1.0, gone / (double) total));
+    }
+
     /** No place found (clearTop). */
     static final int NOWHERE = Integer.MIN_VALUE;
 
