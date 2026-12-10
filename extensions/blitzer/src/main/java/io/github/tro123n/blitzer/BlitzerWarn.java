@@ -298,7 +298,8 @@ final class BlitzerWarn {
             // Your speed beside its limit: "Du 87 · erlaubt 50", red above it.
             speedLine = BlitzerDe.t("Du ", "You ") + Math.round(speedKmh) + " km/h"
                     + (cam.vmax > 0 ? BlitzerDe.t(" · erlaubt ", " · limit ") + cam.vmax : "");
-            tooFast = cam.vmax > 0 && speedKmh > cam.vmax;
+            // Red only above what it shows: "Du 50 · erlaubt 50" is within it (50.3 km/h counts as the 50 shown).
+            tooFast = cam.vmax > 0 && Math.round(speedKmh) > cam.vmax;
         }
         if (Trace.on()) Trace.event(String.format(java.util.Locale.ROOT, "warning: %s %.0f m, on route %s", what, hit.metres, hit.onRoute));
         BlitzerBanner.show(cam.id, icon, CardBrain.glyphOf(cam), what, more.toString(), speedLine, tooFast, hit.metres, color, loud);
@@ -871,7 +872,7 @@ final class BlitzerWarn {
         String more = (sectionLimit > 0 ? BlitzerDe.t("Limit ", "Limit ") + sectionLimit + " km/h" : BlitzerDe.t("Limit unbekannt", "Limit unknown"))
                 + (sectionLength > 0 ? BlitzerDe.t(" · noch ", " · ") + BlitzerDe.distance(Math.max(0, sectionLength - sectionDone))
                 + BlitzerDe.t("", " to go") : "") + (keep.isEmpty() ? "" : " · " + keep);
-        boolean tooFast = sectionLimit > 0 && avg > sectionLimit;
+        boolean tooFast = sectionLimit > 0 && Math.round(avg) > sectionLimit;   // as shown: "Ø 100" in a 100 is within it
         BlitzerBanner.show(-1, BlitzerDe.EMOJI[BlitzerDe.G_SECTION], Icons.SECTION, title, more, null, tooFast,
                 sectionLength > 0 ? Math.max(0, sectionLength - sectionDone) : sectionDone, tooFast ? 0xFFEA4335 : 0xFF34A853, true);
         return true;
@@ -884,7 +885,7 @@ final class BlitzerWarn {
         lastMetres = Double.MAX_VALUE;
         BlitzerBanner.passed(cam);   // a tick on the card for a moment
         count("pass", cam);
-        if (!cam.hazard() && cam.vmax > 0 && speedKmh > cam.vmax) count("fast", cam);
+        if (!cam.hazard() && cam.vmax > 0 && Math.round(speedKmh) > cam.vmax) count("fast", cam);   // as the card said
         // The end of the section just driven (it may be over a fix before its camera counts as passed) starts none.
         if (cam.group == BlitzerDe.G_SECTION && BlitzerDe.SECTION && !sectionOn && cam.id != sectionEndId) startSection(cam);
         if (cam.id == sectionEndId && sectionOn && sectionDone >= sectionLength - 300) sectionOver();

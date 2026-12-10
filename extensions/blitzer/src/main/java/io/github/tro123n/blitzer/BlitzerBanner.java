@@ -497,6 +497,9 @@ final class BlitzerBanner {
             // Room above and below the symbol for it to step out (stepOut, its spring's peak included), inside the card.
             int room = Math.round(dp(a, 46) * scale * (STEP_PEAK - 1f) * 0.5f + dpf(a, STEP_RISE_DP + 0.5f)) + 1;
             row.setPadding(0, room, 0, room);
+            // The symbol may draw into that room: a group cuts its children at its padding unless told not to (it cut
+            // the stepped-out symbol flat at its top and bottom).
+            row.setClipToPadding(false);
             // The metres fill the row (a fixed width): counting down never lays the window out again. Their digits all
             // one width (tnum): the number does not wobble as it counts.
             distance = text(a, 26 * scale, big);
