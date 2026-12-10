@@ -204,6 +204,13 @@ final class CardParts {
             shine = 0f;
         }
 
+        /** The light's strength for shine() and flash() at night ([dark]): softer in a dark car. */
+        void setNight(boolean dark) {
+            night = dark;
+        }
+
+        private boolean night;
+
         /**
          * Out of the card ([up]) or back in: its shadow grows under it as it rises, with the same spring as its size
          * ([ms], [tension]: BlitzerBanner's step out) -- it stands above the card, not just bigger.
@@ -254,12 +261,19 @@ final class CardParts {
             w.start();
         }
 
-        /** A flash over the disc, bright at once and fading: a Blitzer flashes -- when its last metres begin. */
-        void flash() {
+        /**
+         * A flash over the disc, bright at once and fading: a Blitzer flashes -- when its last metres begin. [strength]
+         * 0 to 1: at night less (a white flash dazzles in a dark car).
+         */
+        void flash(float strength) {
             if (!moving()) return;
+            flashStrength = Math.max(0f, Math.min(1f, strength));
             flashing = run(flashing, 420, new android.view.animation.DecelerateInterpolator(1.6f), v -> flash = 1f - v, () -> flash = 0f);
             flash = 1f;
         }
+
+        /** How strong the flash is (flash()). */
+        private float flashStrength = 1f;
 
         /** A new warning comes: the ring drawn round from the top as the symbol springs in. */
         void arrive() {
@@ -460,13 +474,15 @@ final class CardParts {
                     // A soft diagonal band of light, inside the disc only.
                     float band = s * 0.45f, x = -band + shine * (s + 2 * band);
                     light.setShader(new android.graphics.LinearGradient(x - band, x - band, x + band, x + band,
-                            new int[]{0x00FFFFFF, 0x73FFFFFF, 0x00FFFFFF}, null, android.graphics.Shader.TileMode.CLAMP));
+                            new int[]{0x00FFFFFF, Look.alpha(0xFFFFFFFF, night ? 0.28f : 0.45f), 0x00FFFFFF}, null,
+                            android.graphics.Shader.TileMode.CLAMP));
                     c.drawRect(0, 0, getWidth(), getHeight(), light);
                 }
                 if (flash > 0.01f) {
-                    // The flash: white from the middle out, all over the disc for an instant.
+                    // The flash: white from the middle out, all over the disc for an instant (softer at night).
+                    float f = flash * flashStrength;
                     light.setShader(new android.graphics.RadialGradient(cx, cy, inner * 1.2f,
-                            new int[]{Look.alpha(0xFFFFFFFF, 0.9f * flash), Look.alpha(0xFFFFFFFF, 0.35f * flash)}, null,
+                            new int[]{Look.alpha(0xFFFFFFFF, 0.9f * f), Look.alpha(0xFFFFFFFF, 0.35f * f)}, null,
                             android.graphics.Shader.TileMode.CLAMP));
                     c.drawRect(0, 0, getWidth(), getHeight(), light);
                 }
