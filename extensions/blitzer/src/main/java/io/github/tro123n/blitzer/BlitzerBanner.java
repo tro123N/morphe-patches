@@ -2364,6 +2364,9 @@ final class BlitzerBanner {
                         .setInterpolator(Look.Motion.ENTER).withEndAction(() -> b.texts.animate().setStartDelay(0)).start();
                 bigSince = SystemClock.uptimeMillis();
                 if (symbol != null && from > 0) glideIn(b, symbol, from);
+                // Grown out of its place in Maps' column: to its own place at once, gliding as it widens -- not first
+                // big over Maps' buttons there until the next looks move it (a second or two, every time).
+                if (evadeX != 0 || evadeY != 0) moveAside(b, 0, 0);
                 activity();
                 chipText = null;
                 statusShown = null;
@@ -2667,25 +2670,29 @@ final class BlitzerBanner {
         // dot's explanation) it grows upwards where there is room, rather than down over Maps' buttons or aside into the
         // map; and back to its place as it gets shorter.
         boolean placed = false;
-        if (slot == null) {
+        {
+            // Small, the room is worked out for the card big (its width then): ready for the moment it grows (fitNow).
+            int bigLeft = mini && (lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.RIGHT ? home.right - Math.max(w, cardWidth) : home.left;
             List<int[]> spans = new ArrayList<>();
             int maxBottom = (lastSheet > 0 ? lastSheet : ph - dp(a, 96)) - gap;
             for (android.graphics.Rect r : things) {
-                if (r.left >= home.right || r.right <= home.left) continue;
+                if (r.left >= home.right || r.right <= bigLeft) continue;
                 if (lastSheet > 0 && r.top >= lastSheet - gap) continue;   // inside the sheet itself
                 spans.add(new int[]{r.top, r.bottom});
             }
             int minTop = dp(a, 24) + gap, reach = Math.round(ph * 0.35f);
-            int t = CardBrain.clearTop(home.top, b.getHeight(), minTop, maxBottom, spans, gap);
-            if (t == CardBrain.NOWHERE || Math.abs(t - home.top) > reach) t = CardBrain.clearTop(home.top, h, minTop, maxBottom, spans, gap);
-            if (t != CardBrain.NOWHERE && Math.abs(t - home.top) <= reach) {
-                at.offsetTo(home.left, t);
-                placed = true;
-                fitSpans = spans;
-                fitMinTop = minTop;
-                fitMaxBottom = maxBottom;
-                fitGap = gap;
-                fitAt = SystemClock.uptimeMillis();
+            fitSpans = spans;
+            fitMinTop = minTop;
+            fitMaxBottom = maxBottom;
+            fitGap = gap;
+            fitAt = SystemClock.uptimeMillis();
+            if (slot == null) {
+                int t = CardBrain.clearTop(home.top, b.getHeight(), minTop, maxBottom, spans, gap);
+                if (t == CardBrain.NOWHERE || Math.abs(t - home.top) > reach) t = CardBrain.clearTop(home.top, h, minTop, maxBottom, spans, gap);
+                if (t != CardBrain.NOWHERE && Math.abs(t - home.top) <= reach) {
+                    at.offsetTo(home.left, t);
+                    placed = true;
+                }
             }
         }
         for (int round = 0; round < 3 && slot == null && !placed; round++) {
@@ -2798,8 +2805,9 @@ final class BlitzerBanner {
         // middle of the screen, over the map. Only where there is no room up there either does it still go aside.
         boolean placed = false;
         fitAt = 0;
-        if (slot == null && (lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.RIGHT) {
-            int right = pw - lp.rightMargin, left = right - b.getWidth();
+        if ((lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.RIGHT) {
+            // Small, the room is worked out for the card big (its width then): ready for the moment it grows (fitNow).
+            int right = pw - lp.rightMargin, left = right - (mini ? Math.max(b.getWidth(), cardWidth) : b.getWidth());
             List<int[]> spans = new ArrayList<>();
             int maxBottom = (lastSheet > 0 ? lastSheet : ph - dp(a, 96)) - gap;
             for (android.graphics.Rect r : things) {
@@ -2816,18 +2824,20 @@ final class BlitzerBanner {
                 spans.add(new int[]{r.top, r.bottom});
             }
             int minTop = (lastTopBar > 0 ? lastTopBar : dp(a, 24)) + gap, reach = Math.round(ph * 0.4f);
-            int t = CardBrain.clearTop(lp.topMargin, b.getHeight(), minTop, maxBottom, spans, gap);
-            // Not all of it fits there: at least what it always shows (a long warning may reach over a button for a moment).
-            if (t == CardBrain.NOWHERE || Math.abs(t - lp.topMargin) > reach) t = CardBrain.clearTop(lp.topMargin, h, minTop, maxBottom, spans, gap);
-            if (t != CardBrain.NOWHERE && Math.abs(t - lp.topMargin) <= reach) {
-                dx = 0;
-                dy = t - lp.topMargin;
-                placed = true;
-                fitSpans = spans;
-                fitMinTop = minTop;
-                fitMaxBottom = maxBottom;
-                fitGap = gap;
-                fitAt = SystemClock.uptimeMillis();
+            fitSpans = spans;
+            fitMinTop = minTop;
+            fitMaxBottom = maxBottom;
+            fitGap = gap;
+            fitAt = SystemClock.uptimeMillis();
+            if (slot == null) {
+                int t = CardBrain.clearTop(lp.topMargin, b.getHeight(), minTop, maxBottom, spans, gap);
+                // Not all of it fits there: at least what it always shows (a long warning may reach over a button for a moment).
+                if (t == CardBrain.NOWHERE || Math.abs(t - lp.topMargin) > reach) t = CardBrain.clearTop(lp.topMargin, h, minTop, maxBottom, spans, gap);
+                if (t != CardBrain.NOWHERE && Math.abs(t - lp.topMargin) <= reach) {
+                    dx = 0;
+                    dy = t - lp.topMargin;
+                    placed = true;
+                }
             }
         }
         if (!placed && slot == null && lastTopBar > 0 && lp.topMargin < lastTopBar + gap && lastTopBar + gap + h <= ph - dp(a, 96)) dy = lastTopBar + gap - lp.topMargin;
