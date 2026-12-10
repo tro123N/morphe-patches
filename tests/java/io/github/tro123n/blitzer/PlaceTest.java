@@ -56,6 +56,13 @@ public class PlaceTest {
         DownloadTest.check("at the edge: 1 and just short of it", BlitzerBanner.atEdge(1f) && BlitzerBanner.atEdge(0.99f));
         DownloadTest.check("not at the edge: put further in, or never moved", !BlitzerBanner.atEdge(0.9f) && !BlitzerBanner.atEdge(-1f));
 
+        // No fixes (a tunnel): the metres coast on at the last speed -- not when crawling, not far, not below 15 m.
+        DownloadTest.check("coast: 60 km/h, 6 s on", Math.abs(CardBrain.coastTo(400, 60 / 3.6f) - (400 - 60 / 3.6 * 6)) < 0.01);
+        DownloadTest.check("coast: at most 120 m", CardBrain.coastTo(500, 50f) == 380);
+        DownloadTest.check("coast: never below 15 m", CardBrain.coastTo(60, 30f) == 15);
+        DownloadTest.check("coast: not when crawling or near", Double.isNaN(CardBrain.coastTo(400, 5f)) && Double.isNaN(CardBrain.coastTo(18, 30f))
+                && Double.isNaN(CardBrain.coastTo(400, Float.NaN)));
+
         // The dot's ring for a wait: how much is over, held to 0..1.
         DownloadTest.check("wait: half over", Math.abs(CardBrain.waitOver(15_000, 30_000) - 0.5f) < 1e-6f);
         DownloadTest.check("wait: held to 0..1", CardBrain.waitOver(-5, 1000) == 0f && CardBrain.waitOver(5000, 1000) == 1f

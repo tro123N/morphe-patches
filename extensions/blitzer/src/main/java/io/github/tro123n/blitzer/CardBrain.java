@@ -462,6 +462,16 @@ final class CardBrain {
 
     private static final java.util.regex.Pattern NUMBER = java.util.regex.Pattern.compile("\\d+(?:[.,]\\d+)*");
 
+    /**
+     * Without fixes, where the metres [from] coast down to at [mps] (your last speed): only driving on (from about
+     * 30 km/h -- crawling, a stop is near) and not far (6 s or 120 m: standing in a tunnel's jam must not count it down
+     * by hundreds of metres), never below 15 m. NaN: no coasting.
+     */
+    static double coastTo(double from, float mps) {
+        if (Double.isNaN(from) || Float.isNaN(mps) || mps < 8f || from < 20) return Double.NaN;
+        return Math.max(15, from - Math.min(120, mps * 6.0));
+    }
+
     /** How much of a wait [total] ms long is over after [gone] ms: 0 to 1 (never more, never less). */
     static float waitOver(long gone, long total) {
         if (total <= 0) return 1f;

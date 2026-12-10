@@ -4252,11 +4252,8 @@ final class BlitzerBanner {
             if (b == null || shownMetres < 20 || !isOpen(b.alert) || passingUntil != 0) return;
             if (SystemClock.uptimeMillis() - countTargetAt < COAST_AFTER_MS - 50) return;   // news came meanwhile
             float mps = BlitzerWarn.speed() / 3.6f;
-            // Only driving on (not crawling, where a stop is near), and not far: standing in a tunnel's jam must not
-            // count it down by hundreds of metres.
-            if (Float.isNaN(mps) || mps < 8f) return;
-            double from = shownMetres, to = Math.max(15, from - Math.min(120, mps * 6));
-            if (from - to < 1) return;
+            double from = shownMetres, to = CardBrain.coastTo(from, mps);
+            if (Double.isNaN(to) || from - to < 1) return;
             if (counter != null) counter.cancel();
             int stretch = countStretch;
             android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat((float) from, (float) to);
