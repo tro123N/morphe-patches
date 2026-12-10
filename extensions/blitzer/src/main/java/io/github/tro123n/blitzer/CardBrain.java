@@ -443,4 +443,42 @@ final class CardBrain {
     static boolean compact(int w, int h, float density) {
         return w < 360 * density || h < 400 * density;
     }
+
+    /** No place found (clearTop). */
+    static final int NOWHERE = Integer.MIN_VALUE;
+
+    /**
+     * Where the card's top goes so that all of it -- [h] high, wanting its top at [home] -- stays clear by [gap] of what
+     * stands in its stretch of the screen ([spans]: {top, bottom} of each, in any order) and inside [minTop]..[maxBottom]:
+     * in the free stretch nearest its own place, as near to it as that allows; of two as near, the upper one (the card
+     * grows upwards rather than down over Maps' buttons). NOWHERE: no free stretch is high enough.
+     */
+    static int clearTop(int home, int h, int minTop, int maxBottom, List<int[]> spans, int gap) {
+        if (h <= 0 || maxBottom - minTop < h) return NOWHERE;
+        List<int[]> s = new ArrayList<>();
+        if (spans != null) {
+            for (int[] r : spans) {
+                if (r == null || r.length < 2 || r[1] <= r[0]) continue;
+                s.add(new int[]{r[0] - gap, r[1] + gap});
+            }
+        }
+        java.util.Collections.sort(s, (x, y) -> Integer.compare(x[0], y[0]));
+        int best = NOWHERE;
+        long bestD = Long.MAX_VALUE;
+        int from = minTop;
+        for (int i = 0; i <= s.size(); i++) {
+            int to = i < s.size() ? Math.min(maxBottom, s.get(i)[0]) : maxBottom;
+            if (to - from >= h) {
+                int t = Math.max(from, Math.min(to - h, home));
+                long d = Math.abs((long) t - home);
+                if (d < bestD || (d == bestD && t < best)) {
+                    bestD = d;
+                    best = t;
+                }
+            }
+            if (i < s.size()) from = Math.max(from, s.get(i)[1]);
+            if (from >= maxBottom) break;
+        }
+        return best;
+    }
 }
