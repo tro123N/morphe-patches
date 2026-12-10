@@ -552,6 +552,37 @@ final class CardBrain {
         return lo + (to - lo) * ease((t - 0.75f) / 0.25f);
     }
 
+    /**
+     * The button growing into the card ([grow]) or the card shrinking back into it, as the "Fließend" design has it, at
+     * [u] (0 to 1 of the time), starting from where it is ([k0] its shape, [bare0] its symbol, [a0] its contents'
+     * alpha, [s0] their slide -- a turn half way goes on from there): {shape (0 the button, 1 the card), symbol (0 on
+     * its disc, 1 bare as the button shows it), contents' alpha, their slide (0 in place, 1 the whole way to the
+     * right)}. Growing, the shape leads and the contents follow late, sliding in; shrinking, the contents go first,
+     * sliding away, and the shape closes round the symbol after them.
+     */
+    static float[] morphAt(boolean grow, float u, float k0, float bare0, float a0, float s0) {
+        float t = Float.isNaN(u) ? 1f : Math.max(0f, Math.min(1f, u));
+        if (grow) {
+            float in = ease(span(t, 0.5f, 0.95f));
+            return new float[]{
+                    k0 + (1f - k0) * bezier(span(t, 0f, 0.8f), 0.2f, 0f, 0f, 1f),
+                    bare0 * (1f - ease(span(t, 0.15f, 0.75f))),
+                    a0 + (1f - a0) * in,
+                    s0 * (1f - in)};
+        }
+        float out = ease(span(t, 0f, 0.3f));
+        return new float[]{
+                k0 * (1f - bezier(span(t, 0.12f, 1f), 0.2f, 0f, 0f, 1f)),
+                bare0 + (1f - bare0) * ease(span(t, 0.2f, 0.75f)),
+                a0 * (1f - out),
+                s0 + (1f - s0) * out};
+    }
+
+    /** [a] to [b] by [t]. */
+    static float lerp(float a, float b, float t) {
+        return a + (b - a) * t;
+    }
+
     /** [x] between [lo] and [hi] as 0 to 1 (outside: 0 or 1; NaN: 0) -- a part of a longer movement. */
     static float span(float x, float lo, float hi) {
         if (!(x > lo)) return 0f;

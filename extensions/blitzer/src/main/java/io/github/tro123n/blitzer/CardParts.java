@@ -106,7 +106,6 @@ final class CardParts {
         private ValueAnimator blending;
         /** How far the symbol stands out of the card (0 to 1): the shadow under it. */
         private float lift;
-        private ValueAnimator lifting;
         /** The last metres: rings of light running over the disc, one after the other ([wave] 0 to 1; -1: none). */
         private boolean urgent;
         private float wave = -1f;
@@ -237,29 +236,10 @@ final class CardParts {
 
         /** How far it stands out of the card now ([k]: 0 in it, 1 out; more at a spring's peak): the shadow under it. */
         void setLift(float k) {
-            stop(lifting);
             float to = Float.isNaN(k) ? 0f : Math.max(0f, k);
             if (Math.abs(to - lift) < 0.003f) return;
             lift = to;
             invalidate();
-        }
-
-        /**
-         * Out of the card ([up]) or back in: its shadow grows under it as it rises, with the same spring as its size
-         * ([ms], [tension]: BlitzerBanner's step out) -- it stands above the card, not just bigger.
-         */
-        void setLifted(boolean up, long ms, float tension) {
-            float to = up ? 1f : 0f;
-            if (!moving()) {
-                stop(lifting);
-                lift = to;
-                invalidate();
-                return;
-            }
-            float from = lift;
-            android.animation.TimeInterpolator curve = up ? new android.view.animation.OvershootInterpolator(Math.max(0f, tension))
-                    : Look.Motion.CHANGE;
-            lifting = run(lifting, ms, curve, v -> lift = Math.max(0f, from + (to - from) * v), () -> lift = to);
         }
 
         /**
@@ -390,7 +370,7 @@ final class CardParts {
         @Override
         protected void onDetachedFromWindow() {
             // Nothing keeps running for a card that is gone; all as it should end.
-            for (ValueAnimator a : new ValueAnimator[]{morphing, blending, lifting, flashing, drawing, shining}) {
+            for (ValueAnimator a : new ValueAnimator[]{morphing, blending, flashing, drawing, shining}) {
                 if (a != null) a.end();
             }
             stop(waving);
@@ -430,30 +410,35 @@ final class CardParts {
             float s = Math.min(getWidth(), getHeight());
             if (s <= 0) return;
             try {
-                draw(c, s);
+                drawAt(c, getWidth() / 2f, getHeight() / 2f, s, 0f, 0, 0f);
             } catch (Throwable t) {
                 // A frame of the symbol lost, never Maps' picture.
             }
         }
 
-        private void draw(Canvas c, float s) {
-            float cx = getWidth() / 2f, cy = getHeight() / 2f;
+        /**
+         * Its look [s] wide, centred on [cx], [cy] of [c] -- for the card growing out of its button too, which draws it
+         * gliding: [bare] 0 as it shows, 1 the symbol alone ([bareGlyph] wide, in [bareInk]: as the button shows it),
+         * in between its disc and ring coming (or going) round it.
+         */
+        void drawAt(Canvas c, float cx, float cy, float s, float bare, int bareInk, float bareGlyph) {
+            float solid = 1f - Math.max(0f, Math.min(1f, bare));
             float stroke = Math.max(2f, s * 0.07f);
             float r = s / 2f - stroke / 2f;
-            int curFill = Look.mix(fromFill, fill, blend), curInk = Look.mix(fromInk, ink, blend);
-            int curRing = Look.mix(fromRing, ring, blend), curTrack = Look.mix(fromTrack, track, blend);
+            int curFill = fade(Look.mix(fromFill, fill, blend), solid), curInk = Look.mix(fromInk, ink, blend);
+            int curRing = fade(Look.mix(fromRing, ring, blend), solid), curTrack = fade(Look.mix(fromTrack, track, blend), solid);
             float inner = s / 2f - stroke * 1.8f;
             // Lifted out of the card: a soft shadow under the disc, a little below it.
-            if (lift > 0.01f) {
+            if (lift > 0.01f && solid > 0.01f) {
                 float l = Math.min(1.2f, lift), dy = s * 0.045f * l, rs = inner * (1.02f + 0.16f * l);
                 // Tinted a little with the disc's colour, as a coloured thing casts it.
-                int tint = Look.mix(0xFF000000, curFill, 0.3f);
-                float key = cx * 31f + (cy + dy) * 17f + rs * 7f + Math.min(1f, l);
+                int tint = Look.mix(0xFF000000, curFill | 0xFF000000, 0.3f);
+                float key = cx * 31f + (cy + dy) * 17f + rs * 7f + Math.min(1f, l) + solid * 5f;
                 if (shadeKey != key || shadeTint != tint || shade.getShader() == null) {
                     shadeKey = key;
                     shadeTint = tint;
                     shade.setShader(new android.graphics.RadialGradient(cx, cy + dy, rs,
-                            new int[]{Look.alpha(tint, 0.36f * Math.min(1f, l)), Look.alpha(tint, 0f)}, new float[]{0.62f, 1f},
+                            new int[]{Look.alpha(tint, 0.36f * Math.min(1f, l) * solid), Look.alpha(tint, 0f)}, new float[]{0.62f, 1f},
                             android.graphics.Shader.TileMode.CLAMP));
                 }
                 c.drawCircle(cx, cy + dy, rs, shade);
@@ -463,10 +448,12 @@ final class CardParts {
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setColor(curTrack);
             arc.set(cx - r, cy - r, cx + r, cy + r);
-            if (drawn >= 1f) c.drawCircle(cx, cy, r, paint);
-            else if (drawn > 0f) c.drawArc(arc, -90f, 360f * drawn, false, paint);
+            if (solid > 0.01f) {
+                if (drawn >= 1f) c.drawCircle(cx, cy, r, paint);
+                else if (drawn > 0f) c.drawArc(arc, -90f, 360f * drawn, false, paint);
+            }
             float p = Math.min(progress, drawn >= 1f ? 1f : Math.max(0f, drawn));
-            if (p > 0) {
+            if (p > 0 && solid > 0.01f) {
                 paint.setColor(curRing);
                 c.drawArc(arc, -90f, 360f * p, false, paint);
                 // A light riding the ring's end (ColorOS 17's luminous head), while it closes.
@@ -474,10 +461,10 @@ final class CardParts {
                     double a = Math.toRadians(-90 + 360 * p);
                     float hx = cx + r * (float) Math.cos(a), hy = cy + r * (float) Math.sin(a);
                     paint.setStyle(Paint.Style.FILL);
-                    boolean lightRing = Look.luminance(curRing) > 0.55;
-                    paint.setColor(Look.alpha(lightRing ? curTrack : 0xFFFFFFFF, 0.28f));
+                    boolean lightRing = Look.luminance(curRing | 0xFF000000) > 0.55;
+                    paint.setColor(Look.alpha(lightRing ? curTrack | 0xFF000000 : 0xFFFFFFFF, 0.28f * solid));
                     c.drawCircle(hx, hy, stroke * 1.05f, paint);
-                    paint.setColor(lightRing ? Look.mix(curRing, 0xFF000000, 0.18f) : Look.mix(curRing, 0xFFFFFFFF, 0.75f));
+                    paint.setColor(fade(lightRing ? Look.mix(curRing | 0xFF000000, 0xFF000000, 0.18f) : Look.mix(curRing | 0xFF000000, 0xFFFFFFFF, 0.75f), solid));
                     c.drawCircle(hx, hy, stroke * 0.42f, paint);
                 }
             }
@@ -485,23 +472,29 @@ final class CardParts {
             paint.setColor(curFill);
             // The disc breathes a little with the rings of light running over it.
             float breath = wave >= 0f ? 0.035f * (float) Math.sin(Math.PI * Math.min(1f, wave * 2f)) : 0f;
-            float rd = inner * (1f + breath);
-            c.drawCircle(cx, cy, rd, paint);
+            float rd = inner * (1f + breath) * (0.6f + 0.4f * solid);   // coming round the symbol, it grows out from it
+            if (solid > 0.01f) c.drawCircle(cx, cy, rd, paint);
             // The last metres: a ring of light goes out over the disc from its middle to its rim, fading as it goes --
             // a ping, again and again (inside the disc: around it there is no room to see one).
-            if (wave >= 0f) {
-                int ping = Look.on(curFill);
+            if (wave >= 0f && solid > 0.01f) {
+                int ping = Look.on(Look.mix(fromFill, fill, blend));
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(Math.max(1.5f, stroke * (0.9f - 0.5f * wave)));
-                paint.setColor(Look.alpha(ping, 0.42f * (1f - wave)));
+                paint.setColor(Look.alpha(ping, 0.42f * (1f - wave) * solid));
                 c.drawCircle(cx, cy, rd * (0.3f + 0.68f * wave), paint);
                 paint.setStyle(Paint.Style.FILL);
             }
-            // The symbol: the new one springs in from small as the old one shrinks away (both fade).
+            // The symbol: the new one springs in from small as the old one shrinks away (both fade). Bare, it is the
+            // button's: its size and ink.
             float base = inner * 1.24f;
+            if (bare > 0f) {
+                base += (bareGlyph - base) * Math.min(1f, bare);
+                curInk = Look.mix(curInk, bareInk, Math.min(1f, bare));
+            }
             if (morph < 1f && (oldGlyph >= 0 || !oldEmoji.isEmpty())) {
                 float out = Math.min(1f, morph / 0.55f);
-                drawSymbol(c, oldGlyph, oldEmoji, cx, cy, base, 1f - 0.45f * out, Look.alpha(oldInk, Look.alphaOf(oldInk) * (1f - out)), inner);
+                int oi = bare > 0f ? Look.mix(oldInk, bareInk, Math.min(1f, bare)) : oldInk;
+                drawSymbol(c, oldGlyph, oldEmoji, cx, cy, base, 1f - 0.45f * out, Look.alpha(oi, Look.alphaOf(oi) * (1f - out)), inner);
             }
             float in = morph >= 1f ? 1f : Math.max(0f, (morph - 0.25f) / 0.75f);
             if (in > 0f) {
@@ -510,7 +503,7 @@ final class CardParts {
                 String e = done ? "" : emoji;
                 drawSymbol(c, g, e, cx, cy, base, 0.55f + 0.45f * k, Look.alpha(curInk, Look.alphaOf(curInk) * Math.min(1f, in * 1.6f)), inner);
             }
-            if ((shine >= 0f && shine <= 1f) || flash > 0.01f) {
+            if (solid > 0.5f && ((shine >= 0f && shine <= 1f) || flash > 0.01f)) {
                 disc.reset();
                 disc.addCircle(cx, cy, inner, android.graphics.Path.Direction.CW);
                 int saved = c.save();
@@ -524,7 +517,7 @@ final class CardParts {
                     light.setShader(new android.graphics.LinearGradient(bx - nx * half, cy - ny * half, bx + nx * half, cy + ny * half,
                             new int[]{0x00FFFFFF, Look.alpha(0xFFFFFFFF, night ? 0.34f : 0.55f), 0x00FFFFFF}, null,
                             android.graphics.Shader.TileMode.CLAMP));
-                    c.drawRect(0, 0, getWidth(), getHeight(), light);
+                    c.drawRect(cx - s / 2f, cy - s / 2f, cx + s / 2f, cy + s / 2f, light);
                 }
                 if (flash > 0.01f) {
                     // The flash: white from the middle out, all over the disc for an instant (softer at night).
@@ -532,10 +525,20 @@ final class CardParts {
                     light.setShader(new android.graphics.RadialGradient(cx, cy, inner * 1.2f,
                             new int[]{Look.alpha(0xFFFFFFFF, 0.9f * f), Look.alpha(0xFFFFFFFF, 0.35f * f)}, null,
                             android.graphics.Shader.TileMode.CLAMP));
-                    c.drawRect(0, 0, getWidth(), getHeight(), light);
+                    c.drawRect(cx - s / 2f, cy - s / 2f, cx + s / 2f, cy + s / 2f, light);
                 }
                 c.restoreToCount(saved);
             }
+        }
+
+        /** Its symbol: Icons' (-1: an emoji of the settings' own instead). */
+        int glyph() {
+            return done ? Icons.CHECK : emoji.isEmpty() ? glyph : -1;
+        }
+
+        /** [color] with its alpha times [k]. */
+        private static int fade(int color, float k) {
+            return k >= 1f ? color : Look.alpha(color, Look.alphaOf(color) * Math.max(0f, k));
         }
 
         /** [glyph] (or [emoji]) [base] wide at [k] of its size, in [color]. */
@@ -1274,9 +1277,6 @@ final class CardParts {
         private ValueAnimator leaving;
         private final android.graphics.Path round = new android.graphics.Path();
         private final Paint light = new Paint(Paint.ANTI_ALIAS_FLAG);
-        /** The ring's trail of light, and what its shader was made for (made again only when that changes). */
-        private final Paint tail = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private float tailFor = -1f, tailCx, tailCy;
 
         MiniFace(Context c, int size, Typeface face) {
             super(c);
@@ -1430,21 +1430,53 @@ final class CardParts {
 
         @Override
         protected void onDraw(Canvas c) {
-            float s = Math.min(getWidth(), getHeight());
-            if (s <= 0) return;
-            float cx = getWidth() / 2f, cy = getHeight() / 2f;
-            float gs = s * 0.46f;
-            if (morph < 1f && oldGlyph >= 0) {
-                // The old symbol shrinks away and fades; the new one springs in from small.
-                float out = Math.min(1f, morph / 0.55f);
-                scaled(c, oldGlyph, cx, cy, gs, 1f - 0.45f * out, Look.alpha(ink, Look.alphaOf(ink) * (1f - out)));
-                float in = Math.max(0f, (morph - 0.25f) / 0.75f);
-                if (in > 0f) scaled(c, glyph, cx, cy, gs, 0.55f + 0.45f * CardBrain.springOut(in, 2.2f),
-                        Look.alpha(ink, Look.alphaOf(ink) * Math.min(1f, in * 1.6f)));
-            } else {
-                Glyph.draw(c, glyph, cx, cy, gs, ink);
+            try {
+                paint(c, getWidth(), getHeight(), true);
+            } catch (Throwable t) {
+                // A frame of the button lost, never Maps' picture.
             }
-            if (glint >= 0f && glint <= 1f) {
+        }
+
+        /** The warning zone's bloom over the ring (0 to 1, as the card grows out of it), -1: none. */
+        private float zone = -1f;
+        /** The point of light's glow, and what it was made for. */
+        private android.graphics.Shader headShader;
+        private float headKey = Float.NaN;
+
+        /**
+         * The warning zone reached ([z] 0 to 1 of its bloom; below 0: none) -- the "Licht-Ring" design: the ring turns
+         * purple once, a purple glow blooms round it and settles, its point of light goes out. The card growing out
+         * of the button drives it (its morph), the button drawn by it then.
+         */
+        void setZone(float z) {
+            float to = z < 0 || Float.isNaN(z) ? -1f : Math.min(1f, z);
+            if (Math.abs(to - zone) < 0.002f) return;
+            zone = to;
+            invalidate();
+        }
+
+        /**
+         * Its look in a [w] x [h] box from [c]'s origin -- the symbol too when [symbol] (the card growing out of it
+         * draws its own, gliding): the same drawing the button shows, for the card's morph to start from or end on.
+         */
+        void paint(Canvas c, float w, float h, boolean symbol) {
+            float s = Math.min(w, h);
+            if (s <= 0) return;
+            float cx = w / 2f, cy = h / 2f;
+            float gs = s * 0.46f;
+            if (symbol) {
+                if (morph < 1f && oldGlyph >= 0) {
+                    // The old symbol shrinks away and fades; the new one springs in from small.
+                    float out = Math.min(1f, morph / 0.55f);
+                    scaled(c, oldGlyph, cx, cy, gs, 1f - 0.45f * out, Look.alpha(ink, Look.alphaOf(ink) * (1f - out)));
+                    float in = Math.max(0f, (morph - 0.25f) / 0.75f);
+                    if (in > 0f) scaled(c, glyph, cx, cy, gs, 0.55f + 0.45f * CardBrain.springOut(in, 2.2f),
+                            Look.alpha(ink, Look.alphaOf(ink) * Math.min(1f, in * 1.6f)));
+                } else {
+                    Glyph.draw(c, glyph, cx, cy, gs, ink);
+                }
+            }
+            if (symbol && glint >= 0f && glint <= 1f) {
                 // A soft diagonal band of light over the symbol, inside the button only.
                 round.reset();
                 round.addCircle(cx, cy, s * 0.42f, android.graphics.Path.Direction.CW);
@@ -1455,7 +1487,7 @@ final class CardParts {
                 light.setShader(new android.graphics.LinearGradient(x - band, x - band, x + band, x + band,
                         new int[]{Look.alpha(LIGHT, 0f), Look.alpha(LIGHT, 0.5f), Look.alpha(LIGHT, 0f)}, null,
                         android.graphics.Shader.TileMode.CLAMP));
-                c.drawRect(0, 0, getWidth(), getHeight(), light);
+                c.drawRect(0, 0, w, h, light);
                 c.restoreToCount(saved);
             }
             float edge = Math.max(1.5f, s * 0.035f);
@@ -1463,50 +1495,130 @@ final class CardParts {
             if (check) {
                 drawCheck(c, s, cx, cy, edge, checkK);
             } else if (!corner.isEmpty()) {
-                drawCorner(c, s, cx, cy, edge, corner, cornerColor, cornerK);
+                drawCorner(c, s, w, cx, cy, edge, corner, cornerColor, cornerK);
             } else if (leave > 0.01f) {
                 // What was there goes the way it came: shrinking away.
                 if (leftCheck) drawCheck(c, s, cx, cy, edge, leave);
-                else if (!leftCorner.isEmpty()) drawCorner(c, s, cx, cy, edge, leftCorner, leftCornerColor, leave);
+                else if (!leftCorner.isEmpty()) drawCorner(c, s, w, cx, cy, edge, leftCorner, leftCornerColor, leave);
             }
-            // The freshness as the ring's colour (the dot it was), breathing while it loads; the next camera's way
-            // to the card as light along it.
-            float stroke = Math.max(2f, s * 0.05f), rr = s / 2f - stroke / 2f - s * 0.035f;
+            paintRing(c, s, cx, cy);
+            paint.setStyle(Paint.Style.FILL);
+        }
+
+        /**
+         * The ring, as the "Licht-Ring" design has it: the freshness as its colour (the dot it was), breathing while it
+         * loads; the next camera's way to the card as a light filling it, a glowing point of light at its end; the
+         * warning zone reached, purple once with a glow blooming round it.
+         */
+        private void paintRing(Canvas c, float s, float cx, float cy) {
+            float stroke = Math.max(2f, s * 0.056f), rr = ringRadius(s);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(stroke);
             paint.setStrokeCap(Paint.Cap.ROUND);
             int base = dot != 0 ? dot : Look.alpha(ink, 0.3f);
             float calm = pulse != null ? 0.35f + 0.4f * (0.5f + 0.5f * (float) Math.cos(phase * 2 * Math.PI)) : 0.6f;
-            paint.setColor(Look.alpha(base, ring >= 0 ? 0.35f : calm));
+            float z = zone;
+            boolean ahead = ring >= 0 || z >= 0;
+            paint.setColor(Look.alpha(base, ahead ? 0.35f : calm));
             c.drawCircle(cx, cy, rr, paint);
-            if (ring > 0) {
-                arc.set(cx - rr, cy - rr, cx + rr, cy + rr);
-                // A trail of light behind its point: faint where it set out, bright at the point -- a comet, not a bar.
-                if (tailFor != ring || tailCx != cx || tailCy != cy || tail.getShader() == null) {
-                    tailFor = ring;
-                    tailCx = cx;
-                    tailCy = cy;
-                    android.graphics.SweepGradient g = new android.graphics.SweepGradient(cx, cy,
-                            new int[]{Look.alpha(LIGHT, 0.12f), LIGHT, Look.alpha(LIGHT, 0f)},
-                            new float[]{0f, ring, Math.min(1f, ring + 0.001f)});
-                    android.graphics.Matrix turn = new android.graphics.Matrix();
-                    turn.setRotate(-90f, cx, cy);
-                    g.setLocalMatrix(turn);
-                    tail.setShader(g);
-                }
-                tail.setStyle(Paint.Style.STROKE);
-                tail.setStrokeWidth(stroke);
-                tail.setStrokeCap(Paint.Cap.ROUND);
-                c.drawArc(arc, -90f, 360f * ring, false, tail);
-                double a = Math.toRadians(-90 + 360 * ring);
-                float hx = cx + rr * (float) Math.cos(a), hy = cy + rr * (float) Math.sin(a);
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(Look.alpha(LIGHT, 0.35f));
-                c.drawCircle(hx, hy, stroke * 2.2f, paint);
-                paint.setColor(0xFFFFFFFF);
-                c.drawCircle(hx, hy, stroke * 0.95f, paint);
+            float p = z >= 0 ? 1f : ring;   // the zone reached: the ring whole
+            if (p <= 0) return;
+            boolean onLight = Look.luminance(card) > 0.5;
+            // In the zone the light turns purple (the design's 0.2 s), and a purple glow blooms round the ring.
+            int col = z >= 0 ? Look.mix(LIGHT, ZONE, CardBrain.span(z, 0f, 0.15f)) : LIGHT;
+            if (z >= 0) bloom(c, s, cx, cy, rr, stroke, z);
+            arc.set(cx - rr, cy - rr, cx + rr, cy + rr);
+            paint.setColor(col);
+            c.drawArc(arc, -90f, 360f * p, false, paint);
+            // The point of light riding the ring's end (out in the zone, as the design's): a soft glow round a bright
+            // core -- in the button's shape, nothing cut at its edge.
+            float headA = z >= 0 ? 1f - CardBrain.span(z, 0f, 0.12f) : 1f;
+            if (headA <= 0.01f) return;
+            double a = Math.toRadians(-90 + 360 * p);
+            float hx = cx + rr * (float) Math.cos(a), hy = cy + rr * (float) Math.sin(a);
+            int saved = c.save();
+            clipButton(c, s, cx, cy);
+            float gr = s * 0.26f;
+            int glow = onLight ? LIGHT : GLOW;
+            // Its shader made again only when the point moved or changed (the ring breathes 60 times a second).
+            float key = hx * 31f + hy * 17f + gr * 7f + headA * 3f + glow;
+            if (headShader == null || headKey != key) {
+                headKey = key;
+                headShader = new android.graphics.RadialGradient(hx, hy, gr,
+                        new int[]{Look.alpha(glow, (onLight ? 0.7f : 0.9f) * headA), Look.alpha(glow, (onLight ? 0.32f : 0.45f) * headA), Look.alpha(glow, 0f)},
+                        new float[]{0f, 0.38f, 1f}, android.graphics.Shader.TileMode.CLAMP);
             }
+            light.setShader(headShader);
+            c.drawCircle(hx, hy, gr, light);
+            c.restoreToCount(saved);
             paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Look.alpha(onLight ? CORE_ON_LIGHT : 0xFFFFFFFF, headA));
+            c.drawCircle(hx, hy, Math.max(stroke * 0.9f, s * 0.069f), paint);
+        }
+
+        /** The purple glow of the warning zone round the ring at [z] of its bloom: out to its widest, settling, gone. */
+        private void bloom(Canvas c, float s, float cx, float cy, float rr, float stroke, float z) {
+            float g, a;
+            if (z < 0.2f) {
+                float k = CardBrain.ease(z / 0.2f);
+                g = 0.14f * k;
+                a = 0.35f * k;
+            } else if (z < 0.75f) {
+                float k = CardBrain.ease((z - 0.2f) / 0.55f);
+                g = 0.14f + (0.056f - 0.14f) * k;
+                a = 0.35f + (0.2f - 0.35f) * k;
+            } else {
+                float k = CardBrain.ease((z - 0.75f) / 0.25f);
+                g = 0.056f * (1f - k);
+                a = 0.2f * (1f - k);
+            }
+            if (a <= 0.005f) return;
+            float half = stroke / 2f + g * s, outer = rr + half, inner = Math.max(0f, rr - half);
+            int saved = c.save();
+            clipButton(c, s, cx, cy);
+            light.setShader(new android.graphics.RadialGradient(cx, cy, outer,
+                    new int[]{Look.alpha(HALO, 0f), Look.alpha(HALO, a), Look.alpha(HALO, 0f)},
+                    new float[]{inner / outer, rr / outer, 1f}, android.graphics.Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, outer, light);
+            c.restoreToCount(saved);
+        }
+
+        /** The ring's radius on a button [s] wide (the design's: 32 of 72). */
+        static float ringRadius(float s) {
+            return s / 2f - ringStroke(s) / 2f - s * 0.035f;
+        }
+
+        /** The ring's width on a button [s] wide (the design's: 4 of 72). */
+        static float ringStroke(float s) {
+            return Math.max(2f, s * 0.056f);
+        }
+
+        /** The symbol's size on a button [s] wide. */
+        static float glyphSize(float s) {
+            return s * 0.46f;
+        }
+
+        /** The ring's colour as the button shows it now (its freshness; purple in the warning zone), its alpha with it. */
+        int ringColor() {
+            if (zone >= 0) return Look.mix(LIGHT, ZONE, CardBrain.span(zone, 0f, 0.15f));
+            int base = dot != 0 ? dot : Look.alpha(ink, 0.3f);
+            return Look.alpha(base, ring >= 0 ? 0.35f : 0.6f);
+        }
+
+        int ink() {
+            return ink;
+        }
+
+        int glyph() {
+            return glyph;
+        }
+
+        /** [c] clipped to the button's shape: round as Maps' buttons, or their rounded square where they are square. */
+        private void clipButton(Canvas c, float s, float cx, float cy) {
+            round.reset();
+            float r = Look.mapsRect() ? Math.min(s / 2f, dp(this, Look.RECT_DP)) : s / 2f;
+            round.addRoundRect(cx - s / 2f, cy - s / 2f, cx + s / 2f, cy + s / 2f, r, r, android.graphics.Path.Direction.CW);
+            c.clipPath(round);
         }
 
         /** The green tick at the upper right, at [k] of its size. */
@@ -1523,11 +1635,11 @@ final class CardParts {
         }
 
         /** The pill with [label] (the seconds of a wait) on [color] at the upper right, at [k] of its size. */
-        private void drawCorner(Canvas c, float s, float cx, float cy, float edge, String label, int color, float k) {
+        private void drawCorner(Canvas c, float s, float w, float cx, float cy, float edge, String label, int color, float k) {
             text.setTextSize(s * 0.2f);
             float r = s * 0.14f, tw = text.measureText(label);
             float half = Math.max(r, tw / 2f + s * 0.06f);
-            float bx = Math.min(getWidth() - half - edge, cx + s * 0.2f), by = cy - s * 0.24f;
+            float bx = Math.min(w - half - edge, cx + s * 0.2f), by = cy - s * 0.24f;
             int saved = c.save();
             c.scale(k, k, bx, by);
             paint.setColor(card);
@@ -1554,5 +1666,9 @@ final class CardParts {
 
         /** The light on the ring: a clear light blue, readable on Maps' dark and light cards. */
         private static final int LIGHT = 0xFF8AB4F8;
+        /** The point of light's glow on a dark button, its core on a light one (white would vanish there). */
+        private static final int GLOW = 0xFFAECBFA, CORE_ON_LIGHT = 0xFF1A73E8;
+        /** The warning zone: the ring's purple and its glow's (the design's). */
+        private static final int ZONE = 0xFFC58AF9, HALO = 0xFFA142F4;
     }
 }

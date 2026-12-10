@@ -56,6 +56,43 @@ public class MotionTest {
         DownloadTest.check("a big card's small press springs as much in proportion",
                 Math.abs(CardBrain.springBack(0.4375f, 0.96f, 1f, 0.5f, 1f / 7f) - 1.02f) < 1e-4f);
 
+        // Fließend: the button grows into the card, the card shrinks back into it.
+        float[] g0 = CardBrain.morphAt(true, 0f, 0f, 1f, 0f, 1f), g1 = CardBrain.morphAt(true, 1f, 0f, 1f, 0f, 1f);
+        DownloadTest.check("grow: starts as the button (bare symbol, nothing of the card's contents)",
+                g0[0] == 0f && g0[1] == 1f && g0[2] == 0f && g0[3] == 1f);
+        DownloadTest.check("grow: ends as the card (symbol on its disc, contents in place)",
+                Math.abs(g1[0] - 1f) < 1e-6f && g1[1] == 0f && Math.abs(g1[2] - 1f) < 1e-6f && g1[3] == 0f);
+        float[] s0 = CardBrain.morphAt(false, 0f, 1f, 0f, 1f, 0f), s1 = CardBrain.morphAt(false, 1f, 1f, 0f, 1f, 0f);
+        DownloadTest.check("shrink: starts as the card", s0[0] == 1f && s0[1] == 0f && s0[2] == 1f && s0[3] == 0f);
+        DownloadTest.check("shrink: ends as the button", s1[0] == 0f && Math.abs(s1[1] - 1f) < 1e-6f && s1[2] == 0f && Math.abs(s1[3] - 1f) < 1e-6f);
+        float[] mid = CardBrain.morphAt(true, 0.45f, 0f, 1f, 0f, 1f);
+        DownloadTest.check("grow: the shape leads, the contents not yet: " + mid[0] + " " + mid[2], mid[0] > 0.85f && mid[2] == 0f);
+        float[] late = CardBrain.morphAt(false, 0.3f, 1f, 0f, 1f, 0f);
+        // As the design: the contents gone while the shape is about half way (it starts closing as they fade).
+        DownloadTest.check("shrink: the contents go first, the shape about half way: " + late[0] + " " + late[2],
+                late[2] == 0f && late[0] > 0.4f && late[0] < 0.65f);
+        float[] early = CardBrain.morphAt(false, 0.1f, 1f, 0f, 1f, 0f);
+        DownloadTest.check("shrink: the shape waits for the contents to start going: " + early[0], early[0] == 1f && early[2] < 1f);
+        // Turned round half way, it goes on from where it is: no jump.
+        float[] half = CardBrain.morphAt(true, 0.6f, 0f, 1f, 0f, 1f);
+        float[] back = CardBrain.morphAt(false, 0f, half[0], half[1], half[2], half[3]);
+        DownloadTest.check("turning round: nothing jumps", Math.abs(back[0] - half[0]) < 1e-6f && Math.abs(back[1] - half[1]) < 1e-6f
+                && Math.abs(back[2] - half[2]) < 1e-6f && Math.abs(back[3] - half[3]) < 1e-6f);
+        float[] back1 = CardBrain.morphAt(false, 1f, half[0], half[1], half[2], half[3]);
+        DownloadTest.check("turned round: still ends as the button", back1[0] == 0f && Math.abs(back1[1] - 1f) < 1e-6f && back1[2] == 0f);
+        boolean steady = true;
+        float pk = -1f, pa = -1f;
+        for (int i = 0; i <= 100; i++) {
+            float[] m = CardBrain.morphAt(true, i / 100f, 0f, 1f, 0f, 1f);
+            steady &= m[0] >= pk - 1e-5f && m[2] >= pa - 1e-5f && m[0] <= 1.0001f && m[2] <= 1.0001f;
+            pk = m[0];
+            pa = m[2];
+        }
+        DownloadTest.check("grow: shape and contents only come, never past whole", steady);
+        float[] nan = CardBrain.morphAt(true, Float.NaN, 0f, 1f, 0f, 1f);
+        DownloadTest.check("NaN time: at its end", Math.abs(nan[0] - 1f) < 1e-6f && Math.abs(nan[2] - 1f) < 1e-6f);
+        DownloadTest.check("lerp", CardBrain.lerp(2f, 4f, 0.25f) == 2.5f);
+
         // A part of a longer movement.
         DownloadTest.check("span inside", Math.abs(CardBrain.span(0.75f, 0.5f, 1f) - 0.5f) < 1e-6f);
         DownloadTest.check("span before, after, NaN", CardBrain.span(0.2f, 0.5f, 1f) == 0f && CardBrain.span(1.2f, 0.5f, 1f) == 1f

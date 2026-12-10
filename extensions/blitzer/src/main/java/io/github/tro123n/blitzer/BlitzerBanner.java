@@ -413,6 +413,64 @@ final class BlitzerBanner {
         final GradientDrawable shape, speedPill;
         Look.Palette look = Look.LIGHT;
         boolean dark, pill;
+        /**
+         * Growing out of the button or shrinking back into it (Fließend, the morph): its shape (0 the button, 1 the
+         * card; below 0 no morph), its symbol (1 bare as on the button, 0 on its disc), its contents' alpha and slide
+         * to the right (px), the button's size and corners, the card's corners.
+         */
+        float mK = -1f, mBare, mAlpha = 1f, mDx;
+        int mSize;
+        float mFromR, mToR;
+        /** The card's edge as wanted (edge()): its width and colour -- the morph draws it along its shape meanwhile. */
+        int edgeW, edgeColor;
+        private final android.graphics.Outline outlineOfShape = new android.graphics.Outline();
+        /** While it morphs: its outline the shape as it is (the shadow follows it, everything is cut to it). */
+        final android.view.ViewOutlineProvider morphOutline = new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, android.graphics.Outline o) {
+                try {
+                    int w = v.getWidth(), h = v.getHeight();
+                    float k = Math.max(0f, Math.min(1f, mK));
+                    int l = Math.round(CardBrain.lerp(w - mSize, 0, k)), b = Math.round(CardBrain.lerp(mSize, h, k));
+                    o.setRoundRect(Math.max(0, l), 0, w, Math.max(1, Math.min(h, b)), CardBrain.lerp(mFromR, mToR, k));
+                    // As see-through as the card's own outline would be (none for a see-through card: no shadow then).
+                    outlineOfShape.setEmpty();
+                    shape.getOutline(outlineOfShape);
+                    o.setAlpha(outlineOfShape.getAlpha());
+                } catch (Throwable t) {
+                    android.view.ViewOutlineProvider.BACKGROUND.getOutline(v, o);
+                }
+            }
+        };
+
+        /** The card's edge [w] px wide in [color] (0: none) -- held back while it morphs (its morph draws it then). */
+        void edge(int w, int color) {
+            edgeW = w;
+            edgeColor = color;
+            shape.setStroke(mK >= 0f ? 0 : w, mK >= 0f ? 0 : color);
+        }
+
+        /** Its contents: while it morphs, faded and slid as the morph has them (its own background and picture not). */
+        @Override
+        protected void dispatchDraw(Canvas c) {
+            if (mK < 0f) {
+                super.dispatchDraw(c);
+                return;
+            }
+            if (mAlpha <= 0.004f) return;
+            int saved = -1;
+            try {
+                saved = c.saveLayerAlpha(0, 0, getWidth(), getHeight(), Math.round(255 * Math.min(1f, mAlpha)));
+                c.translate(mDx, 0f);
+            } catch (Throwable t) {
+                saved = -1;
+            }
+            try {
+                super.dispatchDraw(c);
+            } finally {
+                if (saved >= 0) c.restoreToCount(saved);
+            }
+        }
 
         CardView(Activity a, float scale) {
             super(a);
@@ -657,7 +715,7 @@ final class BlitzerBanner {
             report.setTextColor(p.onSecondaryContainer);
             // A soft shadow as under Maps' own buttons; dark, a hairline too (a shadow hardly shows on a dark map).
             shadow(this, 0xFF000000);
-            shape.setStroke(dark ? Math.max(1, dp(getContext(), 1)) : 0, dark ? hairline() : 0);
+            edge(dark ? Math.max(1, dp(getContext(), 1)) : 0, dark ? hairline() : 0);
             if (!mini) shape.setCornerRadius(dpf(getContext(), Look.cornerDp(24)));
         }
 
@@ -896,7 +954,7 @@ final class BlitzerBanner {
         // A warning is read at a glance: the card then at least 90 % solid, fading there and back (see-through as chosen
         // otherwise).
         shapeAlpha(b, alertOn && BlitzerDe.CARD ? Math.max(alpha(), 230) : alpha());
-        b.shape.setStroke(b.dark ? Math.max(1, dp(a, 1)) : 0, b.dark ? b.hairline() : 0);
+        b.edge(b.dark ? Math.max(1, dp(a, 1)) : 0, b.dark ? b.hairline() : 0);
         b.refresh.setColors(p.cardHigh, p.onSurfaceVariant);
         b.rule.setBackgroundColor(p.outlineVariant);
         shadow(b, 0xFF000000);
@@ -991,6 +1049,7 @@ final class BlitzerBanner {
         // Something to warn about: big again (a short tick when it was small and nothing buzzed), the drive's look --
         // at once in its full width, in one movement with its growing.
         if (mini) {
+            bloomNext = alert;   // the warning zone: the button's ring blooms purple as it grows (Licht-Ring)
             setMini(b, false);
             if (alert && !BlitzerDe.VIBRATE) b.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
         }
@@ -1044,7 +1103,7 @@ final class BlitzerBanner {
             if (shaping != null) shaping.cancel();   // no fade of the resting colour over the last metres' one
             shapeWant = -1;
             b.shape.setColor((hStretchColor & 0x00FFFFFF) | 0xF2000000);
-            b.shape.setStroke(0, 0);
+            b.edge(0, 0);
             ((GradientDrawable) b.bar.getBackground()).setColor(Look.alpha(ink, 0.3f));
             ((GradientDrawable) b.fill.getBackground()).setColor(ink);
             b.rule.setBackgroundColor(Look.alpha(ink, 0.3f));
@@ -1056,7 +1115,7 @@ final class BlitzerBanner {
         } else {
             restingLook(a, b);
             // A warning: edged in its colour; what only lies ahead: its symbol says it.
-            if (alert) b.shape.setStroke(dp(a, 2), color);
+            if (alert) b.edge(dp(a, 2), color);
             ((GradientDrawable) b.bar.getBackground()).setColor(Look.alpha(p.onSurface, 0.12f));
             b.ring.set(glyph, emoji, color, Look.on(color), color, Look.alpha(color, 0.22f));
             show(b.bar, View.GONE);
@@ -1079,7 +1138,7 @@ final class BlitzerBanner {
             activity();
             if (panelOpen) setPanel(false);
             // A new one (not the warning growing out of its own preview): its ring drawn round, its symbol springing in.
-            if (!previewed) b.ring.arrive();
+            if (!previewed && morphing == null) b.ring.arrive();   // growing from the button, it glides in instead
         }
         // Too fast in the warning: your speed shakes its head, once (again only after a few seconds).
         if (alert && aTooFast && aSpeed != null && (alertId != shookFor || SystemClock.uptimeMillis() - shookAt > 6000)) {
@@ -1122,14 +1181,17 @@ final class BlitzerBanner {
             return Float.isNaN(kmh) ? 0f : Math.max(0f, Math.min(1f, (kmh - 50f) / 60f));
         }
 
-        /** [base] ms at town speed, down to 70 % of it on the motorway. */
+        /** [base] ms at town speed, down to 62 % of it on the motorway (the design: about twice as quick). */
         static long ms(long base) {
-            return Math.round(base * (1f - 0.3f * pace(BlitzerWarn.speed())));
+            return Math.round(base * (1f - 0.38f * pace(BlitzerWarn.speed())));
         }
 
-        /** A spring's [base] tension at town speed, up to 1.8 times it on the motorway. */
+        /**
+         * A spring's [base] tension: soft in town (0.6 of it -- hardly past where it goes, as the design's calm glide),
+         * lively on the motorway (1.8 times it -- a short swing past, as the design's).
+         */
         static float tension(float base) {
-            return base * (1f + 0.8f * pace(BlitzerWarn.speed()));
+            return base * (0.6f + 1.2f * pace(BlitzerWarn.speed()));
         }
     }
 
@@ -1221,6 +1283,12 @@ final class BlitzerBanner {
      * false: back in, once it is passed. Its row leaves room for all of it, so nothing of it is cut.
      */
     private static void stepOut(CardView b, boolean out) {
+        // Growing out of the button: it steps out once the card is there (not while it glides to its place).
+        if (out && morphing != null && !mini) {
+            stepAfterMorph = true;
+            return;
+        }
+        stepAfterMorph = false;
         try {
             View r = b.ring;
             r.animate().cancel();
@@ -2607,6 +2675,8 @@ final class BlitzerBanner {
             mini = on;
             Trace.event(on ? "card: small (nothing to tell)" : "card: big again");
             Context c = b.getContext();
+            boolean bloom = bloomNext;
+            bloomNext = false;
             if (on) {
                 if (panelOpen) setPanel(false);
                 if (gliding != null) gliding.cancel();
@@ -2618,44 +2688,53 @@ final class BlitzerBanner {
                 int size = miniSize(c);
                 b.face.setSize(size);
                 miniFace(b);
-                show(b.texts, View.GONE);
-                show(b.refresh, View.GONE);
-                show(b.pip, View.GONE);
-                show(b.face, View.VISIBLE);
-                // Fluid (ColorOS 17): the button comes out of the card as it narrows -- from the left, a little small,
-                // settling with a soft spring -- instead of only fading in.
-                b.face.setAlpha(0f);
-                b.face.setPivotX(size / 2f);
-                b.face.setPivotY(size / 2f);
-                b.face.setScaleX(0.82f);
-                b.face.setScaleY(0.82f);
-                b.face.setTranslationX(-dpf(c, 18));
-                b.face.animate().alpha(1f).scaleX(1f).scaleY(1f).translationX(0f).setDuration(Motion.ms(260))
-                        .setInterpolator(new android.view.animation.OvershootInterpolator(Motion.tension(1.2f))).start();
                 setOpen(b.extra, false);
                 setOpen(b.band, false);
-                b.setPadding(0, 0, 0, 0);
-                corners(b, Look.mapsRect() ? dpf(c, Look.RECT_DP) : size / 2f);
                 b.setContentDescription(b.face.getContentDescription());
-                widthTo(b, size);
+                if (morphable(b, false)) {
+                    // Fließend (the design): the card shrinks into the button -- what it says goes first, sliding
+                    // away, then its shape closes round the symbol, its edge narrowing into the button's ring. The
+                    // button as such at its end (miniLayout).
+                    morph(b, false, size, false);
+                } else {
+                    clearMorph(b);   // a morph half way (now spread, held ...): over, the button at once
+                    miniLayout(b, size, true);
+                }
                 // Its place in Maps' column known from the last look: there at once, as it narrows (not a second later).
                 if (slotAt > 0 && SystemClock.uptimeMillis() - slotAt < 3000 && !dragging) moveAside(b, slotDx, slotDy);
             } else {
-                // Fluid (ColorOS 17): the button's symbol glides to where the card shows it (the warning's ring, else
-                // its start) while the card widens; what the card says slides in after it.
-                android.graphics.drawable.BitmapDrawable symbol = snapshot(b.face);
+                // Fließend (the design): the button grows into the card in one movement -- its shape widening and
+                // rounding into the card's, its ring stretching into the card's edge, its symbol gliding to its place in
+                // the card and taking its disc there; what the card says slides in after it. Without movement (or not
+                // laid out): the card at once, its symbol gliding as before.
+                boolean morph = morphable(b, true);
                 int from = b.face.getWidth();
+                int size = morphing != null ? b.mSize : from > 0 ? from : miniSize(c);
+                if (!morph) clearMorph(b);   // a morph half way (now spread, held ...): over, the card at once
+                android.graphics.drawable.BitmapDrawable symbol = morph ? null : snapshot(b.face);
                 b.setPadding(dp(c, 12), dp(c, 10), dp(c, 12), dp(c, 10));
-                corners(b, dpf(c, Look.cornerDp(24)));
+                if (morph) {
+                    if (cornering != null) cornering.cancel();
+                    b.shape.setCornerRadius(dpf(c, Look.cornerDp(24)));
+                } else {
+                    corners(b, dpf(c, Look.cornerDp(24)));
+                }
                 show(b.face, View.GONE);
                 show(b.texts, View.VISIBLE);
                 show(b.refresh, View.VISIBLE);
-                b.texts.setAlpha(0f);
-                b.texts.setTranslationX(dpf(c, 12));
-                b.texts.animate().alpha(1f).translationX(0f).setStartDelay(60).setDuration(Motion.ms(220))
-                        .setInterpolator(Look.Motion.ENTER).withEndAction(() -> b.texts.animate().setStartDelay(0)).start();
+                b.texts.animate().cancel();
+                if (morph) {
+                    b.texts.setAlpha(1f);
+                    b.texts.setTranslationX(0f);
+                } else {
+                    b.texts.setAlpha(0f);
+                    b.texts.setTranslationX(dpf(c, 12));
+                    b.texts.animate().alpha(1f).translationX(0f).setStartDelay(60).setDuration(Motion.ms(220))
+                            .setInterpolator(Look.Motion.ENTER).withEndAction(() -> b.texts.animate().setStartDelay(0)).start();
+                }
                 bigSince = SystemClock.uptimeMillis();
-                if (symbol != null && from > 0) glideIn(b, symbol, from);
+                if (morph) morph(b, true, size, bloom);
+                else if (symbol != null && from > 0) glideIn(b, symbol, from);
                 // Grown out of its place in Maps' column: to its own place at once, gliding as it widens -- not first
                 // big over Maps' buttons there until the next looks move it (a second or two, every time).
                 if (evadeX != 0 || evadeY != 0) moveAside(b, 0, 0);
@@ -2663,11 +2742,350 @@ final class BlitzerBanner {
                 chipText = null;
                 statusShown = null;
                 line(b);   // then as wide as it needs (snug)
+                // Morphing: as wide as it needs at once (laid out narrow for a frame, its texts would wrap and it would
+                // be tall for nothing -- moved about for that).
+                if (morph) snug(b, true);
             }
             drivePill(b);   // small: the drive mode's button folds away with the rest
         } catch (Throwable t) {
             BlitzerDe.log("card small: " + t);
+            // Whatever went wrong: no morph left half way, the card as it should be.
+            try {
+                clearMorph(b);
+                if (mini) miniLayout(b, miniSize(b.getContext()), false);
+            } catch (Throwable ignored) {
+            }
         }
+    }
+
+    /**
+     * The card as the button: its face alone, no padding, as round (or square) as Maps' buttons, as wide as they are --
+     * [animate]: the face springing in, its width and corners gliding (no morph); else all at once (a morph's end).
+     */
+    private static void miniLayout(CardView b, int size, boolean animate) {
+        Context c = b.getContext();
+        show(b.texts, View.GONE);
+        show(b.refresh, View.GONE);
+        show(b.pip, View.GONE);
+        show(b.face, View.VISIBLE);
+        b.setPadding(0, 0, 0, 0);
+        float radius = Look.mapsRect() ? dpf(c, Look.RECT_DP) : size / 2f;
+        b.face.animate().cancel();
+        if (animate) {
+            // The button comes out of the card as it narrows -- from the left, a little small, settling with a soft
+            // spring -- instead of only fading in.
+            b.face.setAlpha(0f);
+            b.face.setPivotX(size / 2f);
+            b.face.setPivotY(size / 2f);
+            b.face.setScaleX(0.82f);
+            b.face.setScaleY(0.82f);
+            b.face.setTranslationX(-dpf(c, 18));
+            b.face.animate().alpha(1f).scaleX(1f).scaleY(1f).translationX(0f).setDuration(Motion.ms(260))
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(Motion.tension(1.2f))).start();
+            corners(b, radius);
+            widthTo(b, size);
+            return;
+        }
+        b.face.setAlpha(1f);
+        b.face.setScaleX(1f);
+        b.face.setScaleY(1f);
+        b.face.setTranslationX(0f);
+        if (cornering != null) cornering.cancel();
+        b.shape.setCornerRadius(radius);
+        if (widener != null) widener.cancel();
+        if (b.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) b.getLayoutParams();
+            if (b.getParent() instanceof View && ((View) b.getParent()).getWidth() > 0) anchorRight(b, lp, (View) b.getParent());
+            lp.width = size;
+            b.setLayoutParams(lp);
+        }
+    }
+
+    // ---- Fließend: the button grows into the card, the card shrinks back into it -----------------------
+
+    /** The morph running (null: none). */
+    private static android.animation.ValueAnimator morphing;
+    /** The warning zone's purple bloom over the button as it starts to grow (Licht-Ring), running. */
+    private static android.animation.ValueAnimator blooming;
+    /** The next growing is for a warning: the button's ring blooms purple first. */
+    private static boolean bloomNext;
+    /** The symbol steps out once the card has grown (stepOut waits for the morph). */
+    private static boolean stepAfterMorph;
+    /** The morph's picture over the card. */
+    private static MorphLook morphLook;
+
+    /** Whether the card can morph now ([grow]: out of the button): moving wanted, in view, laid out, not held or spread. */
+    private static boolean morphable(CardView b, boolean grow) {
+        try {
+            if (!android.animation.ValueAnimator.areAnimatorsEnabled() || dragging || wide || !b.isShown()
+                    || b.getWidth() <= 0 || b.getHeight() <= 0 || !(b.getLayoutParams() instanceof FrameLayout.LayoutParams)) return false;
+            if (morphing != null) return true;   // turning round half way: on from where it is
+            return grow ? b.face.getVisibility() == View.VISIBLE && b.face.getWidth() > 0 : b.face.getVisibility() != View.VISIBLE;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * The morph between the button ([size] px, at the card's top right) and the card: [grow] out of it, else back
+     * into it; [bloom]: the button's ring blooms purple first (a warning). The card is laid out as the card all the
+     * while -- cut to the morph's shape, its contents faded and slid as the morph has them; the button's look, its
+     * ring becoming the card's edge and the gliding symbol drawn over it (MorphLook). From where a morph running is.
+     */
+    private static void morph(CardView b, boolean grow, int size, boolean bloom) {
+        Context c = b.getContext();
+        float slide = dpf(c, 10);
+        boolean fresh = morphing == null;
+        float k0, bare0, a0, s0;
+        if (fresh) {
+            k0 = grow ? 0f : 1f;
+            bare0 = grow ? 1f : 0f;
+            a0 = grow ? 0f : 1f;
+            s0 = grow ? 1f : 0f;
+        } else {
+            k0 = Math.max(0f, Math.min(1f, b.mK));
+            bare0 = b.mBare;
+            a0 = b.mAlpha;
+            s0 = slide > 0 ? Math.max(0f, Math.min(1f, b.mDx / slide)) : 0f;
+            android.animation.ValueAnimator old = morphing;
+            morphing = null;
+            old.cancel();
+        }
+        b.mSize = size;
+        b.mFromR = Look.mapsRect() ? Math.min(size / 2f, dpf(c, Look.RECT_DP)) : size / 2f;
+        b.mToR = dpf(c, Look.cornerDp(24));
+        b.mK = k0;
+        b.mBare = bare0;
+        b.mAlpha = a0;
+        b.mDx = s0 * slide;
+        if (fresh) {
+            // Its own edge held back (the morph draws it along its shape), everything cut to the morph's shape (its
+            // shadow too), its symbol drawn by the morph while it glides.
+            b.shape.setStroke(0, 0);
+            b.setOutlineProvider(b.morphOutline);
+            b.setClipToOutline(true);
+            b.ring.setAlpha(0f);
+            morphLook = new MorphLook(b);
+            morphLook.setBounds(0, 0, Math.max(1, b.getWidth()), Math.max(1, b.getHeight()));
+            b.getOverlay().add(morphLook);
+        }
+        b.invalidateOutline();
+        b.invalidate();
+        android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        an.setDuration(grow ? Motion.ms(720) : Motion.ms(620));
+        an.setInterpolator(new android.view.animation.LinearInterpolator());   // the morph's phases ease themselves
+        if (grow && bloom && k0 < 0.01f) {
+            // The warning zone reached: the button's ring turns purple and glows once before it grows (Licht-Ring).
+            an.setStartDelay(Motion.ms(200));
+            bloom(b);
+        }
+        MorphLook look = morphLook;
+        an.addUpdateListener(x -> {
+            if (morphing != x) return;
+            try {
+                float[] m = CardBrain.morphAt(grow, (Float) x.getAnimatedValue(), k0, bare0, a0, s0);
+                b.mK = m[0];
+                b.mBare = m[1];
+                b.mAlpha = m[2];
+                b.mDx = m[3] * slide;
+                if (look != null) look.setBounds(0, 0, Math.max(1, b.getWidth()), Math.max(1, b.getHeight()));
+                b.invalidateOutline();
+                b.invalidate();
+            } catch (Throwable t) {
+                // A broken frame ends it: the card as it should be at once.
+                BlitzerDe.log("card morph: " + t);
+                x.cancel();
+                endMorph(b, grow);
+            }
+        });
+        an.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean cancelled;
+            @Override public void onAnimationCancel(android.animation.Animator x) {
+                cancelled = true;
+            }
+            @Override public void onAnimationEnd(android.animation.Animator x) {
+                if (!cancelled && morphing == an) endMorph(b, grow);
+            }
+        });
+        morphing = an;
+        an.start();
+        Trace.event(grow ? "card: grows out of the button" : "card: shrinks into the button");
+    }
+
+    /** The warning zone's bloom over the button: its ring purple, a glow out and settling (1.1 s; the design's). */
+    private static void bloom(CardView b) {
+        if (blooming != null) blooming.cancel();
+        android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        an.setDuration(Motion.ms(1100));
+        an.setInterpolator(new android.view.animation.LinearInterpolator());
+        an.addUpdateListener(x -> {
+            b.face.setZone((Float) x.getAnimatedValue());
+            b.invalidate();
+        });
+        an.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator x) {
+                b.face.setZone(-1f);
+                if (blooming == an) blooming = null;
+                b.invalidate();
+            }
+        });
+        blooming = an;
+        an.start();
+    }
+
+    /** The morph done: [grown] the card as such, else the button as such -- its own outline, edge and symbol again. */
+    private static void endMorph(CardView b, boolean grown) {
+        morphing = null;
+        try {
+            if (!grown) miniLayout(b, b.mSize, false);
+        } catch (Throwable t) {
+            BlitzerDe.log("card morph end: " + t);
+        }
+        clearMorph(b);
+        boolean step = stepAfterMorph;
+        stepAfterMorph = false;
+        // Grown for a warning: now its symbol steps out (it waited, not to pop while it glided).
+        if (grown && step && steppedOutFor != Long.MIN_VALUE) stepOut(b, true);
+        if (grown) snugSoon();
+    }
+
+    /** No morph on [b]: any left stopped, its outline, edge, symbol and contents its own again. Never throws. */
+    private static void clearMorph(CardView b) {
+        android.animation.ValueAnimator m = morphing;
+        morphing = null;
+        if (m != null) m.cancel();
+        android.animation.ValueAnimator z = blooming;
+        blooming = null;
+        if (z != null) z.cancel();
+        try {
+            b.mK = -1f;
+            b.mAlpha = 1f;
+            b.mDx = 0f;
+            b.mBare = 0f;
+            if (morphLook != null) b.getOverlay().remove(morphLook);
+            morphLook = null;
+            b.setClipToOutline(false);
+            b.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+            b.invalidateOutline();
+            b.shape.setStroke(b.edgeW, b.edgeColor);
+            b.ring.setAlpha(1f);
+            b.face.setZone(-1f);
+            b.invalidate();
+        } catch (Throwable t) {
+            BlitzerDe.log("card morph clear: " + t);
+        }
+    }
+
+    /** The morph's picture over the card (its overlay): see drawMorph. Draws nothing it cannot. */
+    private static final class MorphLook extends android.graphics.drawable.Drawable {
+        private final CardView b;
+        /** Its pen (made with it: nothing of Android's is made before a card is). */
+        private final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        MorphLook(CardView b) {
+            this.b = b;
+        }
+
+        @Override
+        public void draw(Canvas c) {
+            try {
+                drawMorph(c, b, pen);
+            } catch (Throwable ignored) {
+                // A frame of the morph lost, never Maps' picture.
+            }
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter cf) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
+        }
+    }
+
+    /**
+     * The morph's picture: the button's look where it was (its ring, its tick or wait, the warning zone's bloom),
+     * fading as the card grows; its ring stretching into the card's edge (its colour into the edge's); the symbol
+     * gliding between the button and its place in the card.
+     */
+    private static void drawMorph(Canvas c, CardView b, Paint pen) {
+        float k = Math.max(0f, Math.min(1f, b.mK));
+        int w = b.getWidth(), h = b.getHeight();
+        float size = b.mSize;
+        if (w <= 0 || h <= 0 || size <= 0) return;
+        float fx = w - size, fcx = w - size / 2f, fcy = size / 2f;
+        CardParts.MiniFace face = b.face;
+        float faceA = 1f - CardBrain.span(k, 0f, 0.3f);
+        if (faceA > 0.01f) {
+            int saved = c.saveLayerAlpha(fx, 0, w, size, Math.round(255 * faceA));
+            c.translate(fx, 0);
+            face.paint(c, size, size, false);
+            c.restoreToCount(saved);
+        }
+        float fs = CardParts.MiniFace.ringStroke(size), rr = CardParts.MiniFace.ringRadius(size);
+        int from = face.ringColor();
+        boolean edge = b.edgeW > 0 && Look.alphaOf(b.edgeColor) > 0.01f;
+        float ew = edge ? CardBrain.lerp(fs, b.edgeW, k) : fs;
+        int col = edge ? Look.mix(from, b.edgeColor, k) : Look.alpha(from, Look.alphaOf(from) * (1f - CardBrain.span(k, 0.55f, 1f)));
+        float ea = CardBrain.span(k, 0f, 0.3f) * Look.alphaOf(col);
+        if (ea > 0.01f) {
+            // As the card's own edge at its end: on its outline inset by half its width, its corners the card's.
+            float inset = ew / 2f;
+            float l = CardBrain.lerp(fcx - rr, inset, k), t = CardBrain.lerp(fcy - rr, inset, k);
+            float r = CardBrain.lerp(fcx + rr, w - inset, k), bt = CardBrain.lerp(fcy + rr, h - inset, k);
+            float rad = CardBrain.lerp(rr, b.mToR, k);
+            pen.setShader(null);
+            pen.setStyle(Paint.Style.STROKE);
+            pen.setStrokeWidth(ew);
+            pen.setColor(Look.alpha(col, ea));
+            c.drawRoundRect(l, t, r, bt, rad, rad, pen);
+        }
+        drawMorphSymbol(c, b, k, fcx, fcy, size);
+    }
+
+    /**
+     * The symbol on its way: from the button's middle (bare, as the button shows it) to the warning's ring in the card,
+     * taking its disc and ring there (the button's symbol giving way to the warning's where they differ) -- or, no
+     * warning, towards the refresh button, fading as what the card says comes.
+     */
+    private static void drawMorphSymbol(Canvas c, CardView b, float k, float fcx, float fcy, float size) {
+        CardParts.MiniFace face = b.face;
+        float gs = CardParts.MiniFace.glyphSize(size);
+        int ink = face.ink();
+        View r = b.ring;
+        boolean ring = r.getVisibility() == View.VISIBLE && b.alert.getVisibility() == View.VISIBLE && isOpen(b.alert) && r.getWidth() > 0;
+        int[] at = ring ? placeIn(r, b) : null;
+        if (at != null) {
+            float sx = r.getScaleX(), sy = r.getScaleY();
+            float tcx = at[0] + r.getPivotX() + (r.getWidth() / 2f - r.getPivotX()) * sx;
+            float tcy = at[1] + r.getPivotY() + (r.getHeight() / 2f - r.getPivotY()) * sy;
+            float ts = Math.min(r.getWidth(), r.getHeight()) * sx;
+            float x = CardBrain.lerp(fcx, tcx, k), y = CardBrain.lerp(fcy, tcy, k), s = CardBrain.lerp(size, ts, k);
+            boolean other = b.ring.glyph() != face.glyph();
+            float swap = other ? CardBrain.span(k, 0.1f, 0.45f) : 1f;
+            if (swap < 1f) Glyph.draw(c, face.glyph(), x, y, CardBrain.lerp(gs, ts * 0.464f, k), Look.alpha(ink, Look.alphaOf(ink) * (1f - swap)));
+            if (swap > 0.01f) {
+                int saved = swap < 1f ? c.saveLayerAlpha(x - s, y - s, x + s, y + s, Math.round(255 * swap)) : -1;
+                try {
+                    b.ring.drawAt(c, x, y, s, b.mBare, ink, gs);
+                } finally {
+                    if (saved >= 0) c.restoreToCount(saved);
+                }
+            }
+            return;
+        }
+        int[] rf = b.refresh.getVisibility() == View.VISIBLE && b.refresh.getWidth() > 0 ? placeIn(b.refresh, b) : null;
+        float tcx = rf != null ? rf[0] + b.refresh.getWidth() / 2f : b.getPaddingLeft() + gs / 2f;
+        float tcy = rf != null ? rf[1] + b.refresh.getHeight() / 2f : b.getPaddingTop() + gs / 2f;
+        float a = 1f - CardBrain.span(k, 0.2f, 0.75f);
+        if (a > 0.01f) Glyph.draw(c, face.glyph(), CardBrain.lerp(fcx, tcx, k), CardBrain.lerp(fcy, tcy, k),
+                CardBrain.lerp(gs, gs * 0.7f, k), Look.alpha(ink, Look.alphaOf(ink) * a));
     }
 
     /** The freshness the small card last showed (to see fresh data come). */
@@ -2762,6 +3180,10 @@ final class BlitzerBanner {
     /** The card's corners to [px], smoothly (the button's round to the card's and back). */
     private static void corners(CardView b, float px) {
         if (cornering != null) cornering.cancel();
+        if (morphing != null) {
+            b.shape.setCornerRadius(px);   // morphing: the morph's shape rounds itself
+            return;
+        }
         float from = b.shape.getCornerRadius();
         if (Math.abs(from - px) < 0.5f) return;
         cornering = android.animation.ValueAnimator.ofFloat(from, px);
@@ -2780,6 +3202,15 @@ final class BlitzerBanner {
         View parent = (View) b.getParent();
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) b.getLayoutParams();
         if (parent.getWidth() > 0) anchorRight(b, lp, parent);
+        if (morphing != null) {
+            // Morphing: its width at once -- the morph's shape is what moves (no second movement under it).
+            if (widener != null) widener.cancel();
+            if (lp.width != to) {
+                lp.width = to;
+                b.setLayoutParams(lp);
+            }
+            return;
+        }
         int from = lp.width > 0 ? lp.width : b.getWidth() > 0 ? b.getWidth() : cardWidth;
         if (widener != null && widener.isRunning() && widenTarget == to) return;
         if (widener != null) widener.cancel();
@@ -5107,6 +5538,12 @@ final class BlitzerBanner {
                 fitAt = slotAt = 0;          // the room and the column seen for the card before
                 passingUntil = 0;
                 hushed = afterQuiet = false; // its line's row there (a new card's own)
+                if (morphing != null) morphing.cancel();
+                morphing = null;             // no morph of the card before, nor its symbol's step
+                morphLook = null;
+                stepAfterMorph = bloomNext = false;
+                if (stepping != null) stepping.cancel();
+                stepping = null;
                 pillWant = pillShown = 0;    // its own pill and colours: set afresh
                 shapeWant = shapeShown = -1;
                 steppedOutFor = Long.MIN_VALUE;
@@ -5578,14 +6015,19 @@ final class BlitzerBanner {
      */
     private static void press(View v, boolean down, float tension) {
         try {
-            v.setPivotX(v.getWidth() / 2f);
-            v.setPivotY(v.getHeight() / 2f);
             if (down) {
-                float s = v.getWidth() <= dp(v.getContext(), 72) ? 0.88f : 0.96f;
-                squashTo(v, s, s, 90, Look.Motion.CHANGE);
+                v.setPivotX(v.getWidth() / 2f);
+                v.setPivotY(v.getHeight() / 2f);
+                // The design: a small button gives way to 0.86 at once (0.08 s); the big card only a little.
+                float s = v.getWidth() <= dp(v.getContext(), 72) ? 0.86f : 0.96f;
+                squashTo(v, s, s, 80, new android.view.animation.DecelerateInterpolator(1.5f));
+            } else if (tension > 0) {
+                // Let go: back past its size and a little short of it, then still -- the design's 0.86, 1.07, 0.98, 1
+                // (a big card's smaller give in proportion); a quicker finger, a little livelier and quicker.
+                float lively = Math.min(1f, Math.max(0f, (tension - 1.2f) / 2.4f));
+                springBack(v, Math.round(660 - 160 * lively), 0.5f + 0.1f * lively, 1f / 7f);
             } else {
-                squashTo(v, 1f, 1f, Motion.ms(420),
-                        tension > 0 ? new android.view.animation.OvershootInterpolator(tension) : Look.Motion.CHANGE);
+                squashTo(v, 1f, 1f, Motion.ms(240), Look.Motion.CHANGE);
             }
             sink(v, down, tension);
         } catch (Throwable t) {
@@ -5593,6 +6035,42 @@ final class BlitzerBanner {
             v.setScaleY(1f);
             v.setTranslationZ(0f);
         }
+    }
+
+    /**
+     * [v] back to its size from where it is ([ms] long, each axis on its own -- a drag's stretch too): past it by
+     * [over] of the way, back short of it by [under], then still (CardBrain.springBack, the "Federnd" design).
+     */
+    private static void springBack(View v, long ms, float over, float under) {
+        android.animation.Animator old = SQUASH.remove(v);
+        if (old != null) old.cancel();
+        float fx = v.getScaleX(), fy = v.getScaleY();
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled() || (Math.abs(fx - 1f) < 0.002f && Math.abs(fy - 1f) < 0.002f)) {
+            v.setScaleX(1f);
+            v.setScaleY(1f);
+            return;
+        }
+        android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        an.setDuration(Math.max(1, ms));
+        an.setInterpolator(new android.view.animation.LinearInterpolator());   // the keyframes ease themselves
+        an.addUpdateListener(x -> {
+            float t = (Float) x.getAnimatedValue();
+            v.setScaleX(CardBrain.springBack(t, fx, 1f, over, under));
+            v.setScaleY(CardBrain.springBack(t, fy, 1f, over, under));
+        });
+        an.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean cancelled;
+            @Override public void onAnimationCancel(android.animation.Animator x) {
+                cancelled = true;
+            }
+            @Override public void onAnimationEnd(android.animation.Animator x) {
+                if (cancelled) return;
+                v.setScaleX(1f);
+                v.setScaleY(1f);
+            }
+        });
+        SQUASH.put(v, an);
+        an.start();
     }
 
     private static final java.util.Map<View, android.animation.Animator> SINK = new java.util.WeakHashMap<>();
@@ -5610,7 +6088,7 @@ final class BlitzerBanner {
         }
         float to = down ? -Math.min(v.getElevation(), dpf(v.getContext(), 2.5f)) : 0f;
         android.animation.ObjectAnimator z = android.animation.ObjectAnimator.ofFloat(v, View.TRANSLATION_Z, to);
-        z.setDuration(down ? 90 : Motion.ms(420));
+        z.setDuration(down ? 80 : 420);
         z.setInterpolator(down ? Look.Motion.CHANGE
                 : tension > 0 ? new android.view.animation.OvershootInterpolator(tension) : Look.Motion.CHANGE);
         SINK.put(v, z);
@@ -5640,12 +6118,12 @@ final class BlitzerBanner {
 
     /**
      * Moved by the finger at [vx], [vy] px/ms: stretched a little in that direction, more the faster (at most 8 %), and
-     * as much narrower across -- it follows the finger as something soft would.
+     * three quarters of that narrower across (the design's 1.08 by 0.94) -- it follows the finger as something soft would.
      */
     private static void stretch(View v, float vx, float vy) {
         float speed = (float) Math.hypot(vx, vy), f = Math.min(0.08f, speed * 0.02f);
         boolean across = Math.abs(vx) >= Math.abs(vy);
-        float sx = across ? 1f + f : 1f - f * 0.5f, sy = across ? 1f - f * 0.5f : 1f + f;
+        float sx = across ? 1f + f : 1f - f * 0.75f, sy = across ? 1f - f * 0.75f : 1f + f;
         squashTo(v, v.getScaleX() + (sx - v.getScaleX()) * 0.35f, v.getScaleY() + (sy - v.getScaleY()) * 0.35f, 0, null);
     }
 
@@ -5793,6 +6271,12 @@ final class BlitzerBanner {
         if (coaster != null) coaster.cancel();
         if (stepping != null) stepping.cancel();
         stepping = null;
+        if (morphing != null) morphing.cancel();
+        morphing = null;
+        if (blooming != null) blooming.cancel();
+        blooming = null;
+        morphLook = null;
+        stepAfterMorph = bloomNext = false;
         sheetView = new WeakReference<>(null);
         tinyShown = "";
         if (cornering != null) cornering.cancel();
