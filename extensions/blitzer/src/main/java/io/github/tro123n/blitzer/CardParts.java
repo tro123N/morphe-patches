@@ -450,7 +450,7 @@ final class CardParts {
             }
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(curFill);
-            // The disc breathes a little with the light rings going out.
+            // The disc breathes a little with the rings of light running over it.
             float breath = wave >= 0f ? 0.035f * (float) Math.sin(Math.PI * Math.min(1f, wave * 2f)) : 0f;
             float rd = inner * (1f + breath);
             c.drawCircle(cx, cy, rd, paint);
