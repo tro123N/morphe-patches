@@ -1,3 +1,11 @@
+## [2.45.0](https://github.com/tro123N/morphe-patches/compare/v2.44.0...v2.45.0) (2026-12-10)
+
+### ✨ New Features
+
+* **blitzer:** bei Warnung ohne etwas danach klappt die untere Zeile weg – nur der Punkt bleibt ([84b5152](https://github.com/tro123N/morphe-patches/commit/84b51521c1e084e0e260046d58f3279799320266))
+* **blitzer:** Fließend, Licht-Ring, Federnd und Tempo-Gefühl wie in den Entwürfen ([8b7e95b](https://github.com/tro123N/morphe-patches/commit/8b7e95bd90f01e6e4b34d2775096283a5c17b808))
+* **blitzer:** Heraustreten wie im Design – sichtbare Feder und schmaler Lichtstreif ([0ed5619](https://github.com/tro123N/morphe-patches/commit/0ed56195650d8150a41c890bdc2cd5f8e6add313))
+
 ## [2.44.0](https://github.com/tro123N/morphe-patches/compare/v2.43.0...v2.44.0) (2026-12-10)
 
 ### 🐛 Bug Fixes
