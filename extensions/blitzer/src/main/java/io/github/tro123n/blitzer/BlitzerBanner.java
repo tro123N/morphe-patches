@@ -2348,6 +2348,8 @@ final class BlitzerBanner {
                 corners(b, Look.mapsRect() ? dpf(c, Look.RECT_DP) : size / 2f);
                 b.setContentDescription(b.face.getContentDescription());
                 widthTo(b, size);
+                // Its place in Maps' column known from the last look: there at once, as it narrows (not a second later).
+                if (slotAt > 0 && SystemClock.uptimeMillis() - slotAt < 3000 && !dragging) moveAside(b, slotDx, slotDy);
             } else {
                 // Fluid (ColorOS 17): the button's symbol glides to where the card shows it (the warning's ring, else
                 // its start) while the card widens; what the card says slides in after it.
@@ -2662,6 +2664,8 @@ final class BlitzerBanner {
         List<android.graphics.Rect> things = obstacles(a, pw, ph);
         int gap = dp(a, 8), dx = 0, dy = 0;
         android.graphics.Rect at = new android.graphics.Rect(home);
+        // Big, where it would go small: ready for the moment it does (setMini glides there at once).
+        noteSlot(a, things, ph, pw, lp);
         // Small in its own place: one more of Maps' round buttons, in their column with their spacing.
         android.graphics.Rect slot = mini && (chipX() < 0 || atEdge(chipX())) ? columnSlot(a, things, ph, home) : null;
         if (slot != null) at.set(slot);
@@ -2789,6 +2793,8 @@ final class BlitzerBanner {
         List<android.graphics.Rect> things = obstacles(a, pw, ph);   // notes lastTopBar too
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) b.getLayoutParams();
         int gap = dp(a, 8), dy = 0, dx = 0;
+        // Big, where it would go small: ready for the moment it does (setMini glides there at once).
+        noteSlot(a, things, ph, pw, lp);
         // Small in its own place: one more of Maps' round buttons, in their column with their spacing.
         android.graphics.Rect slot = null;
         if (mini && (chipX() < 0 || atEdge(chipX())) && (lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.RIGHT) {
@@ -2941,6 +2947,25 @@ final class BlitzerBanner {
             b.setTranslationY(dy);
         } catch (Throwable t) {
             BlitzerDe.log("card fit now: " + t);
+        }
+    }
+
+    /** Where the card would sit small in Maps' column ([slotDx], [slotDy] from its own place), seen while big; when (0: none). */
+    private static int slotDx, slotDy;
+    private static long slotAt;
+
+    /** Big at the right edge (or never moved): its place small in Maps' column, from this look -- for setMini. */
+    private static void noteSlot(Activity a, List<android.graphics.Rect> things, int ph, int pw, FrameLayout.LayoutParams lp) {
+        slotAt = 0;
+        try {
+            if (mini || !(chipX() < 0 || atEdge(chipX())) || (lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) != Gravity.RIGHT) return;
+            int size = miniSize(a), homeLeft = pw - lp.rightMargin - size;
+            android.graphics.Rect s = columnSlot(a, things, ph, new android.graphics.Rect(homeLeft, lp.topMargin, homeLeft + size, lp.topMargin + size));
+            if (s == null) return;
+            slotDx = s.left - homeLeft;
+            slotDy = s.top - lp.topMargin;
+            slotAt = SystemClock.uptimeMillis();
+        } catch (Throwable ignored) {
         }
     }
 
