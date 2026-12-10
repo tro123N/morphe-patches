@@ -3593,7 +3593,33 @@ final class BlitzerBanner {
         } else {
             snugSoon();
         }
-        setOpen(b.panel, open);
+        if (setOpen(b.panel, open) && open) stagger(b.panel);
+    }
+
+    /**
+     * The rows of [g] come in one after the other, each from a little below, fading up (ColorOS 17: a list unfolds,
+     * it does not just appear) -- all in within a quarter of a second.
+     */
+    private static void stagger(ViewGroup g) {
+        try {
+            if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return;
+            int n = g.getChildCount();
+            float dy = dpf(g.getContext(), 8);
+            long step = n > 1 ? Math.min(28, 200 / (n - 1)) : 0;
+            for (int i = 0; i < n; i++) {
+                View row = g.getChildAt(i);
+                row.animate().cancel();
+                row.setAlpha(0f);
+                row.setTranslationY(dy);
+                row.animate().alpha(1f).translationY(0f).setStartDelay(40 + i * step).setDuration(220)
+                        .setInterpolator(Look.Motion.ENTER).withEndAction(() -> row.animate().setStartDelay(0)).start();
+            }
+        } catch (Throwable t) {
+            for (int i = 0; i < g.getChildCount(); i++) {
+                g.getChildAt(i).setAlpha(1f);
+                g.getChildAt(i).setTranslationY(0f);
+            }
+        }
     }
 
     private static void fillPanel(Activity a, CardView b) {
