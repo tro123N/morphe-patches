@@ -423,6 +423,8 @@ final class BlitzerBanner {
         float mFromR, mToR;
         /** The card's edge as wanted (edge()): its width and colour -- the morph draws it along its shape meanwhile. */
         int edgeW, edgeColor;
+        /** The line's ink while the card wears the last metres' colour (0: its own colours, green for "clear"). */
+        int lineInk;
         private final android.graphics.Outline outlineOfShape = new android.graphics.Outline();
         /** While it morphs: its outline the shape as it is (the shadow follows it, everything is cut to it). */
         final android.view.ViewOutlineProvider morphOutline = new android.view.ViewOutlineProvider() {
@@ -1024,6 +1026,12 @@ final class BlitzerBanner {
             shownId = Long.MIN_VALUE;
             restingLook(a, b);
             inkAll(b, p.onSurface, p.onSurfaceVariant);
+            if (b.lineInk != 0) {
+                // The line's green parts green again (and closed or not: written again in its own colours).
+                b.lineInk = 0;
+                chipText = null;
+                if (!isOpen(b.alert)) line(b);
+            }
             shownMetres = -1;
             if (counter != null) counter.cancel();
             if (coaster != null) coaster.cancel();
@@ -1102,6 +1110,7 @@ final class BlitzerBanner {
         }
         b.ring.setUrgent(last, highway);
         int shade;
+        boolean relined = false;   // the line's colours changed with the card's: written again below
         if (last) {
             int ink = Look.on(hStretchColor);
             if (shaping != null) shaping.cancel();   // no fade of the resting colour over the last metres' one
@@ -1116,6 +1125,11 @@ final class BlitzerBanner {
             show(b.bar, bandTracks ? View.GONE : View.VISIBLE);
             inkAll(b, ink, Look.alpha(ink, 0.82f));
             shade = hStretchColor;
+            if (b.lineInk != ink) {
+                b.lineInk = ink;
+                chipText = null;   // its green parts in the card's ink: the line made again
+                relined = true;
+            }
         } else {
             restingLook(a, b);
             // A warning: edged in its colour; what only lies ahead: its symbol says it.
@@ -1125,6 +1139,11 @@ final class BlitzerBanner {
             show(b.bar, View.GONE);
             inkAll(b, p.onSurface, p.onSurfaceVariant);
             shade = color;
+            if (b.lineInk != 0) {
+                b.lineInk = 0;
+                chipText = null;
+                relined = true;
+            }
         }
         shadow(b, shade);
         // Your speed: a green pill within the limit; too fast, a red one, so it is seen at a glance.
@@ -1168,7 +1187,7 @@ final class BlitzerBanner {
             else if (!previewed && !opened) pulse(b);
         }
         count(metres, item, last ? hStretch : 0);
-        if (opened) line(b);
+        if (opened || relined) line(b);
         b.setContentDescription("Blitzer.de: " + (alert ? aTitle + ", " : "") + BlitzerDe.distance(metres)
                 + (vmax > 0 ? ", " + BlitzerDe.f("Tempolimit %s", "Speed limit %s", vmax) : ""));
     }
@@ -1846,7 +1865,22 @@ final class BlitzerBanner {
     /** How wide [t] wants to be on one line (its own padding included), with its side margins. */
     private static int natural(TextView t) {
         if (t == null || t.getVisibility() == View.GONE || t.getText() == null || t.getText().length() == 0) return 0;
-        return naturalView(t);
+        // Its text's own width, worked out apart -- not by measuring the view itself without bounds: that left it laid
+        // out as one endless line, drawn so (cut at its edge: "keine Straße – war") until something laid the card out
+        // again, as when the card's width came out the same.
+        try {
+            int w = (int) Math.ceil(android.text.Layout.getDesiredWidth(t.getText(), t.getPaint()))
+                    + t.getCompoundPaddingLeft() + t.getCompoundPaddingRight();
+            if (t.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams m = (ViewGroup.MarginLayoutParams) t.getLayoutParams();
+                w += m.leftMargin + m.rightMargin;
+            }
+            return w;
+        } catch (Throwable e) {
+            int w = naturalView(t);
+            t.requestLayout();   // laid out again with its real bounds
+            return w;
+        }
     }
 
     /** How wide [v] wants to be, with its side margins. */
@@ -1929,7 +1963,7 @@ final class BlitzerBanner {
     private static CharSequence mainLine(CardView b) {
         afterQuiet = false;
         if (!BlitzerDe.ON) return "Blitzer.de " + BlitzerDe.t("aus", "off");
-        if (passLine != null && SystemClock.uptimeMillis() < passUntil) return colored(passLine, b.ok());
+        if (passLine != null && SystemClock.uptimeMillis() < passUntil) return colored(passLine, okOn(b));
         if (wazeLine != null && SystemClock.uptimeMillis() < wazeUntil) return wazeLine;
         String sep = BlitzerDe.CHIP_VERTICAL ? "\n" : SEP;
         int m = mode();
@@ -2015,9 +2049,9 @@ final class BlitzerBanner {
             String why = BlitzerDe.clearWhy();
             if (!why.isEmpty()) BlitzerDe.log("card: clear, though " + why + "; known " + (Double.isInfinite(known) ? "to the end" : Math.round(known) + " m"));
         }
-        if (Double.isInfinite(known)) return colored("✓ " + BlitzerDe.t("Route frei", "Route clear"), b.ok());
+        if (Double.isInfinite(known)) return colored("✓ " + BlitzerDe.t("Route frei", "Route clear"), okOn(b));
         // Choosing a route, it is clear only all of it; on the way, as far as it is known.
-        if (known >= 1000 && mode() != M_ROUTE) return colored("✓ " + CardBrain.clearFor(known), b.ok());
+        if (known >= 1000 && mode() != M_ROUTE) return colored("✓ " + CardBrain.clearFor(known), okOn(b));
         return BlitzerDe.t("Route wird geprüft …", "Checking the route …");
     }
 
@@ -2045,7 +2079,7 @@ final class BlitzerBanner {
         if (quietNow() && !showing) {
             // Clear up to the next one -- as far as the route is known, no further.
             double known = mode() == M_DRIVE ? at : Math.min(at, checked());
-            if (known >= 1000) return colored(prefix + "✓ " + CardBrain.clearFor(known), b.ok());
+            if (known >= 1000) return colored(prefix + "✓ " + CardBrain.clearFor(known), okOn(b));
         }
         BlitzerDe.Cam cam = (BlitzerDe.Cam) next.get(0)[0];
         String what = BlitzerDe.emojiOf(cam) + (cam.vmax > 0 && !cam.hazard() ? " " + cam.vmax : "") + " · " + BlitzerDe.distance(at);
@@ -2070,7 +2104,7 @@ final class BlitzerBanner {
             double left = r.cum[r.cum.length - 1] - Drive.hereOn(r);
             if (showing) afterQuiet = true;
             return showing ? car + BlitzerDe.t("Danach frei", "Clear after that")
-                    : colored(car + "✓ " + BlitzerDe.t("Weg frei", "Way clear") + " · " + BlitzerDe.distance(Math.max(0, left)), b.ok());
+                    : colored(car + "✓ " + BlitzerDe.t("Weg frei", "Way clear") + " · " + BlitzerDe.distance(Math.max(0, left)), okOn(b));
         }
         return nextLine(b, car, next);
     }
@@ -2305,6 +2339,14 @@ final class BlitzerBanner {
             }
         }
         return rows;
+    }
+
+    /**
+     * Green for "clear" and "passed" -- on a card in the last metres' colour its ink instead (green on that purple
+     * could hardly be read).
+     */
+    private static int okOn(CardView b) {
+        return b.lineInk != 0 ? b.lineInk : b.ok();
     }
 
     private static CharSequence colored(String text, int color) {
@@ -3015,9 +3057,8 @@ final class BlitzerBanner {
     }
 
     /**
-     * The morph's picture: the button's look where it was (its ring, its tick or wait, the warning zone's bloom),
-     * fading as the card grows; its ring stretching into the card's edge (its colour into the edge's); the symbol
-     * gliding between the button and its place in the card.
+     * The morph's picture: the button's look where it was (its ring, its tick or wait, the bloom), fading as the card
+     * grows; the card's edge along the morph's shape; the symbol gliding between the button and its place in the card.
      */
     private static void drawMorph(Canvas c, CardView b, Paint pen) {
         float k = Math.max(0f, Math.min(1f, b.mK));
@@ -3033,23 +3074,26 @@ final class BlitzerBanner {
             face.paint(c, size, size, false);
             c.restoreToCount(saved);
         }
-        float fs = CardParts.MiniFace.ringStroke(size), rr = CardParts.MiniFace.ringRadius(size);
-        int from = face.ringColor();
-        boolean edge = b.edgeW > 0 && Look.alphaOf(b.edgeColor) > 0.01f;
-        float ew = edge ? CardBrain.lerp(fs, b.edgeW, k) : fs;
-        int col = edge ? Look.mix(from, b.edgeColor, k) : Look.alpha(from, Look.alphaOf(from) * (1f - CardBrain.span(k, 0.55f, 1f)));
-        float ea = CardBrain.span(k, 0f, 0.3f) * Look.alphaOf(col);
-        if (ea > 0.01f) {
-            // As the card's own edge at its end: on its outline inset by half its width, its corners the card's.
-            float inset = ew / 2f;
-            float l = CardBrain.lerp(fcx - rr, inset, k), t = CardBrain.lerp(fcy - rr, inset, k);
-            float r = CardBrain.lerp(fcx + rr, w - inset, k), bt = CardBrain.lerp(fcy + rr, h - inset, k);
-            float rad = CardBrain.lerp(rr, b.mToR, k);
-            pen.setShader(null);
-            pen.setStyle(Paint.Style.STROKE);
-            pen.setStrokeWidth(ew);
-            pen.setColor(Look.alpha(col, ea));
-            c.drawRoundRect(l, t, r, bt, rad, rad, pen);
+        // The card's edge along the morph's shape all the while (the card's own is held back meanwhile): the button's
+        // (Maps' hairline in the dark) widening into the card's, or the card's narrowing into the button's -- a
+        // warning's coloured one coming as it grows.
+        int wMini = b.dark ? Math.max(1, dp(b.getContext(), 1)) : 0, cMini = b.dark ? b.hairline() : 0;
+        int wBig = b.edgeW, cBig = b.edgeColor;
+        if (wMini > 0 || wBig > 0) {
+            float ew = wMini <= 0 ? wBig : wBig <= 0 ? wMini : CardBrain.lerp(wMini, wBig, k);
+            int from = wMini > 0 ? cMini : Look.alpha(cBig, 0f), to = wBig > 0 ? cBig : Look.alpha(cMini, 0f);
+            int col = Look.mix(from, to, k);
+            if (Look.alphaOf(col) > 0.01f && ew > 0) {
+                // As the card's own edge: on its shape inset by half its width, its corners the shape's.
+                float inset = ew / 2f;
+                float l = Math.max(0f, CardBrain.lerp(fx, 0, k)) + inset, bt = CardBrain.lerp(size, h, k) - inset;
+                float rad = CardBrain.lerp(b.mFromR, b.mToR, k);
+                pen.setShader(null);
+                pen.setStyle(Paint.Style.STROKE);
+                pen.setStrokeWidth(ew);
+                pen.setColor(col);
+                c.drawRoundRect(l, inset, w - inset, bt, rad, rad, pen);
+            }
         }
         drawMorphSymbol(c, b, k, fcx, fcy, size);
     }

@@ -87,6 +87,30 @@ def shot(out, name, with_dump):
         pass
 
 
+WELCOME = ("Willkommen bei der Google Maps-Navigation", "Welcome to Google Maps navigation", "Welcome to Google Maps Navigation")
+
+
+def watch(stop, log):
+    """Maps' own first-navigation notice (the drive mode starts a navigation) covers the whole map: it is accepted."""
+    import re
+    while not stop.wait(7.0):
+        try:
+            adb("shell", "uiautomator", "dump", "/sdcard/route-watch.xml", timeout=30)
+            xml = adb("exec-out", "cat", "/sdcard/route-watch.xml", timeout=15).decode("utf-8", "replace")
+        except Exception:  # noqa: BLE001
+            continue
+        if not any(w in xml for w in WELCOME):
+            continue
+        for node in re.findall(r"<node [^>]*>", xml):
+            if re.search(r'text="(OK|Ok|Okay|Weiter|Got it|Verstanden)"', node):
+                m = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+                if m:
+                    x1, y1, x2, y2 = map(int, m.groups())
+                    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2), timeout=10)
+                    note("Maps' navigation notice accepted", log)
+                    break
+
+
 def main():
     route = json.load(open(sys.argv[1]))
     kmh = float(sys.argv[2])
@@ -112,6 +136,9 @@ def main():
     part = ""
     parts = []
     t0 = time.time()
+    stop = threading.Event()
+    watcher = threading.Thread(target=watch, args=(stop, log), daemon=True)
+    watcher.start()
     s = 0.0
     k = 1
     while True:
@@ -162,6 +189,7 @@ def main():
             t.start()
             threads.append(t)
         time.sleep(1.0)
+    stop.set()
     for t in threads:
         t.join(timeout=60)
     if rec is not None:

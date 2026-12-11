@@ -584,6 +584,8 @@ final class Roads {
     private static volatile Runnable onChange;
     private static volatile int server;
     private static volatile long pauseUntil, lastAsked;
+    /** Squares failed one after the other (none loaded between): the requests then come further and further apart. */
+    private static int failedInRow;
     private static volatile String problem = "";
     private static volatile long loadedBytes;
     private static volatile int fetched, fromDisk, failures;
@@ -654,6 +656,7 @@ final class Roads {
         FAILED.clear();
         graph = null;
         pauseUntil = 0;
+        failedInRow = 0;
         problem = "";
         fetched = 0;
         fromDisk = 0;
@@ -705,6 +708,7 @@ final class Roads {
                 if (t != null) {
                     LOADED.put(key, t);
                     FAILED.remove(key);
+                    failedInRow = 0;
                     trim();
                     // Several squares in a row (from the phone, at the start): the graph once for them, not after each --
                     // at once though for the square you are in, and when no other is waiting.
@@ -715,10 +719,15 @@ final class Roads {
                     }
                 }
             } catch (Throwable e) {
-                FAILED.put(key, System.currentTimeMillis());
+                long now = System.currentTimeMillis();
+                FAILED.put(key, now);
                 failures++;
+                // Failing again and again (Overpass busy, no connection): the next squares not a second apart but 2, 4,
+                // 8 ... up to 60 s -- a busy server is not asked harder, a phone without connection not kept busy.
+                failedInRow = Math.min(failedInRow + 1, 30);
+                pauseUntil = Math.max(pauseUntil, now + Math.min(60_000L, 2000L << Math.min(5, failedInRow - 1)));
                 problem = String.valueOf(e.getMessage() != null ? e.getMessage() : e);
-                BlitzerDe.log("roads: " + problem);
+                BlitzerDe.log("roads: " + problem + (failedInRow > 1 ? " (" + failedInRow + " in a row)" : ""));
             }
         }
     }
@@ -931,7 +940,14 @@ final class Roads {
                     out.write(b, 0, n);
                     if (out.size() > (40 << 20)) throw new IOException("Overpass: answer too big");
                 }
-                return out.toByteArray();
+                byte[] got = out.toByteArray();
+                // A busy Overpass answers its error as a web page, with 200: that is no data -- the next server then.
+                for (byte c : got) {
+                    if (c == ' ' || c == '\n' || c == '\r' || c == '\t') continue;
+                    if (c == '<') throw new IOException("Overpass: busy (a page, not data)");
+                    break;
+                }
+                return got;
             }
         } finally {
             http.disconnect();

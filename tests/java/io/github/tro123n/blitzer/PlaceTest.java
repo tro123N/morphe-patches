@@ -62,6 +62,9 @@ public class PlaceTest {
         DownloadTest.check("coast: never below 15 m", CardBrain.coastTo(60, 30f) == 15);
         DownloadTest.check("coast: not when crawling or near", Double.isNaN(CardBrain.coastTo(400, 5f)) && Double.isNaN(CardBrain.coastTo(18, 30f))
                 && Double.isNaN(CardBrain.coastTo(400, Float.NaN)));
+        // A speed no car drives (fixes handed on in a burst: 5881 km/h in the emulator) is no reason to count down.
+        DownloadTest.check("coast: not at an impossible speed", Double.isNaN(CardBrain.coastTo(400, 5881 / 3.6f))
+                && !Double.isNaN(CardBrain.coastTo(400, 250 / 3.6f)));
 
         // The dot's ring for a wait: how much is over, held to 0..1.
         DownloadTest.check("wait: half over", Math.abs(CardBrain.waitOver(15_000, 30_000) - 0.5f) < 1e-6f);

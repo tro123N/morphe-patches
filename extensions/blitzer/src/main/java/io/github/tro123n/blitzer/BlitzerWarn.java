@@ -175,7 +175,13 @@ final class BlitzerWarn {
             float moved = prevFix.distanceTo(l);
             if (moved >= 8f) {
                 long dt = l.getElapsedRealtimeNanos() - prevFix.getElapsedRealtimeNanos();
-                if (speed < 0.5f && dt > 0) speed = moved / (dt / 1e9f);
+                // Worked out only over half a second or more, and never faster than a car goes: fixes handed on close
+                // together (a burst after a stall) made thousands of km/h of a few metres -- the card's metres then
+                // raced down as they coasted.
+                if (speed < 0.5f && dt >= 500_000_000L) {
+                    float v = moved / (dt / 1e9f);
+                    if (v <= CardBrain.MAX_MPS) speed = v;
+                }
                 if (Float.isNaN(heading)) heading = prevFix.bearingTo(l);
                 prevFix = l;
             }

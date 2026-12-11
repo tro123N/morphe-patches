@@ -465,12 +465,16 @@ final class CardBrain {
     /**
      * Without fixes, where the metres [from] coast down to at [mps] (your last speed): only driving on (from about
      * 30 km/h -- crawling, a stop is near) and not far (6 s or 120 m: standing in a tunnel's jam must not count it down
-     * by hundreds of metres), never below 15 m. NaN: no coasting.
+     * by hundreds of metres), never below 15 m. NaN: no coasting -- nor at a speed no car drives (a mistake of the
+     * fixes': the metres would race down).
      */
     static double coastTo(double from, float mps) {
-        if (Double.isNaN(from) || Float.isNaN(mps) || mps < 8f || from < 20) return Double.NaN;
+        if (Double.isNaN(from) || Float.isNaN(mps) || mps < 8f || mps > MAX_MPS || from < 20) return Double.NaN;
         return Math.max(15, from - Math.min(120, mps * 6.0));
     }
+
+    /** No car is faster (m/s, about 300 km/h): a speed above is a fix's mistake, not a speed. */
+    static final float MAX_MPS = 85f;
 
     /** How much of a wait [total] ms long is over after [gone] ms: 0 to 1 (never more, never less). */
     static float waitOver(long gone, long total) {
