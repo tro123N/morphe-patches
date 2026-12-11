@@ -442,8 +442,9 @@ final class Drive {
             roads = names;
             BlitzerDe.log(String.format(Locale.ROOT, "drive mode: way %.1f km: %s", w.length() / 1000, names));
         }
-        if (Trace.on()) Trace.event(String.format(Locale.ROOT, "drive: on %s, way %.0f m, %d on it", g.ref[g.segWay[p.seg]].isEmpty()
-                ? g.name[g.segWay[p.seg]] : g.ref[g.segWay[p.seg]], w.length(), r.along.size()));
+        if (Trace.on()) Trace.event(String.format(Locale.ROOT, "drive: on %s, way %.0f m, %d on it (%.0f m off, ±%.0f m, %.0f°)",
+                g.ref[g.segWay[p.seg]].isEmpty() ? g.name[g.segWay[p.seg]] : g.ref[g.segWay[p.seg]], w.length(), r.along.size(),
+                p.dist, accuracy, heading));
         boolean redraw = drawnWay == null || Horizon.onWay(g, drawnWay, p) < 0 || movedSinceDraw > 400
                 || now - drawnAt > 60_000 || drawnWay.length() - movedSinceDraw < length * 0.6;
         if (redraw) {

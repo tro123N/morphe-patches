@@ -285,6 +285,9 @@ drive d2 "$((VMAX + 30))"
 step "end"
 adb shell am force-stop "$PKG"
 sleep 2
+# The roads the drive mode had (Overpass' squares as the app keeps them): to work out offline what it matched.
+adb shell "cd /data/data/$PKG/files && tar -cf /sdcard/roads.tar blitzer_roads" > /dev/null 2>&1 \
+    && adb pull /sdcard/roads.tar "$OUT/roads.tar" > /dev/null 2>&1 && echo "roads: $(tar -tf "$OUT/roads.tar" | wc -l) files"
 kill "$LOGCAT" 2>/dev/null
 adb logcat -d -b crash > "$OUT/crash.txt" 2>&1
 echo "---- card lines (route) ----"

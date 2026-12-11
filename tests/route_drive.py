@@ -115,11 +115,13 @@ def watch(stop, log):
             continue   # the notice of Maps checked every 12 s only (a UI dump is heavy on the emulator)
         adb("shell", "uiautomator", "dump", "/sdcard/route-watch.xml", timeout=30)
         xml = adb("exec-out", "cat", "/sdcard/route-watch.xml", timeout=15).decode("utf-8", "replace")
+        xml = xml.replace("\xa0", " ").replace("&#160;", " ")   # "Google Maps" with a no-break space
         if anr or "aerr_wait" in xml:
             if tap_node(xml, r'resource-id="android:id/aerr_wait"|text="(Warten|Wait)"'):
                 note("a not-responding notice waited out", log)
             continue
-        if any(w in xml for w in WELCOME) and tap_node(xml, r'text="(OK|Ok|Okay|Weiter|Got it|Verstanden)"'):
+        if (any(w in xml for w in WELCOME) or "navigation_welcome_title_text" in xml) \
+                and tap_node(xml, r'resource-id="android:id/button1"|text="(OK|Ok|Okay|Weiter|Got it|Verstanden)"'):
             note("Maps' navigation notice accepted", log)
             welcomed = True
 
