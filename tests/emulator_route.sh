@@ -41,6 +41,32 @@ EOF2
         sleep 2
     done
 }
+# The system's own "isn't responding" notices (a slow emulator at its start) waited out, until none came for 15 s, at
+# most $1 s.
+calm() {
+    local until=$(( $(date +%s) + ${1:-120} )) clean=0
+    while [ "$(date +%s)" -lt "$until" ] && [ "$clean" -lt 3 ]; do
+        if adb shell "dumpsys window | grep mCurrentFocus" 2>/dev/null | grep -q "Not Responding"; then
+            clean=0
+            unblock
+        else
+            clean=$((clean + 1))
+        fi
+        sleep 5
+    done
+}
+# Maps in front (not Blitzer.de's settings left open by a step a notice got in the way of).
+front_maps() {
+    local f
+    for _ in 1 2 3; do
+        calm 40
+        f=$(adb shell "dumpsys window | grep mCurrentFocus" 2>/dev/null)
+        case "$f" in
+            *BlitzerSettings*|*LicenseActivity*) echo "still in the settings: back"; adb shell input keyevent KEYCODE_BACK; sleep 3 ;;
+            *) return 0 ;;
+        esac
+    done
+}
 shot() { unblock; adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
 dump() { unblock; raw_dump "$1"; }
 fix() { adb emu geo fix "$2" "$1" > /dev/null 2>&1; }   # lat lng
@@ -179,6 +205,7 @@ settings() {
 # The setup skipped, as a new user who wants the standard: its page opened (if Maps did not yet), "Überspringen".
 skip_setup() {
     for _ in 1 2 3; do
+        calm 60
         dump setup
         if ! grep -qE "Willkommen bei Blitzer|Schritt [0-9]+ von" "$OUT/setup.xml" 2>/dev/null; then
             settings blitzer_setup
@@ -191,11 +218,20 @@ skip_setup() {
 }
 # The app's own recording (Diagnose), its lines into the system log (tag BlitzerTrace): the card's moves with times.
 trace_on() {
-    settings blitzer_diag
-    sleep 5
-    tap_text "Aufnahme starten" && sleep 4   # it closes the settings by itself: back in Maps
+    local before
+    for _ in 1 2; do
+        calm 60
+        before=$(grep -c "BlitzerTrace" "$OUT/logcat.txt" 2>/dev/null)
+        settings blitzer_diag
+        sleep 5
+        tap_text "Aufnahme starten" && sleep 6   # it closes the settings by itself: back in Maps
+        [ "$(grep -c "BlitzerTrace" "$OUT/logcat.txt" 2>/dev/null)" -gt "${before:-0}" ] && { echo "recording on"; break; }
+        echo "recording: not started"
+    done
+    front_maps
 }
 
+calm 150
 step "map"
 fix "$SLAT" "$SLNG"
 adb shell am start -W -a android.intent.action.VIEW -d "geo:$SLAT,$SLNG?z=15" -n "$MAPS" > "$OUT/start.txt" 2>&1
@@ -227,6 +263,7 @@ adb shell cat "/data/data/$PKG/shared_prefs/blitzer_de.xml" > "$OUT/prefs-start.
 # preset's), with the road ahead of its own.
 drive() {
     local name=$1 kmh=$2
+    front_maps
     step "$name: drive at $kmh km/h"
     python3 tests/route_drive.py "$ROUTE" "$kmh" "$OUT" "$name" 99999
     adb shell cat "/data/data/$PKG/shared_prefs/blitzer_de.xml" > "$OUT/$name-prefs.xml" 2>&1

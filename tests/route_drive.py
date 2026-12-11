@@ -90,25 +90,38 @@ def shot(out, name, with_dump):
 WELCOME = ("Willkommen bei der Google Maps-Navigation", "Welcome to Google Maps navigation", "Welcome to Google Maps Navigation")
 
 
-def watch(stop, log):
-    """Maps' own first-navigation notice (the drive mode starts a navigation) covers the whole map: it is accepted."""
+def tap_node(xml, pattern):
     import re
-    while not stop.wait(7.0):
-        try:
-            adb("shell", "uiautomator", "dump", "/sdcard/route-watch.xml", timeout=30)
-            xml = adb("exec-out", "cat", "/sdcard/route-watch.xml", timeout=15).decode("utf-8", "replace")
-        except Exception:  # noqa: BLE001
+    for node in re.findall(r"<node [^>]*>", xml):
+        if re.search(pattern, node):
+            m = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+            if m:
+                x1, y1, x2, y2 = map(int, m.groups())
+                adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2), timeout=10)
+                return True
+    return False
+
+
+def watch(stop, log):
+    """What covers the map while driving, out of the way: the system's "isn't responding" notice of a slow emulator
+    (waited out), and Maps' own first-navigation notice (the drive mode starts a navigation; accepted, once)."""
+    welcomed = False
+    i = 0
+    while not stop.wait(4.0):
+        i += 1
+        focus = adb("shell", "dumpsys window | grep mCurrentFocus", timeout=15).decode("utf-8", "replace")
+        anr = "Not Responding" in focus
+        if not anr and (welcomed or i % 3):
+            continue   # the notice of Maps checked every 12 s only (a UI dump is heavy on the emulator)
+        adb("shell", "uiautomator", "dump", "/sdcard/route-watch.xml", timeout=30)
+        xml = adb("exec-out", "cat", "/sdcard/route-watch.xml", timeout=15).decode("utf-8", "replace")
+        if anr or "aerr_wait" in xml:
+            if tap_node(xml, r'resource-id="android:id/aerr_wait"|text="(Warten|Wait)"'):
+                note("a not-responding notice waited out", log)
             continue
-        if not any(w in xml for w in WELCOME):
-            continue
-        for node in re.findall(r"<node [^>]*>", xml):
-            if re.search(r'text="(OK|Ok|Okay|Weiter|Got it|Verstanden)"', node):
-                m = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-                if m:
-                    x1, y1, x2, y2 = map(int, m.groups())
-                    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2), timeout=10)
-                    note("Maps' navigation notice accepted", log)
-                    break
+        if any(w in xml for w in WELCOME) and tap_node(xml, r'text="(OK|Ok|Okay|Weiter|Got it|Verstanden)"'):
+            note("Maps' navigation notice accepted", log)
+            welcomed = True
 
 
 def main():
