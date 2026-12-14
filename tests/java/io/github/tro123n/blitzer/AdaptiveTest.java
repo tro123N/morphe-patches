@@ -5,8 +5,39 @@ import static io.github.tro123n.blitzer.DownloadTest.check;
 
 /** Test the visual decisions independently of the Android frame clock and the service independently of the OS. */
 public final class AdaptiveTest {
+    // Interrupt at every sampled frame. The first state of the opposite transition must
+    // be identical and its last state must be the starting endpoint of the old one.
+    private static boolean reversible() {
+        float[] state = new float[4], reverse = new float[4];
+        boolean[] flags = {true, false};
+        for (int hz : new int[]{30, 60, 90, 120, 144}) {
+            for (int kmh = 0; kmh <= 180; kmh++) {
+                float pace = CardDynamics.pace(kmh);
+                for (boolean open : flags) for (boolean urgent : flags) {
+                    float base = open ? 0 : 1, prev = base;
+                    long ms = CardDynamics.morphMs(open, urgent, base, base, pace);
+                    int n = (int) Math.ceil(ms * hz / 1000.0);
+                    for (int i = 0; i <= n; i++) {
+                        CardBrain.morphFrame(state, open, urgent, i / (float) n, base, 1 - base, base, 1 - base);
+                        for (float f : state) if (!Float.isFinite(f) || f < -1e-5 || f > 1.00001) return false;
+                        if (Math.abs(state[2] + state[3] - 1) > 1e-5) return false;
+                        if (open ? prev > state[0] + 1e-5 : prev < state[0] - 1e-5) return false;
+                        prev = state[0];
+                        CardBrain.morphFrame(reverse, !open, !urgent, 0, state[0], state[1], state[2], state[3]);
+                        for (int c = 0; c < 4; c++) if (Math.abs(state[c] - reverse[c]) > 1e-5) return false;
+                        CardBrain.morphFrame(reverse, !open, !urgent, 1, state[0], state[1], state[2], state[3]);
+                        if (Math.abs(reverse[0] - base) > 1e-5 || Math.abs(reverse[2] - base) > 1e-5) return false;
+                    }
+                    if (Math.abs(prev - (1 - base)) > 1e-5) return false;
+                }
+            }
+        }
+        return true;
+    }
+
     public static void main(String[] args) {
         android.util.Log.QUIET = true;
+        check("morph reversibility at 30 to 144 Hz and 0 to 180 km/h", reversible());
         check("migrate all eight preference combinations",
                 of(false, false, false) == MAP && of(true, false, false) == NAV
                 && of(false, true, false) == LOCK && of(true, true, false) == LOCK

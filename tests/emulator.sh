@@ -266,11 +266,21 @@ adb shell input keyevent KEYCODE_ZOOM_OUT 2>/dev/null
 sleep 10
 shot 03-map-moved
 
-step "card long press"
+step "animated card tap"
 # The card itself (described "Blitzer.de: ..."), not the first text that merely contains the name (a pin's label).
 # Open (its actions close by themselves after 10 s): looked at after 2 s -- once more 2 s later if it is still small
 # (Maps under ARM translation can take a moment).
-tap_text "Blitzer.de:" && sleep 2
+# Exercise the native ValueAnimator path on the opening gesture. Return to reduced
+# motion before the UI dumps, since a constantly animated tree can keep them busy.
+adb shell settings put global animator_duration_scale 1.0
+sleep 1
+adb shell settings get global animator_duration_scale > "$OUT/04-animation.txt"
+if tap_text "Blitzer.de:"; then
+    sleep 1
+    adb exec-out screencap -p > "$OUT/04-card-open.png"
+    sleep 1
+fi
+adb shell settings put global animator_duration_scale 0
 dump 04-card-tap
 if grep -q "antippen: öffnen" "$OUT/04-card-tap.xml" 2>/dev/null; then
     sleep 2

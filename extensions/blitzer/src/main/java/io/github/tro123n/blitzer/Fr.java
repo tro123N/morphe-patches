@@ -1174,6 +1174,7 @@ final class Fr {
     }
 
     private static void backgroundAndMotion() {
+        M.put("Einstellung suchen", "Chercher un réglage");
         M.put("Die Zeile passt sich Karte, Routenwahl und Navigation an. Antippen öffnet die Aktionen, langes Drücken schaltet eine Stunde stumm.", "La ligne suit la carte, le choix du trajet et le guidage. Touchez pour les actions ou maintenez pour couper le son une heure.");
         M.put("Zeigt Datenalter und Wartezeit zusätzlich zum Farbpunkt.", "Affiche aussi l’âge des données et le temps d’attente.");
         M.put("Zählt Meldungen im sichtbaren Kartenausschnitt.", "Compte les signalements visibles sur la carte.");

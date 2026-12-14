@@ -157,6 +157,8 @@ def state(name):
 
 
 if out.name == 'ours':
+    if state('04-animation') not in ('1', '1.0') or not (out / '04-card-open.png').is_file():
+        must.append('card opening with Android animations enabled was not exercised')
     source = texts('11-source')
     if 'App-Quelle verwenden' not in source or not any('Blitzer.de-App' in s for s in source):
         must.append('app source is not shown as active on a new install')

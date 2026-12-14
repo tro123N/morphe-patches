@@ -45,11 +45,27 @@ public final class BlitzerSettings extends Activity {
     private int bg() { return dark ? BG_D : BG; }
     /** This page is in front (its live lines update only then). */
     private boolean front;
+    private TextView modeRow, sourceRow, androidRow, overviewRow;
+
+    /** A child page or Android itself may have changed the selection while this page was paused. */
+    private void refreshSummary() {
+        if (overviewRow != null) updateText(overviewRow, BlitzerDe.overview());
+        if (sourceRow != null) updateText(sourceRow, BlitzerDe.sourceLabel());
+    }
+
+    private String systemSummary() {
+        java.util.List<String> problems = Pocket.problems(this);
+        return problems.isEmpty() ? BlitzerDe.t("Standort, Benachrichtigungen und Akku", "Location, notifications and battery")
+                : android.text.TextUtils.join("\n", problems);
+    }
 
     @Override
     protected void onResume() {
         super.onResume();
         front = true;
+        refreshSummary();
+        if (modeRow != null) updateText(modeRow, BackgroundMode.labels()[BackgroundMode.selected(this)]);
+        if (androidRow != null) updateText(androidRow, systemSummary());
     }
 
     /** On the setup page, and whether it was gone through to its end ("Los geht's"). */
@@ -525,9 +541,11 @@ public final class BlitzerSettings extends Activity {
 
     /** A row opening one of Blitzer.de's pages. */
     private void blitzerPageRow(LinearLayout body, String page, String sub) {
-        LinearLayout row = rowBase(blitzerTitle(page), sub);
-        row.setOnClickListener(v -> open(this, page));
-        body.addView(row);
+        TextView value = blitzerAction(body, blitzerTitle(page), sub, () -> open(this, page));
+        if (searching == 0) {
+            if (PAGE_BACKGROUND.equals(page)) modeRow = value;
+            if (PAGE_BLITZER_SOURCE.equals(page)) sourceRow = value;
+        }
     }
 
     /**
@@ -568,13 +586,11 @@ public final class BlitzerSettings extends Activity {
                     () -> requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
                             android.Manifest.permission.ACCESS_COARSE_LOCATION}, 1));
         }
-        LinearLayout statusRow = rowBase(BlitzerDe.t("Status (tippen: neu laden)", "Status (tap to reload)"), BlitzerDe.status());
-        TextView statusSub = (TextView) ((LinearLayout) statusRow.getChildAt(0)).getChildAt(1);
-        statusRow.setOnClickListener(v -> {
-            BlitzerDe.retryNow();
-            statusSub.setText(BlitzerDe.status());
-        });
-        body.addView(statusRow);
+        overviewRow = blitzerAction(body, BlitzerDe.t("Status (tippen: neu laden)", "Status (tap to reload)"),
+                BlitzerDe.overview(), () -> {
+                    BlitzerDe.retryNow();
+                    refreshSummary();
+                });
         String newer = Update.newer(this);
         if (newer != null) {
             blitzerAction(body, "🆕 " + BlitzerDe.f("Neue Version %s", "New version %s", newer),
@@ -584,12 +600,11 @@ public final class BlitzerSettings extends Activity {
         blitzerAction(body, BlitzerDe.t("🧭 Einrichtung", "🧭 Setup"),
                 BlitzerDe.t("Die wichtigsten Einstellungen Schritt für Schritt: wovor warnen, wie, Fahrmodus, Hintergrund",
                         "The main settings step by step: what to warn about, how, drive mode, background"), () -> open(this, PAGE_BLITZER_SETUP));
-        live(2000L, () -> updateText(statusSub, BlitzerDe.status()));
-
+        live(2000L, this::refreshSummary);
 
         // Search: every setting of every page whose name or text has the words typed.
         android.widget.EditText search = new android.widget.EditText(this);
-        search.setHint(BlitzerDe.t("🔍 Einstellung suchen, z. B. Sperrung, Ton, Zoom", "🔍 Search a setting, e.g. closure, chime, zoom"));
+        search.setHint(BlitzerDe.t("Einstellung suchen", "Search settings"));
         search.setSingleLine(true);
         search.setTextColor(text());
         search.setHintTextColor(summary());
@@ -628,6 +643,7 @@ public final class BlitzerSettings extends Activity {
                     return;
                 }
                 pages.removeAllViews();
+                sourceRow = modeRow = null;
                 syncers.clear();
                 int found = 0;
                 for (String pg : PAGES) found += searchPage(pages, pg, q);
@@ -654,13 +670,14 @@ public final class BlitzerSettings extends Activity {
             if (row instanceof TextView && !(row instanceof android.widget.EditText) && row.getTag() == HEADING) continue;
             if (words(row).toLowerCase(java.util.Locale.GERMAN).contains(q)) hits.add(row);
         }
-        if (hits.isEmpty()) return 0;
-        blitzerPageRow(into, page, BlitzerDe.t("Alles dazu öffnen", "Open all of it"));
+        // A page is findable by its name even when its optional rows are hidden.
+        if (hits.isEmpty() && !blitzerTitle(page).toLowerCase(java.util.Locale.GERMAN).contains(q)) return 0;
+        blitzerAction(into, blitzerTitle(page), BlitzerDe.t("Alles dazu öffnen", "Open all of it"), () -> open(this, page));
         for (View row : hits) {
             all.removeView(row);
             into.addView(row);
         }
-        return hits.size();
+        return hits.size() + 1;
     }
 
     /** Every text in [v] and below. */
@@ -1288,10 +1305,8 @@ public final class BlitzerSettings extends Activity {
             blitzerAction(body, BlitzerDe.t("Benachrichtigungen erlauben", "Allow notifications"), null,
                     () -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2));
         if (searching == 0) {
-            java.util.List<String> problems = Pocket.problems(this);
-            blitzerAction(body, BlitzerDe.t("Android-Einstellungen", "Android settings"),
-                    problems.isEmpty() ? BlitzerDe.t("Standort, Benachrichtigungen und Akku", "Location, notifications and battery")
-                            : android.text.TextUtils.join("\n", problems), () -> Pocket.openAppSettings(this));
+            androidRow = blitzerAction(body, BlitzerDe.t("Android-Einstellungen", "Android settings"),
+                    systemSummary(), () -> Pocket.openAppSettings(this));
         }
         if (!BlitzerDe.pref(this, BlitzerDe.KEY_POCKET) && searching == 0) return;
         heading(body, BlitzerDe.t("Vibration", "Vibration"));
@@ -1724,10 +1739,12 @@ public final class BlitzerSettings extends Activity {
 
     /** All data-source settings on one page, so the app source, its risk and the fallback are easy to find. */
     private void buildSource(LinearLayout body) {
-        heading(body, "🔄 " + BlitzerDe.t("Datenquelle", "Data source"));
         TextView actual = blitzerAction(body, BlitzerDe.t("Aktive Quelle", "Active source"), BlitzerDe.sourceLabel(),
                 () -> open(this, PAGE_BLITZER_DIAG));
-        live(2000L, () -> updateText(actual, BlitzerDe.sourceLabel()));
+        if (searching == 0) {
+            sourceRow = actual;
+            live(2000L, this::refreshSummary);
+        }
         blitzerSwitch(body, BlitzerDe.KEY_APP, BlitzerDe.t("App-Quelle verwenden", "Use app source"),
                 BlitzerDe.t("Datenbanken und ergänzende Kartendaten der App. Aus wählt die Website.",
                         "App databases and supplementary map data. Switch off to use the website."))

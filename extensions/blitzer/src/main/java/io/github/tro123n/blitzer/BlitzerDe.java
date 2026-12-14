@@ -5621,6 +5621,18 @@ public final class BlitzerDe {
                 + (APP ? "\n" + AppData.diagnostics(now) : "");
     }
 
+    /** Keep the overview cheap. Full pin, route and download statistics live under Diagnostics. */
+    static String overview() {
+        if (!ON) return t("Aus", "Off");
+        String source = sourceLabel();
+        if (appFallback()) return source;
+        if (APP && AppData.keyExpired()) return source + " · " + AppData.keyError();
+        String line = loadLine();
+        if (line == null && currentView() == null && Double.isNaN(gpsLat))
+            line = t("Wartet auf deinen Standort oder die Karte", "Waiting for your location or the map");
+        return line == null ? source : source + " · " + line;
+    }
+
     static String status() {
         if (!ON) return t("Aus", "Off");
         long now = System.currentTimeMillis();
