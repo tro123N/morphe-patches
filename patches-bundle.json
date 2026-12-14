@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-10T09:00:53",
-  "description": "## [2.45.0](https://github.com/tro123N/morphe-patches/compare/v2.44.0...v2.45.0) (2026-12-10)\n\n### ✨ New Features\n\n* **blitzer:** bei Warnung ohne etwas danach klappt die untere Zeile weg – nur der Punkt bleibt ([84b5152](https://github.com/tro123N/morphe-patches/commit/84b51521c1e084e0e260046d58f3279799320266))\n* **blitzer:** Fließend, Licht-Ring, Federnd und Tempo-Gefühl wie in den Entwürfen ([8b7e95b](https://github.com/tro123N/morphe-patches/commit/8b7e95bd90f01e6e4b34d2775096283a5c17b808))\n* **blitzer:** Heraustreten wie im Design – sichtbare Feder und schmaler Lichtstreif ([0ed5619](https://github.com/tro123N/morphe-patches/commit/0ed56195650d8150a41c890bdc2cd5f8e6add313))",
-  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.45.0/patches-2.45.0.mpp",
+  "created_at": "2026-12-14T17:31:35",
+  "description": "## [2.45.1](https://github.com/tro123N/morphe-patches/compare/v2.45.0...v2.45.1) (2026-12-14)\n\n### 🐛 Bug Fixes\n\n* Blitzer.de-Laden und Release 2.45.1 ([5c79770](https://github.com/tro123N/morphe-patches/commit/5c79770f9fd25c4e0b220f506bd370c5e4c9c30b))\n* **blitzer:** Wiederholte Ladevorgänge in Morphe-Paket 2.45.1 begrenzen ([2b05fbc](https://github.com/tro123N/morphe-patches/commit/2b05fbc5d5743909f7734d5816b0bd06bef956dd))",
+  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.45.1/patches-2.45.1.mpp",
   "signature_download_url": "",
-  "version": "2.45.0"
+  "version": "2.45.1"
 }

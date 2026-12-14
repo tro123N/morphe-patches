@@ -1,3 +1,10 @@
+## [2.45.1](https://github.com/tro123N/morphe-patches/compare/v2.45.0...v2.45.1) (2026-12-14)
+
+### 🐛 Bug Fixes
+
+* Blitzer.de-Laden und Release 2.45.1 ([5c79770](https://github.com/tro123N/morphe-patches/commit/5c79770f9fd25c4e0b220f506bd370c5e4c9c30b))
+* **blitzer:** Wiederholte Ladevorgänge in Morphe-Paket 2.45.1 begrenzen ([2b05fbc](https://github.com/tro123N/morphe-patches/commit/2b05fbc5d5743909f7734d5816b0bd06bef956dd))
+
 ## [2.45.0](https://github.com/tro123N/morphe-patches/compare/v2.44.0...v2.45.0) (2026-12-10)
 
 ### ✨ New Features
