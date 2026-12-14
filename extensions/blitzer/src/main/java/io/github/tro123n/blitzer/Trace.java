@@ -48,7 +48,7 @@ public final class Trace {
                 + " · Hooks: " + Hooks.applied() + " · " + Hooks.patched());
         try {
             String crash = App.context() == null ? null : App.context().getSharedPreferences(App.PREFS, 0).getString(App.KEY_CRASH, null);
-            if (crash != null) add("letzter Absturz: " + crash);
+            if (crash != null) add("letzter Absturz gespeichert");
         } catch (Throwable ignored) {
         }
         try {
@@ -78,16 +78,15 @@ public final class Trace {
             if (c != null) {
                 String drive = FrameRate.lastDrive();
                 add("Bildrate: " + FrameRate.line(c) + (drive == null ? "" : " · letzte Navigation: " + drive)
-                        + " · Android " + android.os.Build.VERSION.SDK_INT + " · " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL);
+                        + " · Android " + android.os.Build.VERSION.SDK_INT);
             }
         } catch (Throwable ignored) {
         }
         try {
             add("Fahrmodus: " + new String[]{"aus", "per Knopf", "automatisch ab 20 km/h"}[Drive.ENABLED ? (Drive.AUTO ? 2 : 1) : 0]
                     + ", Knopf " + (Drive.BUTTON_MAP ? "Karte " : "") + (Drive.BUTTON_CARD ? "Kästchen" : "") + ", Linie " + onOff(Drive.LINE)
-                    + ", Karte folgt " + onOff(Drive.FOLLOW) + ", Bildschirm an " + onOff(Drive.AWAKE) + ", jetzt " + Drive.stateText()
+                    + ", Karte folgt " + onOff(Drive.FOLLOW) + ", Bildschirm an " + onOff(Drive.AWAKE) + ", jetzt " + Drive.state()
                     + " · Gegenrichtung " + onOff(Direction.ENABLED) + " (" + Direction.dropped() + " weggelassen)"
-                    + " · Straßen " + Drive.roadsText()
                     + " · Sprache " + (Fr.ON ? "Französisch" : BlitzerDe.GERMAN ? "Deutsch" : "Englisch"));
         } catch (Throwable ignored) {
         }
@@ -127,7 +126,9 @@ public final class Trace {
 
     /** One event, with the time since the start ("+12.345 s") and the clock. */
     static void event(String what) {
-        if (on) add(what);
+        if (!on) return;
+        String safe = LoadDiagnostics.event(what);
+        if (safe != null) add(safe);
     }
 
     /**
@@ -175,7 +176,7 @@ public final class Trace {
                 lastLabelled = labelled;
                 lastKept = Pins.keptFromFilter;
             } catch (Throwable t) {
-                add("tick: " + t);
+                add("tick: " + t.getClass().getSimpleName());
             }
             BlitzerDe.MAIN.postDelayed(this, 1000);
         }

@@ -234,12 +234,21 @@ public final class BlitzerSettings extends Activity {
         LinearLayout now = rowBase(BlitzerDe.t("Zustand", "State"), state());
         TextView nowSub = (TextView) ((LinearLayout) now.getChildAt(0)).getChildAt(1);
         body.addView(now);
-        live(() -> nowSub.setText(state()));
-        buildFrameRate(body);
+        LinearLayout loading = rowBase(BlitzerDe.t("Ladevorgänge", "Downloads"), BlitzerDe.diagnostics());
+        TextView details = (TextView) ((LinearLayout) loading.getChildAt(0)).getChildAt(1);
+        body.addView(loading);
+        TextView frames = buildFrameRate(body);
+        // Batch these rows so accessibility clients get a quiet interval between updates.
+        // Independent one-second timers can keep the UI busy even when the text hasn't changed.
+        live(2000L, () -> {
+            updateText(nowSub, state());
+            updateText(details, BlitzerDe.diagnostics());
+            updateText(frames, FrameRate.line(this));
+        });
         blitzerAction(body, "🚦 " + BlitzerDe.t("Tempolimit-Zustand ins Protokoll", "Speed limit state into the log"),
                 BlitzerDe.t("Was Maps gerade über sein Tempolimit-Schild weiß – während einer Navigation antippen, dann das Protokoll teilen",
                         "What Maps knows about its speed limit sign now -- tap during a navigation, then share the log"), () -> {
-                    BlitzerDe.log("speed limit: " + Limits.dump());
+                    BlitzerDe.log("speed limit: " + (Limits.available() ? "available" : "unavailable"));
                     android.widget.Toast.makeText(this, BlitzerDe.t("Im Protokoll", "In the log"), android.widget.Toast.LENGTH_SHORT).show();
                 });
         blitzerAction(body, BlitzerDe.t("Protokoll teilen", "Share the log"), BlitzerDe.t("Für die Fehlersuche", "For troubleshooting"), () -> {
@@ -253,11 +262,15 @@ public final class BlitzerSettings extends Activity {
         });
     }
 
+    private static void updateText(TextView view, String text) {
+        if (!text.contentEquals(view.getText())) view.setText(text);
+    }
+
     /**
      * How smoothly the navigation is drawn: what the last navigation measured, what decides it (Maps' 30, its 10 in the
      * battery saver, bearinmind's 120 Hz, heat), and the way to lift what holds it back.
      */
-    private void buildFrameRate(LinearLayout body) {
+    private TextView buildFrameRate(LinearLayout body) {
         heading(body, BlitzerDe.t("Bildrate in der Navigation", "Frame rate in navigation"));
         String drive = FrameRate.lastDrive();
         body.addView(rowBase(BlitzerDe.t("Zuletzt gemessen", "Last measured"), drive != null ? drive
@@ -267,7 +280,6 @@ public final class BlitzerSettings extends Activity {
         LinearLayout now = rowBase(BlitzerDe.t("Jetzt", "Now"), FrameRate.line(this));
         TextView nowSub = (TextView) ((LinearLayout) now.getChildAt(0)).getChildAt(1);
         body.addView(now);
-        live(() -> nowSub.setText(FrameRate.line(this)));
         body.addView(rowBase(BlitzerDe.t("Wer sie bestimmt", "What decides it"), BlitzerDe.t(
                 "Maps zeichnet die Navigation mit 30 Bildern pro Sekunde, im Energiesparmodus des Handys nur mit 10. "
                         + "bearinmind „120 refresh rate“ (Konto → Customization) hebt die 30 auf die volle Rate des Bildschirms – die 10 nicht. "
@@ -290,6 +302,7 @@ public final class BlitzerSettings extends Activity {
         } else if (limit == FrameRate.LIMIT_HOT) {
             body.addView(rowBase("🌡️ " + BlitzerDe.t("Heiß", "Hot"), FrameRate.limitText(limit)));
         }
+        return nowSub;
     }
 
     /** When Maps' code goes through the hook named [name] the first time. */
@@ -321,7 +334,7 @@ public final class BlitzerSettings extends Activity {
         // How old the fix is, too: a fix of an hour ago is no position now.
         long age = l == null ? 0 : (android.os.SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos()) / 1_000_000_000L;
         return BlitzerDe.t("Standort: ", "Location: ") + (locationAllowed() ? (l == null ? BlitzerDe.t("noch keiner", "none yet")
-                : l.getProvider() + String.format(java.util.Locale.ROOT, " %.4f, %.4f", l.getLatitude(), l.getLongitude())
+                : l.getProvider()
                         + BlitzerDe.f(" · vor %s s", " · %s s ago", age))
                 : BlitzerDe.t("nicht erlaubt", "not allowed"))
                 + (phoneOff ? " · " + BlitzerDe.t("am Handy ausgeschaltet", "switched off on the phone") : "")
@@ -1698,8 +1711,8 @@ public final class BlitzerSettings extends Activity {
         appNote.setPadding(dp(20), 0, dp(20), dp(8));
         body.addView(appNote);
         blitzerSwitch(body, BlitzerDe.KEY_FALLBACK, BlitzerDe.t("Website-Ersatz, wenn die App-Quelle ausfällt", "Website fallback when the app source fails"),
-                BlitzerDe.agent(BlitzerDe.t("Fällt die App-Quelle aus (Schlüssel abgelaufen, 429, offline), antworten für einige Minuten die Website-Anfragen; danach wird die App wieder versucht. Standard: aus.",
-                        "If the app source fails (key expired, 429, offline), website requests answer for a few minutes; then the app is tried again. Default: off.")));
+                BlitzerDe.agent(BlitzerDe.t("Bei Fehlern vorübergehend die Website verwenden. Serverpausen (429 oder 503) bleiben aktiv.",
+                        "Temporarily use the website on errors. Server pauses (429 or 503) remain active.")));
         note(body, BlitzerDe.t("Der App-Schlüssel kann sich mit einem App-Update ändern. Dann meldet die App-Quelle „App-Schlüssel abgelaufen“; der Website-Ersatz hält die Karte gefüllt. Kein clientseitiges Verhalten kann eine Sperre der Server-IP verhindern – Anfragen bleiben deshalb im Umfang der App.",
                 "The app key can change with an app update. Then the app source says \"app key expired\"; the website fallback keeps the map filled. No client-side behaviour can prevent a server-side IP block -- requests therefore stay within the app's volume."));
 
@@ -1885,6 +1898,10 @@ public final class BlitzerSettings extends Activity {
 
     /** Runs [update] every second while this screen is open. */
     private void live(Runnable update) {
+        live(1000L, update);
+    }
+
+    private void live(long intervalMs, Runnable update) {
         // Built for the search: a loop each would run on for every letter typed, writing to rows thrown away.
         if (searching > 0) return;
         Handler h = new Handler(Looper.getMainLooper());
@@ -1892,18 +1909,14 @@ public final class BlitzerSettings extends Activity {
             @Override
             public void run() {
                 if (isFinishing() || isDestroyed()) return;
-                if (!front) {   // in the background: nothing to show, checked again in a second
-                    h.postDelayed(this, 1000L);
-                    return;
-                }
                 try {
-                    update.run();
+                    if (front) update.run();
                 } catch (Throwable t) {
                     android.util.Log.w(App.TAG, "settings status", t);
                 }
-                h.postDelayed(this, 1000L);
+                h.postDelayed(this, intervalMs);
             }
-        }, 1000L);
+        }, intervalMs);
     }
 
 

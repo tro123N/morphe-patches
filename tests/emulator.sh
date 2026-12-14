@@ -16,14 +16,24 @@ PKG=$("$AAPT2" dump packagename "$APK" 2>/dev/null | tr -d '\r' | tail -1)
 echo "package: $PKG" | tee "$OUT/package-name.txt"
 step() { echo "[$(date +%T)] $*"; adb shell log -t BlitzerTest "\"STEP $*\"" 2>/dev/null; }
 raw_dump() {
-    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-    adb pull /sdcard/ui.xml "$OUT/$1.xml" > /dev/null 2>&1
+    # On a busy page uiautomator may exit successfully without writing a hierarchy.
+    # Clear both copies before each attempt so a previous screen can never be reused.
+    local xml="$OUT/$1.xml" attempt
+    for attempt in 1 2; do
+        if adb shell ': > /sdcard/ui.xml && uiautomator dump /sdcard/ui.xml >/dev/null && cat /sdcard/ui.xml' > "$xml" \
+                && grep -q '</hierarchy>' "$xml"; then
+            return 0
+        fi
+        echo "No fresh UI hierarchy for $1 (attempt $attempt/2)" >&2
+    done
+    : > "$xml"
+    return 1
 }
 # Taps "Wait" on a system "... isn't responding" dialog while one is up (the emulator's own apps, starved while Maps
 # runs under ARM translation, are not what is tested).
 unblock() {
     for _ in 1 2 3; do
-        raw_dump unblock
+        raw_dump unblock || return 0
         grep -qE "isn&apos;t responding|isn't responding|reagiert nicht" "$OUT/unblock.xml" 2>/dev/null || return 0
         python3 - "$OUT/unblock.xml" <<'EOF2' | { read -r x y && [ -n "$x" ] && adb shell input tap "$x" "$y"; }
 import re, sys
@@ -43,7 +53,7 @@ dump() { unblock; raw_dump "$1"; }
 fix() { adb emu geo fix "$2" "$1" > /dev/null 2>&1; }   # lat lng (geo fix takes longitude first)
 # Taps the element whose text is $1, else the first whose text contains it (from a fresh UI dump); false when none.
 tap_text() {
-    dump tap
+    dump tap || return 1
     python3 - "$OUT/tap.xml" "$1" <<'EOF' | { read -r x y && [ -n "$x" ] && adb shell input tap "$x" "$y"; }
 import html, re, sys
 xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()

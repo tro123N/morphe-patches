@@ -3,7 +3,8 @@
 # screenshots and logs, readable through the releases API where Actions artifacts are not. Needs GH_TOKEN and REPO.
 set -euo pipefail
 dir=$1
-name=$2
+# GitHub ref names such as fix/blitzer-loading and 2/merge must fit in one asset filename.
+name=${2//\//-}
 [ -d "$dir" ] || { echo "no $dir"; exit 0; }
 rm -f "/tmp/$name"
 (cd "$dir" && zip -qr "/tmp/$name" .)

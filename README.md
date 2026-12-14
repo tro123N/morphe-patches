@@ -58,7 +58,7 @@ Blitzer und Gefahren kommen von [Blitzer.de](https://www.blitzer.de). Standardm�
 
 ### Zuverlässigkeit der App-Quelle
 
-Die App-Quelle folgt den 65 Maßnahmen aus Step 9b: App-Identität (Schlüssel, Version 3.9.7, Sitzung, Header), Zeitlimits und Retry mit Backoff, `Retry-After` bei 429/503, ein gleitendes Anfrage-Budget, Single-Flight pro Gebiet, Schema-Erkennung per `PRAGMA table_info`, Koordinaten-/Typ-/Zahlenprüfung, atomare SQLite-Downloads mit `integrity_check`, versionsgebundene Caches, persistente mobile Snapshots, Generationen gegen veraltete Antworten, Last-Known-Good, optionaler Website-Ersatz, ehrliche Statuswerte (blau „lädt“, grün „aktuell“, gelb „Limit erreicht“ mit Sekunden, rot „offline“) und Messwerte in *Diagnose*. Fehler werden rate-limitiert protokolliert; Schlüssel und Sitzung stehen nie im Log.
+Bei unvollständigen Antworten bleiben gespeicherte Daten sichtbar. Der nächste Versuch für dasselbe Gebiet erfolgt frühestens nach einer Minute. Serverpausen bei HTTP 429 und 503 gelten auch bei aktiviertem Website-Ersatz. Unter *Diagnose → Ladevorgänge* sind Datenalter, Warteschlange und Anfragebudget zu sehen. [Technische Details, Tests und lokaler Paketbau](docs/blitzer-laden.md)
 
 Die Symbole im Kästchen sind Googles [Material Symbols](https://github.com/google/material-design-icons) (Apache License 2.0, siehe [licenses/material-symbols-LICENSE.txt](licenses/material-symbols-LICENSE.txt)); `tools/gen_icons.py` schreibt sie nach `Icons.java`. Die Schrift Google Sans kommt aus Maps selbst und ist nicht im Patch enthalten.
 

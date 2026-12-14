@@ -2357,11 +2357,13 @@ final class BlitzerBanner {
             case BlitzerDe.FRESH_OLDER:
                 // A few minutes is the refresh's own rhythm (and Blitzer.de's): green; amber once it is older.
                 return dot(BlitzerDe.green(f, now) ? DOT_GREEN : DOT_AMBER, BlitzerDe.t("Stand ", "as of ") + BlitzerDe.clock(f[1]));
+            case BlitzerDe.FRESH_WAITING:
+                return dot(DOT_GREY, BlitzerDe.t("Wartet auf deinen Standort oder die Karte", "Waiting for your location or the map"));
             case BlitzerDe.FRESH_LOADING:
                 return dot(DOT_BLUE, BlitzerDe.t("lädt …", "loading …"));
             case BlitzerDe.FRESH_PARTLY:
                 return dot(DOT_AMBER, mode() == M_ROUTE || mode() == M_NAV ? BlitzerDe.t("Route noch nicht ganz geladen", "route not all loaded yet")
-                        : BlitzerDe.t("nicht alles geladen – näher heran", "not all loaded – zoom in"));
+                        : BlitzerDe.t("nicht alles geladen", "not all loaded"));
             case BlitzerDe.FRESH_FAR:
                 return dot(DOT_GREY, BlitzerDe.t("zum Laden näher heranzoomen", "zoom in to load"));
             case BlitzerDe.FRESH_LIMIT:
@@ -2369,7 +2371,7 @@ final class BlitzerBanner {
                 long sec = Math.max(1, (f[1] - now + 999) / 1000);
                 String in = sec < 60 ? sec + " s" : (sec + 59) / 60 + " min";
                 return f[0] == BlitzerDe.FRESH_LIMIT ? dot(DOT_AMBER, BlitzerDe.t("Limit, weiter in ", "limit, again in ") + in + kept())
-                        : dot(DOT_RED, BlitzerDe.t("offline, neu in ", "offline, again in ") + in + kept());
+                        : dot(DOT_RED, BlitzerDe.offlineLabel() + in + kept());
             }
             default:
                 return "";
@@ -4209,25 +4211,6 @@ final class BlitzerBanner {
         b.refresh.setSize(dp(a, big ? 44 : 36));
     }
 
-    // ---- keeping it fresh by itself -----------------------------------------------------------------
-
-    private static long olderSince, autoRefreshedAt;
-
-    /** "Stand HH:mm" for a minute with the connection there: loaded again by itself (at most every 5 minutes). */
-    private static void autoRefresh(long[] f) {
-        long now = SystemClock.uptimeMillis();
-        if (f[0] != BlitzerDe.FRESH_OLDER || covered) {
-            olderSince = 0;
-            return;
-        }
-        if (olderSince == 0) olderSince = now;
-        if (now - olderSince < 60_000 || (autoRefreshedAt != 0 && now - autoRefreshedAt < 5 * 60_000L)) return;
-        autoRefreshedAt = now;
-        olderSince = 0;
-        Trace.event("card: refreshed by itself (stale for a minute)");
-        BlitzerDe.refreshNow();
-    }
-
     // ---- the parts: folding open and shut, the width ------------------------------------------------
 
     private static final WeakHashMap<View, android.animation.ValueAnimator> FOLDS = new WeakHashMap<>();
@@ -4618,6 +4601,11 @@ final class BlitzerBanner {
             BlitzerDe.set(a, BlitzerDe.KEY_MAP, true);
             android.widget.Toast.makeText(a, BlitzerDe.t("Blitzer eingeblendet", "Cameras shown"), android.widget.Toast.LENGTH_SHORT).show();
         }
+        long[] before = BlitzerDe.freshness();
+        if (before[0] == BlitzerDe.FRESH_WAITING || before[0] == BlitzerDe.FRESH_LIMIT || BlitzerDe.serverBusy()) {
+            dataChanged();
+            return;
+        }
         BlitzerDe.refreshNow();
         Trace.event("card: refresh tapped");
         CardView b = box.get();
@@ -4639,8 +4627,8 @@ final class BlitzerBanner {
             @Override public void run() {
                 if (box.get() != b || mine != refreshRound) return;
                 // Done once every part of what the screen shows (the part the tap asked for) was answered after the tap.
-                // A dead spot or Blitzer.de's limit on the way is waited out: the downloads try again by themselves
-                // (in 5 s, or at once when the network is back) -- up to 90 s while answers keep coming, 30 s without.
+                // Only animate while the target is pending. On a pause show its reason immediately.
+                // Eventual retries are the scheduler's responsibility.
                 long up = SystemClock.uptimeMillis(), took = up - started;
                 if (BlitzerDe.lastAnswerAt() != answerAt) {
                     answerAt = BlitzerDe.lastAnswerAt();
@@ -4650,7 +4638,8 @@ final class BlitzerBanner {
                 long[] f = BlitzerDe.freshness();
                 boolean stuck = f[0] == BlitzerDe.FRESH_OFFLINE || f[0] == BlitzerDe.FRESH_LIMIT;
                 long next = stuck ? f[1] - System.currentTimeMillis() : 0;
-                boolean keepWaiting = !done && took < 90_000 && (up - progressAt < 30_000 || (stuck && next < 20_000 && took < 60_000));
+                boolean keepWaiting = !done && !stuck && BlitzerDe.refreshPending()
+                        && took < 90_000 && up - progressAt < 30_000;
                 if (took < 800 || keepWaiting) {
                     if (stuck) {
                         long sec = Math.max(1, (next + 999) / 1000);
@@ -4668,7 +4657,7 @@ final class BlitzerBanner {
                     setStatus(b, dot(DOT_GREEN, BlitzerDe.t("gerade aktualisiert ", "just refreshed ") + BlitzerDe.clock(System.currentTimeMillis())));
                     statusHold = SystemClock.uptimeMillis() + 6000;
                 } else if (!stuck) {
-                    setStatus(b, dot(DOT_AMBER, BlitzerDe.t("noch nicht alles geladen – lädt weiter", "not all loaded yet – still loading")));
+                    setStatus(b, dot(DOT_AMBER, BlitzerDe.t("nicht alles geladen", "not all loaded")));
                     statusHold = SystemClock.uptimeMillis() + 6000;
                 } else {
                     setStatus(b, statusLine(), tinyNow());   // offline or at the limit, with when it tries again
@@ -5050,7 +5039,7 @@ final class BlitzerBanner {
                 // The line too: what lies ahead, how far it is known clear -- not only when new data comes.
                 if (shownMode == M_NAV || shownMode == M_ROUTE || shownMode == M_DRIVE) setChip(b, mainLine(b));
                 updateAvoid();
-                autoRefresh(freshness());
+                // BlitzerDe.TICK owns the refresh interval. An old display is not a user tap.
                 Activity ha = host.get();
                 if (mode() != shownMode) updateChip();
                 else if ((shownMode == M_NAV || shownMode == M_DRIVE) && ha != null) fillExtra(ha, b);   // the section's average, the metres
