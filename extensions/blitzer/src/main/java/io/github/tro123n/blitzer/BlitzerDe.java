@@ -104,7 +104,7 @@ public final class BlitzerDe {
         String[] on = {KEY_MAP, KEY_ALERT, KEY_FOLLOW, KEY_FLASH, KEY_HAZARD_WARN, KEY_CHIME, KEY_SPEED_CARD, KEY_SECTION,
                 KEY_BACKGROUND, KEY_CHIP, KEY_NEW, KEY_MERGE, KEY_ALTERNATIVES, KEY_GERMAN, KEY_BADGE, KEY_BADGE_LIMIT,
                 KEY_BADGE_FREE, KEY_GLOW, KEY_CARD, KEY_DRAG, KEY_SEARCH_BUTTON, KEY_LIVE, KEY_ONLY, KEY_CLOSURE_LINES,
-                KEY_NAV_PINS, KEY_AVOID_BUTTON, KEY_PIN_DETAILS, KEY_REPORT_HOLD, KEY_POCKET, KEY_CARD_MINI,
+                KEY_NAV_PINS, KEY_AVOID_BUTTON, KEY_PIN_DETAILS, KEY_REPORT_HOLD, KEY_CARD_MINI,
                 KEY_CARD_BAND, KEY_CARD_QUIET, Notices.KEY_NO_LEZ,
                 KEY_DRIVE_LINE, KEY_DRIVE_FOLLOW, KEY_DRIVE_AWAKE, KEY_DIRECTION, KEY_DIRECTION_OSM, KEY_APP};
         for (String k : on) DEFAULTS.put(k, Boolean.TRUE);
@@ -437,7 +437,7 @@ public final class BlitzerDe {
     /** Which messenger a report goes through: 0 ask (both buttons), 1 WhatsApp first, 2 Telegram first. */
     static volatile int REPORT_CHANNEL;
     /** The screen-off guard (Pocket): on, its pattern, and when (0: screen off or locked, 1: always). */
-    static volatile boolean POCKET = true;
+    static volatile boolean POCKET;
     static volatile int POCKET_PATTERN, POCKET_WHEN;
     /** The card's look: 0 as Maps is (dark in Maps' dark mode and, navigating, after sunset where you drive; the default),
      *  1 dark, 2 light, 3 dark while navigating. */
@@ -501,12 +501,19 @@ public final class BlitzerDe {
 
     /** Whether this request should use the app source (not the temporary website fallback). */
     static boolean appSource() {
-        return APP && System.currentTimeMillis() >= appFailedAt;
+        return APP && (!FALLBACK || SystemClock.elapsedRealtime() >= appFailedAt);
     }
 
     /** App source selected, but its last failure still routes requests to the website. */
     static boolean appFallback() {
         return APP && FALLBACK && !appSource();
+    }
+
+    static String sourceLabel() {
+        if (!APP) return t("Website", "Website");
+        if (!appFallback()) return t("Blitzer.de-App", "Blitzer.de app");
+        long seconds = Math.max(1L, (appFailedAt - SystemClock.elapsedRealtime() + 999) / 1000);
+        return f("Website-Ersatz · App in %s s", "Website fallback · app in %s s", seconds);
     }
 
     /** Marks descriptions added by the agent; deliberately not translated. */
@@ -636,7 +643,7 @@ public final class BlitzerDe {
         APP = pref(c, KEY_APP);
         boolean wasFallback = FALLBACK;
         FALLBACK = pref(c, KEY_FALLBACK);
-        if (wasApp != APP || (wasFallback && !FALLBACK)) sourceChanged();
+        if (wasApp != APP || (wasFallback && !FALLBACK && appFailedAt != 0)) sourceChanged();
         Gps.refresh(c);
         try {
             Pocket.settingsChanged(c.getApplicationContext() != null ? c.getApplicationContext() : c);
@@ -855,7 +862,7 @@ public final class BlitzerDe {
             NET.execute(() -> sweep(app));
         }
         foreground();
-        if (canDownload() && APP) AppData.prefetch(c);
+        if (canDownload() && appSource()) AppData.prefetch(c);
     }
 
     /** Another source chosen: what the other one loaded goes (each keeps its own files on the phone). */
@@ -1058,7 +1065,7 @@ public final class BlitzerDe {
     private static volatile boolean background;
 
     static boolean canDownload() {
-        return ON && (!background || Gps.foreground() || BlitzerService.running || Drive.on() || offlineTotal > 0);
+        return ON && (!background || Gps.foreground() || BlitzerService.running || offlineTotal > 0);
     }
 
     private static void pauseFor(long delay) {
@@ -1446,7 +1453,8 @@ public final class BlitzerDe {
         lastPump = up;
         long now = System.currentTimeMillis();
         List<Job> add = new ArrayList<>();
-        View v = currentView();
+        boolean away = background && BlitzerService.running;
+        View v = away ? null : currentView();
         boolean nav = Gps.navigatingNow();
         boolean idle = SAVER && !BlitzerWarn.moving() && !nav;
         // 1. The box the map shows (a bit more, for the edges and tilt).
@@ -1478,8 +1486,8 @@ public final class BlitzerDe {
         Set<Long> mine = new LinkedHashSet<>();
         if (!Double.isNaN(gpsLat)) ring(mine, gpsLat, gpsLng, Math.max(1, Gps.RING));
         want.addAll(mine);
-        if (!Double.isNaN(placeLat) && now - placeAt < PLACE_KEEP) ring(want, placeLat, placeLng, 1);
-        if (!Double.isNaN(searchLat) && now - searchAt < PLACE_KEEP) ring(want, searchLat, searchLng, searchRing);
+        if (!away && !Double.isNaN(placeLat) && now - placeAt < PLACE_KEEP) ring(want, placeLat, placeLng, 1);
+        if (!away && !Double.isNaN(searchLat) && now - searchAt < PLACE_KEEP) ring(want, searchLat, searchLng, searchRing);
         Set<Long> blocks = new HashSet<>();
         for (long key : want) {
             if (!RESTORED.contains(key)) RESTORE.add(key);
@@ -1919,7 +1927,7 @@ public final class BlitzerDe {
         List<Job> gone = new ArrayList<>();
         synchronized (QUEUE) {
             for (Job j : JOBS) {
-                if (j.kind == K_VIEW && (j.box[2] < viewBox[0] || j.box[0] > viewBox[2] || j.box[3] < viewBox[1] || j.box[1] > viewBox[3])) gone.add(j);
+                if (j.kind == K_VIEW && (viewBox == null || j.box[2] < viewBox[0] || j.box[0] > viewBox[2] || j.box[3] < viewBox[1] || j.box[1] > viewBox[3])) gone.add(j);
             }
             for (Job j : gone) dropLocked(j);
         }
@@ -2257,7 +2265,7 @@ public final class BlitzerDe {
     private static void fallbackAfter(Exception cause) {
         appFailures = Math.min(8, appFailures + 1);
         long wait = Math.min(30 * 60_000L, APP_FALLBACK_MS << Math.min(3, appFailures - 1));
-        appFailedAt = System.currentTimeMillis() + wait;
+        appFailedAt = SystemClock.elapsedRealtime() + wait;
         asking = "www.blitzer.de (Fallback)";
         String key = AppData.keyError();
         log("app source failed" + (key != null ? " (" + key + ")" : "") + ", website fallback for "
@@ -4885,14 +4893,14 @@ public final class BlitzerDe {
 
     private static final Runnable TICK = new Runnable() {
         @Override public void run() {
-            if (!ON || !Gps.foreground()) return;
+            if (!ON || !(Gps.foreground() || BlitzerService.running)) return;
             pump();
             try {
                 lookAhead();
             } catch (Throwable t) {
                 log("look ahead: " + t);
             }
-            MAIN.postDelayed(this, LIVE ? 10_000L : 30_000L);
+            MAIN.postDelayed(this, Gps.slowNow() ? 60_000L : LIVE ? 10_000L : 30_000L);
         }
     };
 
@@ -4958,26 +4966,23 @@ public final class BlitzerDe {
                 dropAll();
                 return;
             }
-            if (background) return;
+            if (background && !BlitzerService.running) return;
+            if (background) dropViews(null);
             kick();
             MAIN.post(TICK);
-            if (FOLLOW) MAIN.postDelayed(VIEW_POLL, 500L);
+            if (!background && FOLLOW) MAIN.postDelayed(VIEW_POLL, 500L);
         });
     }
 
     /** From SpeedCameras' lifecycle (main thread): the screen the cards go on; background warnings when the last one goes. */
     static void activity(Activity a, boolean resumed) {
         BlitzerBanner.activity(a, resumed);
-        if (resumed) watchNetwork(a);
         if (resumed) {
-            // The screen-off guard starts while Maps is in front (Android allows it from here, location included).
-            if (Pocket.on()) Pocket.mapsInFront(a);
-            else BlitzerService.stop(a);
+            watchNetwork(a);
+            Pocket.mapsInFront(a);
+            BlitzerVoice.cancel();
         } else if (Gps.resumedCount() == 0) {
-            if (BlitzerService.running && BlitzerService.guard) Pocket.mapsLeft();
-            // The drive mode warns on in the background like a navigation (until 20 minutes without moving) -- when
-            // there is anything to warn about: with the notes on the way off, no GPS in the background for nothing.
-            else if ((SERVICE || (Drive.on() && ALERT && !BlitzerWarn.countryMuted())) && !Gps.navigatingNow()) BlitzerService.start(a, false);
+            Pocket.mapsLeft();
         }
         if (resumed) Drive.resumed();
     }
@@ -5593,7 +5598,7 @@ public final class BlitzerDe {
         if (!ON) return t("Aus", "Off");
         long now = System.currentTimeMillis();
         long wait = remaining();
-        String source = appFallback() ? t("Website-Ersatz", "website fallback") : APP ? "App" : "Website";
+        String source = sourceLabel();
         int delayed = 0;
         int queued;
         synchronized (QUEUE) {
@@ -5614,6 +5619,18 @@ public final class BlitzerDe {
                 + (next == Long.MAX_VALUE ? "" : "\n" + t("Nächster Teilversuch frühestens in ", "Earliest partial retry in ")
                         + (next + 999) / 1000 + " s")
                 + (APP ? "\n" + AppData.diagnostics(now) : "");
+    }
+
+    /** Keep the overview cheap. Full pin, route and download statistics live under Diagnostics. */
+    static String overview() {
+        if (!ON) return t("Aus", "Off");
+        String source = sourceLabel();
+        if (appFallback()) return source;
+        if (APP && AppData.keyExpired()) return source + " · " + AppData.keyError();
+        String line = loadLine();
+        if (line == null && currentView() == null && Double.isNaN(gpsLat))
+            line = t("Wartet auf deinen Standort oder die Karte", "Waiting for your location or the map");
+        return line == null ? source : source + " · " + line;
     }
 
     static String status() {

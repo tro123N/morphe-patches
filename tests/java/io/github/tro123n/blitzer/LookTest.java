@@ -161,7 +161,7 @@ public class LookTest {
         check("quiet: within the lead, in full again (with the preview)", !CardBrain.quiet(true, 2000, 2000));
         check("quiet: a short lead keeps 500 m between", CardBrain.quiet(false, 1600, 1000) && !CardBrain.quiet(false, 1400, 1000));
         check("quiet: nothing at all ahead", CardBrain.quiet(false, -1, 2000) && CardBrain.quiet(true, -1, 2000));
-        check("clear for 12 km (rounded down), at least 1", CardBrain.clearFor(12_900).equals("Frei für 12 km") && CardBrain.clearFor(500).equals("Frei für 1 km"));
+        check("coverage rounds down without promising a clear road", CardBrain.clearFor(12_900).equals("Keine Meldung auf 12 km") && CardBrain.clearFor(500).equals("Keine Meldung in der Nähe"));
         check("wait: 36 s, 99 s, then minutes rounded up, nothing left",
                 CardBrain.waitShort(35_200).equals("36 s") && CardBrain.waitShort(99_000).equals("99 s")
                         && CardBrain.waitShort(181_000).equals("4 min") && CardBrain.waitShort(0).isEmpty() && CardBrain.waitShort(-5).isEmpty());

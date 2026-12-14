@@ -210,8 +210,8 @@ public class DownloadTest {
         }
         set("APP", true);
         set("FALLBACK", false);
-        set("appFailedAt", System.currentTimeMillis() + 60_000L);
-        check("fallback switched off: no website answer", !BlitzerDe.appFallback() && !BlitzerDe.appSource());
+        set("appFailedAt", android.os.SystemClock.elapsedRealtime() + 60_000L);
+        check("fallback switched off: app wins even during a prior website timeout", !BlitzerDe.appFallback() && BlitzerDe.appSource());
         set("FALLBACK", true);
         check("app source falls back to the website when enabled", BlitzerDe.appFallback() && !BlitzerDe.appSource());
         set("appFailedAt", 0L);

@@ -86,6 +86,10 @@ final class CardParts {
         private float progress = -1f;
         /** The light passing over the disc (0 to 1), -1: none. */
         private float shine = -1f;
+        private final android.graphics.Matrix sweepTransform = new android.graphics.Matrix();
+        private final android.graphics.Shader sweep = new android.graphics.LinearGradient(-1, 0, 1, 0,
+                new int[]{0x00FFFFFF, 0x33FFFFFF, 0xFFFFFFFF, 0x33FFFFFF, 0x00FFFFFF},
+                new float[]{0f, .32f, .50f, .68f, 1f}, android.graphics.Shader.TileMode.CLAMP);
         private ValueAnimator shining;
         private final android.graphics.Path disc = new android.graphics.Path();
         private final Paint light = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -511,13 +515,16 @@ final class CardParts {
                 if (shine >= 0f && shine <= 1f) {
                     // The design's streak: 14 of the disc's 34 wide, leaning 25 degrees, from well left of the disc to
                     // well right of it -- bright in its middle, clear at its sides; inside the disc only.
-                    float e = CardBrain.ease(shine);
-                    float bx = cx + inner * (-3.41f + 6.59f * e), half = inner * 0.41f;
-                    float nx = 0.9063f, ny = 0.4226f;   // across the streak: cos 25, sin 25
-                    light.setShader(new android.graphics.LinearGradient(bx - nx * half, cy - ny * half, bx + nx * half, cy + ny * half,
-                            new int[]{0x00FFFFFF, Look.alpha(0xFFFFFFFF, night ? 0.34f : 0.55f), 0x00FFFFFF}, null,
-                            android.graphics.Shader.TileMode.CLAMP));
+                    float e = CardBrain.bezier(shine, .28f, .08f, .40f, 1f);
+                    float bx = cx + inner * CardBrain.lerp(-1.85f, 1.85f, e);
+                    sweepTransform.setScale(inner * 0.56f, 1f);
+                    sweepTransform.postRotate(25f);
+                    sweepTransform.postTranslate(bx, cy);
+                    sweep.setLocalMatrix(sweepTransform);
+                    light.setShader(sweep);
+                    light.setAlpha(night ? 85 : 145);
                     c.drawRect(cx - s / 2f, cy - s / 2f, cx + s / 2f, cy + s / 2f, light);
+                    light.setAlpha(255);
                 }
                 if (flash > 0.01f) {
                     // The flash: white from the middle out, all over the disc for an instant (softer at night).
@@ -1260,7 +1267,17 @@ final class CardParts {
         private float phase;
         private ValueAnimator pulse;
         /** How far the next camera has come towards the card's reach (0 to 1), -1: none ahead -- the ring calm. */
-        private float ring = -1f;
+        private float ring = -1f, ringTarget = -1f;
+        private ValueAnimator tracking;
+        private final android.graphics.Matrix headTransform = new android.graphics.Matrix();
+        private final android.graphics.Shader headLight = halo(LIGHT);
+        private final android.graphics.Shader headDark = halo(GLOW);
+
+        private static android.graphics.Shader halo(int color) {
+            return new android.graphics.RadialGradient(0f, 0f, 1f,
+                    new int[]{Look.alpha(color, .9f), Look.alpha(color, .42f), Look.alpha(color, 0f)},
+                    new float[]{0f, .38f, 1f}, android.graphics.Shader.TileMode.CLAMP);
+        }
         private final RectF arc = new RectF();
         /**
          * Its small moves (ColorOS 17): the tick and the seconds' pill spring in ([checkK], [cornerK] 0 to 1), the
@@ -1365,9 +1382,19 @@ final class CardParts {
          */
         void setRing(float progress) {
             float p = progress < 0 || Float.isNaN(progress) ? -1f : Math.max(0f, Math.min(1f, progress));
-            if (Math.abs(p - ring) < 0.004f) return;
-            ring = p;
-            invalidate();
+            if (Math.abs(p - ringTarget) < .001f && p != 0 && p != 1) return;
+            if (p == ringTarget) return;
+            if (tracking != null) tracking.cancel();
+            ringTarget = p;
+            // A new route or camera must not sweep backwards through unrelated distances.
+            if (p < 0 || ring < 0 || Math.abs(p - ring) > .32f || !moving(this)) {
+                ring = p;
+                invalidate();
+                return;
+            }
+            float from = ring;
+            tracking = run(this, null, BlitzerBanner.Motion.ms(520), Look.Motion.CHANGE,
+                    v -> ring = CardBrain.lerp(from, p, v), () -> {});
         }
 
         private void setPulsing(boolean on) {
@@ -1417,7 +1444,7 @@ final class CardParts {
         protected void onDetachedFromWindow() {
             stop();
             // Nothing keeps running for a button that is gone: all as it should end.
-            for (ValueAnimator a : new ValueAnimator[]{checking, cornering, morphing, glinting, leaving}) {
+            for (ValueAnimator a : new ValueAnimator[]{checking, cornering, morphing, glinting, leaving, tracking}) {
                 if (a != null) a.end();
             }
             super.onDetachedFromWindow();
@@ -1439,10 +1466,6 @@ final class CardParts {
 
         /** The warning zone's bloom over the ring (0 to 1, as the card grows out of it), -1: none. */
         private float zone = -1f;
-        /** The point of light's glow, and what it was made for. */
-        private android.graphics.Shader headShader;
-        private float headKey = Float.NaN;
-
         /**
          * The warning zone reached ([z] 0 to 1 of its bloom; below 0: none) -- the "Licht-Ring" design: the ring turns
          * purple once, a purple glow blooms round it and settles, its point of light goes out. The card growing out
@@ -1525,7 +1548,8 @@ final class CardParts {
             if (p <= 0) return;
             boolean onLight = Look.luminance(card) > 0.5;
             // In the zone the light turns purple (the design's 0.2 s), and a purple glow blooms round the ring.
-            int col = z >= 0 ? Look.mix(LIGHT, ZONE, CardBrain.span(z, 0f, 0.15f)) : LIGHT;
+            int approach = onLight ? 0xFF1967D2 : LIGHT;
+            int col = z >= 0 ? Look.mix(approach, onLight ? 0xFF8430CE : ZONE, CardBrain.span(z, 0f, 0.15f)) : approach;
             if (z >= 0) bloom(c, s, cx, cy, rr, stroke, z);
             arc.set(cx - rr, cy - rr, cx + rr, cy + rr);
             paint.setColor(col);
@@ -1539,17 +1563,14 @@ final class CardParts {
             int saved = c.save();
             clipButton(c, s, cx, cy);
             float gr = s * 0.26f;
-            int glow = onLight ? LIGHT : GLOW;
-            // Its shader made again only when the point moved or changed (the ring breathes 60 times a second).
-            float key = hx * 31f + hy * 17f + gr * 7f + headA * 3f + glow;
-            if (headShader == null || headKey != key) {
-                headKey = key;
-                headShader = new android.graphics.RadialGradient(hx, hy, gr,
-                        new int[]{Look.alpha(glow, (onLight ? 0.7f : 0.9f) * headA), Look.alpha(glow, (onLight ? 0.32f : 0.45f) * headA), Look.alpha(glow, 0f)},
-                        new float[]{0f, 0.38f, 1f}, android.graphics.Shader.TileMode.CLAMP);
-            }
-            light.setShader(headShader);
+            android.graphics.Shader head = onLight ? headLight : headDark;
+            headTransform.setScale(gr, gr);
+            headTransform.postTranslate(hx, hy);
+            head.setLocalMatrix(headTransform);
+            light.setShader(head);
+            light.setAlpha(Math.round((onLight ? 200 : 255) * headA));
             c.drawCircle(hx, hy, gr, light);
+            light.setAlpha(255);
             c.restoreToCount(saved);
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(Look.alpha(onLight ? CORE_ON_LIGHT : 0xFFFFFFFF, headA));

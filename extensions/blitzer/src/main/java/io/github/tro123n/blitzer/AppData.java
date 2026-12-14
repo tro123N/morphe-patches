@@ -657,7 +657,7 @@ final class AppData {
 
     /** Starts the fixed database's download in the background (on start, and when a job finds it missing). */
     static void prefetch(Context c) {
-        if (c == null || !BlitzerDe.APP || !BlitzerDe.canDownload()) return;
+        if (c == null || !BlitzerDe.appSource() || !BlitzerDe.canDownload()) return;
         if (cacheCurrent(c) && staticFresh(c)) return;
         long now = android.os.SystemClock.elapsedRealtime();
         if (now < staticRetryAt) return;

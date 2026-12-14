@@ -213,52 +213,41 @@ final class Pocket {
 
     // ---- keeping it running -----------------------------------------------------------------
 
-    /** From the lifecycle: one of Maps' screens is in front -- the guard starts now (Android allows it from here). */
+    /** Start while Maps can still obtain a location foreground service (Android 12+). */
     static void mapsInFront(Context c) {
         BlitzerDe.MAIN.removeCallbacks(CHECK_LEFT);
-        if (on()) BlitzerService.start(c, true);
+        sync(c);
     }
 
-    /** From the lifecycle: none of Maps' screens is in front any more. A moment later: the screen off, or Maps left? */
+    private static void sync(Context c) {
+        if (c == null) return;
+        boolean visible = Gps.resumedCount() > 0;
+        int mode = BackgroundMode.of(BlitzerDe.BACKGROUND, BlitzerDe.POCKET, BlitzerDe.SERVICE);
+        boolean keep = BlitzerDe.ON && BlitzerDe.ALERT && !BlitzerService.stopped
+                && BackgroundMode.keep(mode, visible, !visible && screenAway(c), Gps.navigatingNow());
+        if (!keep) BlitzerService.stop(c);
+        else if (visible) BlitzerService.start(c, mode == BackgroundMode.LOCK);
+        if (keep && BlitzerService.running) BlitzerService.refreshNotification(c);
+    }
+
     static void mapsLeft() {
         BlitzerDe.MAIN.removeCallbacks(CHECK_LEFT);
         BlitzerDe.MAIN.postDelayed(CHECK_LEFT, 2500);
     }
 
-    /** The screen went off: whatever was about to stop the guard, it stays (the phone went into a pocket). */
     static void screenOff() {
-        BlitzerDe.MAIN.removeCallbacks(CHECK_LEFT);
+        // Re-evaluate after Android has settled the lock and activity lifecycle.
+        if (Gps.resumedCount() == 0) mapsLeft();
     }
 
-    /**
-     * Maps left with the screen on and unlocked (another app, the home screen): the guard ends -- unless navigation goes
-     * on, or warnings in the background are wanted (then it goes on as that). With the screen off or locked: it stays.
-     */
     private static final Runnable CHECK_LEFT = () -> {
-        Context c = App.context();
-        if (c == null || !BlitzerService.running || !BlitzerService.guard || Gps.resumedCount() > 0) return;
-        if (screenAway(c) || Gps.navigatingNow()) return;
-        if (BlitzerDe.SERVICE && on()) return;
-        if (BlitzerDe.SERVICE) {
-            BlitzerService.start(c, false);   // running already: only its notification changes
-            return;
-        }
-        BlitzerDe.log("guard: Maps left with the screen on, stopping");
-        BlitzerService.stop(c);
+        if (Gps.resumedCount() == 0) sync(App.context());
     };
 
-    /** After a change on the settings page: the guard on or off as now chosen. */
     static void settingsChanged(Context c) {
-        if (c == null) return;
-        if (on()) {
-            if (Gps.resumedCount() > 0) BlitzerService.start(c, true);
-        } else if (BlitzerService.running && BlitzerService.guard) {
-            if (Gps.resumedCount() == 0 && BlitzerDe.SERVICE) BlitzerService.start(c, false);
-            else BlitzerService.stop(c);
-        }
+        sync(c);
     }
 
-    /** Navigation ended (Gps): with Maps not in front, whether the guard still has a reason to run. */
     static void navigationEnded() {
         if (Gps.resumedCount() == 0) mapsLeft();
     }
@@ -267,7 +256,8 @@ final class Pocket {
     static String statusLine() {
         android.location.Location l = Gps.lastLocation();
         boolean gps = l != null && android.location.LocationManager.GPS_PROVIDER.equals(l.getProvider())
-                && SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos() < 30_000_000_000L;
+                && !BackgroundMode.stale(SystemClock.elapsedRealtimeNanos(), l.getElapsedRealtimeNanos(),
+                        l.hasAccuracy() ? l.getAccuracy() : 0f);
         StringBuilder s = new StringBuilder(gps ? "GPS ✓" : BlitzerDe.t("⚠ noch kein GPS", "⚠ no GPS yet"));
         try {
             int[] n = BlitzerDe.counts();
@@ -291,7 +281,7 @@ final class Pocket {
         if (!BlitzerDe.ALERT) out.add(BlitzerDe.t("Die Warnungen sind aus (📷 Blitzer → Warnen)", "Warnings are off (📷 Cameras → Warn)"));
         try {
             Vibrator v = (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
-            if (v == null || !v.hasVibrator()) out.add(BlitzerDe.t("Dieses Handy hat keinen Vibrationsmotor", "This phone has no vibration motor"));
+            if (BlitzerDe.POCKET && (v == null || !v.hasVibrator())) out.add(BlitzerDe.t("Dieses Handy hat keinen Vibrationsmotor", "This phone has no vibration motor"));
         } catch (Throwable ignored) {
         }
         if (c.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
@@ -320,6 +310,11 @@ final class Pocket {
             if (nm != null && !nm.areNotificationsEnabled()) {
                 out.add(BlitzerDe.t("Benachrichtigungen für Maps sind aus: der Wächter läuft unsichtbar und Android beendet ihn eher",
                         "Notifications for Maps are off: the guard runs unseen and Android stops it sooner"));
+            }
+            if (nm != null && BlitzerDe.BACKGROUND) {
+                android.app.NotificationChannel channel = nm.getNotificationChannel(BlitzerVoice.CHANNEL_WARN);
+                if (channel != null && channel.getImportance() == NotificationManager.IMPORTANCE_NONE)
+                    out.add(BlitzerDe.t("Der Benachrichtigungskanal für Warnungen ist aus", "The warning channel is disabled"));
             }
             if (nm != null && nm.getCurrentInterruptionFilter() == NotificationManager.INTERRUPTION_FILTER_NONE) {
                 out.add(BlitzerDe.t("„Nicht stören“ steht auf völliger Ruhe: dann vibriert nichts", "Do not disturb is on total silence: nothing vibrates then"));

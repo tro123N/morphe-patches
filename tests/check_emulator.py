@@ -156,6 +156,30 @@ def state(name):
     return p.read_text(errors='replace').split('\n', 1)[0].strip() if p.exists() else ''
 
 
+if out.name == 'ours':
+    if state('04-animation') not in ('1', '1.0') or not (out / '04-card-open.png').is_file():
+        must.append('card opening with Android animations enabled was not exercised')
+    source = texts('11-source')
+    if 'App-Quelle verwenden' not in source or not any('Blitzer.de-App' in s for s in source):
+        must.append('app source is not shown as active on a new install')
+    screen = texts('11-background')
+    if not all(name in screen for name in ('Dienststatus', 'Hintergrund testen', 'Auch ohne Route und in anderen Apps')):
+        must.append('independent background mode could not be selected in settings')
+    if not re.search('mWakefulness=(Asleep|Dozing)', state('11-screen')):
+        must.append('screen did not go to sleep before the probe')
+    service = out / '11-service.txt'
+    if not service.exists() or 'isForeground=true' not in service.read_text():
+        must.append('location service not in foreground when locked')
+    if f'|{pkg}|23322|' in state('11-probe'):
+        info.append('Android posted the delayed test warning after leaving Maps and switching the screen off')
+    else:
+        must.append('no active test warning while locked')
+    stopped = out / '11-stopped.txt'
+    if 'Nur bei sichtbarer Karte' not in texts('11-map-only') or not stopped.exists() or 'isForeground=true' in stopped.read_text():
+        must.append('switching back to map-only did not stop the foreground service')
+    else:
+        info.append('map-only mode ends the independent service')
+
 found = ('route', 'guidance')
 stock_nav, patched_nav = state('00-stock-navigation'), state('09-navigation')
 if stock_nav:

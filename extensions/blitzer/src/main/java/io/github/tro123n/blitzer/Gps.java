@@ -223,9 +223,15 @@ final class Gps {
     /** Hands a fix on as if it came from GPS (the tests, and the background service's own updates). */
     static void located(Location l) {
         if (l == null) return;
+        // A batched fix from before the lock must not trigger a late warning.
+        if (resumed == 0 && BackgroundMode.stale(android.os.SystemClock.elapsedRealtimeNanos(),
+                l.getElapsedRealtimeNanos(), l.hasAccuracy() ? l.getAccuracy() : 0f)) return;
         // Moving again after a long stand: GPS at its full pace at once.
         if (slow && l.hasSpeed() && l.getSpeed() >= 3f) slow(false);
         moved(l);
+        if (l.hasSpeed() && (!l.hasAccuracy() || l.getAccuracy() <= 30f)) {
+            BlitzerBanner.Motion.sample(l.getSpeed() * 3.6f, android.os.SystemClock.elapsedRealtime());
+        }
         try {
             Drive.fix(l);   // the drive mode's way ahead, on its own thread (the warnings use the last one)
             Drive.followCheck();   // the map back on you, when it no longer shows you
