@@ -345,6 +345,43 @@ dump 10-driving
 python3 tests/ui_facts.py "$OUT/10-driving.xml" "10-driving ($(basename "$OUT"))"
 sleep 10
 
+# The stock manifest in a root mount cannot declare our location service. Exercise the
+# normal Morphe install via its actual settings and observe Android, not internal flags.
+if [ "$(basename "$OUT")" = ours ] && [ -z "${MOUNT_APKM:-}" ]; then
+    step "app source and screen-off warning"
+    settings blitzer_source
+    sleep 3
+    dump 11-source
+    settings blitzer_background_mode
+    sleep 3
+    tap_text "Wann warnen?" && sleep 1 && tap_text "Auch ohne Route und in anderen Apps"
+    sleep 4
+    dump 11-background
+    shot 11-background
+    tap_text "Hintergrund testen"
+    # The launcher is disabled on this emulator. Put another app in front before locking.
+    adb shell am start -a android.settings.SETTINGS > /dev/null
+    sleep 3
+    adb shell input keyevent KEYCODE_SLEEP
+    sleep 2
+    adb shell dumpsys power | grep -m1 'mWakefulness=' > "$OUT/11-screen.txt"
+    sleep 9
+    adb shell dumpsys activity services "$PKG/io.github.tro123n.blitzer.BlitzerService" \
+        | grep -E 'ServiceRecord|isForeground=|foregroundId=' | cut -c1-200 > "$OUT/11-service.txt"
+    # Only the probe's active key, never the contents of other notifications.
+    adb shell cmd notification list | grep -F "|$PKG|23322|" > "$OUT/11-probe.txt"
+    adb shell input keyevent KEYCODE_WAKEUP
+    adb shell wm dismiss-keyguard
+    sleep 2
+    settings blitzer_background_mode
+    sleep 3
+    tap_text "Wann warnen?" && sleep 1 && tap_text "Nur bei sichtbarer Karte"
+    sleep 4
+    dump 11-map-only
+    adb shell dumpsys activity services "$PKG/io.github.tro123n.blitzer.BlitzerService" \
+        | grep -E 'ServiceRecord|isForeground=|foregroundId=' | cut -c1-200 > "$OUT/11-stopped.txt"
+fi
+
 step "end"
 adb shell am force-stop "$PKG"
 sleep 2

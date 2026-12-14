@@ -241,6 +241,8 @@ final class BlitzerVoice {
                     .setContentTitle(title)
                     .setContentText(text)
                     .setCategory(Notification.CATEGORY_NAVIGATION)
+                    .setVisibility(Notification.VISIBILITY_PRIVATE)
+                    .setTimeoutAfter(45_000L)
                     .setOnlyAlertOnce(true)
                     .setAutoCancel(true)
                     .setContentIntent(openMaps(c))

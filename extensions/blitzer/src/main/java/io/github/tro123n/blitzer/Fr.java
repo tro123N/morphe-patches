@@ -24,6 +24,7 @@ final class Fr {
         a4();
         a5();
         a6();
+        backgroundAndMotion();
     }
 
     private static void a0() {
@@ -1170,6 +1171,70 @@ final class Fr {
         M.put("App-Daten: fest ", "Données de l’application : fixes ");
         M.put(", mobil ", ", mobiles ");
         M.put(" Gebiete", " zones");
+    }
+
+    private static void backgroundAndMotion() {
+        M.put("Die Zeile passt sich Karte, Routenwahl und Navigation an. Antippen öffnet die Aktionen, langes Drücken schaltet eine Stunde stumm.", "La ligne suit la carte, le choix du trajet et le guidage. Touchez pour les actions ou maintenez pour couper le son une heure.");
+        M.put("Zeigt Datenalter und Wartezeit zusätzlich zum Farbpunkt.", "Affiche aussi l’âge des données et le temps d’attente.");
+        M.put("Zählt Meldungen im sichtbaren Kartenausschnitt.", "Compte les signalements visibles sur la carte.");
+        M.put("Klappt zum runden Knopf ein. Ein Haken erscheint nur für geprüfte Strecken mit aktuellen Daten.", "Se réduit à un bouton rond. Une coche indique un tronçon vérifié avec des données à jour.");
+        M.put("Ordnet die nächsten Meldungen entlang der Strecke nach Entfernung an.", "Place les prochains signalements sur le trajet selon la distance.");
+        M.put("Beschränkt die Vorschau auf eine Zeile, solange keine Meldung in Reichweite ist.", "Limite l’aperçu à une ligne quand aucun signalement n’est à portée.");
+        M.put("Verbreitert das Kästchen bei einer neuen Warnung für fünf Sekunden.", "Élargit la fiche pendant cinq secondes à chaque nouvelle alerte.");
+        M.put("Website", "Site web");
+        M.put("Blitzer.de-App", "Appli Blitzer.de");
+        M.put("Website-Ersatz · App in %s s", "Site de secours · appli dans %s s");
+        M.put("Der Benachrichtigungskanal für Warnungen ist aus", "Le canal de notification des alertes est désactivé");
+        M.put("Ton wieder an", "Réactiver le son");
+        M.put("15 Min. stumm", "Silence 15 min");
+        M.put("Warnungen in diesem Land aus", "Alertes désactivées dans ce pays");
+        M.put("Blitzer.de im Hintergrund", "Blitzer.de en arrière-plan");
+        M.put("Blitzer.de bei Bildschirmsperre", "Blitzer.de avec écran verrouillé");
+        M.put("Blitzer.de im Fahrmodus", "Blitzer.de en mode conduite");
+        M.put("Warnungen deaktiviert", "Alertes désactivées");
+        M.put("Manuell beendet", "Arrêt manuel");
+        M.put("Startet …", "Démarrage…");
+        M.put("Dienst inaktiv", "Service inactif");
+        M.put("Keine Meldung auf %s km", "Aucun signalement sur %s km");
+        M.put("Keine Meldung in der Nähe", "Aucun signalement à proximité");
+        M.put("Bildschirmsperre, Benachrichtigungen und GPS", "Verrouillage, notifications et GPS");
+        M.put("Ton, Ansage, Vibration und Stummschaltung", "Son, voix, vibration et mode silencieux");
+        M.put("Karte und Fahrt", "Carte et conduite");
+        M.put("Daten und Hilfe", "Données et aide");
+        M.put("Kein eigener GPS-Dienst", "Pas de service GPS distinct");
+        M.put("Bei aktiver Zielführung auch in anderen Apps", "Aussi dans les autres applis pendant le guidage");
+        M.put("Maps öffnen und das Handy sperren. Ohne Navigation endet der Dienst beim App-Wechsel.", "Ouvrez Maps puis verrouillez le téléphone. Sans guidage, le service s’arrête en changeant d’appli.");
+        M.put("Maps einmal öffnen. GPS und Warnungen bleiben beim Sperren und beim App-Wechsel aktiv.", "Ouvrez Maps une fois. Le GPS et les alertes restent actifs quand l’écran est verrouillé ou si vous changez d’appli.");
+        M.put("Wann warnen?", "Quand avertir ?");
+        M.put("Dienststatus", "État du service");
+        M.put("Zum Neustart auf den Dienststatus tippen. GPS spart nach 10 Minuten Stillstand Akku. Nach 3 Stunden oder beim Wegwischen von Maps endet der Dienst.", "Touchez l’état du service pour le relancer. Le GPS économise la batterie après 10 minutes à l’arrêt. Le service s’arrête après 3 heures d’immobilité ou si vous balayez Maps.");
+        M.put("Eigenes Vibrationsmuster", "Vibration personnalisée");
+        M.put("Ersetzt die normale Vibration bei Blitzern und Kontrollen.", "Remplace la vibration habituelle pour les radars et contrôles.");
+        M.put("Genauen Standort erlauben", "Autoriser la position précise");
+        M.put("Benachrichtigungen erlauben", "Autoriser les notifications");
+        M.put("Android-Einstellungen", "Paramètres Android");
+        M.put("Standort, Benachrichtigungen und Akku", "Localisation, notifications et batterie");
+        M.put("Aktive Quelle", "Source active");
+        M.put("App-Quelle verwenden", "Utiliser les données de l’appli");
+        M.put("Datenbanken und ergänzende Kartendaten der App. Aus wählt die Website.", "Bases de données et carte de l’appli. Désactivez pour utiliser le site.");
+        M.put("Website als Ersatz", "Site web de secours");
+        M.put("Nur bei Fehlern. Serverpausen gelten für beide Quellen.", "Uniquement en cas d’erreur. Les pauses du serveur s’appliquent aux deux sources.");
+        M.put("Live-Daten aktualisieren", "Actualiser les données en direct");
+        M.put("Aktualisiert Umgebung und Strecke nach Datenalter und Anfragebudget.", "Actualise les environs et le trajet selon l’âge des données et le quota de requêtes.");
+        M.put("Keine weitere Meldung", "Aucun autre signalement");
+        M.put("Keine Meldungen auf der Route", "Aucun signalement sur le trajet");
+        M.put("Strecke teilweise geprüft", "Trajet partiellement vérifié");
+        M.put("Nur bei sichtbarer Karte", "Uniquement si la carte est visible");
+        M.put("Auch bei laufender Navigation", "Aussi pendant le guidage");
+        M.put("Navigation und gesperrter Bildschirm", "Guidage et écran verrouillé");
+        M.put("Auch ohne Route und in anderen Apps", "Aussi sans trajet et dans d’autres applis");
+        M.put("Probewarnung", "Alerte de test");
+        M.put("Warnungen stumm", "Alertes en sourdine");
+        M.put("Jetzt sperren. Probewarnung in 10 Sekunden.", "Verrouillez maintenant. Alerte de test dans 10 secondes.");
+        M.put("Hintergrund testen", "Tester en arrière-plan");
+        M.put("Im Stand antippen und innerhalb von 10 Sekunden sperren.", "À l’arrêt, touchez puis verrouillez dans les 10 secondes.");
+        M.put("Warnung als Benachrichtigung", "Notification d’alerte");
+        M.put("Zusätzlich zum laufenden GPS-Dienst", "En plus du service GPS en cours");
     }
 
     private static void a6() {

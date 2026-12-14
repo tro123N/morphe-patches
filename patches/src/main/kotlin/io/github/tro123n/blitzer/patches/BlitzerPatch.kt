@@ -82,7 +82,7 @@ private val blitzerManifestPatch = resourcePatch(description = "Declares Blitzer
                 // Asked again at once when the network is back (out of a tunnel).
                 "android.permission.ACCESS_NETWORK_STATE",
                 // The screen-off guard keeps the phone awake for its warnings while driving.
-                "android.permission.WAKE_LOCK",
+                "android.permission.WAKE_LOCK", "android.permission.POST_NOTIFICATIONS",
             )) {
                 if (p in have) continue
                 val e = manifest.createElement("uses-permission")

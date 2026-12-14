@@ -201,7 +201,7 @@ final class BlitzerWarn {
             }
         }
         section(l);
-        if (!BlitzerDe.ALERT) {
+        if (!BlitzerDe.ALERT || !BackgroundMode.allowWarnings()) {
             clear();
             return;
         }
@@ -303,9 +303,15 @@ final class BlitzerWarn {
         if (Trace.on()) Trace.event(String.format(java.util.Locale.ROOT, "warning: %s %.0f m, on route %s", what, hit.metres, hit.onRoute));
         BlitzerBanner.show(cam.id, icon, CardBrain.glyphOf(cam), what, more.toString(), speedLine, tooFast, hit.metres, color, loud);
         // The card only -- or slowed under its limit since its warning came: nothing more to say (no second warning).
-        if (!loud || underLimit) return;
+        if (!loud || underLimit) {
+            BlitzerVoice.cancel();
+            return;
+        }
         String distance = BlitzerDe.distance(hit.metres);
-        if (BlitzerDe.BACKGROUND && !BlitzerBanner.hasHost()) BlitzerVoice.notify(cam.id, icon + " " + what, distance + " · " + more);
+        if (BlitzerDe.BACKGROUND && (Gps.resumedCount() == 0 || !BlitzerBanner.hasHost()
+                || (App.context() != null && Pocket.screenAway(App.context())))) {
+            BlitzerVoice.notify(cam.id, icon + " " + what, distance + " · " + more);
+        } else BlitzerVoice.cancel();
         long now = SystemClock.elapsedRealtime();
         Long at = warned.get(cam.id);
         if (at == null || now - at > 5 * 60_000L) {
@@ -1104,6 +1110,10 @@ final class BlitzerWarn {
         }
         // The guard's notification says it (muted until, or vibrating again).
         BlitzerService.refreshNotification(c);
+    }
+
+    static boolean warningActive() {
+        return alertFor != Long.MIN_VALUE;
     }
 
     /** The camera on the card now, for its menu. */

@@ -258,7 +258,8 @@ final class CardBrain {
     /** "Frei für 12 km": how far the way is clear, in whole kilometres (rounded down). */
     static String clearFor(double next) {
         long km = (long) Math.floor(Math.max(0, next) / 1000);
-        return BlitzerDe.f("Frei für %s km", "Clear for %s km", Math.max(1, km));
+        return km > 0 ? BlitzerDe.f("Keine Meldung auf %s km", "No reports for %s km", km)
+                : BlitzerDe.t("Keine Meldung in der Nähe", "No nearby reports");
     }
 
     // ---- the strip of what lies ahead ----------------------------------------------------------------
@@ -534,8 +535,8 @@ final class CardBrain {
         if (!(t > 0f)) return from;
         if (t >= 1f) return rest;
         float r = Math.max(0.05f, Math.min(0.95f, rise));
-        if (t < r) return from + (peak - from) * ease(t / r);
-        return peak + (rest - peak) * ease((t - r) / (1f - r));
+        if (t < r) return from + (peak - from) * bezier(t / r, 0.19f, 0.08f, 0.29f, 1f);
+        return peak + (rest - peak) * CardDynamics.smooth((t - r) / (1f - r));
     }
 
     /**
@@ -547,9 +548,9 @@ final class CardBrain {
         if (t >= 1f) return to;
         float way = to - from, hi = to + way * over, lo = to - way * under;
         // The design's beats: 14, 10 and 8 parts of its 2.6 s.
-        if (t < 0.4375f) return from + (hi - from) * ease(t / 0.4375f);
-        if (t < 0.75f) return hi + (lo - hi) * ease((t - 0.4375f) / 0.3125f);
-        return lo + (to - lo) * ease((t - 0.75f) / 0.25f);
+        if (t < 0.4375f) return from + (hi - from) * bezier(t / 0.4375f, 0.21f, 0.55f, 0.38f, 1f);
+        if (t < 0.75f) return hi + (lo - hi) * CardDynamics.smooth((t - 0.4375f) / 0.3125f);
+        return lo + (to - lo) * CardDynamics.smooth((t - 0.75f) / 0.25f);
     }
 
     /**
@@ -561,21 +562,26 @@ final class CardBrain {
      * sliding away, and the shape closes round the symbol after them.
      */
     static float[] morphAt(boolean grow, float u, float k0, float bare0, float a0, float s0) {
+        float[] frame = new float[4];
+        morphFrame(frame, grow, false, u, k0, bare0, a0, s0);
+        return frame;
+    }
+
+    static void morphFrame(float[] frame, boolean grow, boolean urgent, float u, float k0, float bare0, float a0, float s0) {
         float t = Float.isNaN(u) ? 1f : Math.max(0f, Math.min(1f, u));
         if (grow) {
-            float in = ease(span(t, 0.5f, 0.95f));
-            return new float[]{
-                    k0 + (1f - k0) * bezier(span(t, 0f, 0.8f), 0.2f, 0f, 0f, 1f),
-                    bare0 * (1f - ease(span(t, 0.15f, 0.75f))),
-                    a0 + (1f - a0) * in,
-                    s0 * (1f - in)};
+            float in = CardDynamics.reveal(t, urgent);
+            frame[0] = k0 + (1f - k0) * bezier(span(t, 0f, 0.8f), 0.2f, 0f, 0f, 1f);
+            frame[1] = bare0 * (1f - ease(span(t, 0.15f, 0.75f)));
+            frame[2] = a0 + (1f - a0) * in;
+            frame[3] = s0 * (1f - in);
+        } else {
+            float out = ease(span(t, 0f, 0.3f));
+            frame[0] = k0 * (1f - bezier(span(t, 0.12f, 1f), 0.2f, 0f, 0f, 1f));
+            frame[1] = bare0 + (1f - bare0) * ease(span(t, 0.2f, 0.75f));
+            frame[2] = a0 * (1f - out);
+            frame[3] = s0 + (1f - s0) * out;
         }
-        float out = ease(span(t, 0f, 0.3f));
-        return new float[]{
-                k0 * (1f - bezier(span(t, 0.12f, 1f), 0.2f, 0f, 0f, 1f)),
-                bare0 + (1f - bare0) * ease(span(t, 0.2f, 0.75f)),
-                a0 * (1f - out),
-                s0 + (1f - s0) * out};
     }
 
     /** [a] to [b] by [t]. */

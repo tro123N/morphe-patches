@@ -618,7 +618,7 @@ public final class WazeAlerts {
         if (!CHIME) return;
         // Blitzer.de's warnings off or a country chosen quiet: Waze keeps quiet with them. Muted for an hour: shown on
         // the card still, without the chime (as Blitzer.de's own then).
-        if (blitzerOn() && (!BlitzerDe.ALERT || BlitzerWarn.countryMuted())) return;
+        if (blitzerOn() && (!BlitzerDe.ALERT || BlitzerWarn.countryMuted() || !BackgroundMode.allowWarnings())) return;
         boolean silent = blitzerOn() && BlitzerDe.MUTED_UNTIL > System.currentTimeMillis();
         List<Alert> list = alerts, still = kept;
         if (list.isEmpty() && still.isEmpty()) {

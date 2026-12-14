@@ -1176,14 +1176,20 @@ final class BlitzerBanner {
     static final class Motion {
         private Motion() {}
 
+        private static final CardDynamics.Speed speed = new CardDynamics.Speed();
+
+        static void sample(float kmh, long now) { speed.sample(kmh, now); }
+
+        static float profile() { return speed.paceAt(SystemClock.elapsedRealtime()); }
+
         /** 0 at 50 km/h and below, 1 from 110 km/h on. */
         static float pace(float kmh) {
-            return Float.isNaN(kmh) ? 0f : Math.max(0f, Math.min(1f, (kmh - 50f) / 60f));
+            return CardDynamics.pace(kmh);
         }
 
         /** [base] ms at town speed, down to 62 % of it on the motorway (the design: about twice as quick). */
         static long ms(long base) {
-            return Math.round(base * (1f - 0.38f * pace(BlitzerWarn.speed())));
+            return CardDynamics.duration(base, profile());
         }
 
         /**
@@ -1191,7 +1197,7 @@ final class BlitzerBanner {
          * lively on the motorway (1.8 times it -- a short swing past, as the design's).
          */
         static float tension(float base) {
-            return base * (0.6f + 1.2f * pace(BlitzerWarn.speed()));
+            return base * (0.6f + 1.2f * profile());
         }
     }
 
@@ -1311,15 +1317,16 @@ final class BlitzerBanner {
                 // The design: up to 1.24 with a spring you see, then 1.16 -- in town a little softer and slower, on
                 // the motorway quicker and livelier (Tempo-Gefühl). Its shadow and its rise follow its size; a streak
                 // of light crosses it just after it starts out.
-                float pace = Motion.pace(BlitzerWarn.speed());
-                float peak = STEP_SCALE + 0.07f + 0.04f * pace;
-                long up = Math.round(340 - 150 * pace), settle = Math.round(260 - 80 * pace);
+                float pace = Motion.profile();
+                float rest = STEP_SCALE - 0.04f * (1f - pace);
+                float peak = Math.max(from, 1.21f + 0.05f * pace);
+                long up = Math.round(300 - 125 * pace), settle = Math.round(235 - 65 * pace);
                 float riseShare = up / (float) (up + settle);
                 android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat(0f, 1f);
                 an.setDuration(up + settle);
                 an.setInterpolator(new android.view.animation.LinearInterpolator());   // the keyframes ease themselves
                 an.addUpdateListener(x -> {
-                    float k = CardBrain.stepScale((Float) x.getAnimatedValue(), riseShare, from, peak, STEP_SCALE);
+                    float k = CardBrain.stepScale((Float) x.getAnimatedValue(), riseShare, from, peak, rest);
                     float lift = (k - 1f) / (STEP_SCALE - 1f);
                     r.setScaleX(k);
                     r.setScaleY(k);
@@ -1329,7 +1336,7 @@ final class BlitzerBanner {
                 stepping = an;
                 an.start();
                 b.ring.setNight(b.dark);
-                b.ring.shine(Math.round(84 * (up / 340f)), Motion.ms(760));
+                b.ring.shine(Math.round(0.20f * up), up + settle);
                 Trace.event("card: symbol steps out");
             } else {
                 // Back into the card: eased, as the design (0.42 s), quicker at speed.
@@ -1511,6 +1518,11 @@ final class BlitzerBanner {
 
     /** Navigating (or in the drive mode) with nothing within the preview's reach: one quiet line ("Frei für 12 km"), or small. */
     private static boolean quiet;
+    private static final CardDynamics.Attention attention = new CardDynamics.Attention();
+
+    private static boolean currentData() {
+        return CardDynamics.reliable(freshness(), System.currentTimeMillis(), BlitzerDe.appFallback());
+    }
 
     /** Quiet as the card shows it now: never while it warns, shows a button or its actions (at once, not at the next update). */
     private static boolean quietNow() {
@@ -1528,7 +1540,7 @@ final class BlitzerBanner {
         if (BlitzerDe.CARD_QUIET && BlitzerDe.ON && (m == M_NAV || m == M_DRIVE) && !alertOn && !aheadOn
                 && !avoidOn && !reportOn && !panelOpen && !hintOn && (m == M_DRIVE ? Drive.route() != null : BlitzerDe.routeLive())) {
             List<Object[]> next = upcoming(b);
-            want = CardBrain.quiet(quiet, next.isEmpty() ? -1 : (Double) next.get(0)[1], BlitzerDe.cardLead(BlitzerWarn.cruise()));
+            want = currentData() && checked() >= 1000 && CardBrain.quiet(quiet, next.isEmpty() ? -1 : (Double) next.get(0)[1], BlitzerDe.cardLead(BlitzerWarn.cruise()));
         }
         if (want == quiet) return;
         quiet = want;
@@ -1981,7 +1993,10 @@ final class BlitzerBanner {
     private static double checked() {
         if (updating > 0 && checkedMemo >= 0) return checkedMemo;
         BlitzerDe.Route r = shownRoute();
-        double c = r == null ? 0 : BlitzerDe.routeChecked(r, shownFrom(r));
+        boolean drive = mode() == M_DRIVE;
+        if (drive) r = Drive.route();
+        double c = r == null || !currentData() ? 0
+                : BlitzerDe.routeChecked(r, drive ? Math.max(0, Drive.hereOn(r)) : shownFrom(r));
         if (updating > 0) checkedMemo = c;
         return c;
     }
@@ -1999,9 +2014,9 @@ final class BlitzerBanner {
             // After the one shown: clear -- as far as the route is known there, no further. Nothing the dot would not
             // say as well: the row folds away for it (idleRow), the text stays for when it shows all the same.
             afterQuiet = true;
-            if (Double.isInfinite(known) || mode() == M_ROUTE) return BlitzerDe.t("Danach frei", "Clear after that");
+            if (Double.isInfinite(known)) return BlitzerDe.t("Keine weitere Meldung", "No further reports");
             double after = known - (alertOn && BlitzerDe.CARD ? aMetres : hMetres);
-            if (after >= 1000) return BlitzerDe.f("Danach frei für %s km", "Then clear for %s km", (long) Math.floor(after / 1000));
+            if (after >= 1000) return CardBrain.clearFor(after);
             return BlitzerDe.t("Danach: wird geprüft …", "After that: checking …");
         }
         long up = SystemClock.uptimeMillis();
@@ -2011,10 +2026,16 @@ final class BlitzerBanner {
             String why = BlitzerDe.clearWhy();
             if (!why.isEmpty()) BlitzerDe.log("card: clear, though " + why + "; known " + (Double.isInfinite(known) ? "to the end" : Math.round(known) + " m"));
         }
-        if (Double.isInfinite(known)) return colored("✓ " + BlitzerDe.t("Route frei", "Route clear"), b.ok());
+        if (Double.isInfinite(known)) return colored("✓ " + BlitzerDe.t("Keine Meldungen auf der Route", "No reports along the route"), b.ok());
         // Choosing a route, it is clear only all of it; on the way, as far as it is known.
         if (known >= 1000 && mode() != M_ROUTE) return colored("✓ " + CardBrain.clearFor(known), b.ok());
-        return BlitzerDe.t("Route wird geprüft …", "Checking the route …");
+        return coverageNote();
+    }
+
+    private static String coverageNote() {
+        return freshness()[0] == BlitzerDe.FRESH_LOADING
+                ? BlitzerDe.t("Route wird geprüft …", "Checking the route …")
+                : BlitzerDe.t("Strecke teilweise geprüft", "Route partially checked");
     }
 
     /**
@@ -2024,10 +2045,8 @@ final class BlitzerBanner {
     private static boolean routeClear() {
         int m = mode();
         if (m == M_MAP) return false;
-        if (m == M_DRIVE) return Drive.route() != null;   // the way ahead, as far as the roads are loaded
-        if (!BlitzerDe.routeLive()) return false;
-        double known = checked();
-        return Double.isInfinite(known) || (known >= 1000 && m != M_ROUTE);
+        if (m != M_DRIVE && !BlitzerDe.routeLive()) return false;
+        return CardDynamics.covered(checked(), m == M_ROUTE);
     }
 
     /**
@@ -2040,7 +2059,7 @@ final class BlitzerBanner {
         double at = (Double) next.get(0)[1];
         if (quietNow() && !showing) {
             // Clear up to the next one -- as far as the route is known, no further.
-            double known = mode() == M_DRIVE ? at : Math.min(at, checked());
+            double known = Math.min(at, checked());
             if (known >= 1000) return colored(prefix + "✓ " + CardBrain.clearFor(known), b.ok());
         }
         BlitzerDe.Cam cam = (BlitzerDe.Cam) next.get(0)[0];
@@ -2065,8 +2084,10 @@ final class BlitzerBanner {
         if (next.isEmpty()) {
             double left = r.cum[r.cum.length - 1] - Drive.hereOn(r);
             if (showing) afterQuiet = true;
-            return showing ? car + BlitzerDe.t("Danach frei", "Clear after that")
-                    : colored(car + "✓ " + BlitzerDe.t("Weg frei", "Way clear") + " · " + BlitzerDe.distance(Math.max(0, left)), b.ok());
+            double known = Math.min(left, checked());
+            if (known < 1000 && !Double.isInfinite(checked())) return car + coverageNote();
+            String summary = showing ? BlitzerDe.t("Keine weitere Meldung", "No further reports") : CardBrain.clearFor(known);
+            return colored(car + "✓ " + summary, b.ok());
         }
         return nextLine(b, car, next);
     }
@@ -2351,6 +2372,7 @@ final class BlitzerBanner {
         }
         long[] f = freshness();
         long now = System.currentTimeMillis();
+        if (BlitzerDe.appFallback() && BlitzerDe.green(f, now)) return dot(DOT_AMBER, BlitzerDe.sourceLabel());
         switch ((int) f[0]) {
             case BlitzerDe.FRESH_NOW:
                 return dot(DOT_GREEN, BlitzerDe.t("aktuell", "up to date"));
@@ -2596,7 +2618,8 @@ final class BlitzerBanner {
         boolean busy = alertOn || aheadOn || avoidOn || reportOn || panelOpen || wide || covered || hintOn || dragging
                 || isOpen(b.explain) || (passLine != null && SystemClock.uptimeMillis() < passUntil)
                 || (wazeLine != null && SystemClock.uptimeMillis() < wazeUntil);
-        boolean nothing = !busy && nothingToTell(b, m);
+        boolean explain = attention.hold((int) freshness()[0], SystemClock.uptimeMillis());
+        boolean nothing = !busy && !explain && nothingToTell(b, m);
         // No room above Maps' sheet for the whole card: small at once (the button fits where the card does not), and
         // small while the sheet stays up -- big again it would not fit again.
         if (tucked && !busy && !mini) miniForSheet = true;
@@ -2615,7 +2638,7 @@ final class BlitzerBanner {
      * towards the card's reach (CardBrain.ringOf); -1 standing on the map or with nothing on the way.
      */
     private static float miniRing(int m) {
-        if (m != M_NAV && m != M_DRIVE) return -1f;
+        if ((m != M_NAV && m != M_DRIVE) || !aheadAllowed() || BlitzerDe.MUTED_UNTIL > System.currentTimeMillis()) return -1f;
         try {
             List<Object[]> ahead = m == M_DRIVE ? driveList() : routeList();
             int lead = BlitzerDe.cardLead(BlitzerWarn.cruise());
@@ -2637,7 +2660,8 @@ final class BlitzerBanner {
         boolean muted = BlitzerDe.MUTED_UNTIL > System.currentTimeMillis();
         int m = mode();
         int glyph = muted ? Icons.MUTED : Drive.on() && m != M_NAV && m != M_ROUTE ? Icons.CAR : Icons.CAMERA_FIXED;
-        boolean clear = m != M_MAP && routeClear() && nothingToTell(b, m);
+        boolean clear = !muted && m != M_MAP && aheadAllowed() && routeClear()
+                && nothingToTell(b, m) && (m == M_ROUTE || upcoming(b).isEmpty());
         long[] f = freshness();
         String wait = f[0] == BlitzerDe.FRESH_LIMIT || f[0] == BlitzerDe.FRESH_OFFLINE ? CardBrain.waitShort(f[1] - System.currentTimeMillis()) : "";
         CharSequence st = statusLine();
@@ -2648,7 +2672,7 @@ final class BlitzerBanner {
         // Fresh data just came (it was loading): a light goes over the symbol once.
         if (miniFreshWas == BlitzerDe.FRESH_LOADING && (f[0] == BlitzerDe.FRESH_NOW || f[0] == BlitzerDe.FRESH_OLDER)) b.face.glint();
         miniFreshWas = f[0];
-        String what = muted ? BlitzerDe.t("stumm", "muted") : clear ? CardBrain.spoken(b.main.getText()) : "Blitzer.de";
+        String what = muted ? BlitzerDe.t("stumm", "muted") : clear ? CardBrain.spoken(b.main.getText()) : BlitzerDe.sourceLabel();
         b.face.setContentDescription("Blitzer.de: " + what + ", " + CardBrain.spoken(st) + BlitzerDe.t(" – antippen: öffnen", " – tap: open"));
         if (mini) b.setContentDescription(b.face.getContentDescription());
         if (wait.endsWith(" s")) {
@@ -2874,18 +2898,19 @@ final class BlitzerBanner {
         b.invalidateOutline();
         b.invalidate();
         android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        an.setDuration(grow ? Motion.ms(720) : Motion.ms(620));
+        an.setDuration(CardDynamics.morphMs(grow, bloom, k0, a0, Motion.profile()));
+        float[] m = new float[4];
         an.setInterpolator(new android.view.animation.LinearInterpolator());   // the morph's phases ease themselves
         if (grow && bloom && k0 < 0.01f) {
             // The warning zone reached: the button's ring turns purple and glows once before it grows (Licht-Ring).
-            an.setStartDelay(Motion.ms(200));
+            an.setStartDelay(Motion.ms(48));
             bloom(b);
         }
         MorphLook look = morphLook;
         an.addUpdateListener(x -> {
             if (morphing != x) return;
             try {
-                float[] m = CardBrain.morphAt(grow, (Float) x.getAnimatedValue(), k0, bare0, a0, s0);
+                CardBrain.morphFrame(m, grow, bloom, (Float) x.getAnimatedValue(), k0, bare0, a0, s0);
                 b.mK = m[0];
                 b.mBare = m[1];
                 b.mAlpha = m[2];
@@ -2918,7 +2943,7 @@ final class BlitzerBanner {
     private static void bloom(CardView b) {
         if (blooming != null) blooming.cancel();
         android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        an.setDuration(Motion.ms(1100));
+        an.setDuration(Motion.ms(370));
         an.setInterpolator(new android.view.animation.LinearInterpolator());
         an.addUpdateListener(x -> {
             b.face.setZone((Float) x.getAnimatedValue());
@@ -3023,7 +3048,7 @@ final class BlitzerBanner {
         if (w <= 0 || h <= 0 || size <= 0) return;
         float fx = w - size, fcx = w - size / 2f, fcy = size / 2f;
         CardParts.MiniFace face = b.face;
-        float faceA = 1f - CardBrain.span(k, 0f, 0.3f);
+        float faceA = 1f - CardDynamics.smooth(CardBrain.span(k, 0f, 0.42f));
         if (faceA > 0.01f) {
             int saved = c.saveLayerAlpha(fx, 0, w, size, Math.round(255 * faceA));
             c.translate(fx, 0);
@@ -3035,7 +3060,7 @@ final class BlitzerBanner {
         boolean edge = b.edgeW > 0 && Look.alphaOf(b.edgeColor) > 0.01f;
         float ew = edge ? CardBrain.lerp(fs, b.edgeW, k) : fs;
         int col = edge ? Look.mix(from, b.edgeColor, k) : Look.alpha(from, Look.alphaOf(from) * (1f - CardBrain.span(k, 0.55f, 1f)));
-        float ea = CardBrain.span(k, 0f, 0.3f) * Look.alphaOf(col);
+        float ea = (1f - faceA) * Look.alphaOf(col);
         if (ea > 0.01f) {
             // As the card's own edge at its end: on its outline inset by half its width, its corners the card's.
             float inset = ew / 2f;
@@ -3068,7 +3093,10 @@ final class BlitzerBanner {
             float tcx = at[0] + r.getPivotX() + (r.getWidth() / 2f - r.getPivotX()) * sx;
             float tcy = at[1] + r.getPivotY() + (r.getHeight() / 2f - r.getPivotY()) * sy;
             float ts = Math.min(r.getWidth(), r.getHeight()) * sx;
-            float x = CardBrain.lerp(fcx, tcx, k), y = CardBrain.lerp(fcy, tcy, k), s = CardBrain.lerp(size, ts, k);
+            // The symbol follows a shallow arc inside the reveal, tangent to the text at rest.
+            float x = CardBrain.lerp(fcx, tcx, k);
+            float y = CardBrain.lerp(fcy, tcy, CardDynamics.smooth(k)) - size * 0.22f * k * (1f - k);
+            float s = CardBrain.lerp(size, ts, k);
             boolean other = b.ring.glyph() != face.glyph();
             float swap = other ? CardBrain.span(k, 0.1f, 0.45f) : 1f;
             if (swap < 1f) Glyph.draw(c, face.glyph(), x, y, CardBrain.lerp(gs, ts * 0.464f, k), Look.alpha(ink, Look.alphaOf(ink) * (1f - swap)));
@@ -4483,6 +4511,8 @@ final class BlitzerBanner {
         }
         if (!Gps.navigatingNow() && BlitzerDe.MAP) action(a, b, "🔍 " + BlitzerDe.t("In diesem Gebiet suchen", "Search this area"), () -> searchHere(a));
         action(a, b, "📣 " + BlitzerDe.t("Melden (wo ich bin)", "Report (where I am)"), () -> Report.here(a));
+        action(a, b, BlitzerSettings.blitzerTitle(BlitzerSettings.PAGE_BACKGROUND),
+                () -> BlitzerSettings.open(a, BlitzerSettings.PAGE_BACKGROUND));
         action(a, b, "⚙️ " + BlitzerDe.t("Einstellungen", "Settings"), () -> BlitzerSettings.open(a, null));
         FrameRate.neutral(b.panel);
     }
@@ -4501,7 +4531,6 @@ final class BlitzerBanner {
         toggle(a, b, row, "🔕", BlitzerDe.t("Stumm 1 h", "Mute 1 h"), muted, on -> BlitzerWarn.muteAll(a, on ? 60 : 0));
         toggle(a, b, row, "🔊", BlitzerDe.t("Ton", "Chime"), BlitzerDe.CHIME, on -> BlitzerDe.set(a, BlitzerDe.KEY_CHIME, on));
         toggle(a, b, row, "🗣️", BlitzerDe.t("Ansage", "Voice"), BlitzerDe.VOICE, on -> BlitzerDe.set(a, BlitzerDe.KEY_VOICE, on));
-        toggle(a, b, row, "📳", BlitzerDe.t("Wächter", "Guard"), BlitzerDe.POCKET, on -> BlitzerDe.set(a, BlitzerDe.KEY_POCKET, on));
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rl.bottomMargin = dp(a, 6);
         b.panel.addView(row, rl);
@@ -6014,7 +6043,7 @@ final class BlitzerBanner {
                 // Let go: back past its size and a little short of it, then still -- the design's 0.86, 1.07, 0.98, 1
                 // (a big card's smaller give in proportion); a quicker finger, a little livelier and quicker.
                 float lively = Math.min(1f, Math.max(0f, (tension - 1.2f) / 2.4f));
-                springBack(v, Math.round(660 - 160 * lively), 0.5f + 0.1f * lively, 1f / 7f);
+                springBack(v, Math.round(420 - 95 * lively), 0.5f + 0.06f * lively, 1f / 7f);
             } else {
                 squashTo(v, 1f, 1f, Motion.ms(240), Look.Motion.CHANGE);
             }
@@ -6110,9 +6139,8 @@ final class BlitzerBanner {
      * three quarters of that narrower across (the design's 1.08 by 0.94) -- it follows the finger as something soft would.
      */
     private static void stretch(View v, float vx, float vy) {
-        float speed = (float) Math.hypot(vx, vy), f = Math.min(0.08f, speed * 0.02f);
-        boolean across = Math.abs(vx) >= Math.abs(vy);
-        float sx = across ? 1f + f : 1f - f * 0.75f, sy = across ? 1f - f * 0.75f : 1f + f;
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return;
+        float sx = CardDynamics.stretch(vx, vy), sy = CardDynamics.stretch(vy, vx);
         squashTo(v, v.getScaleX() + (sx - v.getScaleX()) * 0.35f, v.getScaleY() + (sy - v.getScaleY()) * 0.35f, 0, null);
     }
 
