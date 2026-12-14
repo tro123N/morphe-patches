@@ -234,12 +234,17 @@ public final class BlitzerSettings extends Activity {
         LinearLayout now = rowBase(BlitzerDe.t("Zustand", "State"), state());
         TextView nowSub = (TextView) ((LinearLayout) now.getChildAt(0)).getChildAt(1);
         body.addView(now);
-        live(() -> nowSub.setText(state()));
         LinearLayout loading = rowBase(BlitzerDe.t("Ladevorgänge", "Downloads"), BlitzerDe.diagnostics());
         TextView details = (TextView) ((LinearLayout) loading.getChildAt(0)).getChildAt(1);
         body.addView(loading);
-        live(() -> details.setText(BlitzerDe.diagnostics()));
-        buildFrameRate(body);
+        TextView frames = buildFrameRate(body);
+        // Batch these rows so accessibility clients get a quiet interval between updates.
+        // Independent one-second timers can keep the UI busy even when the text hasn't changed.
+        live(2000L, () -> {
+            updateText(nowSub, state());
+            updateText(details, BlitzerDe.diagnostics());
+            updateText(frames, FrameRate.line(this));
+        });
         blitzerAction(body, "🚦 " + BlitzerDe.t("Tempolimit-Zustand ins Protokoll", "Speed limit state into the log"),
                 BlitzerDe.t("Was Maps gerade über sein Tempolimit-Schild weiß – während einer Navigation antippen, dann das Protokoll teilen",
                         "What Maps knows about its speed limit sign now -- tap during a navigation, then share the log"), () -> {
@@ -257,11 +262,15 @@ public final class BlitzerSettings extends Activity {
         });
     }
 
+    private static void updateText(TextView view, String text) {
+        if (!text.contentEquals(view.getText())) view.setText(text);
+    }
+
     /**
      * How smoothly the navigation is drawn: what the last navigation measured, what decides it (Maps' 30, its 10 in the
      * battery saver, bearinmind's 120 Hz, heat), and the way to lift what holds it back.
      */
-    private void buildFrameRate(LinearLayout body) {
+    private TextView buildFrameRate(LinearLayout body) {
         heading(body, BlitzerDe.t("Bildrate in der Navigation", "Frame rate in navigation"));
         String drive = FrameRate.lastDrive();
         body.addView(rowBase(BlitzerDe.t("Zuletzt gemessen", "Last measured"), drive != null ? drive
@@ -271,7 +280,6 @@ public final class BlitzerSettings extends Activity {
         LinearLayout now = rowBase(BlitzerDe.t("Jetzt", "Now"), FrameRate.line(this));
         TextView nowSub = (TextView) ((LinearLayout) now.getChildAt(0)).getChildAt(1);
         body.addView(now);
-        live(() -> nowSub.setText(FrameRate.line(this)));
         body.addView(rowBase(BlitzerDe.t("Wer sie bestimmt", "What decides it"), BlitzerDe.t(
                 "Maps zeichnet die Navigation mit 30 Bildern pro Sekunde, im Energiesparmodus des Handys nur mit 10. "
                         + "bearinmind „120 refresh rate“ (Konto → Customization) hebt die 30 auf die volle Rate des Bildschirms – die 10 nicht. "
@@ -294,6 +302,7 @@ public final class BlitzerSettings extends Activity {
         } else if (limit == FrameRate.LIMIT_HOT) {
             body.addView(rowBase("🌡️ " + BlitzerDe.t("Heiß", "Hot"), FrameRate.limitText(limit)));
         }
+        return nowSub;
     }
 
     /** When Maps' code goes through the hook named [name] the first time. */
@@ -1889,6 +1898,10 @@ public final class BlitzerSettings extends Activity {
 
     /** Runs [update] every second while this screen is open. */
     private void live(Runnable update) {
+        live(1000L, update);
+    }
+
+    private void live(long intervalMs, Runnable update) {
         // Built for the search: a loop each would run on for every letter typed, writing to rows thrown away.
         if (searching > 0) return;
         Handler h = new Handler(Looper.getMainLooper());
@@ -1896,18 +1909,14 @@ public final class BlitzerSettings extends Activity {
             @Override
             public void run() {
                 if (isFinishing() || isDestroyed()) return;
-                if (!front) {   // in the background: nothing to show, checked again in a second
-                    h.postDelayed(this, 1000L);
-                    return;
-                }
                 try {
-                    update.run();
+                    if (front) update.run();
                 } catch (Throwable t) {
                     android.util.Log.w(App.TAG, "settings status", t);
                 }
-                h.postDelayed(this, 1000L);
+                h.postDelayed(this, intervalMs);
             }
-        }, 1000L);
+        }, intervalMs);
     }
 
 

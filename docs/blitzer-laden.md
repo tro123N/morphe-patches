@@ -8,7 +8,7 @@ Lokaler Entwicklungsstand auf Grundlage von [v2.45.0](https://github.com/tro123N
 - **Bei unvollständigen Antworten** bleiben vorhandene Meldungen sichtbar. Der Planer versucht es frühestens nach 60 Sekunden erneut. Der Zeitpunkt hängt auch vom nächsten Kartenereignis, dem verfügbaren Anfragebudget und dem Server ab.
 - **Beim manuellen Aktualisieren** zählt das beim Antippen sichtbare Gebiet. Weiter entfernte Cache-Einträge bleiben nutzbar. Eine Serverpause bleibt auch beim erneuten Antippen oder Wechsel der Quelle bestehen.
 - **Während der Routenwahl** zählen nur vollständig geladene Blöcke als abgedeckt. Die Prüfung berücksichtigt zusätzlich fehlende Live-Daten entlang der Route. Die Anzeige beschreibt die verfügbaren Meldungen und kann keine freie Strecke garantieren.
-- **In den Einstellungen unter Diagnose → Ladevorgänge** stehen Quelle, Datenalter, aktive und wartende Aufträge, Pausen und die Auslastung des App-Budgets. Die Cachequote bezieht sich auf Antworten der ergänzenden Kartenabfrage. Das Alter der neuesten Mobilzelle bezieht sich auf den Speicher insgesamt. Für den aktuellen Ausschnitt ist der Kartenstatus maßgeblich.
+- **In den Einstellungen unter Diagnose → Ladevorgänge** stehen Quelle, Datenalter, aktive und wartende Aufträge, Pausen und die Auslastung des App-Budgets. Die Diagnose aktualisiert Zustand, Ladevorgänge und Bildrate alle zwei Sekunden gemeinsam. Nur geänderte Texte werden neu gesetzt. Die Cachequote bezieht sich auf Antworten der ergänzenden Kartenabfrage. Das Alter der neuesten Mobilzelle bezieht sich auf den Speicher insgesamt. Für den aktuellen Ausschnitt ist der Kartenstatus maßgeblich.
 - Der geteilte Downloadbericht enthält ausgewählte Ereignisse und Zähler. Die Stichproben aus SQLite-Tabellen wurden entfernt. Die optionale Aufnahme beschränkt freie Ereignistexte und enthält weiterhin Zeitangaben, Einstellungen und technische Zustände. Vor dem Teilen prüfen.
 
 ## Technische Ursache und Korrektur
@@ -60,7 +60,7 @@ Die langen Durchläufe verwenden einen ruhenden Kartenausschnitt bei Zoom 15 und
 
 Beim durchgängigen 404 meldete der Kartenstatus im Ausgangsstand in 535 von 746 Stichproben „lädt“. Im lokalen Stand waren es 5 von 746. Die Stichproben wurden etwa alle 100 ms genommen. Der Test betrachtet den internen Kartenstatus. Die Darstellung auf einem Telefon wurde hier nicht gemessen.
 
-Der lokale Lauf bestand alle 634 Einzelprüfungen in 20 Testprogrammen. Der Abgleich von 94 Bindungen und Aufrufen meldete keine Probleme. Morphe Desktop 2.7.0 listete für das Original und den lokalen Build dieselben 35 Einträge für Google Maps auf. Die beiden lokalen D8-Builds hatten dieselbe SHA-256-Prüfsumme `d95938f67a484631906c477c1d665976ed73839d1a9986eef4aa5d42e45a4df4`.
+Der lokale Lauf bestand alle 634 Einzelprüfungen in 20 Testprogrammen. Der Abgleich von 94 Bindungen und Aufrufen meldete keine Probleme. Morphe Desktop 2.7.0 listete für das Original und den lokalen Build dieselben 35 Einträge für Google Maps auf. Die beiden lokalen D8-Builds hatten dieselbe SHA-256-Prüfsumme `ddc1507feefbddd8a71e3fb58255fc5a53c5ede593688204ce8e111015073920`.
 
 ## Lokales Morphe-Paket
 
