@@ -1,3 +1,9 @@
+## [2.47.0](https://github.com/tro123N/morphe-patches/compare/v2.46.0...v2.47.0) (2026-12-14)
+
+### ✨ New Features
+
+* **maps:** Kreis per Rechtswisch, Maps-Tempolimit und wählbare Routenhinweise ohne Rectangle shapes ([6e634b9](https://github.com/tro123N/morphe-patches/commit/6e634b9127c478355ce86ae673cecd27ff45052d))
+
 ## [2.46.0](https://github.com/tro123N/morphe-patches/compare/v2.45.1...v2.46.0) (2026-12-14)
 
 ### 🐛 Bug Fixes

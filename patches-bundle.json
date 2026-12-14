@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-14T18:46:09",
-  "description": "## [2.46.0](https://github.com/tro123N/morphe-patches/compare/v2.45.1...v2.46.0) (2026-12-14)\n\n### 🐛 Bug Fixes\n\n* **maps:** Übersicht aktuell halten und animiertes Öffnen testen ([772747f](https://github.com/tro123N/morphe-patches/commit/772747f61082caeb4acd72e28f7a66da79036ca5))\n\n### ✨ New Features\n\n* **maps:** Kästchen, Animationen und Blitzer.de im Hintergrund für 2.46.0 ([20eeb07](https://github.com/tro123N/morphe-patches/commit/20eeb0761e8a55f5b934b7849926f428f7a0d2e6))",
-  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.46.0/patches-2.46.0.mpp",
+  "created_at": "2026-12-14T19:15:49",
+  "description": "## [2.47.0](https://github.com/tro123N/morphe-patches/compare/v2.46.0...v2.47.0) (2026-12-14)\n\n### ✨ New Features\n\n* **maps:** Kreis per Rechtswisch, Maps-Tempolimit und wählbare Routenhinweise ohne Rectangle shapes ([6e634b9](https://github.com/tro123N/morphe-patches/commit/6e634b9127c478355ce86ae673cecd27ff45052d))",
+  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.47.0/patches-2.47.0.mpp",
   "signature_download_url": "",
-  "version": "2.46.0"
+  "version": "2.47.0"
 }
