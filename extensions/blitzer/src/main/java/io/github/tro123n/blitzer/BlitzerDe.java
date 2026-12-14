@@ -105,7 +105,7 @@ public final class BlitzerDe {
                 KEY_BACKGROUND, KEY_CHIP, KEY_NEW, KEY_MERGE, KEY_ALTERNATIVES, KEY_GERMAN, KEY_BADGE, KEY_BADGE_LIMIT,
                 KEY_BADGE_FREE, KEY_GLOW, KEY_CARD, KEY_DRAG, KEY_SEARCH_BUTTON, KEY_LIVE, KEY_ONLY, KEY_CLOSURE_LINES,
                 KEY_NAV_PINS, KEY_AVOID_BUTTON, KEY_PIN_DETAILS, KEY_REPORT_HOLD, KEY_CARD_MINI,
-                KEY_CARD_BAND, KEY_CARD_QUIET, Notices.KEY_NO_LEZ,
+                KEY_CARD_BAND, KEY_CARD_QUIET, Notices.KEY_NO_LEZ, SpeedLimit.KEY_MAPS,
                 KEY_DRIVE_LINE, KEY_DRIVE_FOLLOW, KEY_DRIVE_AWAKE, KEY_DIRECTION, KEY_DIRECTION_OSM, KEY_APP};
         for (String k : on) DEFAULTS.put(k, Boolean.TRUE);
     }
@@ -817,7 +817,8 @@ public final class BlitzerDe {
         CARD_STATUS_TEXT = p.getBoolean(KEY_CARD_STATUS_TEXT, false);
         CARD_IN_VIEW = p.getBoolean(KEY_CARD_IN_VIEW, false);
         NavPins.LOOK = choice(c, KEY_NAV_PIN_LOOK, 2, 0);
-        Notices.NO_LEZ = pref(c, Notices.KEY_NO_LEZ);
+        Notices.setPhrases(p.getString(Notices.CUSTOM, ""));
+        Notices.hidden = mask(c, Notices.KEY, Notices.ALL, pref(c, Notices.KEY_NO_LEZ) ? 1 : 0);
         CARD_QUIET = pref(c, KEY_CARD_QUIET);
         HAZARD_NOWARN = p.getInt(KEY_HAZARD_NOWARN, 0);
         SEARCH_X = p.getFloat(KEY_SEARCH_X, -1);
@@ -837,6 +838,7 @@ public final class BlitzerDe {
         Drive.AWAKE = pref(c, KEY_DRIVE_AWAKE);
         Direction.ENABLED = pref(c, KEY_DIRECTION);
         Direction.OSM_FACING = pref(c, KEY_DIRECTION_OSM);
+        SpeedLimit.mapsEnabled = ON && p.getBoolean(SpeedLimit.KEY_MAPS, true);
         SpeedLimit.SHOW = ON && pref(c, SpeedLimit.KEY_SHOW);
         SpeedLimit.TONE_OVER = SpeedLimit.TONES[choice(c, SpeedLimit.KEY_TONE, SpeedLimit.TONES.length, 2)];
         SpeedLimit.settingsChanged();

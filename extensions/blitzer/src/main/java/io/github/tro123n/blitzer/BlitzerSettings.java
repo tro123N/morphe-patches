@@ -1212,6 +1212,9 @@ public final class BlitzerSettings extends Activity {
         blitzerSwitch(body, BlitzerDe.KEY_FLASH, BlitzerDe.t("Bildschirmrand blinken", "Flash the screen edges"),
                 BlitzerDe.t("Ein farbiger Rahmen blinkt dreimal; die Route in der Mitte bleibt frei", "A coloured frame blinks three times; the route in the middle stays clear"));
         heading(body, "🚦 " + BlitzerDe.t("Tempolimit", "Speed limit"));
+        blitzerSwitch(body, SpeedLimit.KEY_MAPS, BlitzerDe.t("Tempolimit von Google Maps", "Google Maps speed limit"),
+                BlitzerDe.t("Fehlt das Schild während der Navigation, erscheint der aktuelle Maps-Wert unten links.",
+                        "If the sign is missing during guidance, show the current Maps value at bottom left."));
         blitzerSwitch(body, SpeedLimit.KEY_SHOW, BlitzerDe.t("Zusätzliches Schild aus OpenStreetMap", "Extra sign from OpenStreetMap"),
                 BlitzerDe.f("Für Straßen, auf denen Maps kein Tempolimit zeigt: ein rundes Schild links mit dem Limit der Straße, auf der du fährst, aus OpenStreetMap – rot, wenn du schneller bist. Verschieben: Schild halten und ziehen. Gerade: %s",
                         "For roads where Maps shows no speed limit: a round sign on the left with the limit of the road you drive, from OpenStreetMap -- red when you are faster. Move it: hold and drag the sign. Now: %s",
@@ -1330,8 +1333,8 @@ public final class BlitzerSettings extends Activity {
                 BlitzerDe.t("Zählt Meldungen im sichtbaren Kartenausschnitt.",
                         "Counts reports in the visible area."));
         blitzerSwitch(body, BlitzerDe.KEY_CARD_MINI, BlitzerDe.t("Klein, wenn nichts ansteht", "Small while there is nothing to tell"),
-                BlitzerDe.t("Klappt zum runden Knopf ein. Ein Haken erscheint nur für geprüfte Strecken mit aktuellen Daten.",
-                        "Collapses to a round button. A check mark requires a checked stretch and fresh data."));
+                BlitzerDe.t("Nach rechts wischen zum Einklappen. Auf der Route bleiben die nächsten 5 km oder die längere Vorschau im Blick.",
+                        "Swipe right to collapse. The next 5 km or your longer preview stay in view."));
         note(body, BlitzerDe.t("Was im Kästchen erscheint, wenn es vor dir liegt, stellst du je Art ein: unter 📷 Blitzer und Polizei bzw. ⚠️ Gefahren → „🗂️ Im Kästchen“.",
                 "What shows in the card when it lies ahead is set per kind: under 📷 Cameras and police or ⚠️ Hazards → \"🗂️ In the card\"."));
         blitzerSwitch(body, BlitzerDe.KEY_CARD_BAND, BlitzerDe.t("Streifen bis zum Nächsten", "Strip up to what is next"),
@@ -1636,9 +1639,25 @@ public final class BlitzerSettings extends Activity {
         blitzerSwitch(body, BlitzerDe.KEY_ALTERNATIVES, BlitzerDe.t("Alternativrouten mitladen", "Load the alternative routes too"),
                 BlitzerDe.t("Bei der Routenplanung auch die anderen Routen laden: tippst du eine an, zählt das Kästchen sofort für sie, und ihre Pins sind schon da (ohne Zeile im Kästchen: Anzahl je Route als Hinweis)",
                         "When planning, load the other routes too: tap one and the card counts for it at once, its pins already there (without the card's line: each route's count in a note)"));
-        blitzerSwitch(body, Notices.KEY_NO_LEZ, BlitzerDe.t("Hinweis „Route geht durch Umweltzone“ ausblenden", "Hide the notice \"Route goes through a low emission zone\""),
-                BlitzerDe.t("Maps' Hinweis beim Start der Navigation erscheint gar nicht erst; die Navigation geht direkt weiter",
-                        "Maps' notice at the start of navigation never shows; the navigation simply goes on"));
+        blitzerMask(body, Notices.KEY, BlitzerDe.t("Routenhinweise ausblenden", "Hide route notices"),
+                Notices.labels(), Notices.ALL, BlitzerDe.pref(this, Notices.KEY_NO_LEZ) ? 1 : 0);
+        note(body, BlitzerDe.t("Ausgewählte Hinweise mit „Weiter“ werden automatisch geschlossen.",
+                "Selected notices with a Continue button are dismissed automatically."));
+        String custom = BlitzerDe.t("Weitere Hinweise ausblenden", "Hide additional notices");
+        String help = BlitzerDe.t("Genauer Hinweistext pro Zeile, 8 bis 350 Zeichen. Nur Hinweise mit „Weiter“. Zum Aufheben die Zeile löschen.",
+                "One exact notice per line, 8 to 350 characters. Only notices with Continue. Delete a line to undo.");
+        blitzerAction(body, custom, help, () -> {
+            android.widget.EditText input = new android.widget.EditText(this);
+            input.setMinLines(3);
+            input.setMaxLines(8);
+            input.setText(BlitzerDe.prefs(this).getString(Notices.CUSTOM, ""));
+            new AlertDialog.Builder(this).setTitle(custom).setMessage(help).setView(input)
+                    .setPositiveButton("OK", (dialog, which) -> {
+                        String lines = input.getText().toString();
+                        BlitzerDe.prefs(this).edit().putString(Notices.CUSTOM, lines).apply();
+                        Notices.setPhrases(lines);
+                    }).setNegativeButton(BlitzerDe.t("Abbrechen", "Cancel"), null).show();
+        });
         heading(body, BlitzerDe.t("Route einfärben", "Route colour"));
         if (BlitzerRoute.hooked()) {
             boolean own = BlitzerRoute.paintable();

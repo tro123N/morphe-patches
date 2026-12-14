@@ -10,17 +10,53 @@ import java.lang.ref.WeakReference;
 import java.util.Locale;
 import java.util.WeakHashMap;
 
-/**
- * Maps' notice "Route geht durch: Umweltzone Duisburg" (with "Beenden" and a "Weiter" that counts down) never shown:
- * the text comes from Google's route, so it is found where Maps puts it on the screen -- at each new layout of Maps'
- * window, before that frame is drawn -- and its sheet is made invisible and continued ("Weiter") at once. Setting
- * KEY_NO_LEZ. Main thread.
- */
+/** Optional, individually selected route information sheets in Maps. */
 final class Notices {
     private Notices() {}
 
     static final String KEY_NO_LEZ = "blitzer_no_lez_notice";
-    static volatile boolean NO_LEZ = true;
+    static final String KEY = "blitzer_route_notices";
+    static final int ALL = 127;
+    static final String CUSTOM = "blitzer_notice_texts";
+    private static volatile java.util.Set<String> phrases = java.util.Collections.emptySet();
+
+    static void setPhrases(String lines) {
+        java.util.Set<String> names = new java.util.HashSet<>();
+        for (String line : lines.split("\n")) {
+            String name = line.trim().toLowerCase(Locale.ROOT);
+            if (name.length() >= 8 && name.length() <= 350) names.add(name);
+        }
+        phrases = names;
+    }
+    static volatile int hidden = 1;
+
+    static String[] labels() {
+        return new String[]{BlitzerDe.t("Umweltzonen", "Low emission zones"),
+                BlitzerDe.t("Maut und Vignetten", "Tolls and vignettes"),
+                BlitzerDe.t("Fähren", "Ferries"), BlitzerDe.t("Grenzübertritte", "Border crossings"),
+                BlitzerDe.t("Unbefestigte Straßen", "Unpaved roads"),
+                BlitzerDe.t("Privatstraßen", "Private roads"), BlitzerDe.t("Autobahnen", "Motorways")};
+    }
+
+    private static boolean matches(String s, String... words) {
+        for (String word : words) if (s.contains(word)) return true;
+        return false;
+    }
+
+    private static boolean selected(CharSequence text) {
+        if (text == null || text.length() < 8 || text.length() > 350) return false;
+        String s = text.toString().toLowerCase(Locale.ROOT);
+        if (phrases.contains(s.trim())) return true;
+        if (!matches(s, "route", "itinéraire")) return false;
+        int kinds = lezNotice(s) ? 1 : 0;
+        if (matches(s, "maut", "vignette", "toll", "péage")) kinds |= 2;
+        if (matches(s, "fähre", "ferry", "ferries", "traversier")) kinds |= 4;
+        if (matches(s, "grenze", "border", "frontière")) kinds |= 8;
+        if (matches(s, "unbefestigt", "unpaved", "non goudronn", "non revêtu")) kinds |= 16;
+        if (matches(s, "privatstraße", "privatstrasse", "private road", "voie privée", "route privée")) kinds |= 32;
+        if (matches(s, "autobahn", "motorway", "highway", "autoroute")) kinds |= 64;
+        return kinds != 0 && (kinds & ~hidden) == 0;
+    }
 
     /** The words that end or go on, as the notice's buttons say them (German, English, French). */
     private static final String[] GO_ON = {"weiter", "continue", "continuer", "fortfahren", "resume"};
@@ -41,7 +77,7 @@ final class Notices {
     }
 
     private static final ViewTreeObserver.OnGlobalLayoutListener LAID_OUT = () -> {
-        if (!NO_LEZ) return;
+        if ((hidden == 0 && phrases.isEmpty()) || !BlitzerDe.ON) return;
         View root = installed.get();
         if (root == null) return;
         try {
@@ -69,7 +105,7 @@ final class Notices {
     private static void look(View v, int depth, int[] seen) {
         if (v == null || v.getVisibility() != View.VISIBLE || depth > 60 || ++seen[0] > 2500) return;
         if (v instanceof TextView) {
-            if (lezNotice(((TextView) v).getText())) hide((TextView) v);
+            if (selected(((TextView) v).getText())) hide((TextView) v);
             return;
         }
         if (v instanceof ViewGroup) {
@@ -83,39 +119,23 @@ final class Notices {
         long now = android.os.SystemClock.uptimeMillis();
         Long at = DONE.get(text);
         if (at != null && now - at < 3000) return;   // this one just now: its "Weiter" is on its way
-        DONE.put(text, now);
         View root = installed.get();
-        int screen = root != null ? root.getWidth() : 0;
-        // The sheet: the nearest view round the text as wide as most of the screen with a background of its own.
-        View sheet = text;
-        for (View p = text; p.getParent() instanceof View; ) {
+        if (root == null || root.getWidth() == 0) return;
+        for (View p = text; p.getParent() instanceof View;) {
             p = (View) p.getParent();
-            if (p == root) break;
-            sheet = p;
-            if (p.getBackground() != null && screen > 0 && p.getWidth() >= screen * 0.8f && containsButton(p)) break;
+            if (p == root || p.getHeight() >= root.getHeight() * .85f) break;
+            if (p.getBackground() == null || p.getWidth() < root.getWidth() * .55f) continue;
+            View go = findGoOn(p);
+            if (go == null) continue;
+            DONE.put(text, now);
+            if (go.performClick()) Trace.event("notice: selected route information dismissed");
+            return;
         }
-        View go = findGoOn(sheet);
-        if (go == null) return;   // not the notice with its buttons: left alone
-        sheet.setAlpha(0f);
-        sheet.setVisibility(View.INVISIBLE);
-        go.performClick();
-        // Maps closes it by "Weiter"; its sheet as it was a moment later (Maps may show other notices in it).
-        final View shown = sheet;
-        BlitzerDe.MAIN.postDelayed(() -> {
-            shown.setVisibility(View.VISIBLE);
-            shown.setAlpha(1f);
-        }, 1500);
-        Trace.event("notice: \"" + text.getText() + "\" hidden, continued");
-        BlitzerDe.log("notice: low emission zone notice hidden and continued");
-    }
-
-    private static boolean containsButton(View v) {
-        return findGoOn(v) != null;
     }
 
     /** The clickable view in [v] whose words say go on ("Weiter"). */
     private static View findGoOn(View v) {
-        if (v == null) return null;
+        if (v == null || !v.isShown() || !v.isEnabled()) return null;
         if (v.isClickable() && says(v, GO_ON)) return v;
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;

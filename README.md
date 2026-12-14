@@ -7,8 +7,8 @@
 Ein Patch-Bundle für [Morphe](https://morphe.software), das **Blitzer.de** in Google Maps bringt: Blitzer, Kontrollen, Staus, Baustellen und Sperrungen direkt auf Maps' Karte, mit Warnungen auf der Route oder im Fahrmodus.
 
 > [!NOTE]
-> **Enthält alle Google-Maps-Patches von bearinmind** ([bearinmindcat/morphe-patches](https://github.com/bearinmindcat/morphe-patches), GPLv3, von bearinmindcat).
-> Sie werden jeden Tag automatisch auf bearinminds neueste Version gebracht (`tools/sync_bearinmind.py`, Stand in `vendor/bearinmind.txt`) und hier unverändert mitgeliefert – du brauchst für Maps nur diese eine Quelle.
+> **Enthält die Google-Maps-Patches von bearinmind außer „Rectangle shapes“** ([bearinmindcat/morphe-patches](https://github.com/bearinmindcat/morphe-patches), GPLv3, von bearinmindcat).
+> Sie werden jeden Tag automatisch auf bearinminds neueste Version gebracht (`tools/sync_bearinmind.py`, Stand in `vendor/bearinmind.txt`) und hier ohne „Rectangle shapes“ mitgeliefert – du brauchst für Maps nur diese eine Quelle.
 > Fehler in bearinminds Patches bitte bei bearinmind melden; Fragen zu diesem Bundle hier.
 
 ## Installieren
@@ -19,6 +19,12 @@ Ein Patch-Bundle für [Morphe](https://morphe.software), das **Blitzer.de** in G
    Ohne Root: „Change package name“ angehakt lassen (Maps kommt dann neben das vorinstallierte Maps).
    Hast du bearinminds Quelle auch hinzugefügt, wähle seine Maps-Patches dort ab – sonst wären sie doppelt.
 4. Maps öffnen und den Standort erlauben.
+
+## Kästchen und Navigation
+
+Mit **Klein, wenn nichts ansteht** klappt ein kurzer Wisch nach rechts das Kästchen zum Kreis zusammen. Auf der Route müssen mindestens die nächsten fünf Kilometer oder die längere eingestellte Vorschau geprüft und ohne Meldung sein. Bei kürzeren Strecken genügt die Prüfung bis zum Ziel. Zum Verschieben zunächst etwas nach oben oder unten ziehen.
+
+Unter **Wie gewarnt wird → Tempolimit** kann das Kästchen den aktuellen Maps-Wert unten links ergänzen, wenn das Schild fehlt. Maps muss dafür einen gültigen Wert liefern. Die zusätzliche OpenStreetMap-Quelle lässt sich separat aktivieren. Unter **Route → Routenhinweise ausblenden** lassen sich sieben Arten von Hinweisen mit einer Weiter-Schaltfläche auswählen. Unter **Weitere Hinweise ausblenden** lassen sich zusätzliche Meldungen mit ihrem genauen Text eintragen, eine pro Zeile.
 
 ## Blitzer.de im Hintergrund
 

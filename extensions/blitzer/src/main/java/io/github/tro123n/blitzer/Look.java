@@ -90,20 +90,8 @@ final class Look {
 
     // ---- as bearinmind's patch shapes Maps -----------------------------------------------------------
 
-    /** Its corner radius for everything with "rectangle shapes" on (Shapes.RADIUS_DP there). */
-    static final float RECT_DP = 8f;
     private static long shapesAt = -60_000;
-    private static boolean rect, black;
-
-    /**
-     * Whether bearinmind's patch (bundled into the same Maps) has "rectangle shapes" on: Maps' buttons and cards then
-     * have small corners, and the card has them too. Read from its own switch (by name, so nothing breaks when it is
-     * not there or changes), at most every few seconds.
-     */
-    static boolean mapsRect() {
-        shapes();
-        return rect;
-    }
+    private static boolean black;
 
     /** Whether bearinmind's "black theme" is on: Maps' dark greys are black then (BLACK). */
     static boolean mapsBlack() {
@@ -117,17 +105,14 @@ final class Look {
         shapesAt = now;
         try {
             Class<?> c = Class.forName("org.ungoogled.ui.Shapes");
-            rect = c.getField("RECT").getBoolean(null);
             black = c.getField("BLACK").getBoolean(null);
         } catch (Throwable t) {
-            rect = black = false;
+            black = false;
         }
     }
 
-    /** A corner of [dp] as Maps has it now: bearinmind's small one with its rectangle shapes, else [dp]. */
-    static float cornerDp(float dp) {
-        return mapsRect() ? Math.min(dp, RECT_DP) : dp;
-    }
+    static float cornerDp(float dp) { return dp; }
+
 
     // ---- what a symbol stands for, in Google's colours -------------------------------------------
 

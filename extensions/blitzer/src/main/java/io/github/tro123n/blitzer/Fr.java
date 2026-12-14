@@ -1174,6 +1174,20 @@ final class Fr {
     }
 
     private static void backgroundAndMotion() {
+        M.put("Weitere Hinweise ausblenden", "Masquer d’autres avis");
+        M.put("Genauer Hinweistext pro Zeile, 8 bis 350 Zeichen. Nur Hinweise mit „Weiter“. Zum Aufheben die Zeile löschen.", "Un avis exact par ligne, de 8 à 350 caractères. Seulement avec Continuer. Supprimez la ligne pour annuler.");
+        M.put("Nach rechts wischen zum Einklappen. Auf der Route bleiben die nächsten 5 km oder die längere Vorschau im Blick.", "Balayez vers la droite pour réduire. Les 5 prochains km ou votre aperçu plus long restent visibles.");
+        M.put("Umweltzonen", "Zones à faibles émissions");
+        M.put("Maut und Vignetten", "Péages et vignettes");
+        M.put("Fähren", "Ferries");
+        M.put("Grenzübertritte", "Passages de frontière");
+        M.put("Unbefestigte Straßen", "Routes non goudronnées");
+        M.put("Privatstraßen", "Routes privées");
+        M.put("Autobahnen", "Autoroutes");
+        M.put("Routenhinweise ausblenden", "Masquer les avis sur le trajet");
+        M.put("Ausgewählte Hinweise mit „Weiter“ werden automatisch geschlossen.", "Les avis sélectionnés avec un bouton Continuer sont fermés automatiquement.");
+        M.put("Tempolimit von Google Maps", "Limitation de vitesse de Google Maps");
+        M.put("Fehlt das Schild während der Navigation, erscheint der aktuelle Maps-Wert unten links.", "Si le panneau manque pendant le guidage, la limite de Maps apparaît en bas à gauche.");
         M.put("Einstellung suchen", "Chercher un réglage");
         M.put("Die Zeile passt sich Karte, Routenwahl und Navigation an. Antippen öffnet die Aktionen, langes Drücken schaltet eine Stunde stumm.", "La ligne suit la carte, le choix du trajet et le guidage. Touchez pour les actions ou maintenez pour couper le son une heure.");
         M.put("Zeigt Datenalter und Wartezeit zusätzlich zum Farbpunkt.", "Affiche aussi l’âge des données et le temps d’attente.");

@@ -288,7 +288,7 @@ final class BlitzerBanner {
     private static String builtFor;
 
     private static String buildKey() {
-        return BlitzerDe.ON + "|" + BlitzerDe.GERMAN + "|" + Fr.ON + "|" + BlitzerDe.CARD_SIZE + "|" + BlitzerDe.CHIP_VERTICAL + "|"
+        return SpeedLimit.mapsEnabled + "|" + SpeedLimit.SHOW + "|" + BlitzerDe.ON + "|" + BlitzerDe.GERMAN + "|" + Fr.ON + "|" + BlitzerDe.CARD_SIZE + "|" + BlitzerDe.CHIP_VERTICAL + "|"
                 + BlitzerDe.SEARCH_BUTTON + "|" + BlitzerDe.CHIP + "|" + BlitzerDe.CARD + "|" + BlitzerDe.BADGE + "|"
                 + BlitzerDe.AVOID_BUTTON + "|" + BlitzerDe.CHIP_X + "|" + BlitzerDe.CHIP_Y + "|" + BlitzerDe.SEARCH_X + "|"
                 + BlitzerDe.SEARCH_Y + "|" + BlitzerDe.BADGE_POS + "|" + BlitzerDe.CHIP_NAV_X + "|" + BlitzerDe.CHIP_NAV_Y + "|" + compactNow();
@@ -689,11 +689,46 @@ final class BlitzerBanner {
             return l;
         }
 
-        /** Any touch on the card: the actions stay open a while longer, and it stays big. */
-        @Override
-        public boolean dispatchTouchEvent(android.view.MotionEvent e) {
-            if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) cardTouched();
-            return super.dispatchTouchEvent(e);
+        private float swipeX, swipeY;
+        private boolean canFold, folding;
+
+        @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+            int action = e.getActionMasked();
+            if (action == android.view.MotionEvent.ACTION_DOWN) {
+                cardTouched();
+                swipeX = e.getRawX();
+                swipeY = e.getRawY();
+                folding = false;
+                canFold = !mini && BlitzerDe.CARD_MINI && BlitzerDe.CHIP;
+            } else if (canFold && !folding) {
+                float dx = e.getRawX() - swipeX, dy = Math.abs(e.getRawY() - swipeY);
+                int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                if (e.getPointerCount() != 1 || action == android.view.MotionEvent.ACTION_CANCEL
+                        || e.getEventTime() - e.getDownTime() >= android.view.ViewConfiguration.getLongPressTimeout()
+                        || dx < -slop || (dy > slop && dy * 1.6f > dx)) canFold = false;
+                else if (dx > slop && dx > 1.6f * dy) {
+                    // Cancel the original child, including pending taps and long presses, before a drag can start.
+                    android.view.MotionEvent cancel = android.view.MotionEvent.obtain(e);
+                    cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);
+                    super.dispatchTouchEvent(cancel);
+                    cancel.recycle();
+                    folding = true;
+                }
+            }
+            if (!folding) return super.dispatchTouchEvent(e);
+            if (e.getPointerCount() > 1) canFold = false;
+            if (action == android.view.MotionEvent.ACTION_UP) {
+                float dx = e.getRawX() - swipeX;
+                if (canFold && dx >= dpf(getContext(), 40) && dx > 1.6f * Math.abs(e.getRawY() - swipeY)
+                        && e.getEventTime() - e.getDownTime() < 500) {
+                    setPanelNow(false);
+                    if (foldable(this, mode())) {
+                        lastActivity = SystemClock.uptimeMillis() - MINI_AFTER_COUNTING_MS - 1;
+                        miniCheck();
+                    }
+                }
+            }
+            return true;
         }
 
         /** The colours that do not depend on a warning, from Maps' light or dark palette. */
@@ -841,7 +876,7 @@ final class BlitzerBanner {
     private static boolean paletteIfChanged(Activity a, CardView b) {
         boolean dark = darkLook(a);
         // bearinmind's black theme or its shapes switched meanwhile: drawn again as well.
-        String key = dark + "|" + (dark && Look.mapsBlack()) + "|" + Look.mapsRect();
+        String key = dark + "|" + (dark && Look.mapsBlack());
         NavPins.dark = dark;
         if (key.equals(b.getTag())) return false;
         // Day to night (or Maps' look switched) while it shows: the card as it was fades away over its new colours,
@@ -2597,10 +2632,18 @@ final class BlitzerBanner {
         if (m == M_MAP) return BlitzerDe.MAP;
         if ((m == M_NAV || m == M_DRIVE) && (!aheadAllowed() || BlitzerWarn.sectionNow() != null)) return false;
         if (m == M_DRIVE && Drive.route() == null) return false;
-        if (!BlitzerDe.routeLive() && m != M_DRIVE) return m == M_ROUTE;
-        if (m == M_ROUTE) return !CardBrain.anything(BlitzerDe.routeSummary(shownRoute(), 0, true));
+        if (!BlitzerDe.routeLive() && m != M_DRIVE) return false;
+        return foldable(b, m);
+    }
+
+    private static boolean foldable(CardView b, int m) {
+        if (alertOn || aheadOn || avoidOn || reportOn || hintOn || wide || BlitzerWarn.sectionNow() != null) return false;
+        if (m == M_MAP) return BlitzerDe.MAP;
+        if (!aheadAllowed() || (m == M_DRIVE ? Drive.route() == null : !BlitzerDe.routeLive())) return false;
+        double horizon = Math.max(5000, BlitzerDe.cardLead(BlitzerWarn.cruise()));
+        if (!(checked() >= horizon)) return false;
         List<Object[]> next = upcoming(b);
-        return next.isEmpty() || (BlitzerDe.CARD_QUIET && quiet);
+        return next.isEmpty() || (Double) next.get(0)[1] > horizon;
     }
 
     /**
@@ -2661,7 +2704,7 @@ final class BlitzerBanner {
         int m = mode();
         int glyph = muted ? Icons.MUTED : Drive.on() && m != M_NAV && m != M_ROUTE ? Icons.CAR : Icons.CAMERA_FIXED;
         boolean clear = !muted && m != M_MAP && aheadAllowed() && routeClear()
-                && nothingToTell(b, m) && (m == M_ROUTE || upcoming(b).isEmpty());
+                && nothingToTell(b, m) && upcoming(b).isEmpty();
         long[] f = freshness();
         String wait = f[0] == BlitzerDe.FRESH_LIMIT || f[0] == BlitzerDe.FRESH_OFFLINE ? CardBrain.waitShort(f[1] - System.currentTimeMillis()) : "";
         CharSequence st = statusLine();
@@ -2795,7 +2838,7 @@ final class BlitzerBanner {
         show(b.pip, View.GONE);
         show(b.face, View.VISIBLE);
         b.setPadding(0, 0, 0, 0);
-        float radius = Look.mapsRect() ? dpf(c, Look.RECT_DP) : size / 2f;
+        float radius = size / 2f;
         b.face.animate().cancel();
         if (animate) {
             // The button comes out of the card as it narrows -- from the left, a little small, settling with a soft
@@ -2878,7 +2921,7 @@ final class BlitzerBanner {
             old.cancel();
         }
         b.mSize = size;
-        b.mFromR = Look.mapsRect() ? Math.min(size / 2f, dpf(c, Look.RECT_DP)) : size / 2f;
+        b.mFromR = size / 2f;
         b.mToR = dpf(c, Look.cornerDp(24));
         b.mK = k0;
         b.mBare = bare0;

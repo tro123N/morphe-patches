@@ -17,6 +17,15 @@ public final class Limits {
 
     private static volatile WeakReference<Object> manager = new WeakReference<>(null);
 
+    /** Maps supplies the value in its current display units. */
+    public static void value(int value, Object units) {
+        try {
+            String u = String.valueOf(units);
+            boolean miles = "1".equals(u) || "3".equals(u) || u.contains("MILE");
+            BlitzerDe.MAIN.post(() -> SpeedLimit.maps(value, miles));
+        } catch (Throwable ignored) {}
+    }
+
     /** From the patch: Maps made its speed limit manager. */
     public static void manager(Object m) {
         Hooks.used(Hooks.LIMITS);

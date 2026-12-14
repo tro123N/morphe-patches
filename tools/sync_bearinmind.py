@@ -108,6 +108,8 @@ def copy_set(src_base, dst_base, files):
     return changed
 
 
+# This bundle keeps Maps' round controls, including after daily sync.
+chosen.discard(src_pkg / 'maps/ui/rectangle/RectangleShapesPatch.kt')
 changed = copy_set(src_pkg, DST / PKG, chosen)
 ext_src = SRC / 'extensions/extension'
 ext_files = [p for p in ext_src.rglob('*') if p.is_file() and 'build' not in p.relative_to(ext_src).parts

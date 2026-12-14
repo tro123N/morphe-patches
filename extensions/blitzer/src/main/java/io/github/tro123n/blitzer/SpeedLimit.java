@@ -41,7 +41,7 @@ final class SpeedLimit {
     /** The limit now (km/h; 0 unknown, Roads.UNLIMITED none), the one seen at the last fix (taken at the second alike). */
     private static volatile int limit, candidate;
     private static int way = -1;
-    private static long fixAt, neededAt, overSince, chimedAt;
+    private static long speedAt, fixAt, neededAt, overSince, chimedAt;
     private static int chimedFor;
     private static float kmh;
 
@@ -52,12 +52,15 @@ final class SpeedLimit {
 
     /** From Gps (main thread): each GPS fix. */
     static void fix(Location l) {
+        if (l != null) {
+            speedAt = SystemClock.elapsedRealtime();
+            kmh = l.hasSpeed() ? l.getSpeed() * 3.6f : 0;
+        }
         if (!SHOW || !BlitzerDe.ON || l == null) {
             show();
             return;
         }
         double lat = l.getLatitude(), lng = l.getLongitude();
-        kmh = l.hasSpeed() ? l.getSpeed() * 3.6f : 0;
         fixAt = SystemClock.elapsedRealtime();
         want(lat, lng, l.hasBearing() ? l.getBearing() : Double.NaN);
         Roads.Graph g = Roads.graph();
@@ -152,42 +155,77 @@ final class SpeedLimit {
         chimedAt = fixAt;
         try {
             // Quiet as Blitzer.de's warnings are: muted for a while, warnings off, or in a country chosen to be quiet.
-            if (System.currentTimeMillis() >= BlitzerDe.MUTED_UNTIL && BlitzerDe.ALERT && !BlitzerWarn.countryMuted()) Chime.speeding();
+            if (System.currentTimeMillis() >= BlitzerDe.MUTED_UNTIL && BlitzerDe.ALERT && !BlitzerWarn.countryMuted() && BackgroundMode.allowWarnings()) Chime.speeding();
         } catch (Throwable t) {
             BlitzerDe.log("speed limit chime: " + t);
         }
     }
 
-    /** Whether the sign shows: a limit known, a fix of the last 20 s. */
-    private static boolean visible() {
-        return SHOW && BlitzerDe.ON && limit > 0 && limit != Roads.UNLIMITED && SystemClock.elapsedRealtime() - fixAt < 20_000;
+    static final String KEY_MAPS = "blitzer_maps_limit";
+    static boolean mapsEnabled = true;
+    private static int mapsValue;
+    private static boolean miles;
+    private static long mapsAt;
+    private static final Runnable EXPIRE = SpeedLimit::show;
+
+    static void maps(int value, boolean imperial) {
+        mapsValue = value > 0 && value <= (imperial ? 150 : 250) ? value : 0;
+        mapsAt = SystemClock.elapsedRealtime();
+        miles = imperial;
+        show();
+    }
+
+    // Leave Maps' own visible sign in place. Look only at visible children in the navigation window.
+    private static boolean original(View view, int depth, int[] budget) {
+        if (depth > 45 || --budget[0] < 0 || view instanceof Sign || view instanceof BlitzerBanner.CardView || view.getVisibility() != View.VISIBLE
+                || view.getAlpha() == 0 || view.getWidth() == 0 || view.getHeight() == 0) return false;
+        CharSequence desc = view.getContentDescription();
+        if (desc != null && desc.length() < 100) {
+            String s = desc.toString().toLowerCase(java.util.Locale.ROOT);
+            if ((s.contains("speed limit") || s.contains("tempolimit") || s.contains("höchstgeschwindigkeit")
+                    || s.contains("limitation de vitesse")) && s.matches(".*[0-9].*")) return true;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount() && budget[0] > 0; i++)
+                if (original(group.getChildAt(i), depth + 1, budget)) return true;
+        }
+        return false;
     }
 
     private static void show() {
         Sign v = sign.get();
         if (v == null) return;
-        boolean vis = visible();
-        v.setVisibility(vis ? View.VISIBLE : View.GONE);
-        if (!vis) return;
-        boolean fast = kmh > limit + 1;
-        if (v.value != limit || v.fast != fast) {
-            v.value = limit;
-            v.fast = fast;
-            v.setContentDescription(BlitzerDe.f("Tempolimit %s", "Speed limit %s", limit));
-            v.invalidate();
-        }
+        BlitzerDe.MAIN.removeCallbacks(EXPIRE);
+        long now = SystemClock.elapsedRealtime();
+        boolean nav = Gps.navigatingNow();
+        boolean nativeValue = nav && mapsEnabled && mapsValue > 0 && now - mapsAt < 12_000;
+        boolean osm = SHOW && limit > 0 && limit != Roads.UNLIMITED && now - fixAt < 20_000;
+        boolean visible = BlitzerDe.ON && (nativeValue || osm);
+        if (visible && nav && original(v.getRootView(), 0, new int[]{1800})) visible = false;
+        v.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (!visible) return;
+        int number = nativeValue ? mapsValue : limit;
+        boolean fast = now - speedAt < 5000 && kmh > number * (nativeValue && miles ? 1.609344f : 1f) + 1;
+        v.value = number;
+        v.fast = fast;
+        String unit = nativeValue && miles ? " mph" : " km/h";
+        String label = BlitzerDe.f("Tempolimit %s", "Speed limit %s", number) + unit;
+        if (!label.contentEquals(v.getContentDescription() == null ? "" : v.getContentDescription())) v.setContentDescription(label);
+        v.invalidate();
+        BlitzerDe.MAIN.postDelayed(EXPIRE, Math.max(1, (nativeValue ? mapsAt + 12_000 : fixAt + 20_000) - now));
     }
 
     /** Maps' screen shown: the sign put there (hidden until a limit is known). */
     static void attach(Activity a, ViewGroup decor, int screenW, int screenH) {
-        if (!SHOW || sign.get() != null && sign.get().getParent() == decor) return;
+        if ((!SHOW && !mapsEnabled) || sign.get() != null && sign.get().getParent() == decor) return;
         Sign v = new Sign(a);
         int size = Math.round(54 * a.getResources().getDisplayMetrics().density);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.LEFT);
         float fx = BlitzerDe.prefs(a).getFloat(KEY_X, -1), fy = BlitzerDe.prefs(a).getFloat(KEY_Y, -1);
         if (!BlitzerBanner.placeMoved(lp, screenW, screenH, fx, fy)) {
             lp.leftMargin = Math.round(12 * a.getResources().getDisplayMetrics().density);
-            lp.topMargin = Math.round(screenH * 0.64f);
+            lp.topMargin = Math.max(0, screenH - Math.round(200 * a.getResources().getDisplayMetrics().density));
         }
         v.setElevation(6 * a.getResources().getDisplayMetrics().density);
         BlitzerBanner.draggable(a, v, KEY_X, KEY_Y);
@@ -206,11 +244,9 @@ final class SpeedLimit {
 
     /** The settings changed. */
     static void settingsChanged() {
-        if (!SHOW) {
-            limit = candidate = 0;
-            Sign v = sign.get();
-            if (v != null) v.setVisibility(View.GONE);
-        }
+        if (!SHOW) limit = candidate = 0;
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) show();
+        else BlitzerDe.MAIN.post(SpeedLimit::show);
     }
 
     /** For the diagnosis: "Tempo 100 (OpenStreetMap)" or why none. */

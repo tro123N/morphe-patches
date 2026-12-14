@@ -1637,7 +1637,7 @@ final class CardParts {
         /** [c] clipped to the button's shape: round as Maps' buttons, or their rounded square where they are square. */
         private void clipButton(Canvas c, float s, float cx, float cy) {
             round.reset();
-            float r = Look.mapsRect() ? Math.min(s / 2f, dp(this, Look.RECT_DP)) : s / 2f;
+            float r = s / 2f;
             round.addRoundRect(cx - s / 2f, cy - s / 2f, cx + s / 2f, cy + s / 2f, r, r, android.graphics.Path.Direction.CW);
             c.clipPath(round);
         }
