@@ -26,6 +26,15 @@ public final class Limits {
         } catch (Throwable ignored) {}
     }
 
+    /** Maps updated its speedometer without necessarily changing the limit. */
+    public static void live(int value, boolean miles) {
+        try {
+            BlitzerDe.MAIN.post(() -> {
+                if (Gps.navigatingNow()) SpeedLimit.maps(value, miles);
+            });
+        } catch (Throwable ignored) {}
+    }
+
     /** From the patch: Maps made its speed limit manager. */
     public static void manager(Object m) {
         Hooks.used(Hooks.LIMITS);

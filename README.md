@@ -22,9 +22,17 @@ Ein Patch-Bundle für [Morphe](https://morphe.software), das **Blitzer.de** in G
 
 ## Kästchen und Navigation
 
-Mit **Klein, wenn nichts ansteht** klappt ein kurzer Wisch nach rechts das Kästchen zum Kreis zusammen. Auf der Route müssen mindestens die nächsten fünf Kilometer oder die längere eingestellte Vorschau geprüft und ohne Meldung sein. Bei kürzeren Strecken genügt die Prüfung bis zum Ziel. Zum Verschieben zunächst etwas nach oben oder unten ziehen.
+Während der Zielführung zeigt der Patch mobile Blitzer als Kamera auf einem Dreibein. Messanhänger, feste Säulen, Ampelblitzer, Abschnittskontrollen, Polizei und Gefahren haben eigene Modelle. Baustellen und Sperrungen bleiben in 2D. Die Vorschau zeigt die zwölf Modelle aus jeweils zwei Blickwinkeln.
 
-Unter **Wie gewarnt wird → Tempolimit** kann das Kästchen den aktuellen Maps-Wert unten links ergänzen, wenn das Schild fehlt. Maps muss dafür einen gültigen Wert liefern. Die zusätzliche OpenStreetMap-Quelle lässt sich separat aktivieren. Unter **Route → Routenhinweise ausblenden** lassen sich sieben Arten von Hinweisen mit einer Weiter-Schaltfläche auswählen. Unter **Weitere Hinweise ausblenden** lassen sich zusätzliche Meldungen mit ihrem genauen Text eintragen, eine pro Zeile.
+![Die zwölf 3D-Modelle der Navigation](docs/blitzer-3d.png)
+
+Unter **Blitzer und Polizei → Auf der Karte** sind **Pins von Blitzer.de auf der Karte**, **In der Navigation immer sichtbar** und **3D-Modelle in der Navigation** dafür erforderlich. Die Modelle sitzen auf den von Maps projizierten Kartenpunkten. Sie werden in einer eigenen Ebene gezeichnet und können deshalb vor Gebäuden sichtbar bleiben. Die Ausrichtung folgt bei festen Kameras einer bekannten Blickrichtung, sonst dem Routenverlauf oder der Straße. Ohne Richtungsdaten zeigt die Vorschau die Vorderseite. Die Form steht für die gemeldete Art. Der genaue Gerätetyp und die tatsächliche Blickrichtung mobiler Kameras sind oft unbekannt.
+
+Ein **Wisch nach rechts** klappt das Kästchen auch während der Navigation zum Kreis zusammen. Ein Tipp öffnet es wieder. Eine neue Vorschau oder Warnung öffnet es automatisch. Mit **Klein, wenn nichts ansteht** schrumpft es nach vier ruhigen Sekunden auch von selbst, wenn in den nächsten fünf Kilometern oder der längeren eingestellten Vorschau keine Meldung bekannt ist. Ein Kreis ohne Häkchen bedeutet, dass die Strecke noch nicht sicher als frei bestätigt ist.
+
+Unter **Wie gewarnt wird → Tempolimit** erscheint der aktuelle Maps-Wert unten links. Fehlt der Wert, kann **Gespeicherte Straßen als Ersatz** ein bekanntes Limit aus den bereits geladenen Straßendaten mit der Kennzeichnung „OSM“ anzeigen. Das Laden zusätzlicher Straßen lässt sich getrennt einschalten. Ohne verwertbaren Wert bleibt das Schild ausgeblendet.
+
+Unter **Route → Routenhinweise ausblenden** lassen sich sieben Arten von Hinweisen mit einer Weiter-Schaltfläche auswählen. Unter **Weitere Hinweise ausblenden** lassen sich zusätzliche Meldungen mit ihrem genauen Text eintragen, eine pro Zeile.
 
 ## Blitzer.de im Hintergrund
 

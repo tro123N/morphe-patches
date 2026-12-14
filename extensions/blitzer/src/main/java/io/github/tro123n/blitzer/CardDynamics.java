@@ -2,6 +2,11 @@ package io.github.tro123n.blitzer;
 
 /** Visual timing only. Never smooth the measured distance, GPS speed or warning thresholds here. */
 final class CardDynamics {
+    // A warning supersedes a preview, even for the same object. Distance changes do not.
+    static boolean stayFolded(boolean alert, long id, long foldedAlert, boolean ahead, long next, long foldedAhead) {
+        return alert ? id == foldedAlert : !ahead || next == foldedAhead;
+    }
+
     private CardDynamics() {}
 
     static float smooth(float t) {

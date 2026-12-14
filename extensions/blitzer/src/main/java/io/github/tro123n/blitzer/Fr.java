@@ -1174,6 +1174,14 @@ final class Fr {
     }
 
     private static void backgroundAndMotion() {
+        M.put("Automatisch klein, wenn in den nächsten 5 km oder der längeren Vorschau nichts ansteht. Ein Wisch nach rechts klappt das Kästchen jederzeit ein.", "Réduction automatique si rien n’est signalé sur 5 km ou dans votre aperçu plus long. Balayez vers la droite pour réduire à tout moment.");
+        M.put("Noch kein aktuelles Limit", "Pas encore de limite actuelle");
+        M.put("Aktuelles Limit unten links während der Navigation. Zum Verschieben halten und ziehen. Aktuell %s", "Limite en bas à gauche pendant la navigation. Appuyez longuement pour déplacer. Actuellement %s");
+        M.put("Gespeicherte Straßen als Ersatz", "Utiliser les routes en cache en secours");
+        M.put("Fehlt der Maps-Wert, zeigt das Schild ein bekanntes Limit mit dem Zusatz OSM. Keine zusätzlichen Downloads.", "Si Maps ne fournit aucune valeur, la limite connue porte la mention OSM. Aucun téléchargement supplémentaire.");
+        M.put("3D-Modelle in der Navigation", "Modèles 3D pendant la navigation");
+        M.put("Zeigt Blitzer und Gefahren von Blitzer.de räumlich. Baustellen und Sperrungen bleiben flach.", "Affiche les radars et dangers de Blitzer.de en 3D. Les travaux et routes fermées restent en 2D.");
+        M.put("Stil der 2D-Pins", "Style des repères 2D");
         M.put("Weitere Hinweise ausblenden", "Masquer d’autres avis");
         M.put("Genauer Hinweistext pro Zeile, 8 bis 350 Zeichen. Nur Hinweise mit „Weiter“. Zum Aufheben die Zeile löschen.", "Un avis exact par ligne, de 8 à 350 caractères. Seulement avec Continuer. Supprimez la ligne pour annuler.");
         M.put("Nach rechts wischen zum Einklappen. Auf der Route bleiben die nächsten 5 km oder die längere Vorschau im Blick.", "Balayez vers la droite pour réduire. Les 5 prochains km ou votre aperçu plus long restent visibles.");

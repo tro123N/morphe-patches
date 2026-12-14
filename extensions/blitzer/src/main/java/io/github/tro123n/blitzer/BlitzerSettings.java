@@ -1103,7 +1103,10 @@ public final class BlitzerSettings extends Activity {
         blitzerSwitch(body, BlitzerDe.KEY_NAV_PINS, BlitzerDe.t("In der Navigation immer sichtbar", "Always visible while navigating"),
                 BlitzerDe.t("Zeichnet die Blitzer während der Navigation selbst über die Karte – so bleiben sie auch weit herausgezoomt sichtbar",
                         "Draws the cameras over the map while navigating, so they stay visible when zoomed far out"));
-        blitzerChoice(body, BlitzerDe.KEY_NAV_PIN_LOOK, BlitzerDe.t("Pins in der Navigation", "Pins while navigating"), BlitzerDe.navPinLookLabels(), 0);
+        blitzerSwitch(body, BlitzerDe.KEY_NAV_MODELS, BlitzerDe.t("3D-Modelle in der Navigation", "3D models in navigation"),
+                BlitzerDe.t("Zeigt Blitzer und Gefahren von Blitzer.de räumlich. Baustellen und Sperrungen bleiben flach.",
+                        "Shows Blitzer.de cameras and hazards in 3D. Roadworks and closures stay flat."));
+        blitzerChoice(body, BlitzerDe.KEY_NAV_PIN_LOOK, BlitzerDe.t("Stil der 2D-Pins", "2D pin style"), BlitzerDe.navPinLookLabels(), 0);
         blitzerChoice(body, BlitzerDe.KEY_NAV_CAM_SIZE, BlitzerDe.t("Blitzer-Pins in der Navigation", "Camera pins while navigating"), BlitzerDe.navCamSizeLabels(), 1);
         if (BlitzerDe.pinZoomHooked()) {
             blitzerChoice(body, BlitzerDe.KEY_PIN_ZOOM, BlitzerDe.t("Blitzer sichtbar ab", "Cameras visible from"), BlitzerDe.pinZoomLabels(), 4);
@@ -1213,8 +1216,11 @@ public final class BlitzerSettings extends Activity {
                 BlitzerDe.t("Ein farbiger Rahmen blinkt dreimal; die Route in der Mitte bleibt frei", "A coloured frame blinks three times; the route in the middle stays clear"));
         heading(body, "🚦 " + BlitzerDe.t("Tempolimit", "Speed limit"));
         blitzerSwitch(body, SpeedLimit.KEY_MAPS, BlitzerDe.t("Tempolimit von Google Maps", "Google Maps speed limit"),
-                BlitzerDe.t("Fehlt das Schild während der Navigation, erscheint der aktuelle Maps-Wert unten links.",
-                        "If the sign is missing during guidance, show the current Maps value at bottom left."));
+                BlitzerDe.f("Aktuelles Limit unten links während der Navigation. Zum Verschieben halten und ziehen. Aktuell %s",
+                        "Current limit at bottom left during navigation. Hold and drag to move it. Currently %s", SpeedLimit.state()));
+        blitzerSwitch(body, SpeedLimit.KEY_BACKUP, BlitzerDe.t("Gespeicherte Straßen als Ersatz", "Use cached roads as a backup"),
+                BlitzerDe.t("Fehlt der Maps-Wert, zeigt das Schild ein bekanntes Limit mit dem Zusatz OSM. Keine zusätzlichen Downloads.",
+                        "If Maps has no value, show a known limit labelled OSM. No extra downloads."));
         blitzerSwitch(body, SpeedLimit.KEY_SHOW, BlitzerDe.t("Zusätzliches Schild aus OpenStreetMap", "Extra sign from OpenStreetMap"),
                 BlitzerDe.f("Für Straßen, auf denen Maps kein Tempolimit zeigt: ein rundes Schild links mit dem Limit der Straße, auf der du fährst, aus OpenStreetMap – rot, wenn du schneller bist. Verschieben: Schild halten und ziehen. Gerade: %s",
                         "For roads where Maps shows no speed limit: a round sign on the left with the limit of the road you drive, from OpenStreetMap -- red when you are faster. Move it: hold and drag the sign. Now: %s",
@@ -1333,8 +1339,8 @@ public final class BlitzerSettings extends Activity {
                 BlitzerDe.t("Zählt Meldungen im sichtbaren Kartenausschnitt.",
                         "Counts reports in the visible area."));
         blitzerSwitch(body, BlitzerDe.KEY_CARD_MINI, BlitzerDe.t("Klein, wenn nichts ansteht", "Small while there is nothing to tell"),
-                BlitzerDe.t("Nach rechts wischen zum Einklappen. Auf der Route bleiben die nächsten 5 km oder die längere Vorschau im Blick.",
-                        "Swipe right to collapse. The next 5 km or your longer preview stay in view."));
+                BlitzerDe.t("Automatisch klein, wenn in den nächsten 5 km oder der längeren Vorschau nichts ansteht. Ein Wisch nach rechts klappt das Kästchen jederzeit ein.",
+                        "Shrink automatically if nothing is ahead within 5 km or your longer preview. Swipe right to collapse at any time."));
         note(body, BlitzerDe.t("Was im Kästchen erscheint, wenn es vor dir liegt, stellst du je Art ein: unter 📷 Blitzer und Polizei bzw. ⚠️ Gefahren → „🗂️ Im Kästchen“.",
                 "What shows in the card when it lies ahead is set per kind: under 📷 Cameras and police or ⚠️ Hazards → \"🗂️ In the card\"."));
         blitzerSwitch(body, BlitzerDe.KEY_CARD_BAND, BlitzerDe.t("Streifen bis zum Nächsten", "Strip up to what is next"),

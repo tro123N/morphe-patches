@@ -63,6 +63,14 @@ public class SpeedTest {
         check("a mobile camera: OpenStreetMap's direction not used", !Direction.facesAway(g, mobile, 5));
         BlitzerDe.Cam far = new BlitzerDe.Cam(3, 50.0080, 7.0001, "6", 50, 0, true, "", BlitzerDe.G_FIXED);
         check("a fixed camera with none mapped beside it stays", !Direction.facesAway(g, far, 5));
+        check("navigation orientation: fixed optical axis wins over route", NavigationModels.course(cam,g,0,0)==180);
+        check("mobile tripod follows route before matching nearest road", NavigationModels.course(mobile,g,42,90)==42);
+        check("without route use road direction nearest to travel",
+                Roads.turn(NavigationModels.course(mobile,g,Double.NaN,178),180)<1);
+        check("Maps limit requires navigation, valid value, enabled setting and fresh update",
+                SpeedLimit.freshMaps(true,true,80,11999) && !SpeedLimit.freshMaps(true,true,80,12000)
+                && !SpeedLimit.freshMaps(true,false,80,0) && !SpeedLimit.freshMaps(true,true,0,0)
+                && !SpeedLimit.freshMaps(false,true,80,0));
         Direction.OSM_FACING = false;
         check("switched off: stays", !Direction.facesAway(g, cam, 5));
         Direction.OSM_FACING = true;

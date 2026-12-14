@@ -88,7 +88,7 @@ public final class BlitzerDe {
             KEY_ROUTE_COLOUR = "blitzer_route_colour2", KEY_ROUTE_WIDTH = "blitzer_route_width", KEY_DRAG = "blitzer_drag",
             KEY_BADGE_X = "blitzer_badge_x", KEY_BADGE_Y = "blitzer_badge_y", KEY_CHIP_X = "blitzer_card_right", KEY_CHIP_Y = "blitzer_card_top",
             KEY_BADGE_VERTICAL = "blitzer_badge_vertical", KEY_CHIP_VERTICAL = "blitzer_chip_vertical",
-            KEY_PIN_ZOOM = "blitzer_pin_zoom3", KEY_LIVE = "blitzer_live", KEY_PERF = "blitzer_performance", KEY_ONLY = "blitzer_only", KEY_AVOID_CLOSURES = "blitzer_avoid_closures", KEY_CLOSURE_LINES = "blitzer_closure_lines", KEY_SEARCH_BUTTON = "blitzer_search_button", KEY_SEARCH_X = "blitzer_search_x", KEY_SEARCH_Y = "blitzer_search_y", KEY_NAV_PINS = "blitzer_nav_pins", KEY_AVOID_BUTTON = "blitzer_avoid_button", KEY_CARD_BURST = "blitzer_card_burst", KEY_CARD_LOOK = "blitzer_card_look",
+            KEY_PIN_ZOOM = "blitzer_pin_zoom3", KEY_LIVE = "blitzer_live", KEY_PERF = "blitzer_performance", KEY_ONLY = "blitzer_only", KEY_AVOID_CLOSURES = "blitzer_avoid_closures", KEY_CLOSURE_LINES = "blitzer_closure_lines", KEY_SEARCH_BUTTON = "blitzer_search_button", KEY_SEARCH_X = "blitzer_search_x", KEY_SEARCH_Y = "blitzer_search_y", KEY_NAV_PINS = "blitzer_nav_pins", KEY_NAV_MODELS = "blitzer_nav_models", KEY_AVOID_BUTTON = "blitzer_avoid_button", KEY_CARD_BURST = "blitzer_card_burst", KEY_CARD_LOOK = "blitzer_card_look",
             KEY_PIN_DETAILS = "blitzer_pin_details", KEY_REPORT_HOLD = "blitzer_report_hold", KEY_REPORT_CHANNEL = "blitzer_report_channel",
             KEY_POCKET = "blitzer_pocket", KEY_POCKET_PATTERN = "blitzer_pocket_pattern", KEY_POCKET_WHEN = "blitzer_pocket_when",
             KEY_CHIP_NAV_X = "blitzer_card_nav_right", KEY_CHIP_NAV_Y = "blitzer_card_nav_top", KEY_CARD_MINI = "blitzer_card_mini",
@@ -104,8 +104,8 @@ public final class BlitzerDe {
         String[] on = {KEY_MAP, KEY_ALERT, KEY_FOLLOW, KEY_FLASH, KEY_HAZARD_WARN, KEY_CHIME, KEY_SPEED_CARD, KEY_SECTION,
                 KEY_BACKGROUND, KEY_CHIP, KEY_NEW, KEY_MERGE, KEY_ALTERNATIVES, KEY_GERMAN, KEY_BADGE, KEY_BADGE_LIMIT,
                 KEY_BADGE_FREE, KEY_GLOW, KEY_CARD, KEY_DRAG, KEY_SEARCH_BUTTON, KEY_LIVE, KEY_ONLY, KEY_CLOSURE_LINES,
-                KEY_NAV_PINS, KEY_AVOID_BUTTON, KEY_PIN_DETAILS, KEY_REPORT_HOLD, KEY_CARD_MINI,
-                KEY_CARD_BAND, KEY_CARD_QUIET, Notices.KEY_NO_LEZ, SpeedLimit.KEY_MAPS,
+                KEY_NAV_PINS, KEY_NAV_MODELS, KEY_AVOID_BUTTON, KEY_PIN_DETAILS, KEY_REPORT_HOLD, KEY_CARD_MINI,
+                KEY_CARD_BAND, KEY_CARD_QUIET, Notices.KEY_NO_LEZ, SpeedLimit.KEY_MAPS, SpeedLimit.KEY_BACKUP,
                 KEY_DRIVE_LINE, KEY_DRIVE_FOLLOW, KEY_DRIVE_AWAKE, KEY_DIRECTION, KEY_DIRECTION_OSM, KEY_APP};
         for (String k : on) DEFAULTS.put(k, Boolean.TRUE);
     }
@@ -816,6 +816,7 @@ public final class BlitzerDe {
         CARD_BAND = pref(c, KEY_CARD_BAND);
         CARD_STATUS_TEXT = p.getBoolean(KEY_CARD_STATUS_TEXT, false);
         CARD_IN_VIEW = p.getBoolean(KEY_CARD_IN_VIEW, false);
+        NavPins.MODELS = pref(c, KEY_NAV_MODELS);
         NavPins.LOOK = choice(c, KEY_NAV_PIN_LOOK, 2, 0);
         Notices.setPhrases(p.getString(Notices.CUSTOM, ""));
         Notices.hidden = mask(c, Notices.KEY, Notices.ALL, pref(c, Notices.KEY_NO_LEZ) ? 1 : 0);
@@ -839,6 +840,7 @@ public final class BlitzerDe {
         Direction.ENABLED = pref(c, KEY_DIRECTION);
         Direction.OSM_FACING = pref(c, KEY_DIRECTION_OSM);
         SpeedLimit.mapsEnabled = ON && p.getBoolean(SpeedLimit.KEY_MAPS, true);
+        SpeedLimit.backup = ON && pref(c, SpeedLimit.KEY_BACKUP);
         SpeedLimit.SHOW = ON && pref(c, SpeedLimit.KEY_SHOW);
         SpeedLimit.TONE_OVER = SpeedLimit.TONES[choice(c, SpeedLimit.KEY_TONE, SpeedLimit.TONES.length, 2)];
         SpeedLimit.settingsChanged();

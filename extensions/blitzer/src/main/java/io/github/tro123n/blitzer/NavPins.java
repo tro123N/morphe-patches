@@ -119,7 +119,7 @@ final class NavPins {
     static Object pinAt(float wx, float wy) {
         Frame f = frame;
         ViewGroup h = host.get();
-        if (!drawing || f.n == 0 || h == null || !h.isShown()) return null;
+        if (!drawing || !wantPins() || f.n == 0 || h == null || !h.isShown()) return null;
         h.getLocationInWindow(HOST_AT);
         float d = density;
         Object best = null;
@@ -127,8 +127,9 @@ final class NavPins {
         // Drawn far to near: the last drawn lies on top.
         for (int i = f.n - 1; i >= 0; i--) {
             float s = f.s[i];
-            // The head's centre: 21 dp above the point's tip (scaled like the picture); a finger within 24 dp of it.
-            float cx = HOST_AT[0] + f.x[i], cy = HOST_AT[1] + f.y[i] - 21 * d * s, r = 24 * d * s;
+            boolean model = f.models[i] != null && MODELS;
+            float cx = HOST_AT[0] + f.x[i], cy = HOST_AT[1] + f.y[i] - (model ? 10 : 21) * d * s;
+            float r = (model ? 26 : 24) * d * s;
             float dx = wx - cx, dy = wy - cy, dd = dx * dx + dy * dy;
             if (dd <= r * r && dd < bestD) {
                 bestD = dd;
@@ -270,6 +271,7 @@ final class NavPins {
         boolean draw = ok && pins, drawLines = ok && lines;
         if (draw != drawing) {
             drawing = draw;
+            if (!draw) models.clear();
             if (Trace.on()) Trace.event(draw ? "navpins: draws the pins over the navigation map" : "navpins: Maps draws the pins again");
             BlitzerDe.log(draw ? "navpins: pins over the navigation map" : "navpins: pins back to Maps");
             Pins.refresh();
@@ -299,6 +301,8 @@ final class NavPins {
         final int glyph, disc, limit;
         /** On your route ahead but for the other carriageway (as the card leaves it out): drawn faint. */
         boolean away;
+        int model = -1;
+        double course = Double.NaN;
         /** What it is: a Blitzer.de camera or hazard, or one of Waze's alerts (a tap shows its details). */
         final Object what;
         /** A camera or police of any kind (Blitzer.de's or Waze's): drawn larger (CAMERA_SCALE). */
@@ -318,6 +322,8 @@ final class NavPins {
      * small road sign beside it -- the card and the map alike), 1 as before (a ring in a colour, the limit or emoji in it).
      */
     static volatile int LOOK;
+    static volatile boolean MODELS = true;
+    private static final NavigationModels models = new NavigationModels();
     /** Whether the card looks dark now (BlitzerBanner): the discs in the card's shades for it. */
     static volatile boolean dark;
 
@@ -339,7 +345,13 @@ final class NavPins {
                 int glyph = CardBrain.glyphOf(c);
                 int disc = Look.categoryColor(CardBrain.category(glyph), dk);
                 int limit = !c.hazard() && c.vmax > 0 ? c.vmax : 0;
-                Cand k = new Cand(c.lat, c.lng, BlitzerDe.pinSymbol(c), BlitzerDe.pinColor(c), c.hazard() ? 1 : 3, c, glyph, disc, limit);
+                int rank = c.hazard() ? 1 : glyph == Icons.CAMERA_MOBILE ? 4 : 3;
+                Cand k = new Cand(c.lat, c.lng, BlitzerDe.pinSymbol(c), BlitzerDe.pinColor(c), rank, c, glyph, disc, limit);
+                if (MODELS) {
+                    k.model = StreetModels.kind(glyph, c.code);
+                    Double along = r == null || k.model < 0 ? null : r.along.get(c.id);
+                    if (along != null) k.course = BlitzerWarn.bearingAt(r, along);
+                }
                 if (sides && !c.hazard()) {
                     Double along = r.along.get(c.id);
                     if (along != null && along >= from && along - from < 8000
@@ -366,6 +378,15 @@ final class NavPins {
         if (at != null) {
             final double lat = at[0], lng = at[1], k = Math.cos(Math.toRadians(lat));
             Collections.sort(out, (x, y) -> Double.compare(sq(x, lat, lng, k), sq(y, lat, lng, k)));
+        }
+        // Match nearby points once per candidate refresh, never per animation frame. Use only loaded roads.
+        if (MODELS && !out.isEmpty()) {
+            Roads.Graph g = Roads.graph();
+            double travel = NavigationModels.travel();
+            for (int i = 0; g != null && i < Math.min(64, out.size()); i++) {
+                Cand c = out.get(i);
+                if (c.model >= 0) c.course = NavigationModels.course((BlitzerDe.Cam) c.what, g, c.course, travel);
+            }
         }
         return out;
     }
@@ -464,7 +485,7 @@ final class NavPins {
             boolean same = !changed && near(ax, LAST[0]) && near(ay, LAST[1]) && near(bx, LAST[2]) && near(by, LAST[3])
                     && LAST[4] == sw && LAST[5] == sh;
             LAST[0] = ax; LAST[1] = ay; LAST[2] = bx; LAST[3] = by; LAST[4] = sw; LAST[5] = sh;
-            if (same) return 0;
+            if (same && !models.pending) return 0;
         }
 
         double metresPerDp = 156543.03 * Math.max(0.2, k) / Math.pow(2, Math.max(2, zoom));
@@ -528,9 +549,11 @@ final class NavPins {
                 px[n] = x; py[n] = y; pi[n] = i; n++;
             }
         }
+        if (n > 0 && MODELS) models.begin(proj, at, sx, sy);
+        else models.clear();
         publish(list, n, top, sh, d, segs, nsegs);
         state = String.format(Locale.ROOT, "%s%s (Projektion %.0fx%.0f, Fläche %dx%d)",
-                pins ? "Pins " + frame.n + " von " + list.size() : "ohne Pins",
+                pins ? "Pins " + frame.n + " von " + list.size() + ", 3D " + models.count : "ohne Pins",
                 lines ? ", Linien " + stretches.size() + " (" + nsegs + " Abschnitte)" : ", Linien aus", pw, ph, sw, sh);
         return 1;
     }
@@ -550,7 +573,8 @@ final class NavPins {
         for (int i = 0; i < n; i++) order[i] = i;
         final List<Cand> l = list;
         java.util.Arrays.sort(order, (x, y) -> {
-            int r = Integer.compare(l.get(pi[y]).rank, l.get(pi[x]).rank);
+            Cand a = l.get(pi[x]), b = l.get(pi[y]);
+            int r = Integer.compare(b.away ? 0 : b.rank, a.away ? 0 : a.rank);
             return r != 0 ? r : Float.compare(py[y], py[x]);
         });
         float[] fx = new float[Math.min(n, MAX_DRAWN)], fy = new float[fx.length], fs = new float[fx.length];
@@ -558,6 +582,7 @@ final class NavPins {
         int[] color = new int[fx.length], glyph = new int[fx.length], disc = new int[fx.length], limit = new int[fx.length];
         boolean[] away = new boolean[fx.length];
         Object[] what = new Object[fx.length];
+        Bitmap[] images = new Bitmap[fx.length];
         int m = 0;
         float base = BADGE_DP * d;
         for (int o = 0; o < n && m < fx.length; o++) {
@@ -567,14 +592,15 @@ final class NavPins {
             float depth = sh > 0 ? Math.max(0f, Math.min(1f, (y - top) / sh)) : 1f;
             Cand c = l.get(pi[i]);
             float s = (0.62f + 0.38f * depth) * (c.camera ? CAMERA_SCALE : 1f);
-            float gap = base * s * 0.85f;
+            float gap = base * s * (MODELS && c.model >= 0 ? 1.22f : .85f);
             boolean free = true;
             for (int j = 0; j < m; j++) {
                 float dx = fx[j] - x, dy = fy[j] - y;
-                float g = Math.max(gap, base * fs[j] * 0.85f);
+                float g = Math.max(gap, base * fs[j] * (images[j] != null ? 1.22f : .85f));
                 if (dx * dx + dy * dy < g * g) { free = false; break; }
             }
             if (!free) continue;
+            if (MODELS && c.model >= 0) images[m] = models.view(c.model, c.course);
             fx[m] = x; fy[m] = y; fs[m] = s; text[m] = c.text; color[m] = c.color; what[m] = c.what;
             glyph[m] = c.glyph; disc[m] = c.disc; limit[m] = c.limit; away[m] = c.away; m++;
         }
@@ -586,6 +612,7 @@ final class NavPins {
         Frame f = new Frame(m, segs, nsegs);
         for (int i = 0; i < m; i++) {
             int j = draw[i];
+            f.models[i] = images[j];
             f.x[i] = fx[j]; f.y[i] = fy[j]; f.s[i] = fs[j]; f.text[i] = text[j]; f.color[i] = color[j]; f.what[i] = what[j];
             f.glyph[i] = glyph[j]; f.disc[i] = disc[j]; f.limit[i] = limit[j]; f.away[i] = away[j];
         }
@@ -601,6 +628,7 @@ final class NavPins {
         final int[] color, glyph, disc, limit;
         final boolean[] away;
         final Object[] what;
+        final Bitmap[] models;
 
         Frame(int n, float[] seg, int segs) {
             this.n = n;
@@ -612,6 +640,7 @@ final class NavPins {
             limit = new int[n];
             away = new boolean[n];
             what = new Object[n];
+            models = new Bitmap[n];
             this.seg = seg;
             this.segs = segs;
         }
@@ -706,7 +735,11 @@ final class NavPins {
         private final RectF dst = new RectF();
         private final Map<String, Badge> badges = new HashMap<>();
 
+        private final Paint sign = new Paint(Paint.ANTI_ALIAS_FLAG);
+
         Layer() {
+            sign.setTextAlign(Paint.Align.CENTER);
+            sign.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
             edge.setStyle(Paint.Style.STROKE);
             edge.setStrokeCap(Paint.Cap.ROUND);
             edge.setColor(0xFF7F1D1D);
@@ -725,8 +758,29 @@ final class NavPins {
                 canvas.drawLines(f.seg, 0, f.segs * 4, edge);
                 canvas.drawLines(f.seg, 0, f.segs * 4, line);
             }
+            if (f.n == 0 || !wantPins()) return;
             boolean card = LOOK == 0;
             for (int i = 0; i < f.n; i++) {
+                if (MODELS && f.models[i] != null) {
+                    float side = 52 * density * f.s[i], x = f.x[i], y = f.y[i] - side * StreetModels.FOOT;
+                    int alpha = f.away[i] ? 110 : 255;
+                    dst.set(x - side/2, y, x + side/2, y + side);
+                    paint.setAlpha(alpha);
+                    canvas.drawBitmap(f.models[i], null, dst, paint);
+                    if (f.limit[i] > 0) {
+                        float r = .166f * side;
+                        x += .308f * side;
+                        y += r;
+                        sign.setColor((alpha << 24) | 0xd63032);
+                        canvas.drawCircle(x,y,r,sign);
+                        sign.setColor((alpha << 24) | 0xffffff);
+                        canvas.drawCircle(x,y,.81f*r,sign);
+                        sign.setColor((alpha << 24) | 0x141b23);
+                        sign.setTextSize((f.limit[i] >= 100 ? .85f : 1.1f)*r);
+                        canvas.drawText(String.valueOf(f.limit[i]), x, y-(sign.ascent()+sign.descent())/2, sign);
+                    }
+                    continue;
+                }
                 Badge b = card && f.glyph[i] >= 0 ? cardBadge(f.glyph[i], f.disc[i], f.limit[i]) : badge(f.text[i], f.color[i]);
                 if (b == null) continue;
                 float s = f.s[i];

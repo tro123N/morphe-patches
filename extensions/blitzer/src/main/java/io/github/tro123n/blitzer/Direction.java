@@ -123,7 +123,7 @@ final class Direction {
         return with < NEAR && against + 4 <= with;
     }
 
-    private static boolean ok(Roads.Graph g, int s, boolean forward) {
+    static boolean ok(Roads.Graph g, int s, boolean forward) {
         int half = g.halfEdge(forward ? g.segA[s] : g.segB[s], s);
         return half < 0 || g.ok[half];
     }

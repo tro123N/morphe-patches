@@ -83,7 +83,8 @@ final class Gps {
         MAIN.post(() -> {
             if (navigating == on) return;
             navigating = on;
-            if (!on) SpeedLimit.maps(0, false);
+            if (on) SpeedLimit.settingsChanged(); // a first speedometer reading can precede guidance by a frame
+            else SpeedLimit.maps(0, false);
             BlitzerDe.log(on ? "navigation started" : "navigation ended");
             Trace.event(on ? "NAVIGATION GESTARTET" : "NAVIGATION BEENDET");
             listen();

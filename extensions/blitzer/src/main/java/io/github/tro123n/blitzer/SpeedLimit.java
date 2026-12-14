@@ -56,19 +56,19 @@ final class SpeedLimit {
             speedAt = SystemClock.elapsedRealtime();
             kmh = l.hasSpeed() ? l.getSpeed() * 3.6f : 0;
         }
-        if (!SHOW || !BlitzerDe.ON || l == null) {
+        if (!BlitzerDe.ON || l == null || (!SHOW && !useCachedRoads())) {
             show();
             return;
         }
         double lat = l.getLatitude(), lng = l.getLongitude();
         fixAt = SystemClock.elapsedRealtime();
-        want(lat, lng, l.hasBearing() ? l.getBearing() : Double.NaN);
+        if (SHOW) want(lat, lng, l.hasBearing() ? l.getBearing() : Double.NaN);
         Roads.Graph g = Roads.graph();
         int found = g == null ? 0 : match(g, lat, lng, l.hasBearing() && kmh >= 8 ? l.getBearing() : Double.NaN);
         // A new limit counts from its second fix: a junction's side road crossed for a moment does not flash it.
         if (found == limit || found == candidate || limit == 0) limit = found;
         candidate = found;
-        warn();
+        if (SHOW) warn();
         show();
     }
 
@@ -162,7 +162,12 @@ final class SpeedLimit {
     }
 
     static final String KEY_MAPS = "blitzer_maps_limit";
-    static boolean mapsEnabled = true;
+    static final String KEY_BACKUP = "blitzer_maps_limit_cached_osm";
+    static volatile boolean mapsEnabled = true, backup = true;
+    private static volatile String displayed = "";
+    private static boolean useCachedRoads() {
+        return backup && mapsEnabled && Gps.navigatingNow();
+    }
     private static int mapsValue;
     private static boolean miles;
     private static long mapsAt;
@@ -175,42 +180,52 @@ final class SpeedLimit {
         show();
     }
 
-    // Leave Maps' own visible sign in place. Look only at visible children in the navigation window.
-    private static boolean original(View view, int depth, int[] budget) {
-        if (depth > 45 || --budget[0] < 0 || view instanceof Sign || view instanceof BlitzerBanner.CardView || view.getVisibility() != View.VISIBLE
-                || view.getAlpha() == 0 || view.getWidth() == 0 || view.getHeight() == 0) return false;
-        CharSequence desc = view.getContentDescription();
-        if (desc != null && desc.length() < 100) {
-            String s = desc.toString().toLowerCase(java.util.Locale.ROOT);
-            if ((s.contains("speed limit") || s.contains("tempolimit") || s.contains("höchstgeschwindigkeit")
-                    || s.contains("limitation de vitesse")) && s.matches(".*[0-9].*")) return true;
-        }
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount() && budget[0] > 0; i++)
-                if (original(group.getChildAt(i), depth + 1, budget)) return true;
-        }
-        return false;
+    /** The Maps setter and the ongoing speedometer stream have the same freshness rules. */
+    static boolean freshMaps(boolean nav, boolean enabled, int value, long age) {
+        return nav && enabled && value > 0 && age >= 0 && age < 12_000;
     }
 
     private static void show() {
-        Sign v = sign.get();
-        if (v == null) return;
+        try {
+            update();
+        } catch (RuntimeException e) {
+            BlitzerDe.log("speed limit view: " + e);
+        }
+    }
+
+    private static void update() {
         BlitzerDe.MAIN.removeCallbacks(EXPIRE);
         long now = SystemClock.elapsedRealtime();
         boolean nav = Gps.navigatingNow();
-        boolean nativeValue = nav && mapsEnabled && mapsValue > 0 && now - mapsAt < 12_000;
-        boolean osm = SHOW && limit > 0 && limit != Roads.UNLIMITED && now - fixAt < 20_000;
+        boolean nativeValue = freshMaps(nav, mapsEnabled, mapsValue, now - mapsAt);
+        boolean osm = (SHOW || useCachedRoads()) && limit > 0 && limit != Roads.UNLIMITED && now - fixAt < 20_000;
         boolean visible = BlitzerDe.ON && (nativeValue || osm);
-        if (visible && nav && original(v.getRootView(), 0, new int[]{1800})) visible = false;
+        Sign v = sign.get();
+        displayed = "";
+        if (visible) {
+            // A new decor after rotation, a reset position, or a late navigation start can all detach the sign.
+            Activity a = BlitzerBanner.mapsNow();
+            if (a != null && a.getWindow() != null && a.getWindow().getDecorView() instanceof ViewGroup) {
+                ViewGroup decor = (ViewGroup) a.getWindow().getDecorView();
+                if (v == null || v.getParent() != decor) {
+                    android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
+                    install(a, decor, decor.getWidth() > 0 ? decor.getWidth() : dm.widthPixels,
+                            decor.getHeight() > 0 ? decor.getHeight() : dm.heightPixels);
+                    v = sign.get();
+                }
+            }
+        }
+        if (v == null) return;
         v.setVisibility(visible ? View.VISIBLE : View.GONE);
         if (!visible) return;
         int number = nativeValue ? mapsValue : limit;
         boolean fast = now - speedAt < 5000 && kmh > number * (nativeValue && miles ? 1.609344f : 1f) + 1;
         v.value = number;
         v.fast = fast;
+        v.note = nativeValue ? (miles ? "mph" : "") : "OSM";
         String unit = nativeValue && miles ? " mph" : " km/h";
-        String label = BlitzerDe.f("Tempolimit %s", "Speed limit %s", number) + unit;
+        displayed = number + unit + (nativeValue ? " (Google Maps)" : " (OpenStreetMap)");
+        String label = BlitzerDe.f("Tempolimit %s", "Speed limit %s", displayed);
         if (!label.contentEquals(v.getContentDescription() == null ? "" : v.getContentDescription())) v.setContentDescription(label);
         v.invalidate();
         BlitzerDe.MAIN.postDelayed(EXPIRE, Math.max(1, (nativeValue ? mapsAt + 12_000 : fixAt + 20_000) - now));
@@ -218,7 +233,14 @@ final class SpeedLimit {
 
     /** Maps' screen shown: the sign put there (hidden until a limit is known). */
     static void attach(Activity a, ViewGroup decor, int screenW, int screenH) {
-        if ((!SHOW && !mapsEnabled) || sign.get() != null && sign.get().getParent() == decor) return;
+        if (!SHOW && !mapsEnabled) return;
+        Sign current = sign.get();
+        if (current == null || current.getParent() != decor) install(a, decor, screenW, screenH);
+        show();
+    }
+
+    private static void install(Activity a, ViewGroup decor, int screenW, int screenH) {
+        forget();
         Sign v = new Sign(a);
         int size = Math.round(54 * a.getResources().getDisplayMetrics().density);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.LEFT);
@@ -227,16 +249,38 @@ final class SpeedLimit {
             lp.leftMargin = Math.round(12 * a.getResources().getDisplayMetrics().density);
             lp.topMargin = Math.max(0, screenH - Math.round(200 * a.getResources().getDisplayMetrics().density));
         }
+        clamp(lp,screenW,screenH);
         v.setElevation(6 * a.getResources().getDisplayMetrics().density);
         BlitzerBanner.draggable(a, v, KEY_X, KEY_Y);
         decor.addView(v, lp);
         FrameRate.neutral(v);
         sign = new WeakReference<>(v);
-        show();
+        decor.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View parent, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (v.getParent() != parent) {
+                    parent.removeOnLayoutChangeListener(this);
+                    return;
+                }
+                if (r <= l || b <= t || (r-l == or-ol && b-t == ob-ot)) return;
+                float x = BlitzerDe.prefs(a).getFloat(KEY_X, -1), y = BlitzerDe.prefs(a).getFloat(KEY_Y, -1);
+                if (!BlitzerBanner.placeMoved(lp, r-l, b-t, x, y)) {
+                    lp.topMargin = Math.max(0, b-t - Math.round(200 * a.getResources().getDisplayMetrics().density));
+                }
+                clamp(lp,r-l,b-t);
+                v.setLayoutParams(lp);
+            }
+        });
+    }
+
+    private static void clamp(FrameLayout.LayoutParams lp, int width, int height) {
+        lp.leftMargin = Math.max(0, Math.min(lp.leftMargin, width - lp.width));
+        lp.topMargin = Math.max(0, Math.min(lp.topMargin, height - lp.height));
     }
 
     /** "Positionen zurücksetzen": the sign goes, and the next screen of Maps puts it back where it starts. Main thread. */
     static void forget() {
+        BlitzerDe.MAIN.removeCallbacks(EXPIRE);
+        displayed = "";
         Sign v = sign.get();
         if (v != null && v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
         sign = new WeakReference<>(null);
@@ -244,14 +288,16 @@ final class SpeedLimit {
 
     /** The settings changed. */
     static void settingsChanged() {
-        if (!SHOW) limit = candidate = 0;
+        if (!SHOW && !backup) limit = candidate = 0;
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) show();
         else BlitzerDe.MAIN.post(SpeedLimit::show);
     }
 
     /** For the diagnosis: "Tempo 100 (OpenStreetMap)" or why none. */
     static String state() {
-        if (!SHOW) return BlitzerDe.t("aus", "off");
+        if (!displayed.isEmpty()) return displayed;
+        if (!SHOW && !mapsEnabled) return BlitzerDe.t("aus", "off");
+        if (!SHOW) return BlitzerDe.t("Noch kein aktuelles Limit", "No current limit yet");
         if (SystemClock.elapsedRealtime() - fixAt > 20_000) return BlitzerDe.t("kein GPS gerade", "no GPS now");
         if (limit == Roads.UNLIMITED) return BlitzerDe.t("ohne Limit", "no limit");
         if (limit > 0) return BlitzerDe.f("Tempo %s", "Limit %s", limit);
@@ -262,6 +308,7 @@ final class SpeedLimit {
     static final class Sign extends View {
         int value;
         boolean fast;
+        String note = "";
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), ring = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         Sign(Activity a) {
@@ -285,7 +332,11 @@ final class SpeedLimit {
             text.setColor(fast ? Color.WHITE : Color.BLACK);
             text.setTextSize(r * (s.length() >= 3 ? 0.78f : 0.95f));
             Paint.FontMetrics fm = text.getFontMetrics();
-            c.drawText(s, w / 2, h / 2 - (fm.ascent + fm.descent) / 2, text);
+            c.drawText(s, w / 2, h / 2 - (fm.ascent + fm.descent) / 2 - (note.isEmpty() ? 0 : r*.12f), text);
+            if (!note.isEmpty()) {
+                text.setTextSize(r*.28f);
+                c.drawText(note, w / 2, h / 2 + r*.57f, text);
+            }
         }
     }
 }

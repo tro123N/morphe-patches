@@ -699,7 +699,7 @@ final class BlitzerBanner {
                 swipeX = e.getRawX();
                 swipeY = e.getRawY();
                 folding = false;
-                canFold = !mini && BlitzerDe.CARD_MINI && BlitzerDe.CHIP;
+                canFold = !mini && BlitzerDe.CHIP && BlitzerDe.ON;
             } else if (canFold && !folding) {
                 float dx = e.getRawX() - swipeX, dy = Math.abs(e.getRawY() - swipeY);
                 int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
@@ -719,13 +719,8 @@ final class BlitzerBanner {
             if (e.getPointerCount() > 1) canFold = false;
             if (action == android.view.MotionEvent.ACTION_UP) {
                 float dx = e.getRawX() - swipeX;
-                if (canFold && dx >= dpf(getContext(), 40) && dx > 1.6f * Math.abs(e.getRawY() - swipeY)
-                        && e.getEventTime() - e.getDownTime() < 500) {
-                    setPanelNow(false);
-                    if (foldable(this, mode())) {
-                        lastActivity = SystemClock.uptimeMillis() - MINI_AFTER_COUNTING_MS - 1;
-                        miniCheck();
-                    }
+                if (canFold && dx >= dpf(getContext(), 26) && dx > 1.45f * Math.abs(e.getRawY() - swipeY)) {
+                    foldByHand(this);
                 }
             }
             return true;
@@ -1069,6 +1064,11 @@ final class BlitzerBanner {
                 dataChanged();
             }
             b.setContentDescription("Blitzer.de: " + CardBrain.spoken(b.main.getText()));
+            return;
+        }
+        // A distance update for the item deliberately folded must not reopen it.
+        if (mini && holdFold()) {
+            miniFace(b);
             return;
         }
         // A warning comes: the dot's explanation makes room for it at once (the warning matters more).
@@ -1668,6 +1668,7 @@ final class BlitzerBanner {
     private static void modeChanged(Activity a, CardView b, int was, int now) {
         Trace.event("card: mode " + new String[]{"Karte", "Routenwahl", "Navigation", "Fahrmodus"}[now]);
         modeSince = SystemClock.uptimeMillis();
+        quietNavSince = 0;
         activity();
         if (panelOpen) setPanel(false);
         if (mini) setMini(b, false);
@@ -2605,6 +2606,30 @@ final class BlitzerBanner {
     private static long lastActivity = SystemClock.uptimeMillis();
     /** After something went on (a tap, news, another mode), the card stays big this long before it is small again. */
     private static final long MINI_AFTER_MS = 4000;
+    private static boolean folded;
+    private static long foldedAlert, foldedAhead, quietNavSince;
+
+    /** Manual folding is independent of route coverage and of the automatic folding preference. */
+    private static void foldByHand(CardView b) {
+        if (panelOpen) setPanelNow(false);
+        if (wide) setWideNow(false, false);
+        if (hintOn) HINT_END.run();
+        if (isOpen(b.explain)) EXPLAIN_END.run();
+        setOpen(b.alert, false);
+        setOpen(b.report, false);
+        setOpen(b.avoid, false);
+        folded = true;
+        foldedAlert = alertOn ? alertId : Long.MIN_VALUE;
+        foldedAhead = aheadOn ? hId : Long.MIN_VALUE;
+        setMini(b, true);
+    }
+
+    private static boolean holdFold() {
+        if (!folded) return false;
+        if (!alertOn) foldedAlert = Long.MIN_VALUE;
+        if (!aheadOn) foldedAhead = Long.MIN_VALUE;
+        return CardDynamics.stayFolded(alertOn, alertId, foldedAlert, aheadOn, hId, foldedAhead);
+    }
     /** As before, with the cameras in view counted on the map (its setting): small after 15 s without news. */
     private static final long MINI_AFTER_COUNTING_MS = 15_000;
 
@@ -2615,6 +2640,7 @@ final class BlitzerBanner {
 
     /** From the card itself: touched. */
     static void cardTouched() {
+        quietNavSince = 0;
         activity();
         if (panelOpen) {
             BlitzerDe.MAIN.removeCallbacks(PANEL_CLOSE);
@@ -2630,7 +2656,12 @@ final class BlitzerBanner {
     private static boolean nothingToTell(CardView b, int m) {
         if (!BlitzerDe.ON) return false;
         if (m == M_MAP) return BlitzerDe.MAP;
-        if ((m == M_NAV || m == M_DRIVE) && (!aheadAllowed() || BlitzerWarn.sectionNow() != null)) return false;
+        if (m == M_NAV) {
+            // Unknown coverage is a neutral circle, never the green "route clear" check.
+            return BlitzerWarn.sectionNow() == null && !alertOn && !aheadOn && !avoidOn && !reportOn
+                    && !hintOn && !wide && outsideHorizon(b);
+        }
+        if (m == M_DRIVE && (!aheadAllowed() || BlitzerWarn.sectionNow() != null)) return false;
         if (m == M_DRIVE && Drive.route() == null) return false;
         if (!BlitzerDe.routeLive() && m != M_DRIVE) return false;
         return foldable(b, m);
@@ -2641,7 +2672,11 @@ final class BlitzerBanner {
         if (m == M_MAP) return BlitzerDe.MAP;
         if (!aheadAllowed() || (m == M_DRIVE ? Drive.route() == null : !BlitzerDe.routeLive())) return false;
         double horizon = Math.max(5000, BlitzerDe.cardLead(BlitzerWarn.cruise()));
-        if (!(checked() >= horizon)) return false;
+        return checked() >= horizon && outsideHorizon(b);
+    }
+
+    private static boolean outsideHorizon(CardView b) {
+        double horizon = Math.max(5000, BlitzerDe.cardLead(BlitzerWarn.cruise()));
         List<Object[]> next = upcoming(b);
         return next.isEmpty() || (Double) next.get(0)[1] > horizon;
     }
@@ -2653,6 +2688,10 @@ final class BlitzerBanner {
     private static void miniCheck() {
         CardView b = box.get();
         if (b == null || b.getParent() == null) return;
+        if (mini && BlitzerDe.CHIP && BlitzerDe.ON && holdFold()) {
+            miniFace(b);
+            return;
+        }
         if (!BlitzerDe.CARD_MINI || !BlitzerDe.CHIP || !BlitzerDe.ON) {
             if (mini) setMini(b, false);
             return;
@@ -2668,7 +2707,12 @@ final class BlitzerBanner {
         if (tucked && !busy && !mini) miniForSheet = true;
         if (lastSheet == 0 || busy) miniForSheet = false;
         long wait = m == M_MAP && BlitzerDe.CARD_IN_VIEW ? MINI_AFTER_COUNTING_MS : MINI_AFTER_MS;
-        boolean want = !busy && (miniForSheet || (nothing && SystemClock.uptimeMillis() - lastActivity > wait));
+        long now = SystemClock.uptimeMillis();
+        if (!nothing || m != M_NAV) quietNavSince = 0;
+        else if (quietNavSince == 0) quietNavSince = now;
+        // GPS changes the distance text every second. Only user input or an event resets navigation idle time.
+        long since = m == M_NAV ? quietNavSince : lastActivity;
+        boolean want = !busy && (miniForSheet || (nothing && now - since > wait));
         if (want != mini) setMini(b, want);
         else if (mini) miniFace(b);
     }
@@ -2704,6 +2748,7 @@ final class BlitzerBanner {
         int m = mode();
         int glyph = muted ? Icons.MUTED : Drive.on() && m != M_NAV && m != M_ROUTE ? Icons.CAR : Icons.CAMERA_FIXED;
         boolean clear = !muted && m != M_MAP && aheadAllowed() && routeClear()
+                && (m != M_NAV || checked() >= Math.max(5000, BlitzerDe.cardLead(BlitzerWarn.cruise())))
                 && nothingToTell(b, m) && upcoming(b).isEmpty();
         long[] f = freshness();
         String wait = f[0] == BlitzerDe.FRESH_LIMIT || f[0] == BlitzerDe.FRESH_OFFLINE ? CardBrain.waitShort(f[1] - System.currentTimeMillis()) : "";
@@ -2742,6 +2787,7 @@ final class BlitzerBanner {
     private static void setMini(CardView b, boolean on) {
         try {
             mini = on;
+            if (!on) { folded = false; quietNavSince = 0; }
             Trace.event(on ? "card: small (nothing to tell)" : "card: big again");
             Context c = b.getContext();
             boolean bloom = bloomNext;
@@ -4800,6 +4846,7 @@ final class BlitzerBanner {
         CardView b = box.get();
         if (b == null) return;
         boolean report = reportOn && reportAt != null && !covered, avoid = avoidOn && !covered && !report;
+        if (mini && folded && !report) return;
         if ((report || avoid) && mini) setMini(b, false);   // a button: the card big for it
         setOpen(b.report, report);
         setOpen(b.avoid, avoid);
@@ -5557,6 +5604,8 @@ final class BlitzerBanner {
                         // Small: open, with its actions at once (refresh, pins, mute ... -- one tap, not two).
                         miniForSheet = false;
                         setMini(c, false);
+                        render();
+                        pills();
                         setPanel(true);
                         return;
                     }
@@ -5586,7 +5635,7 @@ final class BlitzerBanner {
                 if (!placeCard(lp, screenW, screenH, chipX(), chipY())) placeDefault(a, lp, screenH);
                 covered = false;
                 wide = false;
-                mini = false;
+                mini = false; folded = false; quietNavSince = 0;
                 miniForSheet = false;
                 quiet = false;
                 statusShown = null;
@@ -6343,7 +6392,7 @@ final class BlitzerBanner {
         if (fading != null) fading.cancel();
         if (evading != null) evading.cancel();
         faded = false;
-        mini = false;
+        mini = false; folded = false; quietNavSince = 0;
         miniForSheet = false;
         quiet = false;
         passUntil = 0;

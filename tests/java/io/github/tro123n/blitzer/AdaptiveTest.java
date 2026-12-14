@@ -35,7 +35,57 @@ public final class AdaptiveTest {
         return true;
     }
 
+    private static boolean models() {
+        StreetModels m = new StreetModels();
+        int n = StreetModels.SIZE;
+        java.util.Set<Integer> silhouettes = new java.util.HashSet<>();
+        for (int kind=0;kind<=Icons.CLOSURE;kind++) {
+            if (kind==Icons.ROADWORKS || kind==Icons.CLOSURE) {
+                if (StreetModels.kind(kind, "") != -1) return false;
+                continue;
+            }
+            if (StreetModels.kind(kind, "") != kind) return false;
+            for (int pitch : new int[]{36,52,72}) for (int yaw=0;yaw<360;yaw+=30) {
+                int[] image = m.render(kind,yaw,pitch);
+                if (yaw==0 && pitch==52) silhouettes.add(java.util.Arrays.hashCode(image));
+                int occupied = 0;
+                for (int i=0;i<image.length;i++) if ((image[i]>>>24)>245) {
+                    if (i<n || i>=n*(n-1) || i%n==0 || i%n==n-1) return false;
+                    occupied++;
+                }
+                if (occupied<100) return false;
+            }
+        }
+        // Repeat after rendering other views: depth and colour must not bleed between models.
+        int[] first = m.render(Icons.CAMERA_MOBILE,0,52);
+        int[] back = m.render(Icons.CAMERA_MOBILE,180,52);
+        return silhouettes.size()==12 && !java.util.Arrays.equals(first,back)
+                && java.util.Arrays.equals(first,m.render(Icons.CAMERA_MOBILE,0,52))
+                && StreetModels.kind(Icons.HAZARD,"22")==-1 && StreetModels.kind(Icons.HAZARD,"26")==-1
+                && StreetModels.kind(Icons.HAZARD,"closure")==-1;
+    }
+
+    private static boolean projection() {
+        for (int angle=-180;angle<=180;angle+=5) for (int pitch=0;pitch<=75;pitch+=5) {
+            double co = 30*Math.cos(Math.toRadians(angle)), si = 30*Math.sin(Math.toRadians(angle));
+            double k = Math.cos(Math.toRadians(pitch));
+            double rotation = NavigationModels.rotation(co,-si*k,-si,-co*k);
+            double result = NavigationModels.pitch(co,-si*k,-si,-co*k);
+            if (!(Math.abs(result-pitch)<.00001) || !(Roads.turn(angle,rotation)<.00001)) return false;
+        }
+        return Double.isNaN(NavigationModels.pitch(0,0,0,0)) && NavigationModels.yaw(0,90)==270
+                && NavigationModels.yaw(359,1)==0 && NavigationModels.yaw(90,90)==0;
+    }
+
     public static void main(String[] args) {
+        check("all 12 model types: visible and unclipped in 432 poses, exclusions, deterministic depth buffer", models());
+        check("screen projection follows rotation and pitch, including north crossing", projection());
+        check("fold survives distance changes and reopens on new warning or new preview",
+                CardDynamics.stayFolded(false,0,0,true,17,17)
+                && CardDynamics.stayFolded(true,21,21,false,0,0)
+                && !CardDynamics.stayFolded(false,0,0,true,18,17)
+                && !CardDynamics.stayFolded(true,17,Long.MIN_VALUE,true,17,17)
+                && !CardDynamics.stayFolded(true,18,17,false,0,0));
         android.util.Log.QUIET = true;
         check("morph reversibility at 30 to 144 Hz and 0 to 180 km/h", reversible());
         check("migrate all eight preference combinations",
