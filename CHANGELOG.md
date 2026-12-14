@@ -1,3 +1,13 @@
+## [2.46.0](https://github.com/tro123N/morphe-patches/compare/v2.45.1...v2.46.0) (2026-12-14)
+
+### 🐛 Bug Fixes
+
+* **maps:** Übersicht aktuell halten und animiertes Öffnen testen ([772747f](https://github.com/tro123N/morphe-patches/commit/772747f61082caeb4acd72e28f7a66da79036ca5))
+
+### ✨ New Features
+
+* **maps:** Kästchen, Animationen und Blitzer.de im Hintergrund für 2.46.0 ([20eeb07](https://github.com/tro123N/morphe-patches/commit/20eeb0761e8a55f5b934b7849926f428f7a0d2e6))
+
 ## [2.45.1](https://github.com/tro123N/morphe-patches/compare/v2.45.0...v2.45.1) (2026-12-14)
 
 ### 🐛 Bug Fixes

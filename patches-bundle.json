@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-14T17:31:35",
-  "description": "## [2.45.1](https://github.com/tro123N/morphe-patches/compare/v2.45.0...v2.45.1) (2026-12-14)\n\n### 🐛 Bug Fixes\n\n* Blitzer.de-Laden und Release 2.45.1 ([5c79770](https://github.com/tro123N/morphe-patches/commit/5c79770f9fd25c4e0b220f506bd370c5e4c9c30b))\n* **blitzer:** Wiederholte Ladevorgänge in Morphe-Paket 2.45.1 begrenzen ([2b05fbc](https://github.com/tro123N/morphe-patches/commit/2b05fbc5d5743909f7734d5816b0bd06bef956dd))",
-  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.45.1/patches-2.45.1.mpp",
+  "created_at": "2026-12-14T18:46:09",
+  "description": "## [2.46.0](https://github.com/tro123N/morphe-patches/compare/v2.45.1...v2.46.0) (2026-12-14)\n\n### 🐛 Bug Fixes\n\n* **maps:** Übersicht aktuell halten und animiertes Öffnen testen ([772747f](https://github.com/tro123N/morphe-patches/commit/772747f61082caeb4acd72e28f7a66da79036ca5))\n\n### ✨ New Features\n\n* **maps:** Kästchen, Animationen und Blitzer.de im Hintergrund für 2.46.0 ([20eeb07](https://github.com/tro123N/morphe-patches/commit/20eeb0761e8a55f5b934b7849926f428f7a0d2e6))",
+  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.46.0/patches-2.46.0.mpp",
   "signature_download_url": "",
-  "version": "2.45.1"
+  "version": "2.46.0"
 }
