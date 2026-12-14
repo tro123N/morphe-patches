@@ -719,6 +719,8 @@ public final class BlitzerDe {
         int hazards = mask(c, KEY_HAZARDS, H_ALL, H_DEFAULT);
         if (hazards != HAZARDS && cleaned) {
             // Other hazards asked for: what was downloaded lacks them.
+            CELL_RETRY.clear();
+            BLOCK_RETRY.clear();
             FETCHED.clear();
             CELLS.clear();
             WHOLE_ALL.clear();
@@ -863,6 +865,8 @@ public final class BlitzerDe {
         TILES.clear();
         HTILES.clear();
         FTILES.clear();
+        CELL_RETRY.clear();
+        BLOCK_RETRY.clear();
         FETCHED.clear();
         CELLS.clear();
         WHOLE_ALL.clear();
@@ -1442,7 +1446,7 @@ public final class BlitzerDe {
             boxJob(add, K_GPS, P_GPS, new double[]{gpsLat - dLat, gpsLng - dLng, gpsLat + dLat, gpsLng + dLng}, LIVE_MS, false, 4);
         }
         // 3. The route.
-        boolean routeOn = now - routeAt < ROUTE_KEEP;
+        boolean routeOn = routeLive();
         if (routeOn && LIVE) routeJobs(add, nav);
         // 3b. The drive mode's way ahead (no route): what comes and goes along it, every minute.
         double[] driveLine = Drive.line();
@@ -1493,7 +1497,7 @@ public final class BlitzerDe {
         }
         List<double[]> lines = new ArrayList<>();
         lines.add(line);
-        for (double[] alt : alternatives) if (alt != line) lines.add(alt);
+        if (ALTERNATIVES) for (double[] alt : alternatives) if (alt != line) lines.add(alt);
         for (double[] l : lines) {
             double[] c = l == line ? cum : cumOf(l);
             for (double[] box : routeBoxes(l, c, l == line ? at + 15_000 : 0, 150_000, 5_000)) {
@@ -1550,6 +1554,13 @@ public final class BlitzerDe {
             stale = staleCells(box, false, liveMs, now);
         }
         if (stale == null) return;
+        // Pending timestamps can expire during a long Retry-After. The queue is authoritative.
+        synchronized (QUEUE) {
+            for (Job j : JOBS) {
+                if (j.dropped || j.block >= 0 || j.collect != null || (j.family != F_ALL && j.family != family)) continue;
+                if (j.box[0] <= stale[0] && j.box[1] <= stale[1] && j.box[2] >= stale[2] && j.box[3] >= stale[3]) return;
+            }
+        }
         markPending(stale, family, now + 180_000L);
         add.add(new Job(family, prio, kind, stale, maxDepth, -1));
     }
@@ -1557,7 +1568,7 @@ public final class BlitzerDe {
     /** The 2 x 2 squares of [key], everything, unless they are on their way already. */
     private static void tileJob(List<Job> add, long key, int prio) {
         long b = block(key);
-        if (!QUEUED_BLOCKS.add(b)) return;
+        if (deferred(BLOCK_RETRY, b, System.currentTimeMillis()) || !QUEUED_BLOCKS.add(b)) return;
         long ty0 = (b >>> 32) * 2, tx0 = (b & 0xffffffffL) * 2;
         double s = ty0 * TILE - 90, w = tx0 * TILE - 180;
         add.add(new Job(F_ALL, prio, K_TILES, new double[]{s, w, s + 2 * TILE, w + 2 * TILE}, 5, b));
@@ -1648,6 +1659,18 @@ public final class BlitzerDe {
     private static final Map<Long, Long> PART_ALL = new ConcurrentHashMap<>(), PART_LIVE = new ConcurrentHashMap<>();
     /** Cells whose last app answer was incomplete (a category missing): never "aktuell" until a complete answer. */
     private static final Map<Long, Long> INCOMPLETE = new ConcurrentHashMap<>();
+    // Scheduling only. An incomplete reply is neither a fresh download nor an invitation
+    // to retry on the next location update. Large background blocks must not hold up the view.
+    private static final long PARTIAL_RETRY_MS = 60_000L;
+    private static final Map<Long, Long> CELL_RETRY = new ConcurrentHashMap<>(), BLOCK_RETRY = new ConcurrentHashMap<>();
+
+    private static boolean deferred(Map<Long, Long> deadlines, long key, long now) {
+        Long until = deadlines.get(key);
+        if (until == null) return false;
+        if (until > now && until - now <= PARTIAL_RETRY_MS) return true;
+        deadlines.remove(key, until);
+        return false;
+    }
     /**
      * Per cell / per square: everything there wanted again from this time on (the refresh button): until answered
      * after it, the cell is not fresh -- not even by its square's download, which may be minutes old.
@@ -1669,6 +1692,7 @@ public final class BlitzerDe {
             INCOMPLETE.clear();
         }
         long at = j.firstAnswerAt;
+        long retry = System.currentTimeMillis() + PARTIAL_RETRY_MS;
         if (INCOMPLETE.size() > 200_000) INCOMPLETE.clear();
         for (long y = y0; y <= y1; y++) {
             for (long x = x0; x <= x1; x++) {
@@ -1677,6 +1701,7 @@ public final class BlitzerDe {
                 if (s < r[0] - 1e-9 || w < r[1] - 1e-9 || s + CELL > r[2] + 1e-9 || w + CELL > r[3] + 1e-9) continue;
                 long key = cellKey(y, x);
                 if (!j.complete) {
+                    if (j.block < 0) CELL_RETRY.put(key, retry);
                     INCOMPLETE.put(key, at);
                     PART_LIVE.merge(key, at, Math::max);
                     if (j.family == F_ALL) PART_ALL.merge(key, at, Math::max);
@@ -1684,7 +1709,10 @@ public final class BlitzerDe {
                 }
                 // Only a complete F_ALL answer covers every category; an F_LIVE answer does not ask for long-term
                 // roadworks and must not clear an F_ALL answer's missing-hazard mark.
-                if (j.complete && j.family == F_ALL) INCOMPLETE.remove(key);
+                if (j.family == F_ALL) {
+                    INCOMPLETE.remove(key);
+                    if (j.block < 0) CELL_RETRY.remove(key);
+                }
                 if (j.partCells.contains(key)) {
                     PART_LIVE.merge(key, at, Math::max);
                     if (j.family == F_ALL) PART_ALL.merge(key, at, Math::max);
@@ -1696,20 +1724,14 @@ public final class BlitzerDe {
         }
     }
 
-    /** The cells [r] touches (an incomplete app answer): not current until a complete answer comes. */
+    /** A provisional result must use the same fine grid as countCell and markWhole.
+     * Only markWhole clears the flag, after a whole, complete download. */
     private static void markIncomplete(double[] r, long at) {
-        long a = tile(r[0], r[1]), b = tile(r[2] - 1e-9, r[3] - 1e-9);
-        if (((b >>> 32) - (a >>> 32) + 1) * ((b & 0xffffffffL) - (a & 0xffffffffL) + 1) > 20_000) return;
-        for (long y = a >>> 32; y <= b >>> 32; y++) {
-            for (long x = a & 0xffffffffL; x <= (b & 0xffffffffL); x++) INCOMPLETE.put(y << 32 | x, at);
-        }
-    }
-
-    private static void clearIncomplete(double[] r) {
-        long a = tile(r[0], r[1]), b = tile(r[2] - 1e-9, r[3] - 1e-9);
-        if (((b >>> 32) - (a >>> 32) + 1) * ((b & 0xffffffffL) - (a & 0xffffffffL) + 1) > 20_000) return;
-        for (long y = a >>> 32; y <= b >>> 32; y++) {
-            for (long x = a & 0xffffffffL; x <= (b & 0xffffffffL); x++) INCOMPLETE.remove(y << 32 | x);
+        long y0 = (long) Math.floor((r[0] + 90) / CELL + 1e-9), y1 = (long) Math.floor((r[2] + 90) / CELL - 1e-9);
+        long x0 = (long) Math.floor((r[1] + 180) / CELL + 1e-9), x1 = (long) Math.floor((r[3] + 180) / CELL - 1e-9);
+        if (y1 < y0 || x1 < x0 || (y1 - y0 + 1) * (x1 - x0 + 1) > 20_000) return;
+        for (long y = y0; y <= y1; y++) {
+            for (long x = x0; x <= x1; x++) INCOMPLETE.put(cellKey(y, x), at);
         }
     }
 
@@ -1725,9 +1747,12 @@ public final class BlitzerDe {
         return cy << 32 | (cx & 0xffffffffL);
     }
 
-    /** Whether a cell is fresh: everything within [ms] ([all]), else what comes and goes within [ms]; or on its way. */
+    /** Planning only. Skip fresh cells, pending jobs and partial results waiting for their retry. */
     private static boolean cellFresh(long cy, long cx, boolean all, long ms, long now) {
-        long[] c = CELLS.get(cellKey(cy, cx));
+        long key = cellKey(cy, cx);
+        if (deferred(CELL_RETRY, key, now)) return true;
+        long[] c = CELLS.get(key);
+        if (all && INCOMPLETE.containsKey(key)) return c != null && c[2] > now;
         Long tileAt = FETCHED.get((cy >> 4) << 32 | (cx >> 4));   // its square downloaded whole
         Long allWanted = ALL_WANTED.get(cellKey(cy, cx));
         long wantedAll = allWanted == null ? 0 : allWanted;
@@ -1823,7 +1848,7 @@ public final class BlitzerDe {
         final long block;
         /** Boxes asked or to ask, not answered yet (QUEUE's lock). */
         int open;
-        boolean dropped;
+        volatile boolean dropped;
         /** The offline download: the points collected, stored when done; null: merged as they come. */
         List<Cam> collect;
         long offlineBox;
@@ -1962,6 +1987,7 @@ public final class BlitzerDe {
      * queue, so nothing else waits behind it).
      */
     private static boolean workWaiting() {
+        if (!ON) return false;
         if (!RESTORE.isEmpty() && App.context() != null) return true;
         Work head = QUEUE.peek();
         return head != null && System.currentTimeMillis() >= retryAt && !held(head.job);
@@ -1998,14 +2024,14 @@ public final class BlitzerDe {
                 if (held(wk.job)) {
                     // Only held-back work is left (the queue is in order of urgency).
                     synchronized (QUEUE) {
-                        QUEUE.add(wk);
+                        if (!wk.job.dropped) QUEUE.add(wk);
                     }
                     break;
                 }
                 long wait = budgetWait(wk.job);
                 if (wait > 0) {
                     synchronized (QUEUE) {
-                        QUEUE.add(wk);
+                        if (!wk.job.dropped) QUEUE.add(wk);
                     }
                     if (wk.job.family == F_FIXED) {
                         offlineNotBefore = System.currentTimeMillis() + wait;
@@ -2026,18 +2052,19 @@ public final class BlitzerDe {
                     asking = appSource() ? "Blitzer.de-App" : APP ? "www.blitzer.de (Fallback)"
                             : wk.job.family == F_FIXED ? "www.blitzer.de (offline)" : "www.blitzer.de";
                     answer(wk, touched);
-                    lastSuccess = System.currentTimeMillis();
+                    if (wk.job.dropped) continue;
+                    if (wk.job.complete) lastSuccess = System.currentTimeMillis();
                     failures = 0;
                     lastError = null;
                     budgetPause = false;
                 } catch (Wait w) {
                     synchronized (QUEUE) {
-                        QUEUE.add(wk);
+                        if (!wk.job.dropped) QUEUE.add(wk);
                     }
                     budgetPause = w.ours;
-                    if (!w.ours) lastError = "HTTP 429, " + t("zu viele Anfragen", "too many requests");
+                    lastError = w.ours ? null : w.code == 503 ? "HTTP 503" : "HTTP 429, " + t("zu viele Anfragen", "too many requests");
                     retryAt = System.currentTimeMillis() + w.waitMs;
-                    log((w.ours ? "pausing for the request limit, " : "HTTP 429, waiting ") + w.waitMs / 1000 + " s");
+                    log((w.ours ? "pausing for the request limit, " : "HTTP " + w.code + ", waiting ") + w.waitMs / 1000 + " s");
                     MAIN.postDelayed(BlitzerDe::pump, w.waitMs + 1000);
                     break;
                 } catch (Throwable t) {
@@ -2045,6 +2072,7 @@ public final class BlitzerDe {
                     // a dead spot). Soon again -- 5 s, 10, 20, 40, 1 min, 2, 3, at most 5 -- and at once when Android
                     // says the network is back (watchNetwork). The box asked comes first again; only after three
                     // failures in a row is the queue worked out anew.
+                    if (wk.job.dropped) continue;
                     failures = Math.min(failures + 1, BACKOFF_S.length);
                     long backoff = BACKOFF_S[failures - 1] * 1000L;
                     String why = t.getClass().getSimpleName() + ": " + t.getMessage();
@@ -2056,7 +2084,7 @@ public final class BlitzerDe {
                         redraw();
                     } else {
                         synchronized (QUEUE) {
-                            QUEUE.add(wk);
+                            if (!wk.job.dropped) QUEUE.add(wk);
                         }
                         BlitzerBanner.dataChanged();
                     }
@@ -2113,12 +2141,16 @@ public final class BlitzerDe {
             if (j.block >= 0) {
                 if (answered) {
                     long now = System.currentTimeMillis();
-                    long at = j.complete ? now : Math.max(0, now - Math.max(60_000L, TTL) + 60_000L);
-                    for (long key : blockTiles(j.block)) FETCHED.put(key, at);
+                    if (j.complete) BLOCK_RETRY.remove(j.block);
+                    else BLOCK_RETRY.put(j.block, now + PARTIAL_RETRY_MS);
+                    for (long key : blockTiles(j.block)) {
+                        if (j.complete) FETCHED.put(key, now);
+                        else FETCHED.remove(key);
+                    }
                 }
                 if (j.kind == K_TILES) QUEUED_BLOCKS.remove(j.block);
             }
-            if (!answered && j.kind != K_TILES && j.kind != K_STEER && j.kind != K_OFFLINE) markPending(j.box, j.family, 0);
+            if ((!answered || !j.complete) && j.block < 0 && j.collect == null) markPending(j.box, j.family, 0);
             if (answered && j.collect != null) storeOffline(j);
         } catch (Throwable t) {
             log("job: " + t);
@@ -2150,7 +2182,12 @@ public final class BlitzerDe {
 
     /** For Steer, on its own thread: [jobs] downloaded before anything else, waiting up to [ms]. */
     private static void loadNow(List<Job> jobs, long ms) {
-        if (jobs.isEmpty() || System.currentTimeMillis() < retryAt) return;
+        if (jobs.isEmpty()) return;
+        if (System.currentTimeMillis() < retryAt || !ON) {
+            // loadRoute has reserved these cells, but none of the jobs will be enqueued.
+            for (Job j : jobs) finish(j, false);
+            return;
+        }
         java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(jobs.size());
         for (Job j : jobs) j.latch = latch;
         enqueue(jobs);
@@ -2167,10 +2204,17 @@ public final class BlitzerDe {
         final long waitMs;
         final boolean ours;
 
+        final int code;
+
         Wait(long waitMs, boolean ours) {
-            super(ours ? "request limit" : "HTTP 429");
+            this(waitMs, ours ? 0 : 429);
+        }
+
+        Wait(long waitMs, int code) {
+            super(code == 0 ? "request limit" : "HTTP " + code);
             this.waitMs = waitMs;
-            this.ours = ours;
+            this.code = code;
+            this.ours = code == 0;
         }
     }
 
@@ -2358,6 +2402,7 @@ public final class BlitzerDe {
 
     /** An answer stored: [whole] boxes replace what was there ([keepOld]: only add, an empty answer not believed yet), [part] boxes only add. */
     static void store(Job j, List<double[]> whole, List<double[]> part, List<Cam> got, Set<Long> touched, boolean keepOld) {
+        if (j.dropped) return;
         if (j.collect != null) {
             for (Cam cam : got) if (insideAny(whole, cam) || insideAny(part, cam)) j.collect.add(cam);
             return;
@@ -2378,23 +2423,15 @@ public final class BlitzerDe {
         for (double[] r : whole) replace(r, codes, got, !keepOld, touched);
         for (double[] r : part) replace(r, codes, got, false, touched);
         long now = System.currentTimeMillis();
-        // Incomplete: ask again in about a minute, but do not call the cells whole in the freshness line.
-        long marked = j.complete ? now : Math.max(0, now - Math.max(60_000L, TTL) + 60_000L);
-        if (j.kind != K_TILES && j.kind != K_STEER) {
-            for (double[] r : whole) markCells(r, j.family, marked);
-            for (double[] r : part) markCells(r, j.family, marked);
+        // Provisional SQLite rows may be displayed, but must not clear pending flags or
+        // change successful download times. finish() schedules incomplete final results.
+        if (j.complete && j.kind != K_TILES && j.kind != K_STEER) {
+            for (double[] r : whole) markCells(r, j.family, now);
+            for (double[] r : part) markCells(r, j.family, now);
         }
-        // The first app store is deliberately incomplete while the map's hazards are fetched. Mark that at once,
-        // not only when the job finishes, so the card cannot call those cells current in between.
-        if (j.family == F_ALL || j.family == F_LIVE) {
-            for (double[] r : whole) {
-                if (j.complete && j.family == F_ALL) clearIncomplete(r);
-                else if (!j.complete) markIncomplete(r, marked);
-            }
-            for (double[] r : part) {
-                if (j.complete && j.family == F_ALL) clearIncomplete(r);
-                else if (!j.complete) markIncomplete(r, marked);
-            }
+        if (!j.complete && j.family == F_ALL && j.block < 0) {
+            for (double[] r : whole) markIncomplete(r, now);
+            for (double[] r : part) markIncomplete(r, now);
         }
         // For the card's freshness line: when the download first answered, and where groups were left.
         if (j.firstAnswerAt == 0) j.firstAnswerAt = now;
@@ -3141,6 +3178,8 @@ public final class BlitzerDe {
     /** Too many squares in memory: the ones furthest from where the map looks go; old cells of the live grid too. */
     private static void evict() {
         long now = System.currentTimeMillis();
+        if (CELL_RETRY.size() > 4096) CELL_RETRY.values().removeIf(until -> until <= now);
+        if (BLOCK_RETRY.size() > 256) BLOCK_RETRY.values().removeIf(until -> until <= now);
         if (CELLS.size() > 20_000) {
             CELLS.values().removeIf(c -> now - Math.max(c[0], c[1]) > 2 * 3600_000L && c[2] < now && c[3] < now);
         }
@@ -3514,7 +3553,7 @@ public final class BlitzerDe {
         Set<Long> blocks = new HashSet<>();
         if (keys != null) for (long key : keys) {
             long b = block(key);
-            if (fresh(FETCHED, key, now, TTL) || !blocks.add(b)) continue;
+            if (fresh(FETCHED, key, now, TTL) || deferred(BLOCK_RETRY, b, now) || !blocks.add(b)) continue;
             long ty0 = (b >>> 32) * 2, tx0 = (b & 0xffffffffL) * 2;
             double s = ty0 * TILE - 90, w = tx0 * TILE - 180;
             jobs.add(new Job(F_ALL, P_STEER, K_STEER, new double[]{s, w, s + 2 * TILE, w + 2 * TILE}, 5, b));
@@ -4928,8 +4967,13 @@ public final class BlitzerDe {
         }
     }
 
+    private static boolean serverWait() {
+        String error = lastError;
+        return error != null && (error.startsWith("HTTP 429") || error.startsWith("HTTP 503"));
+    }
+
     private static void networkBack() {
-        if (!ON || retryAt <= System.currentTimeMillis() || budgetPause || (lastError != null && lastError.startsWith("HTTP 429"))) return;
+        if (!ON || retryAt <= System.currentTimeMillis() || budgetPause || serverWait()) return;
         log("network back: asking again now");
         retryNow();
     }
@@ -4938,10 +4982,9 @@ public final class BlitzerDe {
     static void retryNow() {
         // The request limit is blitzer.de's: never past it -- neither ours nor its own "too many requests" (429), which
         // a tap again and again would only make longer.
-        boolean told = lastError != null && lastError.startsWith("HTTP 429");
-        if (!budgetPause && !told) retryAt = 0;
+        if (retryAt > System.currentTimeMillis() && (budgetPause || serverWait())) return;
+        retryAt = 0;
         if (APP) {
-            AppData.retry();
             appFailedAt = 0;
             appFailures = 0;
         }
@@ -4955,7 +4998,7 @@ public final class BlitzerDe {
      * request limit), and the route ahead.
      */
     static void refreshNow() {
-        if (!ON) return;
+        if (!ON || (retryAt > System.currentTimeMillis() && (budgetPause || serverWait()))) return;
         View v = currentView();
         List<double[]> boxes = new ArrayList<>();
         if (v != null) {
@@ -4967,6 +5010,7 @@ public final class BlitzerDe {
             searchRing = (int) Math.max(1, Math.min(3, Math.ceil(Math.max(v.latSpan, v.lngSpan) / 2 / TILE)));
             searchAt = System.currentTimeMillis();
         }
+        refreshTarget = targetNow();
         refreshAt = System.currentTimeMillis();
         if (!Double.isNaN(gpsLat)) {
             double dLat = 0.02, dLng = 0.02 / Math.max(0.3, Math.cos(Math.toRadians(gpsLat)));
@@ -4997,6 +5041,7 @@ public final class BlitzerDe {
                 enqueue(add);
             }
         }
+        if (APP && refreshTarget != null) AppData.requestRefresh(refreshAt, boxes, ahead);
         log("refresh now");
         retryNow();
     }
@@ -5044,6 +5089,22 @@ public final class BlitzerDe {
      */
     /** When the card's refresh button was last tapped (System.currentTimeMillis()). */
     static volatile long refreshAt;
+    private static volatile double[] refreshTarget;
+
+    private static double[] targetNow() {
+        View v = currentView();
+        if (v == null) return nearBox();
+        double hs = Math.min(0.4, v.latSpan * 0.5), hw = Math.min(0.6, v.lngSpan * 0.5);
+        return new double[]{v.lat - hs, v.lng - hw, v.lat + hs, v.lng + hw};
+    }
+
+    /** The fixed database arrived. Don't reset the mobile cache, budgets or the user's refresh. */
+    static void fixedReady() {
+        if (!ON || !appSource()) return;
+        CELL_RETRY.clear();
+        BLOCK_RETRY.clear();
+        pump();
+    }
 
     /** For the card's refresh button: whether what it asked for is still being downloaded. */
     static boolean refreshing() {
@@ -5054,23 +5115,22 @@ public final class BlitzerDe {
         return ON && (q > 0 || asking != null || loadingNear()) && retryAt <= System.currentTimeMillis();
     }
 
-    /** Whether what the screen shows (else around you) was all downloaded at or after [at]. */
+    /** The tap owns its original target, even if the screen moves before the answer. */
     static boolean refreshedSince(long at) {
-        if (!ON) return true;
+        if (!ON) return false;
         if (retryAt > System.currentTimeMillis()) return false;   // offline or at the limit: not refreshed (the card says why)
-        double[] near = nearBox();
-        View v = currentView();
-        if (v != null) {
-            // The part of the view the tap asked for (refreshNow: at most about 90 km across).
-            double hs = Math.min(0.4, v.latSpan * 0.5), hw = Math.min(0.6, v.lngSpan * 0.5);
-            near = new double[]{v.lat - hs, v.lng - hw, v.lat + hs, v.lng + hw};
-        }
-        return near == null || freshAt(near) >= at;
+        double[] near = at == refreshAt ? refreshTarget : targetNow();
+        return near != null && freshAt(near) >= at && !incompleteIn(near[0], near[1], near[2], near[3]);
+    }
+
+    static boolean refreshPending() {
+        double[] target = refreshTarget;
+        return target != null && loadingIn(target);
     }
 
     /** What the card's freshness line can say, truthfully (freshness). */
     static final int FRESH_NONE = 0, FRESH_OFFLINE = 1, FRESH_LIMIT = 2, FRESH_LOADING = 3, FRESH_NOW = 4, FRESH_OLDER = 5,
-            FRESH_PARTLY = 6, FRESH_FAR = 7;
+            FRESH_PARTLY = 6, FRESH_FAR = 7, FRESH_WAITING = 8;
     /** "aktuell": every part of it downloaded within this long. */
     static final long FRESH_MS = 2 * 60_000L;
 
@@ -5111,7 +5171,7 @@ public final class BlitzerDe {
             box = new double[]{gpsLat - dLat, gpsLng - dLng, gpsLat + dLat, gpsLng + dLng};
             cells = true;
         } else {
-            return new long[]{lastSuccess == 0 ? FRESH_LOADING : FRESH_NONE, 0};
+            return new long[]{FRESH_WAITING, 0};
         }
         boolean loading = loadingIn(box);
         CellCount n = new CellCount();
@@ -5156,7 +5216,7 @@ public final class BlitzerDe {
         freshPartly = n.nPartly;
         freshPending = n.nPending;
         freshIncomplete = n.nIncomplete;
-        return judge(n, loading, v != null && SystemClock.uptimeMillis() - v.at < 2000, now);
+        return judge(n, loading, now);
     }
 
     /** Whether a cell inside [s,w,n,e] was left incomplete by an app answer (a category missing). */
@@ -5173,14 +5233,13 @@ public final class BlitzerDe {
      * What a set of the live grid's cells comes to ({FRESH_*, time}). Every cell downloaded whole within two minutes:
      * "aktuell", true even while the next refresh runs. A few cells (a tenth at most) where Blitzer.de still grouped
      * points at the deepest level asked do not make it "partly": everything else is there, and those groups are not
-     * wrong, only not opened up. [justMoved]: a part never asked for yet is about to be (the map just moved there).
+     * wrong, only not opened up.
      */
-    private static long[] judge(CellCount n, boolean loading, boolean justMoved, long now) {
+    private static long[] judge(CellCount n, boolean loading, long now) {
         boolean fewGroups = n.partly && n.nPartly * 10 <= n.nCells;
         boolean complete = !n.never && !n.incomplete && (!n.partly || fewGroups) && !n.onItsWay && n.oldest != Long.MAX_VALUE;
         if (complete && now - n.oldest < FRESH_MS) return new long[]{FRESH_NOW, n.oldest};
         if (loading || n.onItsWay) return new long[]{FRESH_LOADING, 0};
-        if (n.never && !n.partly && justMoved) return new long[]{FRESH_LOADING, 0};
         if (n.never || n.incomplete || (n.partly && !fewGroups)) return new long[]{FRESH_PARTLY, n.oldest == Long.MAX_VALUE ? 0 : n.oldest};
         return new long[]{FRESH_OLDER, n.oldest};
     }
@@ -5257,7 +5316,7 @@ public final class BlitzerDe {
         } else if (driving && r != null) {
             long[] around = freshnessOf(true, true);
             long[] ahead = routeFreshness(r, Math.max(0, BlitzerWarn.progressOn(r)), false);
-            f = around[0] == FRESH_FAR || around[0] == FRESH_NONE ? ahead : worse(around, ahead);
+            f = around[0] == FRESH_FAR || around[0] == FRESH_NONE || around[0] == FRESH_WAITING ? ahead : worse(around, ahead);
         } else {
             f = freshnessOf(true, false);
         }
@@ -5339,7 +5398,7 @@ public final class BlitzerDe {
             double[] box = routeBox(line, cum, start, near);
             loading = box != null && loadingIn(box);
         }
-        long[] f = cells.nCells > 0 ? judge(cells, loading, false, now) : new long[]{FRESH_NOW, now};
+        long[] f = cells.nCells > 0 ? judge(cells, loading, now) : new long[]{FRESH_NOW, now};
         if (missing) return worse(f, new long[]{queued ? FRESH_LOADING : FRESH_PARTLY, 0});
         return f;
     }
@@ -5429,6 +5488,8 @@ public final class BlitzerDe {
                         + t("). Mobile Blitzer, Kontrollen und Gefahren kommen jede Minute neu, feste Blitzer alle ",
                         "). Mobile cameras, checks and hazards come every minute, fixed cameras every ") + TTL / 60_000L
                         + t(" Min. – ⟳ lädt sofort.", " min -- ⟳ loads now.");
+            case FRESH_WAITING:
+                return t("Wartet auf deinen Standort oder die Karte", "Waiting for your location or the map");
             case FRESH_LOADING:
                 return t("Blau: lädt gerade", "Blue: loading") + (what == null && freshPending > 0 ? " " + freshPending + t(" Teile", " parts") : "") + " …";
             case FRESH_PARTLY: {
@@ -5526,7 +5587,7 @@ public final class BlitzerDe {
         StringBuilder b = new StringBuilder();
         if (appFallback()) b.append(t("Website-Ersatz (App-Quelle ausgefallen)", "website fallback (app source failed)")).append(" · ");
         else if (APP && AppData.keyExpired()) b.append(AppData.keyError()).append(" · ");
-        if (cams == 0 && focus() == null) b.append(t("Wartet auf deinen Standort oder die Karte", "Waiting for your location or the map"));
+        if (currentView() == null && Double.isNaN(gpsLat)) b.append(t("Wartet auf deinen Standort oder die Karte", "Waiting for your location or the map"));
         else b.append(cams).append(t(" Blitzer (", " cameras (")).append(cams - mobile).append(t(" fest, ", " fixed, ")).append(mobile)
                 .append(t(" mobil)", " mobile)")).append(hazards > 0 ? f(", %s Gefahren", ", %s hazards", hazards) : "")
                 .append(t(" geladen", " loaded"));

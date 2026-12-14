@@ -59,11 +59,10 @@ final class AppData {
     private static final String AGENT = "Blitzer.de/" + APP_VERSION + " (Android)";
     private static final String PREF_SESSION = "blitzer_app_session", PREF_STATIC_AT = "blitzer_app_static_at",
             PREF_STATIC_ETAG = "blitzer_app_static_etag", PREF_STATIC_MOD = "blitzer_app_static_mod";
-    /** The grid the app's mobile answers are kept by (the request goes to the middle of the box asked for). */
+    /** Use the cell centre both on first download and when restoring its saved snapshot. */
     static final double CELL = 0.2;
     /** The app's mobile database and the map's hazards are asked again this often while a place is watched. */
     static final long MOBILE_TTL = 2 * 60_000L;
-    private static final long EXTRA_TTL = 2 * 60_000L;
     private static final int EXTRA_DEPTH = 4;
     /** The app drops a mobile database older than this (MAXIMUM_AGE_OF_MOBILE_DB). */
     static final long MOBILE_MAX_AGE = 12L * 3600_000L;
@@ -127,6 +126,41 @@ final class AppData {
 
     private static final Map<Long, Snap> SNAPS = new ConcurrentHashMap<>();
     private static volatile String mobileError;
+    private static volatile String extraError;
+
+    /** Only the areas requested by the user bypass an older cache entry.
+     * Keep the entry available if the refresh fails. Bounds are immutable after planning. */
+    private static final class Refresh {
+        final long at;
+        final List<double[]> areas;
+
+        Refresh(long at, List<double[]> boxes, List<double[]> ahead) {
+            this.at = at;
+            areas = new ArrayList<>(boxes);
+            areas.addAll(ahead);
+        }
+    }
+
+    private static volatile Refresh requested;
+
+    static void requestRefresh(long at, List<double[]> boxes, List<double[]> ahead) {
+        requested = new Refresh(at, boxes, ahead);
+    }
+
+    private static boolean reusable(long at, long now, long key, double s, double w, double n, double e) {
+        if (now - at >= ttl(key)) return false;
+        Refresh r = requested;
+        if (r != null && at < r.at) {
+            for (double[] b : r.areas) {
+                if (b[0] < n && b[2] > s && b[1] < e && b[3] > w) return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean reusable(Snap snap, long now) {
+        return snap.generation == GENERATION && reusable(snap.at, now, snapKey(snap), snap.s, snap.w, snap.n, snap.e);
+    }
 
     /** A complete or partial answer from the app's map API for one box. */
     static final class Extra {
@@ -208,10 +242,13 @@ final class AppData {
             Extra extra = extras(wk, !closureOnly);
             webHazards = extra.cams;
             hazardsComplete = extra.complete;
+            extraError = hazardsComplete ? null : BlitzerDe.t("nicht alles geladen", "not all loaded");
         } catch (BlitzerDe.Wait wait) {
             throw wait;
         } catch (Exception x) {
-            BlitzerDe.log("app extras: " + shortText(x));
+            String reason = shortText(x);
+            extraError = reason.matches("HTTP [0-9]{3}") ? reason : x.getClass().getSimpleName();
+            logLimited("app extras: " + extraError);
             hazardsComplete = false;
         }
         if (webHazards != null) {
@@ -224,7 +261,6 @@ final class AppData {
         if (webHazards != null && hazardsComplete) j.firstAnswerAt = System.currentTimeMillis();
         BlitzerDe.store(j, Collections.singletonList(new double[]{s, w, n, e}), Collections.<double[]>emptyList(), got, touched,
                 got.isEmpty() || !full || (j.family == BlitzerDe.F_ALL && !fixed));
-        lastSuccessAt = System.currentTimeMillis();
     }
 
     /**
@@ -240,14 +276,24 @@ final class AppData {
         int gen = GENERATION;
         long now = System.currentTimeMillis();
         Extra old = EXTRAS.get(box);
-        if (old != null && old.generation == gen && now - old.at < ttl(box.hashCode())) return old;
+        if (old != null && old.generation == gen && reusable(old.at, now, box.hashCode(), s, w, n, e)) return old;
         Object lock = EXTRA_LOCKS.computeIfAbsent(box, k -> new Object());
         synchronized (lock) {
             now = System.currentTimeMillis();
             old = EXTRAS.get(box);
-            if (old != null && old.generation == gen && now - old.at < ttl(box.hashCode())) return old;
+            if (old != null && old.generation == gen && reusable(old.at, now, box.hashCode(), s, w, n, e)) return old;
             List<BlitzerDe.Cam> got = new ArrayList<>();
-            boolean complete = fetchHazards(s, w, n, e, 0, got, new HashSet<>(), hazardTypes(allHazards));
+            ArrayDeque<Area> remaining = new ArrayDeque<>();
+            remaining.addLast(new Area(s, w, n, e, 0));
+            int limit = wk.job.kind <= BlitzerDe.K_AHEAD ? NEAR_AREAS : OTHER_AREAS;
+            boolean complete = true;
+            String types = hazardTypes(allHazards);
+            Set<String> seen = new HashSet<>();
+            for (int i = 0; i < limit && !remaining.isEmpty(); i++) {
+                if (gen != GENERATION || wk.job.dropped || !BlitzerDe.ON) return new Extra(now, got, false, gen);
+                if (!fetchHazards(remaining.removeFirst(), remaining, got, seen, types)) complete = false;
+            }
+            if (!remaining.isEmpty()) complete = false;
             Extra extra = new Extra(now, got, complete, gen);
             if (complete && gen == GENERATION) {
                 if (EXTRAS.size() > 5_000) EXTRAS.clear();
@@ -257,13 +303,27 @@ final class AppData {
         }
     }
 
-    /**
-     * Blitzer.de's map sends a grouped point (type 1000) where many hazards lie close together. Ask the quarters it
-     * covers until the points themselves come, as the website source does; [complete] is false when a group is still
-     * left at the deepest level or the request limit stopped the walk.
-     */
-    private static boolean fetchHazards(double s, double w, double n, double e, int depth,
-                                        List<BlitzerDe.Cam> out, Set<String> seen, String types) throws Exception {
+    /** Breadth first, so that one crowded quarter cannot consume the entire job. Only
+     * the first layer is guaranteed for background blocks. A truncated result stays
+     * incomplete and is never published as a full response in EXTRAS. */
+    private static final int NEAR_AREAS = 8, OTHER_AREAS = 5;
+
+    private static final class Area {
+        final double s, w, n, e;
+        final int depth;
+
+        Area(double s, double w, double n, double e, int depth) {
+            this.s = s;
+            this.w = w;
+            this.n = n;
+            this.e = e;
+            this.depth = depth;
+        }
+    }
+
+    private static boolean fetchHazards(Area area, ArrayDeque<Area> remaining, List<BlitzerDe.Cam> out,
+                                        Set<String> seen, String types) throws Exception {
+        double s = area.s, w = area.w, n = area.n, e = area.e;
         String box = num(s) + "," + num(w) + "," + num(n) + "," + num(e);
         Map<String, String> headers = new HashMap<>();
         headers.put("Accept", "application/json, text/plain, */*");
@@ -273,8 +333,10 @@ final class AppData {
                 "hazards " + box, headers, MAX_EXTRA, 8_000, 15_000);
         String body = new String(reply.body, StandardCharsets.UTF_8).trim();
         if (!body.startsWith("{")) throw new IOException("not JSON");
-        JSONArray pois = new JSONObject(body).optJSONArray("pois");
-        if (pois == null) return true;
+        JSONObject root = new JSONObject(body);
+        if (root.opt("pois") == JSONObject.NULL) return true;
+        JSONArray pois = root.optJSONArray("pois");
+        if (pois == null) throw new IOException("invalid pois in map reply");
         List<BlitzerDe.Cam> got = new ArrayList<>();
         BlitzerDe.parse(pois, BlitzerDe.F_ALL, got);
         for (BlitzerDe.Cam cam : got) {
@@ -298,9 +360,11 @@ final class AppData {
                 lat = Double.parseDouble(p.optString("lat"));
                 lng = Double.parseDouble(p.optString("lng"));
             } catch (Exception x) {
-                java.util.Arrays.fill(quarters, true);
-                continue;
+                // Invalid cluster metadata cannot identify a quarter. Expanding every
+                // quarter recursively would spend the whole request window on bad data.
+                return false;
             }
+            if (!validCoord(lat, lng)) return false;
             boolean north = lat >= mLat, east = lng >= mLng;
             boolean nearH = Math.abs(lat - mLat) < nearLat, nearV = Math.abs(lng - mLng) < nearLng;
             for (int q = 0; q < 4; q++) {
@@ -309,13 +373,12 @@ final class AppData {
             }
         }
         if (groups == 0) return true;
-        if (depth >= EXTRA_DEPTH) return false;
+        if (area.depth >= EXTRA_DEPTH) return false;
         double[][] qs = {{s, w, mLat, mLng}, {s, mLng, mLat, e}, {mLat, w, n, mLng}, {mLat, mLng, n, e}};
-        boolean complete = true;
         for (int q = 0; q < 4; q++) {
-            if (quarters[q]) complete &= fetchHazards(qs[q][0], qs[q][1], qs[q][2], qs[q][3], depth + 1, out, seen, types);
+            if (quarters[q]) remaining.addLast(new Area(qs[q][0], qs[q][1], qs[q][2], qs[q][3], area.depth + 1));
         }
-        return complete;
+        return true;
     }
 
     /** One HTTP answer, already capped and read; 304 has no body. */
@@ -375,10 +438,9 @@ final class AppData {
                 }
                 if (code == 429 || code == 503) {
                     failureCount++;
-                    throw new BlitzerDe.Wait(retryAfter(http, code == 429 ? 120 : 5), false);
+                    throw new BlitzerDe.Wait(retryAfter(http, code == 429 ? 120 : 5), code);
                 }
                 if (code != 200) {
-                    failureCount++;
                     throw new IOException("HTTP " + code);
                 }
                 byte[] body = read(http.getInputStream(), max);
@@ -572,7 +634,7 @@ final class AppData {
                 if (staticFresh(c)) return;
                 downloadStatic(c);
                 BlitzerDe.log("app: fixed database updated");
-                BlitzerDe.MAIN.post(BlitzerDe::refreshNow);
+                BlitzerDe.MAIN.post(BlitzerDe::fixedReady);
             } catch (Throwable e) {
                 staticError = shortText(e);
                 staticRetryAt = System.currentTimeMillis() + STATIC_RETRY;
@@ -749,11 +811,12 @@ final class AppData {
     private static boolean ensureMobileForBox(Context c, double s, double w, double n, double e) throws Exception {
         long now = System.currentTimeMillis();
         for (Snap snap : SNAPS.values()) {
-            if (snap.generation == GENERATION && now - snap.at < ttl(snapKey(snap)) && snap.covers(s, w, n, e)) return true;
+            if (reusable(snap, now) && snap.covers(s, w, n, e)) return true;
         }
-        double lat = (s + n) / 2, lng = (w + e) / 2;
-        Snap first = ensureMobile(c, cell(lat, lng), lat, lng);
-        if (first != null && now - first.at < ttl(cell(lat, lng)) && first.covers(s, w, n, e)) return true;
+        long centre = cell((s + n) / 2, (w + e) / 2);
+        double lat = ((centre >>> 32) + 0.5) * CELL - 90, lng = ((centre & 0xffffffffL) + 0.5) * CELL - 180;
+        Snap first = ensureMobile(c, centre, lat, lng);
+        if (first != null && reusable(first, now) && first.covers(s, w, n, e)) return true;
         long y0 = (long) Math.floor((s + 90) / CELL), y1 = (long) Math.floor((n + 90) / CELL - 1e-9);
         long x0 = (long) Math.floor((w + 180) / CELL), x1 = (long) Math.floor((e + 180) / CELL - 1e-9);
         if (y1 < y0 || x1 < x0 || (y1 - y0 + 1) * (x1 - x0 + 1) > 16) return false;
@@ -764,14 +827,15 @@ final class AppData {
                 double cs = cy - CELL / 2, cw = cx - CELL / 2, cn = cy + CELL / 2, ce = cx + CELL / 2;
                 boolean covered = false;
                 for (Snap snap : SNAPS.values()) {
-                    if (snap.generation == GENERATION && now - snap.at < ttl(cell(cy, cx)) && snap.covers(cs, cw, cn, ce)) {
+                    if (reusable(snap, now) && snap.covers(cs, cw, cn, ce)) {
                         covered = true;
                         break;
                     }
                 }
                 if (covered) continue;
-                Snap snap = ensureMobile(c, cell(cy, cx), cy, cx);
-                if (snap == null || now - snap.at >= ttl(cell(cy, cx)) || !snap.covers(cs, cw, cn, ce)) all = false;
+                long key = cell(cy, cx);
+                Snap snap = key == centre ? first : ensureMobile(c, key, cy, cx);
+                if (snap == null || !reusable(snap, now) || !snap.covers(cs, cw, cn, ce)) all = false;
             }
         }
         return all;
@@ -785,19 +849,19 @@ final class AppData {
     private static Snap ensureMobile(Context c, long key, double lat, double lng) throws Exception {
         Snap old = SNAPS.get(key);
         long now = System.currentTimeMillis();
-        if (old != null && old.generation == GENERATION && now - old.at < ttl(key)) return old;
+        if (old != null && reusable(old, now)) return old;
         if (old == null) {
             old = loadCachedMobile(c, key);
             if (old != null) {
                 SNAPS.put(key, old);
-                if (now - old.at < ttl(key)) return old;
+                if (reusable(old, now)) return old;
             }
         }
         Object lock = MOBILE_LOCKS.computeIfAbsent(key, k -> new Object());
         synchronized (lock) {
             now = System.currentTimeMillis();
             Snap again = SNAPS.get(key);
-            if (again != null && again.generation == GENERATION && now - again.at < ttl(key)) return again;
+            if (again != null && reusable(again, now)) return again;
             Snap before = again != null ? again : old;
             try {
                 Snap snap = downloadMobile(c, key, lat, lng);
@@ -824,7 +888,7 @@ final class AppData {
     }
 
     private static File mobileCacheFile(Context c, long key) {
-        return new File(c.getCacheDir(), "blitzer_app_mobile_" + Long.toHexString(key) + ".sqlite");
+        return new File(c.getCacheDir(), "blitzer_app_mobile_v2_" + Long.toHexString(key) + ".sqlite");
     }
 
     private static Snap loadCachedMobile(Context c, long key) {
@@ -836,8 +900,9 @@ final class AppData {
             return null;
         }
         try {
-            return new Snap(at, parseMobile(f), (key >>> 32) * CELL - 90, (key & 0xffffffffL) * CELL - 180,
-                    (key >>> 32) * CELL - 90 + CELL, (key & 0xffffffffL) * CELL - 180 + CELL, GENERATION);
+            double lat = ((key >>> 32) + 0.5) * CELL - 90, lng = ((key & 0xffffffffL) + 0.5) * CELL - 180;
+            return new Snap(at, parseMobile(f), lat - CELL / 2, lng - CELL / 2,
+                    lat + CELL / 2, lng + CELL / 2, GENERATION);
         } catch (Throwable t) {
             f.delete();
             return null;
@@ -892,6 +957,7 @@ final class AppData {
     }
 
     private static Snap downloadMobile(Context c, long key, double lat, double lng) throws Exception {
+        int generation = GENERATION;
         Reply reply = request(mobileUrl(c, lat, lng), "mobile " + String.format(Locale.ROOT, "%.3f,%.3f", lat, lng),
                 null, MAX_MOBILE, 8_000, 15_000);
         File cache = mobileCacheFile(c, key);
@@ -903,10 +969,11 @@ final class AppData {
         }
         try {
             List<BlitzerDe.Cam> cams = parseMobile(tmp);
+            if (generation != GENERATION) throw new IOException("source changed");
             noteReach(lat, lng, cams);
             replaceFile(tmp, cache);
             return new Snap(System.currentTimeMillis(), cams,
-                    lat - CELL / 2, lng - CELL / 2, lat + CELL / 2, lng + CELL / 2, GENERATION);
+                    lat - CELL / 2, lng - CELL / 2, lat + CELL / 2, lng + CELL / 2, generation);
         } catch (Throwable t) {
             tmp.delete();
             throw t;
@@ -1089,6 +1156,8 @@ final class AppData {
 
     static void retry() {
         GENERATION++;
+        requested = null;
+        extraError = null;
         SNAPS.clear();
         EXTRAS.clear();
         MOBILE_LOCKS.clear();
@@ -1122,12 +1191,13 @@ final class AppData {
         long at = staticAt;
         if (at == 0) at = prefs(c).getLong(PREF_STATIC_AT, 0);
         String fixed = at > 0 ? BlitzerDe.span(now - at) + BlitzerDe.t(" alt", " old")
-                : staticError != null ? BlitzerDe.t("nicht geladen", "not loaded") : BlitzerDe.t("lädt", "loading");
+                : STATIC_BUSY.get() ? BlitzerDe.t("lädt", "loading") : BlitzerDe.t("nicht geladen", "not loaded");
         StringBuilder b = new StringBuilder(BlitzerDe.t("App-Daten: fest ", "app data: fixed ")).append(fixed)
                 .append(BlitzerDe.t(", mobil ", ", mobile ")).append(SNAPS.size()).append(BlitzerDe.t(" Gebiete", " areas"));
         if (keyError != null) b.append(" · ").append(keyError);
         else if (mobileError != null) b.append(" · ").append(mobileError);
         else if (at == 0 && staticError != null) b.append(" · ").append(staticError);
+        if (extraError != null) b.append(" · ").append(BlitzerDe.t("Kartenzusätze", "Map details")).append(" ").append(extraError);
         if (lastSuccessAt > 0) b.append(" · ").append(BlitzerDe.t("zuletzt ", "last ")).append(BlitzerDe.span(now - lastSuccessAt));
         b.append(" · ").append(requestCount).append(BlitzerDe.t(" Anfragen, ", " requests, ")).append(failureCount)
                 .append(BlitzerDe.t(" Fehler", " failures"));

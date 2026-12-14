@@ -28,6 +28,7 @@ final class Fr {
 
     private static void a0() {
         M.put("", "");
+        M.put("Kartenzusätze", "Détails de la carte");
         M.put("Website-Ersatz", "remplacement par le site");
         M.put("Website-Ersatz (App-Quelle ausgefallen)", "remplacement par le site (source de l’app en panne)");
         M.put("🔄 Datenquelle", "🔄 Source des données");
