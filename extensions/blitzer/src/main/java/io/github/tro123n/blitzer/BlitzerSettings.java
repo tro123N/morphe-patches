@@ -1286,8 +1286,22 @@ public final class BlitzerSettings extends Activity {
             blitzerAction(body, BlitzerDe.t("Warnungen deaktiviert", "Warnings disabled"),
                     blitzerTitle(PAGE_BLITZER_WARN), () -> open(this, PAGE_BLITZER_WARN));
         }
-        if (mode == BackgroundMode.MAP && searching == 0) return;
-        if (mode >= BackgroundMode.LOCK) {
+        heading(body, BlitzerDe.t("Eine Fahrt ohne Ziel", "One trip without a destination"));
+        blitzerSwitch(body, QuickRide.BUTTON, BlitzerDe.t("Startknopf auf der Karte", "Start button on the map"),
+                BlitzerDe.t("Für eine Fahrt auf „Blitzer starten“ tippen, dann das Display sperren. Beenden über die Karte oder die Benachrichtigung.",
+                        "Tap Start alerts for one trip, then lock the phone. Stop from the map or the notification."));
+        blitzerChoice(body, QuickRide.RANGE, BlitzerDe.t("Erste Warnung vor Blitzern und Polizei", "First camera and police alert"),
+                QuickRide.labels(), 0);
+        blitzerSwitch(body, QuickRide.SOUND, BlitzerDe.t("Warnton auf dieser Fahrt", "Alert tone on this trip"),
+                BlitzerDe.t("Für den Startknopf. Stummschaltungen gelten weiterhin.", "For trips started with the button. Mute settings still apply."));
+        blitzerSwitch(body, QuickRide.BUZZ, BlitzerDe.t("Vibration auf dieser Fahrt", "Vibration on this trip"),
+                BlitzerDe.t("Bei Blitzern und Polizei, auch bei gesperrtem Display.", "For cameras and police, even on the lock screen."));
+        TextView trip = blitzerAction(body, QuickRide.buttonText(), BlitzerService.status(), () -> {
+            QuickRide.toggle(this);
+            recreate();
+        });
+        live(2000L, () -> updateText(trip, BlitzerService.status()));
+        if (mode >= BackgroundMode.LOCK || QuickRide.requested()) {
             TextView state = blitzerAction(body, BlitzerDe.t("Dienststatus", "Service status"), BlitzerService.status(),
                     () -> { BlitzerService.stopped = false; Pocket.settingsChanged(this); });
             live(2000L, () -> updateText(state, BlitzerService.status()));
@@ -1379,6 +1393,7 @@ public final class BlitzerSettings extends Activity {
                             .remove(BlitzerDe.KEY_BADGE_X).remove(BlitzerDe.KEY_BADGE_Y)
                             .remove(BlitzerDe.KEY_SEARCH_X).remove(BlitzerDe.KEY_SEARCH_Y)
                             .remove(BlitzerDe.KEY_DRIVE_X).remove(BlitzerDe.KEY_DRIVE_Y)
+                            .remove(QuickRide.X).remove(QuickRide.Y)
                             .remove(SpeedLimit.KEY_X).remove(SpeedLimit.KEY_Y).apply();
                     SpeedLimit.forget();   // the speed limit sign too (it can be dragged as well)
                     BlitzerDe.settingsChanged(this);
@@ -1647,11 +1662,11 @@ public final class BlitzerSettings extends Activity {
                         "When planning, load the other routes too: tap one and the card counts for it at once, its pins already there (without the card's line: each route's count in a note)"));
         blitzerMask(body, Notices.KEY, BlitzerDe.t("Routenhinweise ausblenden", "Hide route notices"),
                 Notices.labels(), Notices.ALL, BlitzerDe.pref(this, Notices.KEY_NO_LEZ) ? 1 : 0);
-        note(body, BlitzerDe.t("Ausgewählte Hinweise mit „Weiter“ werden automatisch geschlossen.",
-                "Selected notices with a Continue button are dismissed automatically."));
+        note(body, BlitzerDe.t("Bei geschlossenen Geschäften „Ziel geschlossen oder bei Ankunft geschlossen“ wählen. Nur erkennbare Infofenster werden geschlossen.",
+                "Select Destination closed now or on arrival for closed shops. Only recognized information dialogs are dismissed."));
         String custom = BlitzerDe.t("Weitere Hinweise ausblenden", "Hide additional notices");
-        String help = BlitzerDe.t("Genauer Hinweistext pro Zeile, 8 bis 350 Zeichen. Nur Hinweise mit „Weiter“. Zum Aufheben die Zeile löschen.",
-                "One exact notice per line, 8 to 350 characters. Only notices with Continue. Delete a line to undo.");
+        String help = BlitzerDe.t("Hinweistext pro Zeile, 8 bis 350 Zeichen. Für Infofenster mit „Weiter“, „OK“ oder „Verstanden“.",
+                "One notice per line, 8 to 350 characters. For dialogs with Continue, OK or Got it.");
         blitzerAction(body, custom, help, () -> {
             android.widget.EditText input = new android.widget.EditText(this);
             input.setMinLines(3);

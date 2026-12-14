@@ -44,7 +44,7 @@ public final class BlitzerService extends Service {
             } catch (Throwable t) {
                 BlitzerDe.log("background: " + t);
             }
-            if (running) handler.postDelayed(this, 60_000L);
+            if (running) handler.postDelayed(this, QuickRide.running() ? 15_000L : 60_000L);
         }
     };
 
@@ -137,6 +137,7 @@ public final class BlitzerService extends Service {
         }
         if (STOP.equals(action)) {
             stopped = true;
+            QuickRide.end();
             BlitzerVoice.cancel();
             BlitzerVoice.quiet();
             BlitzerDe.log("background: stopped from its notification");
@@ -148,11 +149,11 @@ public final class BlitzerService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        if (stopped || !BlitzerDe.ON || !BlitzerDe.ALERT || (!BlitzerDe.SERVICE && !BlitzerDe.POCKET) || intent == null) {
+        if (stopped || !BlitzerDe.ON || !BlitzerDe.ALERT || (!BlitzerDe.SERVICE && !BlitzerDe.POCKET && !QuickRide.requested()) || intent == null) {
             stopSelf();
             return START_NOT_STICKY;
         }
-        guard = !BlitzerDe.SERVICE && BlitzerDe.POCKET;
+        guard = !QuickRide.requested() && !BlitzerDe.SERVICE && BlitzerDe.POCKET;
         if (!running) startedAt = SystemClock.elapsedRealtime();
         try {
             BlitzerVoice.channels(this);
@@ -169,12 +170,13 @@ public final class BlitzerService extends Service {
         running = true;
         BlitzerDe.log(guard ? "guard: on" : "background: on");
         if (!was) Gps.relisten();
+        QuickRide.started();
         Gps.slow(false);
         keepAwake(Pocket.screenAway(this) || Gps.resumedCount() == 0);
         BlitzerDe.foreground();
         if (Gps.resumedCount() == 0) Pocket.mapsLeft();
         handler.removeCallbacks(idle);
-        handler.postDelayed(idle, 60_000L);
+        handler.postDelayed(idle, QuickRide.running() ? 5000L : 60_000L);
         return START_NOT_STICKY;
     }
 
@@ -195,11 +197,11 @@ public final class BlitzerService extends Service {
                         .setContentIntent(BlitzerVoice.openMaps(s)).setAutoCancel(true).setTimeoutAfter(30_000L).build());
             }
             if (BlitzerWarn.warningActive()) return; // A live warning takes audio and haptic priority.
-            if (BlitzerDe.CHIME) Chime.camera();
-            if (BlitzerDe.VOICE) BlitzerVoice.sayAfter(title, BlitzerDe.CHIME ? Chime.CAMERA_MS : 0);
-            boolean pattern = Pocket.on() && (BlitzerDe.POCKET_WHEN != 0 || Pocket.screenAway(s))
+            if (QuickRide.chime()) Chime.camera();
+            if (BlitzerDe.VOICE) BlitzerVoice.sayAfter(title, QuickRide.chime() ? Chime.CAMERA_MS : 0);
+            boolean pattern = (QuickRide.running() ? QuickRide.buzz : Pocket.on() && (BlitzerDe.POCKET_WHEN != 0 || Pocket.screenAway(s)))
                     && Pocket.vibrate(s, BlitzerDe.POCKET_PATTERN, false);
-            if (!pattern && BlitzerDe.VIBRATE) BlitzerVoice.vibrate(false);
+            if (!pattern && QuickRide.vibrate()) BlitzerVoice.vibrate(false);
         } catch (Throwable t) {
             BlitzerDe.log("background test: " + t.getClass().getSimpleName());
         }
@@ -240,7 +242,7 @@ public final class BlitzerService extends Service {
         String source = BlitzerDe.sourceLabel();
         if (BlitzerWarn.countryMuted()) line = BlitzerDe.t("Warnungen in diesem Land aus", "Warnings off in this country");
         if (muted && !line.contains("🔇")) line += " · 🔇";
-        b.setContentTitle(BlitzerDe.SERVICE ? BlitzerDe.t("Blitzer.de im Hintergrund", "Blitzer.de in the background")
+        b.setContentTitle(QuickRide.requested() || BlitzerDe.SERVICE ? BlitzerDe.t("Blitzer.de im Hintergrund", "Blitzer.de in the background")
                     : guard ? BlitzerDe.t("Blitzer.de bei Bildschirmsperre", "Blitzer.de when locked")
                     : BlitzerDe.t("Blitzer.de im Fahrmodus", "Blitzer.de in drive mode"))
                 .setContentText(line)
@@ -322,6 +324,7 @@ public final class BlitzerService extends Service {
     public void onDestroy() {
         starting = false;
         running = false;
+        QuickRide.end();
         guard = false;
         self.clear();
         handler.removeCallbacks(TEST);

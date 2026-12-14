@@ -104,6 +104,7 @@ public final class BlitzerDe {
         String[] on = {KEY_MAP, KEY_ALERT, KEY_FOLLOW, KEY_FLASH, KEY_HAZARD_WARN, KEY_CHIME, KEY_SPEED_CARD, KEY_SECTION,
                 KEY_BACKGROUND, KEY_CHIP, KEY_NEW, KEY_MERGE, KEY_ALTERNATIVES, KEY_GERMAN, KEY_BADGE, KEY_BADGE_LIMIT,
                 KEY_BADGE_FREE, KEY_GLOW, KEY_CARD, KEY_DRAG, KEY_SEARCH_BUTTON, KEY_LIVE, KEY_ONLY, KEY_CLOSURE_LINES,
+                QuickRide.BUTTON, QuickRide.SOUND, QuickRide.BUZZ,
                 KEY_NAV_PINS, KEY_NAV_MODELS, KEY_AVOID_BUTTON, KEY_PIN_DETAILS, KEY_REPORT_HOLD, KEY_CARD_MINI,
                 KEY_CARD_BAND, KEY_CARD_QUIET, Notices.KEY_NO_LEZ, SpeedLimit.KEY_MAPS, SpeedLimit.KEY_BACKUP,
                 KEY_DRIVE_LINE, KEY_DRIVE_FOLLOW, KEY_DRIVE_AWAKE, KEY_DIRECTION, KEY_DIRECTION_OSM, KEY_APP};
@@ -235,6 +236,7 @@ public final class BlitzerDe {
      * The route's coloured line covers it, and the camera symbol steps out of the card in it.
      */
     static int zoneMetres(Cam cam) {
+        if (QuickRide.running() && QuickRide.distance > 0 && cam != null && !cam.hazard()) return QuickRide.distance;
         int set = WARN_METRES[Math.max(0, Math.min(WARN_METRES.length - 1, WARN))];
         if (set > 0) return set;
         double mps = BlitzerWarn.cruise();
@@ -245,6 +247,7 @@ public final class BlitzerDe {
 
     /** The farthest a camera's zone reaches now: how far ahead to look for one. */
     static int zoneMax() {
+        if (QuickRide.running() && QuickRide.distance > 0) return QuickRide.distance;
         int set = WARN_METRES[Math.max(0, Math.min(WARN_METRES.length - 1, WARN))];
         return set > 0 ? set : CardBrain.autoWarn(Double.MAX_VALUE);
     }
@@ -703,6 +706,7 @@ public final class BlitzerDe {
         FLASH = pref(c, KEY_FLASH);
         HAZARD_WARN = pref(c, KEY_HAZARD_WARN);
         VOICE = pref(c, KEY_VOICE);
+        QuickRide.read(c);
         CHIME = pref(c, KEY_CHIME);
         VIBRATE = pref(c, KEY_VIBRATE);
         SPEED_CARD = pref(c, KEY_SPEED_CARD);
@@ -735,7 +739,7 @@ public final class BlitzerDe {
             WHOLE_LIVE.clear();
             PART_ALL.clear();
             PART_LIVE.clear();
-            INCOMPLETE.clear();
+            INCOMPLETE.clear(); APP_MOBILE.clear(); APP_FIXED.clear();
         }
         HAZARDS = hazards;
         TTL = INTERVAL_MINUTES[choice(c, KEY_INTERVAL, INTERVAL_MINUTES.length, 0)] * 60_000L;
@@ -885,7 +889,7 @@ public final class BlitzerDe {
         WHOLE_LIVE.clear();
         PART_ALL.clear();
         PART_LIVE.clear();
-        INCOMPLETE.clear();
+        INCOMPLETE.clear(); APP_MOBILE.clear(); APP_FIXED.clear();
         ALL_WANTED.clear();
         TILE_WANTED.clear();
         RESTORED.clear();
@@ -1460,7 +1464,7 @@ public final class BlitzerDe {
         boolean away = background && BlitzerService.running;
         View v = away ? null : currentView();
         boolean nav = Gps.navigatingNow();
-        boolean idle = SAVER && !BlitzerWarn.moving() && !nav;
+        boolean idle = SAVER && !BlitzerWarn.moving() && !nav && !QuickRide.running();
         // 1. The box the map shows (a bit more, for the edges and tilt).
         double[] viewBox = null;
         if (v != null && v.zoom >= LIVE_ZOOM) {
@@ -1689,6 +1693,46 @@ public final class BlitzerDe {
     private static final Map<Long, Long> PART_ALL = new ConcurrentHashMap<>(), PART_LIVE = new ConcurrentHashMap<>();
     /** Cells whose last app answer was incomplete (a category missing): never "aktuell" until a complete answer. */
     private static final Map<Long, Long> INCOMPLETE = new ConcurrentHashMap<>();
+    // Latest SQLite mobile read and fixed edition independently of the optional map/closure request.
+    private static final Map<Long, Long> APP_MOBILE = new ConcurrentHashMap<>(), APP_FIXED = new ConcurrentHashMap<>();
+
+    static void cameraRows(double[] r, long mobile, boolean fixed, long edition) {
+        if (mobile <= 0 || !appSource()) return;
+        long y0 = (long)Math.ceil((r[0]+90)/CELL-1e-8), y1 = (long)Math.floor((r[2]+90)/CELL+1e-8);
+        long x0 = (long)Math.ceil((r[1]+180)/CELL-1e-8), x1 = (long)Math.floor((r[3]+180)/CELL+1e-8);
+        if ((y1-y0)*(x1-x0)>20_000) return;
+        FreshnessTracker.trim(APP_MOBILE, 30_000);
+        FreshnessTracker.trim(APP_FIXED, 30_000);
+        for (long y=y0;y<y1;y++) for (long x=x0;x<x1;x++) {
+            long key = cellKey(y,x);
+            APP_MOBILE.merge(key, mobile, Math::max);
+            if (fixed && edition>0) APP_FIXED.merge(key, edition, Math::max);
+        }
+    }
+
+    /** Only an explicitly local status. Never used to claim an entire route is clear. */
+    static long cameraTime(boolean gpsOnly) {
+        long now = System.currentTimeMillis();
+        if (!ON || !appSource() || !AppData.fixedCurrent(now)) return 0;
+        double lat = gpsLat, lng = gpsLng;
+        View v = gpsOnly ? null : currentView();
+        if (v != null) { lat = v.lat; lng = v.lng; }
+        if (Double.isNaN(lat) || Double.isNaN(lng)) return 0;
+        double dy = .00899, dx = dy / Math.max(.3, Math.cos(Math.toRadians(lat)));
+        long oldest = Long.MAX_VALUE;
+        long edition = AppData.fixedTime();
+        long y1 = (long)Math.floor((lat+dy+90)/CELL), x1 = (long)Math.floor((lng+dx+180)/CELL);
+        for (long y=(long)Math.floor((lat-dy+90)/CELL);y<=y1;y++) {
+            for (long x=(long)Math.floor((lng-dx+180)/CELL);x<=x1;x++) {
+                long k = cellKey(y,x);
+                if (APP_FIXED.getOrDefault(k,0L) != edition) return 0;
+                long at = APP_MOBILE.getOrDefault(k,0L);
+                if (at <= ALL_WANTED.getOrDefault(k,0L) || at > now) return 0;
+                oldest = Math.min(oldest, at);
+            }
+        }
+        return oldest == Long.MAX_VALUE ? 0 : oldest;
+    }
     // Scheduling only. An incomplete reply is neither a fresh download nor an invitation
     // to retry on the next location update. Large background blocks must not hold up the view.
     private static final long PARTIAL_RETRY_MS = 60_000L;

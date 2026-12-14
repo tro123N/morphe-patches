@@ -86,12 +86,12 @@ final class Drive {
 
     /** On and at work: not while Maps navigates or a route is being chosen (Maps' route is the way then). */
     static boolean active() {
-        return on() && !Gps.navigatingNow() && !choosing;
+        return QuickRide.predicting() || (on() && !Gps.navigatingNow() && !choosing);
     }
 
     /** Foreseeing the way: as active(), and also during the drive mode's own navigation (DriveNav). */
     static boolean working() {
-        return on() && !choosing && (!Gps.navigatingNow() || DriveNav.ours());
+        return QuickRide.predicting() || (on() && !choosing && (!Gps.navigatingNow() || DriveNav.ours()));
     }
 
     /** A directions screen open (looked at every 5 s and at each change of the drive mode: a lookup through Maps' objects). */
@@ -227,6 +227,16 @@ final class Drive {
     }
 
     /** The settings changed (the mode switched off there: it ends). */
+    static void endPrediction() {
+        if (on()) return;
+        WORK.execute(Drive::forget);
+        route = null;
+        ahead = null;
+        state = S_OFF;
+        BlitzerLines.updateDrive();
+        BlitzerWarn.driveChanged();
+    }
+
     static void settingsChanged() {
         if (on && (!ENABLED || !BlitzerDe.ON)) stop(null, "settings");
         changed();
@@ -308,7 +318,7 @@ final class Drive {
      * while driving; at most every 3 s. Following already (or turning by the compass): left as it is.
      */
     private static void follow() {
-        if (!FOLLOW || !active() || BlitzerBanner.coveredNow()) return;   // a page over the map: its own business there
+        if (!on() || !FOLLOW || !active() || BlitzerBanner.coveredNow()) return;   // a page over the map: its own business there
         if (Gps.resumedCount() == 0) return;   // Maps behind another app or the screen off: its map is not worked from outside
         if (!Hooks.has("follow") || !Follow.ready()) {
             if (followFirst) {
@@ -428,6 +438,7 @@ final class Drive {
         pos = p;
         trail(p.lat, p.lng);
         double length = length(speed);
+        if (QuickRide.predicting()) length = Math.max(length, QuickRide.distance + 400);
         Horizon.Way w = Horizon.walk(g, p, length, way, cameFrom(p));
         way = w;
         movedSinceDraw += moved;
@@ -563,7 +574,7 @@ final class Drive {
     }
 
     private static void publish(BlitzerDe.Route r, double[] aheadLine, Roads.Graph g) {
-        if (!on) return;   // switched off meanwhile (stop() let everything go)
+        if (!working()) return;   // discard an in-flight prediction after Stop
         boolean was = route != null;
         route = r;
         madeAt = SystemClock.elapsedRealtime();

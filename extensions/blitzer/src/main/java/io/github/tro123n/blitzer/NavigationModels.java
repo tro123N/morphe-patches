@@ -8,25 +8,40 @@ import java.util.Map;
 
 /** Navigation worker only. Positions always come from Maps, only the view of a model is cached. */
 final class NavigationModels {
-    private static final int MAX_VIEWS = 160;
-    private static final int STEP = 6;
-    private static final int[] NEARBY = {-STEP, STEP, -2*STEP, 2*STEP};
-    private final Map<Integer, Bitmap> views = new LinkedHashMap<Integer, Bitmap>(32, .75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<Integer, Bitmap> entry) {
-            // Previous frames can still be drawing a bitmap on the UI thread. Never recycle it here.
-            return size() > MAX_VIEWS;
-        }
-    };
+    private static final int STEP = 3, FULL = 48, SMALL = 1 << 20;
+    private static final int[] NEARBY = {-STEP, STEP, -2*STEP, 2*STEP, -3*STEP, 3*STEP};
+    // Keep the high-resolution cache under 10 MiB. Additional views on crowded maps get a 112 px mip level.
+    private static Map<Integer, Bitmap> cache(int limit) {
+        return new LinkedHashMap<Integer, Bitmap>(32, .75f, true) {
+            @Override protected boolean removeEldestEntry(Map.Entry<Integer, Bitmap> entry) {
+                return size() > limit; // a previous UI frame can still own the bitmap
+            }
+        };
+    }
+    private final Map<Integer, Bitmap> large = cache(FULL), small = cache(112);
+    private final java.util.LinkedHashSet<Integer> visible = new java.util.LinkedHashSet<>();
+    private final java.util.LinkedHashSet<Integer> missing = new java.util.LinkedHashSet<>();
+    private final java.util.ArrayDeque<Integer> queue = new java.util.ArrayDeque<>();
+    private final java.util.concurrent.ExecutorService renderThread = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "blitzer-models");
+        t.setDaemon(true);
+        return t;
+    });
     private final float[] point = new float[2];
     private StreetModels renderer;
     private double bearing;
-    private int tilt, made;
-    private long started;
-    boolean pending;
+    private int tilt, generation;
+    private boolean drawing;
+    volatile boolean pending;
     int count;
 
-    void clear() {
-        views.clear();
+    synchronized void clear() {
+        generation++;
+        large.clear();
+        small.clear();
+        queue.clear();
+        visible.clear();
+        missing.clear();
         renderer = null;
         pending = false;
         count = 0;
@@ -74,7 +89,9 @@ final class NavigationModels {
 
     void begin(Object projection, double[] at, float sx, float sy) {
         pending = false;
-        made = count = 0;
+        visible.clear();
+        missing.clear();
+        count = 0;
         BlitzerDe.View v = BlitzerDe.viewNow();
         bearing = v != null && !Float.isNaN(v.bearing) ? v.bearing : travel();
         if (Double.isNaN(bearing)) bearing = 0;
@@ -96,12 +113,13 @@ final class NavigationModels {
         }
         // Keep a minimum view of the front even on the straight-down navigation map.
         tilt = 4 * (int)Math.round(Math.max(36,Math.min(72,angle))/4);
-        started = System.nanoTime();
     }
 
     static int yaw(double course, double bearing) {
-        if (Double.isNaN(course)) return 18;
-        return (360 + STEP*(int)Math.round((course-bearing)%360/STEP))%360;
+        if (Double.isNaN(course)) return 15;
+        double relative = Math.IEEEremainder(course-bearing,360);
+        if (Math.abs(relative) <= 2) return 0; // keep the front steady across GPS jitter at north
+        return (360 + STEP*(int)Math.round(relative/STEP))%360;
     }
 
     Bitmap view(int kind, double course) {
@@ -111,31 +129,65 @@ final class NavigationModels {
             angle = (int) Math.round(54 * Math.sin(Math.toRadians(angle*2))/STEP) * STEP + 360;
         angle %= 360;
         int key = (kind*100+tilt)*360+angle;
-        Bitmap image = views.get(key);
-        if (image == null) {
-            // Keep the map responsive through fast turns and when many different hazards first become visible.
-            if (made >= 2 || (made != 0 && System.nanoTime()-started > 3_000_000L)) {
-                pending = true;
-                // Reuse a nearby view while waiting, never the opposite side of the object.
+        if (visible.size() >= FULL && !visible.contains(key)) key |= SMALL;
+        visible.add(key);
+        Bitmap image;
+        synchronized (this) {
+            Map<Integer,Bitmap> views = (key & SMALL) == 0 ? large : small;
+            image = views.get(key);
+            if (image == null) {
+                missing.add(key);
                 for (int delta : NEARBY) {
                     image = views.get(key-angle+(360+angle+delta)%360);
                     if (image != null) break;
                 }
                 if (image == null) image = views.get(key-4*360);
                 if (image == null) image = views.get(key+4*360);
-            } else {
-                made++;
-                try {
-                    if (renderer == null) renderer = new StreetModels();
-                    int[] rgb = renderer.render(kind,angle,tilt);
-                    image = Bitmap.createBitmap(rgb,StreetModels.SIZE,StreetModels.SIZE,Bitmap.Config.ARGB_8888);
-                    views.put(key,image);
-                } catch (RuntimeException problem) {
-                    BlitzerDe.log("navigation model: "+problem);
-                }
             }
         }
         if (image != null) count++;
         return image;
+    }
+
+    /** Replace obsolete requests rather than building up a backlog during a turn. */
+    synchronized void finish() {
+        queue.clear();
+        queue.addAll(missing);
+        if (!drawing && !queue.isEmpty()) {
+            drawing = true;
+            renderThread.execute(this::drain);
+        }
+    }
+
+    private void drain() {
+        for (;;) {
+            int key, epoch;
+            StreetModels mesh;
+            synchronized (this) {
+                if (queue.isEmpty()) {
+                    drawing = false;
+                    return;
+                }
+                key = queue.removeFirst();
+                if (large.containsKey(key) || small.containsKey(key)) continue;
+                epoch = generation;
+                if (renderer == null) renderer = new StreetModels();
+                mesh = renderer;
+            }
+            try {
+                int id = key & ~SMALL;
+                int[] rgb = mesh.render(id/36000, id%360, (id/360)%100);
+                Bitmap image = Bitmap.createBitmap(rgb,StreetModels.SIZE,StreetModels.SIZE,Bitmap.Config.ARGB_8888);
+                boolean reduced = (key & SMALL) != 0;
+                if (reduced) image = Bitmap.createScaledBitmap(image,StreetModels.SIZE/2,StreetModels.SIZE/2,true);
+                synchronized (this) {
+                    if (epoch != generation) continue;
+                    (reduced ? small : large).put(key,image);
+                    pending = true;
+                }
+            } catch (RuntimeException problem) {
+                BlitzerDe.log("navigation model: "+problem);
+            }
+        }
     }
 }

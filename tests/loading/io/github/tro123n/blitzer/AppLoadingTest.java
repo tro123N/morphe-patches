@@ -88,6 +88,7 @@ public final class AppLoadingTest {
         field(BlitzerDe.class, "view").set(null, new View(51.34, 6.34, 15, 0, 0, .02, .02, SystemClock.uptimeMillis() - 3000));
         AppData.ensureCacheVersion(ctx);
         field(AppData.class, "staticDb").set(null, new android.database.sqlite.SQLiteDatabase());
+        field(AppData.class, "staticAt").setLong(null, System.currentTimeMillis() - age);
         Map<Long, Object> snaps = (Map<Long, Object>) field(AppData.class, "SNAPS").get(null);
         int gen = field(AppData.class, "GENERATION").getInt(null);
         Constructor<?> ctor = Class.forName(AppData.class.getName() + "$Snap").getDeclaredConstructors()[0];
@@ -115,9 +116,47 @@ public final class AppLoadingTest {
         populate(age);
     }
 
+    /** Service state and real selection code, including revocation and withdrawals in the test database. */
+    @SuppressWarnings("unchecked")
+    private static void tripPolicy() throws Exception {
+        Field requested = field(QuickRide.class,"requested");
+        BlitzerService.running = true;
+        BlitzerService.stopped = false;
+        requested.setBoolean(null,true);
+        QuickRide.distance = 1500;
+        try {
+            check("manual trip keeps road prediction and warning policy active without directions",
+                    !Gps.navigatingNow() && QuickRide.predicting() && Drive.working() && BackgroundMode.allowWarnings());
+            Cam point = AppData.camera(33,51.34,6.34,1,"50","",1,false);
+            check("custom camera reach independent of navigation", zoneMetres(point)==1500 && zoneMax()==1500);
+            check("missing app report cannot generate an alert", !AppData.currentForRide(point));
+            long key = ((long)Math.floor((point.lat+90)/AppData.CELL)<<32) | (long)Math.floor((point.lng+180)/AppData.CELL);
+            Map<Long,Object> snaps = (Map<Long,Object>) field(AppData.class,"SNAPS").get(null);
+            Constructor<?> ctor = Class.forName(AppData.class.getName()+"$Snap").getDeclaredConstructors()[0];
+            ctor.setAccessible(true);
+            int gen = field(AppData.class,"GENERATION").getInt(null);
+            Object initial = snaps.get(key);
+            long now = System.currentTimeMillis();
+            snaps.put(key,ctor.newInstance(now,Collections.singletonList(point),51.2,6.2,51.4,6.4,gen));
+            check("mobile row from current app snapshot accepted", AppData.currentForRide(point));
+            snaps.put(key,ctor.newInstance(now-GREEN_MS,Collections.singletonList(point),51.2,6.2,51.4,6.4,gen));
+            check("stale mobile row rejected on a trip", !AppData.currentForRide(point));
+            snaps.put(key,ctor.newInstance(now,Collections.emptyList(),51.2,6.2,51.4,6.4,gen));
+            check("withdrawn mobile row rejected on a trip", !AppData.currentForRide(point));
+            if (initial == null) snaps.remove(key); else snaps.put(key,initial);
+            BlitzerService.stopped = true;
+            check("notification Stop ends background output", !QuickRide.running() && !BackgroundMode.allowWarnings());
+        } finally {
+            requested.setBoolean(null,false);
+            BlitzerService.running = BlitzerService.stopped = false;
+            QuickRide.distance = 0;
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private static void run() throws Exception {
         setup(45_000);
+        tripPolicy();
         GAP_MS = 1;
         pumpOnce();
         Field draining = field(BlitzerDe.class, "draining");
@@ -125,6 +164,12 @@ public final class AppLoadingTest {
         for (int i = 0; i < 30; i++) pumpOnce();
         check("30 scheduling events keep 404s at one near and one block attempt",
                 boxes.size() == 2 && queued() == 0 && cardFreshness(false, false)[0] == FRESH_PARTLY);
+        long cameras = cameraTime(false);
+        check("app camera age survives partial extras, without marking route complete", cameras > 0
+                && System.currentTimeMillis()-cameras>=44_000 && cardFreshness(false,false)[0]==FRESH_PARTLY);
+        field(AppData.class, "staticAt").setLong(null, System.currentTimeMillis()+100_000);
+        check("future or replaced fixed edition invalidates local camera freshness",cameraTime(false)==0);
+        field(AppData.class, "staticAt").setLong(null, cameras);
         status = 200;
         for (String key : new String[]{"CELL_RETRY", "BLOCK_RETRY"}) {
             Map<Long, Long> waits = (Map<Long, Long>) field(BlitzerDe.class, key).get(null);

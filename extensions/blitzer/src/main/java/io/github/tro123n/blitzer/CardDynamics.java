@@ -41,7 +41,7 @@ final class CardDynamics {
 
     static long morphMs(boolean grow, boolean warning, float shape, float alpha, float pace) {
         float remaining = grow ? 1f - Math.min(shape, alpha) : Math.max(shape, alpha);
-        long full = duration(grow ? (warning ? 360 : 540) : 440, pace);
+        long full = duration(grow ? (warning ? 240 : 330) : 235, pace);
         return Math.max(100, Math.round(full * Math.sqrt(Math.min(1f, Math.max(0, remaining)))));
     }
 
@@ -74,7 +74,7 @@ final class CardDynamics {
             boolean bad = status == BlitzerDe.FRESH_OFFLINE || status == BlitzerDe.FRESH_LIMIT
                     || status == BlitzerDe.FRESH_PARTLY;
             if (bad) {
-                if (!problem) until = now + 4500;
+                if (!problem) until = now + 1800;
                 problem = true;
                 healthySince = -1;
             } else if (status == BlitzerDe.FRESH_NOW) {

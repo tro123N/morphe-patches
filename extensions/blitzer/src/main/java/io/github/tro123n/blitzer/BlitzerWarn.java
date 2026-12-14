@@ -186,8 +186,10 @@ final class BlitzerWarn {
         // jumping about indoors makes a speed too, and would switch it on at home).
         boolean measured = l.hasSpeed() && android.location.LocationManager.GPS_PROVIDER.equals(l.getProvider())
                 && (!l.hasAccuracy() || l.getAccuracy() <= 30f);
-        Drive.speed(measured ? l.getSpeed() : 0f);
-        if (measured) Drive.early(l, l.getSpeed());
+        if (!QuickRide.running()) {
+            Drive.speed(measured ? l.getSpeed() : 0f);
+            if (measured) Drive.early(l, l.getSpeed());
+        }
         // Every fix, also slow or muted: below 20 km/h it stops leaving cameras out (a jumping position is no speed).
         Direction.fix(l, measured ? l.getSpeed() : 0f, heading);
         if (speed >= 3f) {
@@ -225,7 +227,8 @@ final class BlitzerWarn {
         long nowMs = SystemClock.elapsedRealtime();
         cruise = CardBrain.cruise(cruise, speed, cruiseAt == 0 ? 0 : (nowMs - cruiseAt) / 1000.0);
         cruiseAt = nowMs;
-        double reach = BlitzerDe.warnMetres(cruise);
+        int tripDistance = QuickRide.running() ? QuickRide.distance : 0;
+        double reach = tripDistance > 0 ? tripDistance : BlitzerDe.warnMetres(cruise);
         int lead = BlitzerDe.leadMetres(cruise);
         if (Trace.on() && (lead != leadTold || Math.abs(reach - reachTold) >= 50)) {
             leadTold = lead;
@@ -238,7 +241,7 @@ final class BlitzerWarn {
         // A camera's own zone may reach further than the warning at your speed (its limit is higher): looked for so far.
         ahead = Math.max(ahead, BlitzerDe.zoneMax());
         if (lastCam != null && lastMetres < 50_000) ahead = Math.max(ahead, lastMetres + 150);
-        Hit hit = routeHit(l, ahead);
+        Hit hit = QuickRide.predicting() ? null : routeHit(l, ahead);
         // No route of Maps': the drive mode's way ahead is one (Drive); else the line you are driving along.
         if (hit == null) hit = driveHit(l, ahead);
         if (hit == null && !Float.isNaN(heading)) hit = headingHit(l, heading, reach);
@@ -271,7 +274,8 @@ final class BlitzerWarn {
         boolean held = cam.id == alertFor;
         badge(cam, icon, hit, color, loud && (!underLimit || held));
         // Further ahead than the warning distance: the preview only.
-        if (hit.metres > reachFor(cam, reach) && !held) {
+        double threshold = tripDistance > 0 && !cam.hazard() ? tripDistance : reachFor(cam, reach);
+        if (hit.metres > threshold && !held) {
             sectionOrHideCard();
             return;
         }
@@ -319,12 +323,12 @@ final class BlitzerWarn {
             secondDone.remove(cam.id);
             if (warned.size() > 200) warned.values().removeIf(t -> now - t > 10 * 60_000L);
             BlitzerDe.log("ahead: " + what + ", " + Math.round(hit.metres) + " m" + (hit.onRoute ? " on the route" : ""));
-            if (BlitzerDe.CHIME) Chime.camera();
+            if (QuickRide.chime()) Chime.camera();
             // The voice after the chime, not over it.
-            if (BlitzerDe.VOICE) BlitzerVoice.sayAfter(announcement(cam, hit.metres), BlitzerDe.CHIME && !Mute.muted() ? Chime.CAMERA_MS : 0);
+            if (BlitzerDe.VOICE) BlitzerVoice.sayAfter(announcement(cam, hit.metres), QuickRide.chime() && !Mute.muted() ? Chime.CAMERA_MS : 0);
             // The screen-off guard's own pattern (cameras and police checks only); else the plain buzz, as chosen.
             boolean guard = Pocket.warn(cam, false);
-            if (!guard && BlitzerDe.VIBRATE && !cam.hazard()) BlitzerVoice.vibrate(false);   // cameras only, never jams or roadworks
+            if (!guard && QuickRide.vibrate() && !cam.hazard()) BlitzerVoice.vibrate(false);   // cameras only, never jams or roadworks
             firstAt.put(cam.id, hit.metres);
             if (firstAt.size() > 200) firstAt.clear();
             if (BlitzerDe.FLASH) BlitzerBanner.flash(color);
@@ -332,11 +336,11 @@ final class BlitzerWarn {
         } else if (!cam.hazard() && secondDue(cam, hit.metres) && secondDone.add(cam.id)) {
             int lastStretch = BlitzerDe.LAST_AGAIN ? BlitzerDe.lastMetres(cam) : 0;
             boolean second = lastStretch > 0 && hit.metres <= lastStretch;
-            if (second && BlitzerDe.CHIME) Chime.camera();
+            if (second && QuickRide.chime()) Chime.camera();
             if (second && BlitzerDe.VOICE) BlitzerVoice.sayAfter(BlitzerDe.t("Noch ", "") + spoken(hit.metres, true) + BlitzerDe.t("", " to go"),
-                    BlitzerDe.CHIME && !Mute.muted() ? Chime.CAMERA_MS : 0);
+                    QuickRide.chime() && !Mute.muted() ? Chime.CAMERA_MS : 0);
             boolean guard = Pocket.warn(cam, true);
-            if (second && !guard && BlitzerDe.VIBRATE) BlitzerVoice.vibrate(true);
+            if (second && !guard && QuickRide.vibrate()) BlitzerVoice.vibrate(true);
         }
     }
 
@@ -404,7 +408,7 @@ final class BlitzerWarn {
         if (lastStretch > 0 && metres <= lastStretch) {
             return first == null || first > lastStretch + 80;
         }
-        if (!Pocket.on() || metres > Pocket.NEAR_METRES) return false;
+        if (!(QuickRide.running() ? QuickRide.buzz : Pocket.on()) || metres > Pocket.NEAR_METRES) return false;
         return first == null || first > Pocket.NEAR_METRES + 80;
     }
 
@@ -651,7 +655,8 @@ final class BlitzerWarn {
             double ahead = e.getValue() - here;
             if (ahead <= 5) continue;
             BlitzerDe.Cam cam = r.cams.get(e.getKey());
-            if (cam == null || ahead > reachFor(cam, reach) + slack || !BlitzerDe.carded(cam) || muted(cam) || dismissed(cam)) continue;
+            if (cam == null || ahead > reachFor(cam, reach) + slack || !BlitzerDe.carded(cam) || muted(cam)
+                    || dismissed(cam) || !rideCandidate(cam)) continue;
             if (Direction.active() && Direction.otherSide(cam, bearingAt(r, e.getValue()))) {
                 otherSide(cam);
                 continue;
@@ -705,6 +710,12 @@ final class BlitzerWarn {
      * The drive mode (Drive): its way ahead is the route -- the next camera or hazard on it within reach, measured along
      * it. Off it (or no way yet), null: the line you drive along decides.
      */
+    private static boolean rideCandidate(BlitzerDe.Cam cam) {
+        if (!QuickRide.running()) return true;
+        // A silent preview entry must not monopolise the next audible alert with the screen locked.
+        return BlitzerDe.warnable(cam) && AppData.currentForRide(cam);
+    }
+
     private static Hit driveHit(Location l, double reach) {
         BlitzerDe.Route r = Drive.route();
         if (r == null) return null;
@@ -739,6 +750,7 @@ final class BlitzerWarn {
             if (d > reachFor(cam, reach) || d < 10 || d >= bestD) continue;
             double off = Math.abs(((result[1] - heading) % 360 + 540) % 360 - 180);
             if (off > 45 || d * Math.sin(Math.toRadians(off)) > 70) continue;   // behind, or beside the road
+            if (!rideCandidate(cam)) continue;
             if (Direction.active() && Direction.otherSide(cam, heading)) {
                 otherSide(cam);
                 continue;

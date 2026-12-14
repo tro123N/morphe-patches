@@ -1174,6 +1174,33 @@ final class Fr {
     }
 
     private static void backgroundAndMotion() {
+        M.put("Kameras hier · %s", "Radars locaux · %s");
+        M.put(" · Rest lädt", " · chargement du reste");
+        M.put(" · Rest unvollständig", " · autres données incomplètes");
+        M.put("App-Daten hier nicht aktuell bestätigt", "Actualité des données locales de l’appli non confirmée");
+        M.put("Wie bei der Navigation", "Comme en navigation");
+        M.put("Blitzer starten", "Activer les alertes");
+        M.put("Blitzer stoppen", "Arrêter les alertes");
+        M.put("Warnungen und genauen Standort aktivieren.", "Activez les alertes et la localisation précise.");
+        M.put("Dienst nicht gestartet. Standort und Installation prüfen.", "Service non démarré. Vérifiez la localisation et l’installation.");
+        M.put("Eine Fahrt ohne Ziel", "Trajet sans destination");
+        M.put("Startknopf auf der Karte", "Bouton de démarrage sur la carte");
+        M.put("Für eine Fahrt auf „Blitzer starten“ tippen, dann das Display sperren. Beenden über die Karte oder die Benachrichtigung.", "Touchez « Activer les alertes » pour un trajet, puis verrouillez l’écran. Arrêt depuis la carte ou la notification.");
+        M.put("Erste Warnung vor Blitzern und Polizei", "Première alerte radar ou contrôle");
+        M.put("Warnton auf dieser Fahrt", "Son d’alerte pour ce trajet");
+        M.put("Für den Startknopf. Stummschaltungen gelten weiterhin.", "Pour les trajets lancés avec le bouton. Les mises en sourdine restent actives.");
+        M.put("Vibration auf dieser Fahrt", "Vibrations pour ce trajet");
+        M.put("Bei Blitzern und Polizei, auch bei gesperrtem Display.", "Radars et contrôles, même écran verrouillé.");
+        M.put("Ziel geschlossen oder bei Ankunft geschlossen", "Destination fermée maintenant ou à l’arrivée");
+        M.put("Öffnungszeiten und bald schließende Ziele", "Horaires et fermeture prochaine");
+        M.put("Verzögerungen und Verkehr", "Retards et trafic");
+        M.put("Parkplatzsuche", "Recherche de stationnement");
+        M.put("Zufahrtsbeschränkungen", "Restrictions d’accès");
+        M.put("Fahrplanänderungen", "Changements d’horaires");
+        M.put("Sonstige Routeninformationen", "Autres informations sur l’itinéraire");
+        M.put("Bei geschlossenen Geschäften „Ziel geschlossen oder bei Ankunft geschlossen“ wählen. Nur erkennbare Infofenster werden geschlossen.", "Pour les commerces fermés, sélectionnez « Destination fermée maintenant ou à l’arrivée ». Seuls les messages d’information reconnus seront fermés.");
+        M.put("Hinweistext pro Zeile, 8 bis 350 Zeichen. Für Infofenster mit „Weiter“, „OK“ oder „Verstanden“.", "Un message par ligne de 8 à 350 caractères. Pour les fenêtres avec « Continuer », « OK » ou « Compris ».");
+
         M.put("Automatisch klein, wenn in den nächsten 5 km oder der längeren Vorschau nichts ansteht. Ein Wisch nach rechts klappt das Kästchen jederzeit ein.", "Réduction automatique si rien n’est signalé sur 5 km ou dans votre aperçu plus long. Balayez vers la droite pour réduire à tout moment.");
         M.put("Noch kein aktuelles Limit", "Pas encore de limite actuelle");
         M.put("Aktuelles Limit unten links während der Navigation. Zum Verschieben halten und ziehen. Aktuell %s", "Limite en bas à gauche pendant la navigation. Appuyez longuement pour déplacer. Actuellement %s");

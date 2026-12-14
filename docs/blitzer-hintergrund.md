@@ -1,5 +1,18 @@
 # Blitzer.de im Hintergrund
 
+## Eine Fahrt ohne Ziel
+
+1. Im Stand in Maps den Knopf **Blitzer starten** antippen. Der Knopf lässt sich verschieben und in den Einstellungen ausblenden. Der Start bleibt dann über das Kästchen möglich.
+2. **Blitzer.de im Hintergrund → Eine Fahrt ohne Ziel** enthält die Auswahl für Ton, Vibration und einen Abstand von 200 bis 3.000 Metern oder die gleichen Abstände wie in der Navigation. Die Auswahl der Warnarten, Einschränkungen nach Land, Stummschaltungen und Geschwindigkeitsfilter bleiben gültig.
+3. Erst den Dienststatus, GPS und den lokalen Datenstand in der Benachrichtigung prüfen. Die Anzeige „Blitzer stoppen“ bestätigt den gestarteten Dienst. Die Qualität der Standort- und Meldedaten steht gesondert in der Benachrichtigung. Dann kann das Display gesperrt werden.
+4. Über die Karte oder **Beenden** in der Benachrichtigung stoppen. Ein erneuter Start braucht eine bewusste Auswahl. Die Fahrt wird bei einem Prozessneustart nicht wiederhergestellt.
+
+Ohne Ziel schätzt der Patch die nächste Strecke aus den Straßen und der Fahrtrichtung. Fehlen Straßendaten, bleibt der Blick entlang der GPS-Richtung. Abzweigungen, parallele Fahrbahnen und Ausfälle des Standorts können zu Fehlwarnungen oder verpassten Warnungen führen.
+
+Bei ausgewählter App-Quelle werden für die manuelle Fahrt mobile Blitzer und Kontrollen mit der örtlichen App-Antwort abgeglichen. Der Patch verwirft zurückgezogene oder mindestens fünf Minuten alte Daten für diese Warnungen. Für feste Kameras muss die Meldung in der aktuellen Ausgabe der Datenbank stehen. Diese wird nach einem Tag zur Aktualisierung vorgemerkt. Ein frischer Abruf sagt nichts darüber aus, ob die Meldung vor Ort noch zutrifft. Bei fehlenden aktuellen Daten können Warnungen ausbleiben.
+
+## Automatischer Betrieb
+
 In den Blitzer.de-Einstellungen von Maps unter **Blitzer.de im Hintergrund → Wann warnen?** wählen. Das Menü ist auch über die Aktionen im Kästchen erreichbar. Die Auswahl im Einrichtungsassistenten gilt für dieselben Einstellungen.
 
 | Auswahl | Was bei einem App-Wechsel oder gesperrtem Bildschirm passiert |

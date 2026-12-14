@@ -66,7 +66,7 @@ final class AppData {
     private static final int EXTRA_DEPTH = 4;
     /** The app drops a mobile database older than this (MAXIMUM_AGE_OF_MOBILE_DB). */
     static final long MOBILE_MAX_AGE = 12L * 3600_000L;
-    static final long STATIC_TTL = 7L * 24 * 3600_000L;
+    static final long STATIC_TTL = 24L * 3600_000L;
     private static final long STATIC_RETRY = 10 * 60_000L;
     private static final RequestBudget BUDGET = new RequestBudget();
     private static final long MAX_STATIC = 64L << 20, MAX_MOBILE = 8L << 20, MAX_EXTRA = 4L << 20;
@@ -77,8 +77,8 @@ final class AppData {
     private static final int CACHE_VERSION = 2;
     private static final String PREF_CACHE_VERSION = "blitzer_app_cache_version",
             PREF_APP_IDENTITY = "blitzer_app_identity";
-    /** A little jitter around the two minutes so requests are not machine-perfect. */
-    private static final long JITTER_MS = 20_000L;
+    /** Stagger neighbouring cells, keeping the oldest reusable mobile result below two minutes. */
+    private static final long JITTER_MS = 10_000L;
     private static final int MAX_ROWS = 50_000;
     private static final AreaCache.Locks MOBILE_LOCKS = new AreaCache.Locks(), EXTRA_LOCKS = new AreaCache.Locks();
     /** One background worker for app database work: no duplicate downloads, clean shutdown with the process. */
@@ -92,6 +92,7 @@ final class AppData {
     private static final Object STATIC_LOCK = new Object();
     private static volatile SQLiteDatabase staticDb;
     private static volatile long staticAt, staticRetryAt;
+    private static final Map<Long, Long> FIXED_ROWS = AreaCache.lru(50_000);
     private static volatile String staticError;
     private static final AtomicBoolean STATIC_BUSY = new AtomicBoolean();
     /** Bumped on retry/source change: answers from an older generation are dropped, never stored. */
@@ -122,11 +123,36 @@ final class AppData {
         }
 
         boolean covers(double s0, double w0, double n0, double e0) {
-            return s <= s0 && n >= n0 && w <= w0 && e >= e0;
+            return s <= s0 + 1e-9 && n >= n0 - 1e-9 && w <= w0 + 1e-9 && e >= e0 - 1e-9;
         }
     }
 
     private static final Map<Long, Snap> SNAPS = new ConcurrentHashMap<>();
+
+    static boolean withinAge(long at, long now, long ttl) {
+        return at > 0 && at <= now && now - at < ttl;
+    }
+
+    static boolean fixedCurrent(long now) {
+        return staticDb != null && withinAge(staticAt, now, STATIC_TTL);
+    }
+
+    static long fixedTime() { return staticAt; }
+
+    /** In a manually started trip, never announce a cached mobile point missing from its latest local reply. */
+    static boolean currentForRide(BlitzerDe.Cam cam) {
+        if (!QuickRide.running() || !BlitzerDe.APP || cam.hazard()) return true;
+        if (!BlitzerDe.fromApp(cam)) return false;
+        long now = System.currentTimeMillis();
+        if ((cam.id & (1L << 41)) != 0)
+            return fixedCurrent(now) && Long.valueOf(staticAt).equals(FIXED_ROWS.get(cam.id));
+        Snap snap = SNAPS.get(cell(cam.lat, cam.lng));
+        if (snap == null || snap.generation != GENERATION || !withinAge(snap.at,now,BlitzerDe.GREEN_MS)) return false;
+        for (BlitzerDe.Cam row : snap.cams) {
+            if (row.id == cam.id && Math.abs(row.lat-cam.lat)<.00001 && Math.abs(row.lng-cam.lng)<.00001) return true;
+        }
+        return false;
+    }
     private static volatile String mobileError;
     private static volatile String extraError;
 
@@ -219,6 +245,7 @@ final class AppData {
         double s = wk.s, w = wk.w, n = wk.n, e = wk.e;
         List<BlitzerDe.Cam> got = new ArrayList<>();
         boolean full = true, fixed = false;
+        long edition = 0;
         if (j.family == BlitzerDe.F_FIXED) {
             if (!ensureStatic(c, true)) throw new IOException(staticError != null ? staticError : "fixed database not available");
             List<BlitzerDe.Cam> fixedCams = staticCams(s, w, n, e);
@@ -231,9 +258,15 @@ final class AppData {
         }
         fixed = j.family == BlitzerDe.F_ALL && openStatic(c);
         if (fixed) {
+            edition = staticAt;
+            if (!fixedCurrent(System.currentTimeMillis())) prefetch(c);
             List<BlitzerDe.Cam> fixedCams = staticCams(s, w, n, e);
-            if (fixedCams == null) fixed = false;   // keep what was there; the query is tried again later
-            else got.addAll(fixedCams);
+            if (fixedCams == null || edition != staticAt) fixed = false;
+            else {
+                got.addAll(fixedCams);
+                for (BlitzerDe.Cam cam : fixedCams) FIXED_ROWS.put(cam.id, edition);
+                if (!fixedCurrent(System.currentTimeMillis())) fixed = false;
+            }
         } else if (j.family == BlitzerDe.F_ALL) prefetch(c);
         // Ask every box, not only the ones near you: a route or a map moved far away needs its mobile cameras too.
         boolean mobile = j.collect == null;
@@ -264,6 +297,9 @@ final class AppData {
         BlitzerDe.store(j, Collections.singletonList(new double[]{s, w, n, e}), Collections.<double[]>emptyList(), got, touched,
                 got.isEmpty() || closureOnly || !full || (j.family == BlitzerDe.F_ALL && !fixed));
 
+        // The committed camera rows have their own age. Extra hazards may fail or arrive much later.
+        if (full && !j.dropped && j.collect == null && (fixed || j.family == BlitzerDe.F_LIVE))
+            BlitzerDe.cameraRows(new double[]{s,w,n,e}, j.dataAt, fixed, edition);
         if (j.kind <= BlitzerDe.K_AHEAD) BlitzerDe.showPreview(j, touched);
 
         boolean hazardsComplete;
@@ -527,8 +563,8 @@ final class AppData {
 
     /** A cache lifetime with a little per-key jitter, so requests do not look machine-timed. */
     private static long ttl(long key) {
-        long jitter = (key & 0xffff) % (2 * JITTER_MS + 1) - JITTER_MS;
-        return Math.max(90_000L, MOBILE_TTL + jitter);
+        long stagger = ((key ^ (key >>> 32)) * 997L & 0xffffL) % (JITTER_MS + 1);
+        return MOBILE_TTL - stagger;
     }
 
     private static void logLimited(String message) {
@@ -632,7 +668,7 @@ final class AppData {
         File f = staticFile(c);
         if (!f.isFile() || f.length() < 1024 || !isSqlite(f)) return false;
         long at = prefs(c).getLong(PREF_STATIC_AT, f.lastModified());
-        return System.currentTimeMillis() - at < STATIC_TTL;
+        return withinAge(at, System.currentTimeMillis(), STATIC_TTL);
     }
 
     private static boolean openStatic(Context c) {
@@ -1007,6 +1043,9 @@ final class AppData {
             if (snap.generation != GENERATION || snap.at > now || now - snap.at > MOBILE_MAX_AGE) continue;
             for (BlitzerDe.Cam cam : snap.cams) {
                 if (cam.lat < s || cam.lat > n || cam.lng < w || cam.lng > e) continue;
+                // Adjacent SQLite areas can overlap. A newer answer in the home cell can withdraw a report.
+                Snap home = SNAPS.get(cell(cam.lat, cam.lng));
+                if (home != null && home.generation == GENERATION && home.at > snap.at && home.at <= now) continue;
                 String position = Math.round(cam.lat * 1e6) + "," + Math.round(cam.lng * 1e6);
                 if (positions.add(position)) best.put(cam.id, cam);
             }
@@ -1220,6 +1259,7 @@ final class AppData {
         GENERATION++;
         requested = null;
         extraError = null;
+        FIXED_ROWS.clear();
         SNAPS.clear();
         EXTRAS.clear();
         IN_PROGRESS.clear();

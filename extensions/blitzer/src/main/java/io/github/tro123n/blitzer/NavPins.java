@@ -616,6 +616,7 @@ final class NavPins {
             f.x[i] = fx[j]; f.y[i] = fy[j]; f.s[i] = fs[j]; f.text[i] = text[j]; f.color[i] = color[j]; f.what[i] = what[j];
             f.glyph[i] = glyph[j]; f.disc[i] = disc[j]; f.limit[i] = limit[j]; f.away[i] = away[j];
         }
+        models.finish();
         frame = f;
         invalidateHost();
     }

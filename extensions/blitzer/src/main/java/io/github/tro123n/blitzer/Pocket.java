@@ -57,10 +57,10 @@ final class Pocket {
      * when the screen is off or locked (or always, as chosen). True when it vibrated (the plain buzz is then left out).
      */
     static boolean warn(BlitzerDe.Cam cam, boolean near) {
-        if (cam == null || cam.hazard() || !on()) return false;
+        if (cam == null || cam.hazard() || !(QuickRide.running() ? QuickRide.buzz : on())) return false;
         Context c = App.context();
         if (c == null) return false;
-        if (BlitzerDe.POCKET_WHEN == 0 && !screenAway(c)) return false;
+        if (!QuickRide.running() && BlitzerDe.POCKET_WHEN == 0 && !screenAway(c)) return false;
         boolean done = vibrate(c, BlitzerDe.POCKET_PATTERN, near);
         BlitzerDe.log("guard: " + (near ? "close to " : "") + BlitzerDe.title(cam) + (done ? ", vibrated" : ", no vibration motor"));
         Trace.event("guard: vibration " + (near ? "near " : "") + BlitzerDe.title(cam) + (done ? "" : " (failed)"));
@@ -222,7 +222,7 @@ final class Pocket {
     private static void sync(Context c) {
         if (c == null) return;
         boolean visible = Gps.resumedCount() > 0;
-        int mode = BackgroundMode.of(BlitzerDe.BACKGROUND, BlitzerDe.POCKET, BlitzerDe.SERVICE);
+        int mode = QuickRide.requested() ? BackgroundMode.ALWAYS : BackgroundMode.of(BlitzerDe.BACKGROUND, BlitzerDe.POCKET, BlitzerDe.SERVICE);
         boolean keep = BlitzerDe.ON && BlitzerDe.ALERT && !BlitzerService.stopped
                 && BackgroundMode.keep(mode, visible, !visible && screenAway(c), Gps.navigatingNow());
         if (!keep) BlitzerService.stop(c);
@@ -264,6 +264,13 @@ final class Pocket {
             s.append(" · ").append(Math.max(0, n[1])).append(BlitzerDe.t(" Blitzer in der Nähe geladen", " cameras loaded nearby"));
         } catch (Throwable ignored) {
             // Counted next time.
+        }
+        if (BlitzerDe.APP) {
+            long at = BlitzerDe.cameraTime(true);
+            s.append(" · ").append(BlitzerDe.appFallback() ? BlitzerDe.sourceLabel()
+                    : AppData.withinAge(at, System.currentTimeMillis(), BlitzerDe.GREEN_MS)
+                    ? BlitzerDe.f("Kameras hier · %s", "Local cameras · %s", BlitzerDe.clock(at))
+                    : BlitzerDe.t("App-Daten hier nicht aktuell bestätigt", "Local app data not confirmed current"));
         }
         if (Gps.slowNow()) s.append(BlitzerDe.t(" · Stillstand: GPS spart Akku", " · standing: GPS saves battery"));
         // Muted for a while: it does not vibrate until then -- said where it says it vibrates.

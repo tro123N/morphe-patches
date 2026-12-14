@@ -88,6 +88,38 @@ public final class AdaptiveTest {
                 && !CardDynamics.stayFolded(true,18,17,false,0,0));
         android.util.Log.QUIET = true;
         check("morph reversibility at 30 to 144 Hz and 0 to 180 km/h", reversible());
+        check("fast fold, short but visible", CardDynamics.morphMs(false,false,1,1,0) == 235
+                && CardDynamics.morphMs(true,true,0,0,0) == 240);
+        check("224 pixel images survive high display density", StreetModels.SIZE == 224);
+        check("reject stale, missing and future mobile or fixed timestamps",
+                !AppData.withinAge(0,2000,3000) && !AppData.withinAge(2001,2000,3000)
+                && AppData.withinAge(1100,2000,1000) && !AppData.withinAge(1000,2000,1000));
+        check("short trip distances independent of normal settings", QuickRide.METRES[0]==0
+                && QuickRide.METRES[3]==500 && QuickRide.METRES[8]==3000 && !QuickRide.running());
+        int previous = Notices.hidden;
+        Notices.hidden = Notices.CLOSED;
+        check("closed destination / arrival / English / French", Notices.selected("Der Laden hat geschlossen")
+                && Notices.selected("Das Ziel ist bei deiner\nAnkunft möglicherweise geschlossen.")
+                && Notices.selected("Your destination may be closed when you arrive.")
+                && Notices.selected("Ce lieu sera fermé à votre arrivée."));
+        check("do not dismiss road closures or normal opening hours", !Notices.selected("Diese Straße ist geschlossen")
+                && !Notices.selected("Geschlossen · Öffnet um 09:00") && !Notices.selected("Road closed")
+                && !Notices.selected("Diese Route enthält Mautstraßen"));
+        check("inline arrival only", Notices.arrivalWarning("bei deiner ankunft geschlossen")
+                && !Notices.arrivalWarning("ist geschlossen"));
+        Notices.hidden = Notices.HOURS | Notices.PARKING;
+        check("separate settings for hours and parking", Notices.selected("Das Geschäft schließt bald")
+                && Notices.selected("Parking may be difficult") && !Notices.selected("Das Ziel ist geschlossen"));
+        Notices.hidden = Notices.ALL;
+        check("all notice categories selectable", Notices.labels().length==14 && Notices.selected("Diese Route enthält Tunnel")
+                && Notices.selected("Route führt über eine Fähre und eine Mautstraße")
+                && !Notices.selected("Zugriff auf den Standort erlauben?"));
+        Notices.hidden = 0;
+        Notices.setPhrases("Meine eigene Meldung");
+        check("custom notice normalizes whitespace without matching unrelated text", Notices.selected("MEINE  eigene\nMeldung")
+                && !Notices.selected("Das Ziel ist geschlossen"));
+        Notices.setPhrases("");
+        Notices.hidden = previous;
         check("migrate all eight preference combinations",
                 of(false, false, false) == MAP && of(true, false, false) == NAV
                 && of(false, true, false) == LOCK && of(true, true, false) == LOCK

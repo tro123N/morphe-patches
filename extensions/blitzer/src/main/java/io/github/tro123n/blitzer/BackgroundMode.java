@@ -36,7 +36,7 @@ final class BackgroundMode {
         android.content.Context c = App.context();
         if (c == null) return true;
         boolean visible = Gps.resumedCount() > 0;
-        int mode = of(BlitzerDe.BACKGROUND, BlitzerDe.POCKET, BlitzerDe.SERVICE);
+        int mode = QuickRide.running() ? ALWAYS : of(BlitzerDe.BACKGROUND, BlitzerDe.POCKET, BlitzerDe.SERVICE);
         return warn(mode, visible, (visible || mode == LOCK) && Pocket.screenAway(c),
                 Gps.navigatingNow() && !BlitzerService.stopped, BlitzerService.running && !BlitzerService.stopped);
     }
