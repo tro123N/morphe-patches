@@ -1,3 +1,9 @@
+## [2.48.0](https://github.com/tro123N/morphe-patches/compare/v2.47.0...v2.48.0) (2026-12-14)
+
+### ✨ New Features
+
+* **maps:** zwölf 3D-Modelle in der Navigation, Rechtswisch zum Kreis und laufendes Maps-Tempolimit ([c4a5bd1](https://github.com/tro123N/morphe-patches/commit/c4a5bd129e1008313732815f0e6433581b677543))
+
 ## [2.47.0](https://github.com/tro123N/morphe-patches/compare/v2.46.0...v2.47.0) (2026-12-14)
 
 ### ✨ New Features
