@@ -376,10 +376,11 @@ public class AppDataTest {
             DownloadTest.set("FALLBACK", true);
             DownloadTest.check("fallback on: our own request limit never hands over to the website",
                     !BlitzerDe.fallsBackOn(new BlitzerDe.Wait(60_000L, true)));
-            DownloadTest.check("fallback on: a failure of the app's servers does",
+            DownloadTest.check("fallback on: regular failures switch sources, Retry-After never does",
                     BlitzerDe.fallsBackOn(new java.io.IOException("HTTP 500"))
                             && BlitzerDe.fallsBackOn(new AppData.KeyExpired("HTTP 403"))
-                            && BlitzerDe.fallsBackOn(new BlitzerDe.Wait(60_000L, false)));
+                            && !BlitzerDe.fallsBackOn(new BlitzerDe.Wait(60_000L, false))
+                            && !BlitzerDe.fallsBackOn(new BlitzerDe.Wait(60_000L, 503)));
             DownloadTest.set("FALLBACK", false);
             DownloadTest.check("fallback off: nothing hands over", !BlitzerDe.fallsBackOn(new java.io.IOException("HTTP 500")));
         } finally {

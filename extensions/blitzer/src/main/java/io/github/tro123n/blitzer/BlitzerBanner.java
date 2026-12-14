@@ -2363,7 +2363,7 @@ final class BlitzerBanner {
                 return dot(DOT_BLUE, BlitzerDe.t("lädt …", "loading …"));
             case BlitzerDe.FRESH_PARTLY:
                 return dot(DOT_AMBER, mode() == M_ROUTE || mode() == M_NAV ? BlitzerDe.t("Route noch nicht ganz geladen", "route not all loaded yet")
-                        : BlitzerDe.t("nicht alles geladen – näher heran", "not all loaded – zoom in"));
+                        : BlitzerDe.t("nicht alles geladen", "not all loaded"));
             case BlitzerDe.FRESH_FAR:
                 return dot(DOT_GREY, BlitzerDe.t("zum Laden näher heranzoomen", "zoom in to load"));
             case BlitzerDe.FRESH_LIMIT:
@@ -2371,7 +2371,7 @@ final class BlitzerBanner {
                 long sec = Math.max(1, (f[1] - now + 999) / 1000);
                 String in = sec < 60 ? sec + " s" : (sec + 59) / 60 + " min";
                 return f[0] == BlitzerDe.FRESH_LIMIT ? dot(DOT_AMBER, BlitzerDe.t("Limit, weiter in ", "limit, again in ") + in + kept())
-                        : dot(DOT_RED, BlitzerDe.t("offline, neu in ", "offline, again in ") + in + kept());
+                        : dot(DOT_RED, BlitzerDe.offlineLabel() + in + kept());
             }
             default:
                 return "";
@@ -4602,7 +4602,7 @@ final class BlitzerBanner {
             android.widget.Toast.makeText(a, BlitzerDe.t("Blitzer eingeblendet", "Cameras shown"), android.widget.Toast.LENGTH_SHORT).show();
         }
         long[] before = BlitzerDe.freshness();
-        if (before[0] == BlitzerDe.FRESH_WAITING || before[0] == BlitzerDe.FRESH_LIMIT) {
+        if (before[0] == BlitzerDe.FRESH_WAITING || before[0] == BlitzerDe.FRESH_LIMIT || BlitzerDe.serverBusy()) {
             dataChanged();
             return;
         }

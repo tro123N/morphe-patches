@@ -68,8 +68,7 @@ final class AppData {
     static final long MOBILE_MAX_AGE = 12L * 3600_000L;
     static final long STATIC_TTL = 7L * 24 * 3600_000L;
     private static final long STATIC_RETRY = 10 * 60_000L;
-    private static final int HTTP_BUDGET = 60;
-    private static final long HTTP_WINDOW = 5 * 60_000L;
+    private static final RequestBudget BUDGET = new RequestBudget();
     private static final long MAX_STATIC = 64L << 20, MAX_MOBILE = 8L << 20, MAX_EXTRA = 4L << 20;
     /** Every request is tried this often for a dropped connection, a timeout or a 5xx; 4xx except 401/403/429 is final. */
     private static final int MAX_TRIES = 3;
@@ -81,8 +80,7 @@ final class AppData {
     /** A little jitter around the two minutes so requests are not machine-perfect. */
     private static final long JITTER_MS = 20_000L;
     private static final int MAX_ROWS = 50_000;
-    private static final Map<Long, Object> MOBILE_LOCKS = new ConcurrentHashMap<>();
-    private static final Map<String, Object> EXTRA_LOCKS = new ConcurrentHashMap<>();
+    private static final AreaCache.Locks MOBILE_LOCKS = new AreaCache.Locks(), EXTRA_LOCKS = new AreaCache.Locks();
     /** One background worker for app database work: no duplicate downloads, clean shutdown with the process. */
     private static final java.util.concurrent.ExecutorService APP_WORK =
             java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
@@ -100,7 +98,11 @@ final class AppData {
     private static volatile int GENERATION;
     private static volatile String keyError;
     private static volatile long lastSuccessAt;
-    private static volatile int requestCount, failureCount, unknownCount;
+    private static volatile int unknownCount;
+    private static final java.util.concurrent.atomic.AtomicInteger requests = new java.util.concurrent.atomic.AtomicInteger();
+    private static final java.util.concurrent.atomic.AtomicInteger failures = new java.util.concurrent.atomic.AtomicInteger();
+    private static final java.util.concurrent.atomic.AtomicInteger hits = new java.util.concurrent.atomic.AtomicInteger();
+    private static final java.util.concurrent.atomic.AtomicInteger misses = new java.util.concurrent.atomic.AtomicInteger();
 
     private static final class Snap {
         final long at;
@@ -148,7 +150,7 @@ final class AppData {
     }
 
     private static boolean reusable(long at, long now, long key, double s, double w, double n, double e) {
-        if (now - at >= ttl(key)) return false;
+        if (at > now || now - at >= ttl(key)) return false;
         Refresh r = requested;
         if (r != null && at < r.at) {
             for (double[] b : r.areas) {
@@ -178,10 +180,33 @@ final class AppData {
     }
 
     /** Map answers already fetched for a box: the app's map API, so not on every job. */
-    private static final Map<String, Extra> EXTRAS = new ConcurrentHashMap<>();
+    private static final Map<String, Extra> EXTRAS = AreaCache.lru(512);
+    private static final Map<String, Progress> IN_PROGRESS = AreaCache.lru(24);
 
-    private static final ArrayDeque<Long> SENT = new ArrayDeque<>();
-    private static long lastHttp;
+    /** Checkpoints are private to the box lock. Never let a mutable result escape. */
+    private static final class Progress {
+        final long started;
+        final int generation;
+        final List<BlitzerDe.Cam> cams = new ArrayList<>();
+        final Set<String> seen = new HashSet<>();
+        final ArrayDeque<Area> remaining = new ArrayDeque<>();
+
+        Progress(Area root, long now, int gen) {
+            started = now;
+            generation = gen;
+            remaining.add(root);
+        }
+
+        Extra result(boolean complete) {
+            return new Extra(started, new ArrayList<>(cams), complete, generation);
+        }
+    }
+
+    private static RequestBudget.Lane lane(BlitzerDe.Job j) {
+        if (j.kind == BlitzerDe.K_VIEW || j.kind == BlitzerDe.K_GPS) return RequestBudget.Lane.NEAR;
+        if (j.kind <= BlitzerDe.K_ROUTE) return RequestBudget.Lane.ROUTE;
+        return RequestBudget.Lane.TILE;
+    }
 
     // ---- one job answered from the app's databases -------------------------------------------------
 
@@ -213,11 +238,14 @@ final class AppData {
         // Ask every box, not only the ones near you: a route or a map moved far away needs its mobile cameras too.
         boolean mobile = j.collect == null;
         if (mobile) {
-            full = ensureMobileForBox(c, s, w, n, e);
+            if (j.kind <= BlitzerDe.K_AHEAD) preview(c, wk, got, touched);
+            j.dataAt = ensureMobileForBox(c, s, w, n, e, j);
+            full = j.dataAt > 0;
             got.addAll(mobileCams(s, w, n, e));
         } else {
             full = false;
         }
+        if (j.dropped) return;
         if (got.isEmpty() && !full && mobileError != null) {
             throw new IOException(mobileError);
         }
@@ -236,18 +264,22 @@ final class AppData {
         BlitzerDe.store(j, Collections.singletonList(new double[]{s, w, n, e}), Collections.<double[]>emptyList(), got, touched,
                 got.isEmpty() || closureOnly || !full || (j.family == BlitzerDe.F_ALL && !fixed));
 
+        if (j.kind <= BlitzerDe.K_AHEAD) BlitzerDe.showPreview(j, touched);
+
         boolean hazardsComplete;
         List<BlitzerDe.Cam> webHazards = null;
         try {
             Extra extra = extras(wk, !closureOnly);
             webHazards = extra.cams;
+            if (extra.complete && full) j.dataAt = Math.min(j.dataAt, extra.at);
             hazardsComplete = extra.complete;
             extraError = hazardsComplete ? null : BlitzerDe.t("nicht alles geladen", "not all loaded");
         } catch (BlitzerDe.Wait wait) {
             throw wait;
+        } catch (RequestBudget.Deferred held) {
+            throw held;
         } catch (Exception x) {
-            String reason = shortText(x);
-            extraError = reason.matches("HTTP [0-9]{3}") ? reason : x.getClass().getSimpleName();
+            extraError = LoadDiagnostics.reason(x);
             logLimited("app extras: " + extraError);
             hazardsComplete = false;
         }
@@ -258,9 +290,9 @@ final class AppData {
         j.hazardsClosureOnly = closureOnly;
         j.hazardsComplete = hazardsComplete;
         j.complete = full && hazardsComplete && (j.family != BlitzerDe.F_ALL || fixed);
-        if (webHazards != null && hazardsComplete) j.firstAnswerAt = System.currentTimeMillis();
+        if (j.complete) j.firstAnswerAt = j.dataAt;
         BlitzerDe.store(j, Collections.singletonList(new double[]{s, w, n, e}), Collections.<double[]>emptyList(), got, touched,
-                got.isEmpty() || !full || (j.family == BlitzerDe.F_ALL && !fixed));
+                got.isEmpty() || !full || !hazardsComplete || (j.family == BlitzerDe.F_ALL && !fixed));
     }
 
     /**
@@ -272,34 +304,46 @@ final class AppData {
     static Extra extras(BlitzerDe.Work wk, boolean allHazards) throws Exception {
         if (App.context() == null) throw new IOException("no context");
         double s = wk.s, w = wk.w, n = wk.n, e = wk.e;
-        String box = num(s) + "," + num(w) + "," + num(n) + "," + num(e) + (allHazards ? "" : "|closure");
+        String types = hazardTypes(allHazards);
+        String box = num(s) + "," + num(w) + "," + num(n) + "," + num(e) + "|" + types;
         int gen = GENERATION;
-        long now = System.currentTimeMillis();
-        Extra old = EXTRAS.get(box);
-        if (old != null && old.generation == gen && reusable(old.at, now, box.hashCode(), s, w, n, e)) return old;
-        Object lock = EXTRA_LOCKS.computeIfAbsent(box, k -> new Object());
-        synchronized (lock) {
-            now = System.currentTimeMillis();
-            old = EXTRAS.get(box);
-            if (old != null && old.generation == gen && reusable(old.at, now, box.hashCode(), s, w, n, e)) return old;
-            List<BlitzerDe.Cam> got = new ArrayList<>();
-            ArrayDeque<Area> remaining = new ArrayDeque<>();
-            remaining.addLast(new Area(s, w, n, e, 0));
+        synchronized (EXTRA_LOCKS.forKey(box)) {
+            long now = System.currentTimeMillis();
+            Extra old = EXTRAS.get(box);
+            if (old != null && old.generation == gen && reusable(old.at, now, box.hashCode(), s, w, n, e)) {
+                hits.incrementAndGet();
+                return old;
+            }
+            misses.incrementAndGet();
+            Progress p = IN_PROGRESS.get(box);
+            if (p == null || p.generation != gen || !reusable(p.started, now, box.hashCode(), s, w, n, e)) {
+                p = new Progress(new Area(s, w, n, e, 0), now, gen);
+            }
             int limit = wk.job.kind <= BlitzerDe.K_AHEAD ? NEAR_AREAS : OTHER_AREAS;
-            boolean complete = true;
-            String types = hazardTypes(allHazards);
-            Set<String> seen = new HashSet<>();
-            for (int i = 0; i < limit && !remaining.isEmpty(); i++) {
-                if (gen != GENERATION || wk.job.dropped || !BlitzerDe.ON) return new Extra(now, got, false, gen);
-                if (!fetchHazards(remaining.removeFirst(), remaining, got, seen, types)) complete = false;
+            boolean usable = true;
+            try {
+                for (int i = 0; i < limit && !p.remaining.isEmpty(); i++) {
+                    if (gen != GENERATION || wk.job.dropped || !BlitzerDe.ON) return p.result(false);
+                    // Peek first. A timeout or Retry-After must leave this very quarter at the front.
+                    Area a = p.remaining.getFirst();
+                    try {
+                        usable = fetchHazards(a, p.remaining, p.cams, p.seen, types,
+                                a.depth == 0 ? lane(wk.job) : RequestBudget.Lane.DETAIL, wk.job);
+                    } catch (RequestBudget.Deferred held) {
+                        if (a.depth == 0) throw held;
+                        break;
+                    }
+                    p.remaining.removeFirst();
+                    if (!usable) break; // malformed group, max depth or row cap: never cache as complete
+                }
+                Extra result = p.result(usable && p.remaining.isEmpty() && gen == GENERATION && !wk.job.dropped);
+                if (result.complete) EXTRAS.put(box, result);
+                return result;
+            } finally {
+                if (usable && gen == GENERATION && !p.remaining.isEmpty() && p.remaining.peekFirst().depth > 0
+                        && p.cams.size() < MAX_ROWS) IN_PROGRESS.put(box, p);
+                else IN_PROGRESS.remove(box);
             }
-            if (!remaining.isEmpty()) complete = false;
-            Extra extra = new Extra(now, got, complete, gen);
-            if (complete && gen == GENERATION) {
-                if (EXTRAS.size() > 5_000) EXTRAS.clear();
-                EXTRAS.put(box, extra);
-            }
-            return extra;
         }
     }
 
@@ -322,7 +366,7 @@ final class AppData {
     }
 
     private static boolean fetchHazards(Area area, ArrayDeque<Area> remaining, List<BlitzerDe.Cam> out,
-                                        Set<String> seen, String types) throws Exception {
+                                        Set<String> seen, String types, RequestBudget.Lane lane, BlitzerDe.Job job) throws Exception {
         double s = area.s, w = area.w, n = area.n, e = area.e;
         String box = num(s) + "," + num(w) + "," + num(n) + "," + num(e);
         Map<String, String> headers = new HashMap<>();
@@ -330,7 +374,7 @@ final class AppData {
         headers.put("Referer", "https://www.blitzer.de/karte/");
         headers.put("Cookie", "vl_einsatz=app");
         Reply reply = request(BlitzerDe.API + "?type=" + types + "&z=18&box=" + box,
-                "hazards " + box, headers, MAX_EXTRA, 8_000, 15_000);
+                "hazards", headers, MAX_EXTRA, 8_000, 15_000, lane, job);
         String body = new String(reply.body, StandardCharsets.UTF_8).trim();
         if (!body.startsWith("{")) throw new IOException("not JSON");
         JSONObject root = new JSONObject(body);
@@ -364,7 +408,7 @@ final class AppData {
                 // quarter recursively would spend the whole request window on bad data.
                 return false;
             }
-            if (!validCoord(lat, lng)) return false;
+            if (!validCoord(lat, lng) || lat < s - 1e-6 || lat > n + 1e-6 || lng < w - 1e-6 || lng > e + 1e-6) return false;
             boolean north = lat >= mLat, east = lng >= mLng;
             boolean nearH = Math.abs(lat - mLat) < nearLat, nearV = Math.abs(lng - mLng) < nearLng;
             for (int q = 0; q < 4; q++) {
@@ -406,12 +450,13 @@ final class AppData {
      * 429 and 503 are handed to the global request-limit wait (Retry-After honoured).
      */
     private static Reply request(String url, String what, Map<String, String> headers, long max,
-                                 int connectMs, int readMs) throws Exception {
+                                 int connectMs, int readMs, RequestBudget.Lane lane, BlitzerDe.Job job) throws Exception {
         Exception last = null;
         for (int attempt = 1; attempt <= MAX_TRIES; attempt++) {
             HttpURLConnection http = null;
             try {
-                beforeHttp();
+                BUDGET.acquire(lane, job);
+                requests.incrementAndGet();
                 http = (HttpURLConnection) new URL(url).openConnection();
                 http.setConnectTimeout(connectMs);
                 http.setReadTimeout(readMs);
@@ -425,20 +470,19 @@ final class AppData {
                     if (e.getValue() != null) http.setRequestProperty(e.getKey(), e.getValue());
                 }
                 int code = http.getResponseCode();
-                requestCount++;
                 if (code == 304) {
                     lastSuccessAt = System.currentTimeMillis();
                     return new Reply(304, new byte[0], header(http, "ETag"), header(http, "Last-Modified"));
                 }
                 if (code == 401 || code == 403) {
-                    failureCount++;
+                    failures.incrementAndGet();
                     keyError = BlitzerDe.t("App-Schlüssel abgelaufen – Website verwenden",
                             "app key expired -- use the website");
                     throw new KeyExpired(keyError + " (HTTP " + code + ")");
                 }
                 if (code == 429 || code == 503) {
-                    failureCount++;
-                    throw new BlitzerDe.Wait(retryAfter(http, code == 429 ? 120 : 5), code);
+                    failures.incrementAndGet();
+                    throw RetryPolicy.pause(http.getHeaderField("Retry-After"), code);
                 }
                 if (code != 200) {
                     throw new IOException("HTTP " + code);
@@ -448,10 +492,10 @@ final class AppData {
                 lastSuccessAt = System.currentTimeMillis();
                 keyError = null;
                 return new Reply(200, body, header(http, "ETag"), header(http, "Last-Modified"));
-            } catch (BlitzerDe.Wait | KeyExpired e) {
+            } catch (BlitzerDe.Wait | KeyExpired | RequestBudget.Deferred | InterruptedException e) {
                 throw e;
             } catch (Exception e) {
-                failureCount++;
+                failures.incrementAndGet();
                 last = e;
                 // A 4xx other than 408 is not made better by asking again.
                 String message = String.valueOf(e.getMessage());
@@ -465,16 +509,6 @@ final class AppData {
             }
         }
         throw last != null ? last : new IOException(what + " failed");
-    }
-
-    private static long retryAfter(HttpURLConnection http, long fallbackSeconds) {
-        long seconds = fallbackSeconds;
-        try {
-            String after = http.getHeaderField("Retry-After");
-            if (after != null) seconds = Long.parseLong(after.trim());
-        } catch (Exception ignored) {
-        }
-        return Math.max(60, Math.min(3600, seconds)) * 1000L;
     }
 
     private static byte[] read(InputStream in, long max) throws IOException {
@@ -623,9 +657,9 @@ final class AppData {
 
     /** Starts the fixed database's download in the background (on start, and when a job finds it missing). */
     static void prefetch(Context c) {
-        if (c == null || !BlitzerDe.APP || !BlitzerDe.ON) return;
+        if (c == null || !BlitzerDe.APP || !BlitzerDe.canDownload()) return;
         if (cacheCurrent(c) && staticFresh(c)) return;
-        long now = System.currentTimeMillis();
+        long now = android.os.SystemClock.elapsedRealtime();
         if (now < staticRetryAt) return;
         if (!STATIC_BUSY.compareAndSet(false, true)) return;
         APP_WORK.execute(() -> {
@@ -635,9 +669,16 @@ final class AppData {
                 downloadStatic(c);
                 BlitzerDe.log("app: fixed database updated");
                 BlitzerDe.MAIN.post(BlitzerDe::fixedReady);
+            } catch (BlitzerDe.Wait | RequestBudget.Deferred pause) {
+                long delay = pause instanceof BlitzerDe.Wait ? ((BlitzerDe.Wait) pause).waitMs : ((RequestBudget.Deferred) pause).ms;
+                staticRetryAt = android.os.SystemClock.elapsedRealtime() + delay;
+                staticError = pause.getMessage();
+                BlitzerDe.MAIN.postDelayed(() -> {
+                    if (BlitzerDe.canDownload()) prefetch(c);
+                }, delay + 100);
             } catch (Throwable e) {
                 staticError = shortText(e);
-                staticRetryAt = System.currentTimeMillis() + STATIC_RETRY;
+                staticRetryAt = android.os.SystemClock.elapsedRealtime() + STATIC_RETRY;
                 BlitzerDe.log("app: fixed database: " + staticError);
             } finally {
                 STATIC_BUSY.set(false);
@@ -663,9 +704,11 @@ final class AppData {
         try {
             downloadStatic(c);
             return openStatic(c);
+        } catch (BlitzerDe.Wait | RequestBudget.Deferred pause) {
+            throw pause;
         } catch (Throwable t) {
             staticError = shortText(t);
-            staticRetryAt = System.currentTimeMillis() + STATIC_RETRY;
+            staticRetryAt = android.os.SystemClock.elapsedRealtime() + STATIC_RETRY;
             BlitzerDe.log("app: fixed database: " + staticError);
             return false;
         } finally {
@@ -685,7 +728,7 @@ final class AppData {
         Map<String, String> headers = new HashMap<>();
         if (etag != null && !etag.isEmpty()) headers.put("If-None-Match", etag);
         if (mod != null && !mod.isEmpty()) headers.put("If-Modified-Since", mod);
-        Reply reply = request(STATIC_URL, "fixed database", headers, MAX_STATIC, 10_000, 120_000);
+        Reply reply = request(STATIC_URL, "fixed database", headers, MAX_STATIC, 10_000, 120_000, RequestBudget.Lane.NEAR, null);
         if (reply.code == 304) {
             long now = System.currentTimeMillis();
             prefs(c).edit().putLong(PREF_STATIC_AT, now).apply();
@@ -741,7 +784,6 @@ final class AppData {
             Cursor cur = null;
             try {
                 Set<String> cols = columns(db, "blitzerstat");
-                probeTable(db, "blitzerstat");
                 if (!cols.containsAll(java.util.Arrays.asList("lat", "long", "id", "type"))) {
                     staticError = "fixed database: required columns missing (" + cols + ")";
                     BlitzerDe.log("app: " + staticError);
@@ -804,23 +846,48 @@ final class AppData {
         return y << 32 | (x & 0xffffffffL);
     }
 
+    /** Cold start in a dead spot: publish locally available data before waiting
+     * for the first HTTP request. This preview cannot mark a cell complete. */
+    private static void preview(Context c, BlitzerDe.Work wk, List<BlitzerDe.Cam> fixed, Set<Long> touched) {
+        long key = cell((wk.s + wk.n) / 2, (wk.w + wk.e) / 2);
+        Snap old = SNAPS.get(key);
+        if (old == null) {
+            old = loadCachedMobile(c, key);
+            if (old != null) {
+                SNAPS.put(key, old);
+                evictSnaps();
+            }
+        }
+        long now = System.currentTimeMillis();
+        if (old != null && reusable(old, now) && old.covers(wk.s, wk.w, wk.n, wk.e)) return;
+        List<BlitzerDe.Cam> cached = new ArrayList<>(fixed);
+        if (old != null) cached.addAll(mobileCams(wk.s, wk.w, wk.n, wk.e));
+        if (cached.isEmpty() || wk.job.dropped) return;
+        double[] r = {wk.s, wk.w, wk.n, wk.e};
+        wk.job.complete = false;
+        wk.job.hazardsComplete = !BlitzerDe.hasHazards(r);
+        BlitzerDe.store(wk.job, Collections.singletonList(r), Collections.emptyList(), cached, touched, true);
+        BlitzerDe.showPreview(wk.job, touched);
+    }
+
     /**
-     * Downloads the app's mobile answers for every 0.2 degree cell the box touches; true when their answers cover
+     * Returns the oldest mobile answer time across the 0.2 degree cells, or zero unless their answers cover
      * the whole box. A box within one cell needs one request; a wider view or a route's far part needs several.
      */
-    private static boolean ensureMobileForBox(Context c, double s, double w, double n, double e) throws Exception {
+    private static long ensureMobileForBox(Context c, double s, double w, double n, double e, BlitzerDe.Job job) throws Exception {
         long now = System.currentTimeMillis();
         for (Snap snap : SNAPS.values()) {
-            if (reusable(snap, now) && snap.covers(s, w, n, e)) return true;
+            if (reusable(snap, now) && snap.covers(s, w, n, e)) return snap.at;
         }
         long centre = cell((s + n) / 2, (w + e) / 2);
         double lat = ((centre >>> 32) + 0.5) * CELL - 90, lng = ((centre & 0xffffffffL) + 0.5) * CELL - 180;
-        Snap first = ensureMobile(c, centre, lat, lng);
-        if (first != null && reusable(first, now) && first.covers(s, w, n, e)) return true;
+        Snap first = ensureMobile(c, centre, lat, lng, job);
+        now = System.currentTimeMillis();
+        if (first != null && reusable(first, now) && first.covers(s, w, n, e)) return first.at;
         long y0 = (long) Math.floor((s + 90) / CELL), y1 = (long) Math.floor((n + 90) / CELL - 1e-9);
         long x0 = (long) Math.floor((w + 180) / CELL), x1 = (long) Math.floor((e + 180) / CELL - 1e-9);
-        if (y1 < y0 || x1 < x0 || (y1 - y0 + 1) * (x1 - x0 + 1) > 16) return false;
-        boolean all = true;
+        if (y1 < y0 || x1 < x0 || (y1 - y0 + 1) * (x1 - x0 + 1) > 16) return 0;
+        long oldest = Long.MAX_VALUE;
         for (long y = y0; y <= y1; y++) {
             for (long x = x0; x <= x1; x++) {
                 double cy = (y + 0.5) * CELL - 90, cx = (x + 0.5) * CELL - 180;
@@ -828,17 +895,20 @@ final class AppData {
                 boolean covered = false;
                 for (Snap snap : SNAPS.values()) {
                     if (reusable(snap, now) && snap.covers(cs, cw, cn, ce)) {
+                        oldest = Math.min(oldest, snap.at);
                         covered = true;
                         break;
                     }
                 }
                 if (covered) continue;
                 long key = cell(cy, cx);
-                Snap snap = key == centre ? first : ensureMobile(c, key, cy, cx);
-                if (snap == null || !reusable(snap, now) || !snap.covers(cs, cw, cn, ce)) all = false;
+                Snap snap = key == centre ? first : ensureMobile(c, key, cy, cx, job);
+                now = System.currentTimeMillis();
+                if (snap == null || !reusable(snap, now) || !snap.covers(cs, cw, cn, ce)) oldest = 0;
+                else oldest = Math.min(oldest, snap.at);
             }
         }
-        return all;
+        return oldest == Long.MAX_VALUE ? 0 : oldest;
     }
 
     /** A stable key for a snapshot's box, used only for the jittered lifetime. */
@@ -846,7 +916,7 @@ final class AppData {
         return cell((snap.s + snap.n) / 2, (snap.w + snap.e) / 2);
     }
 
-    private static Snap ensureMobile(Context c, long key, double lat, double lng) throws Exception {
+    private static Snap ensureMobile(Context c, long key, double lat, double lng, BlitzerDe.Job job) throws Exception {
         Snap old = SNAPS.get(key);
         long now = System.currentTimeMillis();
         if (old != null && reusable(old, now)) return old;
@@ -854,17 +924,18 @@ final class AppData {
             old = loadCachedMobile(c, key);
             if (old != null) {
                 SNAPS.put(key, old);
+                evictSnaps();
                 if (reusable(old, now)) return old;
             }
         }
-        Object lock = MOBILE_LOCKS.computeIfAbsent(key, k -> new Object());
+        Object lock = MOBILE_LOCKS.forKey(key);
         synchronized (lock) {
             now = System.currentTimeMillis();
             Snap again = SNAPS.get(key);
             if (again != null && reusable(again, now)) return again;
             Snap before = again != null ? again : old;
             try {
-                Snap snap = downloadMobile(c, key, lat, lng);
+                Snap snap = downloadMobile(c, key, lat, lng, job);
                 if (snap.generation != GENERATION) return old;
                 try {
                     // What came and what was confirmed since the area's last answer: the times the app's rows lack.
@@ -877,11 +948,11 @@ final class AppData {
                 evictSnaps();
                 mobileError = null;
                 return snap;
-            } catch (BlitzerDe.Wait | KeyExpired wait) {
+            } catch (BlitzerDe.Wait | KeyExpired | RequestBudget.Deferred | InterruptedException wait) {
                 throw wait;
             } catch (Throwable t) {
-                mobileError = shortText(t);
-                logLimited("app: mobile " + String.format(Locale.ROOT, "%.3f,%.3f", lat, lng) + ": " + mobileError);
+                mobileError = LoadDiagnostics.reason(t);
+                logLimited("app: mobile " + t.getClass().getSimpleName());
                 return old != null && now - old.at <= MOBILE_MAX_AGE ? old : null;
             }
         }
@@ -895,7 +966,8 @@ final class AppData {
         File f = mobileCacheFile(c, key);
         if (!f.isFile() || f.length() < 1024) return null;
         long at = f.lastModified();
-        if (System.currentTimeMillis() - at > MOBILE_MAX_AGE || !isValidDb(f)) {
+        long now = System.currentTimeMillis();
+        if (at > now || now - at > MOBILE_MAX_AGE || !isValidDb(f)) {
             f.delete();
             return null;
         }
@@ -932,7 +1004,7 @@ final class AppData {
         Set<String> positions = new HashSet<>();
         long now = System.currentTimeMillis();
         for (Snap snap : snaps) {
-            if (snap.generation != GENERATION || now - snap.at > MOBILE_MAX_AGE) continue;
+            if (snap.generation != GENERATION || snap.at > now || now - snap.at > MOBILE_MAX_AGE) continue;
             for (BlitzerDe.Cam cam : snap.cams) {
                 if (cam.lat < s || cam.lat > n || cam.lng < w || cam.lng > e) continue;
                 String position = Math.round(cam.lat * 1e6) + "," + Math.round(cam.lng * 1e6);
@@ -956,10 +1028,9 @@ final class AppData {
         }
     }
 
-    private static Snap downloadMobile(Context c, long key, double lat, double lng) throws Exception {
+    private static Snap downloadMobile(Context c, long key, double lat, double lng, BlitzerDe.Job job) throws Exception {
         int generation = GENERATION;
-        Reply reply = request(mobileUrl(c, lat, lng), "mobile " + String.format(Locale.ROOT, "%.3f,%.3f", lat, lng),
-                null, MAX_MOBILE, 8_000, 15_000);
+        Reply reply = request(mobileUrl(c, lat, lng), "mobile", null, MAX_MOBILE, 8_000, 15_000, lane(job), job);
         File cache = mobileCacheFile(c, key);
         File tmp = new File(c.getCacheDir(), "blitzer_app_mobile_" + Long.toHexString(key) + ".tmp");
         writeTemp(reply.body, tmp, MAX_MOBILE);
@@ -969,7 +1040,7 @@ final class AppData {
         }
         try {
             List<BlitzerDe.Cam> cams = parseMobile(tmp);
-            if (generation != GENERATION) throw new IOException("source changed");
+            if (generation != GENERATION || job.dropped) throw new InterruptedException("source changed");
             noteReach(lat, lng, cams);
             replaceFile(tmp, cache);
             return new Snap(System.currentTimeMillis(), cams,
@@ -987,7 +1058,6 @@ final class AppData {
         try {
             db.rawQuery("PRAGMA busy_timeout=3000", null).close();
             Set<String> cols = columns(db, "blitzermob");
-            probeTable(db, "blitzermob");
             if (!cols.containsAll(java.util.Arrays.asList("lat", "long", "id", "type"))) {
                 throw new IOException("mobile database: required columns missing (" + cols + ")");
             }
@@ -1142,39 +1212,27 @@ final class AppData {
 
     // ---- the app's own request limit, and the state for Diagnose ------------------------------------
 
-    private static synchronized void beforeHttp() throws Exception {
-        long now = System.currentTimeMillis();
-        while (!SENT.isEmpty() && now - SENT.peekFirst() > HTTP_WINDOW) SENT.pollFirst();
-        if (SENT.size() >= HTTP_BUDGET) {
-            throw new BlitzerDe.Wait(SENT.peekFirst() + HTTP_WINDOW - now + 1000, true);
-        }
-        long gap = BlitzerDe.GAP_MS - (now - lastHttp);
-        if (gap > 0) Thread.sleep(gap);
-        lastHttp = System.currentTimeMillis();
-        SENT.addLast(lastHttp);
+    static void acquireDetail() throws Exception {
+        BUDGET.acquire(RequestBudget.Lane.DETAIL, null);
     }
 
-    static void retry() {
+    static void sourceChanged() {
         GENERATION++;
         requested = null;
         extraError = null;
         SNAPS.clear();
         EXTRAS.clear();
-        MOBILE_LOCKS.clear();
-        EXTRA_LOCKS.clear();
+        IN_PROGRESS.clear();
         mobileError = null;
         staticRetryAt = 0;
         keyError = null;
-        Context c = App.context();
-        if (c != null) deleteMobileCaches(c);
-    }
-
-    static void sourceChanged() {
-        retry();
+        // Mobile files are already scoped to this source and schema. Preserve
+        // them for offline starts, subject to the same age checks on read.
         staticError = null;
-        synchronized (AppData.class) {
-            SENT.clear();
-        }
+        lastSuccessAt = 0;
+        hits.set(0);
+        misses.set(0);
+        // HTTP limits survive a source switch.
     }
 
     /** For the card and Diagnose: the app key's state, so 401/403 does not look like a random network error. */
@@ -1184,6 +1242,21 @@ final class AppData {
 
     static boolean keyExpired() {
         return keyError != null;
+    }
+
+    static String diagnostics(long now) {
+        long newest = 0;
+        for (Snap snap : SNAPS.values()) if (snap.generation == GENERATION) newest = Math.max(newest, snap.at);
+        int hit = hits.get(), total = hit + misses.get();
+        return BlitzerDe.t("Letzter HTTP-Erfolg ", "Last HTTP success ") + LoadDiagnostics.age(lastSuccessAt, now)
+                + BlitzerDe.t(" · neueste Mobilzelle ", " · newest mobile cell ") + LoadDiagnostics.age(newest, now)
+                + "\n" + BlitzerDe.t("App-Anfragen in 5 min ", "App requests in 5 min ")
+                + BUDGET.size(android.os.SystemClock.elapsedRealtime()) + "/" + RequestBudget.LIMIT
+                + BlitzerDe.t(" · Fehler insgesamt ", " · total failures ") + failures.get()
+                + "\n" + BlitzerDe.t("Kartencache ", "Map cache ") + hit + "/" + total
+                + (total == 0 ? "" : " (" + (100L * hit / total) + " %)")
+                + BlitzerDe.t(" · fortsetzbare Gebiete ", " · resumable areas ") + IN_PROGRESS.size()
+                + (extraError == null ? "" : "\n" + BlitzerDe.t("Kartenzusätze", "Map details") + " " + extraError);
     }
 
     static String status(Context c) {
@@ -1199,57 +1272,13 @@ final class AppData {
         else if (at == 0 && staticError != null) b.append(" · ").append(staticError);
         if (extraError != null) b.append(" · ").append(BlitzerDe.t("Kartenzusätze", "Map details")).append(" ").append(extraError);
         if (lastSuccessAt > 0) b.append(" · ").append(BlitzerDe.t("zuletzt ", "last ")).append(BlitzerDe.span(now - lastSuccessAt));
-        b.append(" · ").append(requestCount).append(BlitzerDe.t(" Anfragen, ", " requests, ")).append(failureCount)
+        b.append(" · ").append(requests.get()).append(BlitzerDe.t(" Anfragen, ", " requests, ")).append(failures.get())
                 .append(BlitzerDe.t(" Fehler", " failures"));
         if (unknownCount > 0) b.append(" · ").append(unknownCount).append(BlitzerDe.t(" unbekannte Typen", " unknown types"));
         return b.toString();
     }
 
-    // ---- what the app's data holds, for the shared log (English: for whoever reads the log) ----------
-
-    /** Per table: its database's tables, its columns and two rows as they are; "" while being read. */
-    private static final Map<String, String> PROBE = Collections.synchronizedMap(new LinkedHashMap<>());
-    private static volatile double reachMax, lastCorner;
-    private static volatile int reachCount;
-
-    /**
-     * Once per start and table: which tables the database has, which columns, and two rows as they are -- what else
-     * the app sends that is not used yet. Never throws; the table name is ours.
-     */
-    private static void probeTable(SQLiteDatabase db, String table) {
-        if (PROBE.containsKey(table)) return;
-        PROBE.put(table, "");
-        StringBuilder b = new StringBuilder();
-        Cursor cur = null;
-        try {
-            List<String> tables = new ArrayList<>();
-            cur = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null);
-            while (cur.moveToNext()) tables.add(cur.getString(0));
-            cur.close();
-            cur = null;
-            b.append("tables ").append(tables).append(", columns ").append(columns(db, table));
-            cur = db.rawQuery("SELECT * FROM " + table + " LIMIT 2", null);
-            String[] names = cur.getColumnNames();
-            while (cur.moveToNext()) {
-                b.append("\n  row:");
-                for (int i = 0; i < names.length; i++) {
-                    String v = cur.isNull(i) ? "null" : str(cur, i);
-                    if (v.length() > 40) v = v.substring(0, 37) + "...";
-                    b.append(' ').append(names[i]).append('=').append(v);
-                }
-            }
-        } catch (Throwable t) {
-            b.append(" (").append(shortText(t)).append(')');
-        } finally {
-            if (cur != null) try {
-                cur.close();
-            } catch (Throwable ignored) {
-            }
-        }
-        PROBE.put(table, b.toString());
-        BlitzerDe.log("app: " + table + " " + b.toString().replace("\n  ", " | "));
-    }
-
+    // Aggregate reach is used locally by AppHistory. Never sample database rows for a shared log.
     /**
      * How far the farthest row of a mobile answer lies from where it was asked, against the corner of its cell: an
      * answer that reaches less than the corner leaves the cell's corners to the neighbours' answers.
@@ -1258,37 +1287,9 @@ final class AppData {
         try {
             double far = 0;
             for (BlitzerDe.Cam cam : cams) far = Math.max(far, BlitzerDe.metres(lat, lng, cam.lat, cam.lng));
-            double corner = BlitzerDe.metres(lat, lng, lat + CELL / 2, lng + CELL / 2);
-            lastCorner = corner;
-            int n = ++reachCount;
-            if (cams.size() >= 10) {
-                if (far > reachMax) reachMax = far;
-                AppHistory.reach(far);
-            }
-            if (n <= 6 || n % 25 == 0) {
-                BlitzerDe.log(String.format(Locale.ROOT, "app: mobile %.3f,%.3f: %d rows, farthest %.1f km, cell corner %.1f km",
-                        lat, lng, cams.size(), far / 1000, corner / 1000));
-            }
+            if (cams.size() >= 10) AppHistory.reach(far);
         } catch (Throwable ignored) {
         }
-    }
-
-    /** For the shared log: what the app's databases hold, how far an answer reaches, the twins found, this phone's times. */
-    static String probe() {
-        StringBuilder b = new StringBuilder();
-        synchronized (PROBE) {
-            for (Map.Entry<String, String> e : PROBE.entrySet()) {
-                if (!e.getValue().isEmpty()) b.append("app ").append(e.getKey()).append(": ").append(e.getValue()).append('\n');
-            }
-        }
-        if (reachCount > 0) {
-            b.append(String.format(Locale.ROOT, "app mobile answers: %d, farthest row up to %.1f km (cell corner %.1f km)%n",
-                    reachCount, reachMax / 1000, lastCorner / 1000));
-        }
-        if (!MARKS.isEmpty()) b.append("app street marks: ").append(MARKS).append('\n');
-        b.append(BlitzerDe.twinStats()).append('\n');
-        b.append(AppHistory.stats());
-        return b.toString().trim();
     }
 
     // ---- small helpers ------------------------------------------------------------------------------

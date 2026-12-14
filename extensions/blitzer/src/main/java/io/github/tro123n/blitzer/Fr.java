@@ -28,6 +28,21 @@ final class Fr {
 
     private static void a0() {
         M.put("", "");
+        M.put("Letzter HTTP-Erfolg ", "Dernier succès HTTP ");
+        M.put(" · neueste Mobilzelle ", " · zone mobile la plus récente ");
+        M.put("App-Anfragen in 5 min ", "Requêtes de l’appli sur 5 min ");
+        M.put(" · Fehler insgesamt ", " · total des erreurs ");
+        M.put("Kartencache ", "Cache de la carte ");
+        M.put(" · fortsetzbare Gebiete ", " · zones à reprendre ");
+        M.put("Serverpause, weiter in ", "serveur occupé, reprise dans ");
+        M.put(" · letzter vollständiger Stand ", " · dernières données complètes ");
+        M.put("Aktiv ", "En cours ");
+        M.put(" · eingereiht ", " · en attente ");
+        M.put(" · davon zurückgestellt ", " · dont différées ");
+        M.put("Anfragelimit", "Limite de requêtes");
+        M.put("Nächster Teilversuch frühestens in ", "Prochaine tentative partielle au plus tôt dans ");
+        M.put("Ladevorgänge", "Téléchargements");
+        M.put("Bei Fehlern vorübergehend die Website verwenden. Serverpausen (429 oder 503) bleiben aktiv.", "Utiliser temporairement le site en cas d’erreur. Les pauses du serveur (429 ou 503) restent actives.");
         M.put("Kartenzusätze", "Détails de la carte");
         M.put("Website-Ersatz", "remplacement par le site");
         M.put("Website-Ersatz (App-Quelle ausgefallen)", "remplacement par le site (source de l’app en panne)");

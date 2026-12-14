@@ -66,9 +66,11 @@ public class LoadingTest {
         }
         check("one partial job, then quiet: " + minutes + " min, manual=" + manual + ", live=" + live,
                 planned == 1 && freshness()[0] == FRESH_PARTLY);
-        long now = System.currentTimeMillis();
+        @SuppressWarnings("unchecked") Map<Long, Long> deadlines = (Map<Long, Long>) get("CELL_RETRY");
+        long now = android.os.SystemClock.elapsedRealtime();
         check("retry is due after one minute, independent of the full refresh interval",
-                invoke("staleCells", BOX, true, TTL, now + 61_000L) != null);
+                deadlines.size() == 4 && deadlines.values().stream().allMatch(at -> at > now + 58_000 && at <= now + 60_000));
+        deadlines.replaceAll((key, at) -> at - 61_000L);
         Job next = plan();
         check("complete recovery after the retry", next != null && next.family == F_ALL);
         if (next != null) {
@@ -108,6 +110,13 @@ public class LoadingTest {
         List<Job> add = new ArrayList<>();
         invoke("tileJob", add, t, 4);
         check("partial tile backs off without blocking the near area", add.isEmpty() && plan() != null);
+        reset();
+        APP = false;
+        Job grouped = new Job(F_ALL, 4, K_TILES, background.box, 5, block);
+        store(grouped, Collections.emptyList(), Collections.singletonList(BOX), Collections.emptyList(), new HashSet<>(), true);
+        invoke("finish", grouped, true);
+        check("website block with unresolved groups cannot clear a route",
+                routeChecked(route, 0) == 0 && ((Map<?, ?>) get("BLOCK_RETRY")).containsKey(block));
         reset();
         refreshNow();
         long stamp = refreshAt;

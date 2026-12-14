@@ -19,14 +19,18 @@ JAVAC="javac -nowarn -encoding UTF-8 -source 11 -target 11 -Xlint:-options"
 $JAVAC -cp "$ANDROID_JAR" -d "$OUT/main" $(find extensions/blitzer/src/main/java -name '*.java')
 $JAVAC -cp "$ANDROID_JAR" -d "$OUT/fakes" $(find tests/fakes -name '*.java')
 $JAVAC -cp "$OUT/fakes:$OUT/main:$ANDROID_JAR" -d "$OUT/tests" $(find tests/java -name '*.java')
+mkdir -p "$OUT/loading" "$OUT/storage"
+$JAVAC -cp "$OUT/fakes:$OUT/main:$ANDROID_JAR" -d "$OUT/loading" $(find tests/loading -name '*.java')
 TESTS=("$@")
-[ ${#TESTS[@]} -eq 0 ] && TESTS=(DownloadTest RouteTest BudgetTest Step2Test WazeTest TimesTest TextTest ReportTest DirectReportTest CardTest HorizonTest LevelTest SpeedTest LookTest AppDataTest PlaceTest MotionTest LoadingTest)
+[ ${#TESTS[@]} -eq 0 ] && TESTS=(DownloadTest RouteTest BudgetTest Step2Test WazeTest TimesTest TextTest ReportTest DirectReportTest CardTest HorizonTest LevelTest SpeedTest LookTest AppDataTest PlaceTest MotionTest LoadingTest SchedulerTest AppLoadingTest)
 failed=()
 for t in "${TESTS[@]}"; do
     echo "== $t"
     set +e
     # In a zone other than Germany's by default: Blitzer.de's days and times must not depend on the phone's zone.
-    timeout 600 java -Duser.timezone="${TEST_TZ:-America/New_York}" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$OUT/fakes:$OUT/tests:$OUT/main:$ANDROID_JAR" \
+    extra=""
+    if [ "$t" = AppLoadingTest ]; then extra="$OUT/loading:"; fi
+    timeout 600 java -Duser.timezone="${TEST_TZ:-America/New_York}" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dloading.dir="$OUT/storage" -cp "${extra}$OUT/fakes:$OUT/tests:$OUT/main:$ANDROID_JAR" \
         "io.github.tro123n.blitzer.$t" > "$OUT/$t.log" 2>&1
     rc=$?
     set -e

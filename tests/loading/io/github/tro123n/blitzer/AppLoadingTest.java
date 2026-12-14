@@ -1,0 +1,224 @@
+package io.github.tro123n.blitzer;
+
+import android.os.SystemClock;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLConnection;
+import java.net.URLStreamHandler;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import static io.github.tro123n.blitzer.BlitzerDe.*;
+
+/** End-to-end planner, DB cache, JSON and queue tests. No connections can reach the network. */
+public final class AppLoadingTest {
+    private static volatile int status = 404, unexpected, clusters;
+    private static volatile long recoverAt = Long.MAX_VALUE;
+    private static volatile String body = "{\"pois\":[]}";
+    private static final List<String> boxes = new CopyOnWriteArrayList<>();
+
+    private static final class Connection extends HttpURLConnection {
+        Connection(URL url) { super(url); }
+        public void connect() {}
+        public void disconnect() {}
+        public boolean usingProxy() { return false; }
+        public int getResponseCode() {
+            if (!url.getPath().endsWith("/markers")) {
+                unexpected++;
+                throw new AssertionError("Unexpected network attempt");
+            }
+            boxes.add(url.getQuery().split("box=")[1]);
+            return SystemClock.elapsedRealtime() >= recoverAt ? 200 : status;
+        }
+        public String getHeaderField(String name) { return "Retry-After".equals(name) ? "123" : null; }
+        public InputStream getInputStream() {
+            String reply = body;
+            if (clusters > 0) {
+                clusters--;
+                String[] box = url.getQuery().split("box=")[1].split(",");
+                double y = (Double.parseDouble(box[0]) + Double.parseDouble(box[2])) / 2;
+                double x = (Double.parseDouble(box[1]) + Double.parseDouble(box[3])) / 2;
+                reply = "{\"pois\":[{\"type\":\"1000\",\"lat\":" + y + ",\"lng\":" + x + "}]}";
+            }
+            return new ByteArrayInputStream(reply.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    private static Field field(Class<?> type, String name) throws Exception {
+        Field field = type.getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
+    }
+
+    private static void check(String label, boolean ok) {
+        if (!ok) throw new AssertionError(label);
+        System.out.println("PASS " + label);
+    }
+
+    private static void await(BooleanSupplier done) throws Exception {
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+        while (!done.getAsBoolean() && System.nanoTime() < end) Thread.sleep(10);
+        if (!done.getAsBoolean()) throw new AssertionError("Timed out. " + diagnostics());
+    }
+
+    private static void pumpOnce() throws Exception {
+        CountDownLatch pumped = new CountDownLatch(1);
+        field(BlitzerDe.class, "lastPump").setLong(null, 0);
+        MAIN.post(() -> {
+            pump();
+            pumped.countDown();
+        });
+        if (!pumped.await(5, TimeUnit.SECONDS)) throw new AssertionError("Main thread blocked");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void populate(long age) throws Exception {
+        android.content.Context ctx = new android.content.Context();
+        field(App.class, "app").set(null, ctx);
+        field(BlitzerDe.class, "view").set(null, new View(51.34, 6.34, 15, 0, 0, .02, .02, SystemClock.uptimeMillis() - 3000));
+        AppData.ensureCacheVersion(ctx);
+        field(AppData.class, "staticDb").set(null, new android.database.sqlite.SQLiteDatabase());
+        Map<Long, Object> snaps = (Map<Long, Object>) field(AppData.class, "SNAPS").get(null);
+        int gen = field(AppData.class, "GENERATION").getInt(null);
+        Constructor<?> ctor = Class.forName(AppData.class.getName() + "$Snap").getDeclaredConstructors()[0];
+        ctor.setAccessible(true);
+        for (long y = 705; y <= 707; y++) for (long x = 930; x <= 932; x++) {
+            double lat = (y + .5) * AppData.CELL - 90, lng = (x + .5) * AppData.CELL - 180;
+            snaps.put(y << 32 | x, ctor.newInstance(System.currentTimeMillis() - age, Collections.emptyList(),
+                    lat - .1, lng - .1, lat + .1, lng + .1, gen));
+        }
+    }
+
+    private static Work work(double y) {
+        double[] b = {y, 7, y + .02, 7.02};
+        return new Work(new Job(F_ALL, 0, K_VIEW, b, 4, -1), b[0], b[1], b[2], b[3], 0);
+    }
+
+    private static void setup(long age) throws Exception {
+        URL.setURLStreamHandlerFactory(protocol -> ("https".equals(protocol) || "http".equals(protocol))
+                ? new URLStreamHandler() {
+                    protected URLConnection openConnection(URL u) { return new Connection(u); }
+                } : null);
+        android.util.Log.QUIET = true;
+        ON = APP = LIVE = FOLLOW = true;
+        MAP = false;
+        populate(age);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void run() throws Exception {
+        setup(45_000);
+        GAP_MS = 1;
+        pumpOnce();
+        Field draining = field(BlitzerDe.class, "draining");
+        await(() -> boxes.size() >= 2 && queued() == 0 && !loadingNear());
+        for (int i = 0; i < 30; i++) pumpOnce();
+        check("30 scheduling events keep 404s at one near and one block attempt",
+                boxes.size() == 2 && queued() == 0 && cardFreshness(false, false)[0] == FRESH_PARTLY);
+        status = 200;
+        for (String key : new String[]{"CELL_RETRY", "BLOCK_RETRY"}) {
+            Map<Long, Long> waits = (Map<Long, Long>) field(BlitzerDe.class, key).get(null);
+            waits.replaceAll((id, at) -> at - 61_000L);
+        }
+        pumpOnce();
+        await(() -> boxes.size() == 4 && queued() == 0 && !loadingNear() && cardFreshness(false, false)[0] == FRESH_NOW);
+        check("recover after cooldown without resetting the cached data age",
+                System.currentTimeMillis() - cardFreshness(false, false)[1] >= 44_000);
+        await(() -> {
+            try { return !draining.getBoolean(null); } catch (Exception e) { throw new AssertionError(e); }
+        });
+
+        boxes.clear();
+        // One root plus four quarters and four subquarters. Only eight requests fit the first slice.
+        clusters = 2;
+        Work dense = work(52);
+        check("dense slice stays partial", !AppData.extras(dense, true).complete && boxes.size() == 8);
+        check("resume at the ninth box without repeating the first eight",
+                AppData.extras(dense, true).complete && boxes.size() == 9 && new HashSet<>(boxes).size() == 9);
+        check("complete map answer is cached", AppData.extras(dense, true).complete && boxes.size() == 9);
+        AppData.requestRefresh(System.currentTimeMillis() + 1, Collections.singletonList(work(53).job.box), Collections.emptyList());
+        check("refreshing another area leaves cache intact", AppData.extras(dense, true).complete && boxes.size() == 9);
+        body = "{\"pois\":null}";
+        check("explicit null represents empty", AppData.extras(work(54), true).complete);
+        body = "{}";
+        boolean invalid = false;
+        try { AppData.extras(work(55), true); } catch (java.io.IOException expected) { invalid = true; }
+        check("missing pois rejected", invalid);
+        body = "{\"pois\":[{\"type\":\"1000\"}]}";
+        int before = boxes.size();
+        check("invalid cluster does not fan out", !AppData.extras(work(56), true).complete && boxes.size() == before + 1);
+        APP = false;
+        Work malformed = work(56.5);
+        before = boxes.size();
+        java.lang.reflect.Method answer = BlitzerDe.class.getDeclaredMethod("answer", Work.class, java.util.Set.class);
+        answer.setAccessible(true);
+        answer.invoke(null, malformed, new HashSet<Long>());
+        check("website stops at a malformed group without scheduling descendants",
+                boxes.size() == before + 1 && queued() == 0 && !malformed.job.partCells.isEmpty());
+        APP = true;
+        status = 503;
+        FALLBACK = true;
+        int paused = 0;
+        before = boxes.size();
+        for (int i = 0; i < 2; i++) {
+            try { AppData.extras(work(57), true); }
+            catch (Wait wait) {
+                if (wait.code == 503 && wait.waitMs > 120_000L && !fallsBackOn(wait)) paused++;
+            }
+            AppData.sourceChanged();
+        }
+        check("server pause survives source changes", paused == 2 && boxes.size() == before + 1);
+        check("only the fake marker service was used", unexpected == 0);
+    }
+
+    /** Optional wall-clock comparison. Can run against the original v2.45.0 classes too. */
+    private static void measure(String scenario) throws Exception {
+        setup(0);
+        int seconds = 75;
+        status = 200;
+        switch (scenario) {
+            case "ok": break;
+            case "404": status = 404; break;
+            case "recover": status = 404; recoverAt = SystemClock.elapsedRealtime() + 55_000; break;
+            case "invalid": body = "{}"; break;
+            case "dense": clusters = 1000; seconds = 5; GAP_MS = 20; break;
+            case "broken": body = "{\"pois\":[{\"type\":\"1000\"}]}"; seconds = 5; GAP_MS = 20; break;
+            case "429": status = 429; seconds = 5; break;
+            case "503": status = 503; seconds = 5; break;
+            default: throw new IllegalArgumentException(scenario);
+        }
+        long start = SystemClock.elapsedRealtime();
+        MAIN.post(BlitzerDe::pump);
+        int ticks = 0, blue = 0;
+        while (SystemClock.elapsedRealtime() - start < seconds * 1000L) {
+            Thread.sleep(100);
+            if (++ticks % 100 == 0) MAIN.post(BlitzerDe::pump);
+            if (cardFreshness(false, false)[0] == FRESH_LOADING) blue++;
+        }
+        check("HTTP fixture only", unexpected == 0 && !boxes.isEmpty());
+        System.out.printf("%s seconds=%d calls=%d loadingSamples=%d/%d state=%d queued=%d%n",
+                scenario, seconds, boxes.size(), blue, ticks, cardFreshness(false, false)[0], queued());
+    }
+
+    public static void main(String[] args) {
+        try {
+            if (args.length == 0) run();
+            else measure(args[0]);
+            System.out.println("ALL PASSED");
+            System.exit(0);
+        } catch (Throwable t) {
+            t.printStackTrace();
+            System.exit(1);
+        }
+    }
+}

@@ -30,7 +30,10 @@ public final class Limits {
         }, 30_000);
     }
 
-    /** The manager's dump and its parts', on one line. */
+    /** A shareable indicator, independent of the contents of Maps' internal fields. */
+    static boolean available() { return manager.get() != null; }
+
+    /** Local Android log only. */
     static String dump() {
         Object m = manager.get();
         if (m == null) return "no manager (not made yet in this Maps run)";
