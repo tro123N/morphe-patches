@@ -1184,13 +1184,11 @@ final class Fr {
         M.put(" · Rest unvollständig", " · autres données incomplètes");
         M.put("App-Daten hier nicht aktuell bestätigt", "Actualité des données locales de l’appli non confirmée");
         M.put("Wie bei der Navigation", "Comme en navigation");
-        M.put("Blitzer starten", "Activer les alertes");
-        M.put("Blitzer stoppen", "Arrêter les alertes");
+        M.put("Blitzer.de starten", "Activer les alertes");
+        M.put("Blitzer.de stoppen", "Arrêter les alertes");
         M.put("Warnungen und genauen Standort aktivieren.", "Activez les alertes et la localisation précise.");
         M.put("Dienst nicht gestartet. Standort und Installation prüfen.", "Service non démarré. Vérifiez la localisation et l’installation.");
         M.put("Eine Fahrt ohne Ziel", "Trajet sans destination");
-        M.put("Startknopf auf der Karte", "Bouton de démarrage sur la carte");
-        M.put("Für eine Fahrt auf „Blitzer starten“ tippen, dann das Display sperren. Beenden über die Karte oder die Benachrichtigung.", "Touchez « Activer les alertes » pour un trajet, puis verrouillez l’écran. Arrêt depuis la carte ou la notification.");
         M.put("Erste Warnung vor Blitzern und Polizei", "Première alerte radar ou contrôle");
         M.put("Warnton auf dieser Fahrt", "Son d’alerte pour ce trajet");
         M.put("Für den Startknopf. Stummschaltungen gelten weiterhin.", "Pour les trajets lancés avec le bouton. Les mises en sourdine restent actives.");

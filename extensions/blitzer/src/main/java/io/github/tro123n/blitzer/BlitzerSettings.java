@@ -1294,9 +1294,6 @@ public final class BlitzerSettings extends Activity {
                     blitzerTitle(PAGE_BLITZER_WARN), () -> open(this, PAGE_BLITZER_WARN));
         }
         heading(body, BlitzerDe.t("Eine Fahrt ohne Ziel", "One trip without a destination"));
-        blitzerSwitch(body, QuickRide.BUTTON, BlitzerDe.t("Startknopf auf der Karte", "Start button on the map"),
-                BlitzerDe.t("Für eine Fahrt auf „Blitzer starten“ tippen, dann das Display sperren. Beenden über die Karte oder die Benachrichtigung.",
-                        "Tap Start alerts for one trip, then lock the phone. Stop from the map or the notification."));
         blitzerChoice(body, QuickRide.RANGE, BlitzerDe.t("Erste Warnung vor Blitzern und Polizei", "First camera and police alert"),
                 QuickRide.labels(), 0);
         blitzerSwitch(body, QuickRide.SOUND, BlitzerDe.t("Warnton auf dieser Fahrt", "Alert tone on this trip"),
@@ -1400,7 +1397,6 @@ public final class BlitzerSettings extends Activity {
                             .remove(BlitzerDe.KEY_BADGE_X).remove(BlitzerDe.KEY_BADGE_Y)
                             .remove(BlitzerDe.KEY_SEARCH_X).remove(BlitzerDe.KEY_SEARCH_Y)
                             .remove(BlitzerDe.KEY_DRIVE_X).remove(BlitzerDe.KEY_DRIVE_Y)
-                            .remove(QuickRide.X).remove(QuickRide.Y)
                             .remove(SpeedLimit.KEY_X).remove(SpeedLimit.KEY_Y).apply();
                     SpeedLimit.forget();   // the speed limit sign too (it can be dragged as well)
                     BlitzerDe.settingsChanged(this);

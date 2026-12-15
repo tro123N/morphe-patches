@@ -10,17 +10,15 @@ import android.widget.Toast;
 /** One explicitly started trip. Never persist a running session or change the user's automatic service policy. */
 final class QuickRide {
     private QuickRide() {}
-    static final String BUTTON = "blitzer_trip_button", SOUND = "blitzer_trip_sound",
-            BUZZ = "blitzer_trip_buzz", RANGE = "blitzer_trip_range",
-            X = "blitzer_trip_x", Y = "blitzer_trip_y";
+    static final String SOUND = "blitzer_trip_sound",
+            BUZZ = "blitzer_trip_buzz", RANGE = "blitzer_trip_range";
     static final int[] METRES = {0, 200, 300, 500, 800, 1000, 1500, 2000, 3000};
-    static volatile boolean button = true, sound = true, buzz = true;
+    static volatile boolean sound = true, buzz = true;
     static volatile int distance;
     private static volatile boolean requested;
     private static long token;
 
     static void read(Context c) {
-        button = BlitzerDe.pref(c, BUTTON);
         sound = BlitzerDe.pref(c, SOUND);
         buzz = BlitzerDe.pref(c, BUZZ);
         distance = METRES[BlitzerDe.choice(c, RANGE, METRES.length, 0)];
@@ -40,8 +38,8 @@ final class QuickRide {
     static boolean vibrate() { return running() ? buzz : BlitzerDe.VIBRATE; }
 
     static String buttonText() {
-        return !requested ? BlitzerDe.t("Blitzer starten", "Start alerts")
-                : running() ? BlitzerDe.t("Blitzer stoppen", "Stop alerts") : BlitzerDe.t("Startet …", "Starting …");
+        return !requested ? BlitzerDe.t("Blitzer.de starten", "Start alerts")
+                : running() ? BlitzerDe.t("Blitzer.de stoppen", "Stop alerts") : BlitzerDe.t("Startet …", "Starting …");
     }
 
     static void toggle(Activity a) {
