@@ -1,5 +1,8 @@
 name: Messradar
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/messradar.yml', 'tools/messradar/**']
   workflow_dispatch:
   schedule:
     - cron: '12 * * * *'
@@ -11,7 +14,9 @@ concurrency:
 
 jobs:
   collect:
-    if: github.ref == 'refs/heads/main' && vars.MESSRADAR_ACTIVE == '1'
+    permissions:
+      contents: write
+    if: github.repository == 'tro123N/morphe-patches' && github.ref == 'refs/heads/main' && vars.MESSRADAR_ACTIVE != '0'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -24,13 +29,23 @@ jobs:
           java-version: '21'
       - name: Evaluate authorized mobile exports
         env:
+          GH_TOKEN: ${{ github.token }}
+          MESSRADAR_APP: '1'
+          MESSRADAR_DRAFT_ONLY: '1'
+          MESSRADAR_CELLS: '[[51.5,6.7],[51.5,6.9],[51.3,6.7],[51.3,6.9]]'
+          MESSRADAR_KEY: ${{ secrets.MESSRADAR_KEY }}
           MESSRADAR_SOURCE: ${{ secrets.MESSRADAR_SOURCE }}
           MESSRADAR_AREAS: ${{ secrets.MESSRADAR_AREAS }}
           MESSRADAR_SOURCE_TOKEN: ${{ secrets.MESSRADAR_SOURCE_TOKEN }}
           MESSRADAR_STATE: ${{ secrets.MESSRADAR_STATE }}
           MESSRADAR_STATE_TOKEN: ${{ secrets.MESSRADAR_STATE_TOKEN }}
-          MESSRADAR_BOOTSTRAP: ${{ vars.MESSRADAR_BOOTSTRAP }}
-        run: python3 tools/messradar/collect.py "$RUNNER_TEMP/radar" --remote-state
+          MESSRADAR_BOOTSTRAP: ${{ github.event_name == 'push' && '1' || vars.MESSRADAR_BOOTSTRAP }}
+        run: |
+          if [[ -n "$MESSRADAR_STATE" ]]; then
+            env -u GH_TOKEN -u MESSRADAR_KEY python3 tools/messradar/collect.py "$RUNNER_TEMP/radar" --remote-state
+          else
+            bash tools/messradar/github-state.sh "$RUNNER_TEMP/radar"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: forecast

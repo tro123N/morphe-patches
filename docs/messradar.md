@@ -55,7 +55,9 @@ Methodischer Hintergrund sind [fortlaufende Prüfung vor dem Lernen bei River](h
 
 Die private Datei im App-Verzeichnis ohne Android-Sicherung enthält Standortanker, einen Hash des Straßennamens, bekannte Richtung, letzte Meldungsnummer und Zeit, Tageswerte, Abrufzeitpunkte der Gebiete und zusammengefasste Prüfergebnisse. Aus den Gebieten können Rückschlüsse auf betrachtete Regionen möglich sein. Messradar lädt weder diese Datei noch GPS-Tracks hoch. Die ohnehin aktivierte App-Quelle erhält weiterhin die für ihre Abfragen erforderlichen Gebiete.
 
-**Gemeinsame Prognosedatei laden** ist standardmäßig aus. Der optionale Download ruft für alle Geräte dieselbe Datei von GitHub ab. GitHub sieht die IP-Adresse. Nur eine Datei des aktuellen Berliner Tages wird ausgewertet. Das Gerät trainiert sein Modell nie mit diesen Vorhersagen. Benachbarte Punkte werden zusammengefasst. Ohne veröffentlichte Datei funktioniert das lokale Lernen weiter.
+**Gemeinsame Prognosedatei laden** ist ab Version 2.51 standardmäßig aktiv und kann ausgeschaltet werden. Der optionale Download ruft für alle Geräte dieselbe Datei von GitHub ab. GitHub sieht die IP-Adresse. Nur eine Datei des aktuellen Berliner Tages wird ausgewertet. Das Gerät trainiert sein Modell nie mit diesen Vorhersagen. Benachbarte Punkte werden zusammengefasst. Ohne veröffentlichte Datei funktioniert das lokale Lernen weiter.
+
+Der zentrale Lernstand entsteht unabhängig von den Handys. Stündlich sind Abrufe rund um Duisburg vorgesehen. Der Fortschritt im Menü zeigt den lokalen Bestand. Die drei Balken beziehen sich jeweils auf alle lokalen Standorte und zeigen Wiederkehr, beobachtete Zeit und die vollständige Eignung im laufenden Zeitfenster.
 
 Der [zentrale Sammler](../tools/messradar/README.md) setzt eine freigegebene Datenquelle und privaten Speicher voraus. Das Patch-Release allein liefert keine historischen Daten.
 

@@ -106,7 +106,7 @@ def rows(dbfile):
         for i,(y,x,ident,kind,street,count,heading) in enumerate(db.execute(query)):
             if i>=50000:
                 raise ValueError("truncated source")
-            if int(kind) in (4,5,99):
+            if int(kind) in (-2,-1,0,4,5,20,21,22,23,24,25,26,99):
                 continue  # police and alcohol checks are not camera forecasts
             if int(kind) not in (1,2,3,6,7,8,9,10,11,12,13,14,15):
                 raise ValueError("unknown mobile category")
@@ -163,7 +163,10 @@ def main():
         archive = args.archive or root/"source.zip"
         if not args.archive:
             areas = os.environ.get("MESSRADAR_AREAS")
-            if areas:
+            if not os.environ.get("MESSRADAR_SOURCE") and os.environ.get("MESSRADAR_APP")=="1":
+                from app_export import sample
+                sample(MODEL,Direct,rows,archive,root/"source.db",json.loads(os.environ["MESSRADAR_CELLS"]))
+            elif areas:
                 fresh_export(archive,root/"source.db",json.loads(areas))
             else:
                 transfer("SOURCE", archive)

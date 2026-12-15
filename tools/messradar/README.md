@@ -1,6 +1,6 @@
 # Messradar zentral betreiben
 
-Der Sammler baut den Lernstand aus freigegebenen App-Snapshots auf. Er arbeitet ohne Telemetrie von den Handys. Der stündliche Lauf ist ausgeschaltet, bis eine berechtigte Quelle und ein privater Speicher konfiguriert sind. Die Berechtigung für automatisierten Abruf, Speicherung und Veröffentlichung der abgeleiteten Standortwerte vor der Aktivierung klären. Der Sammler enthält keine Zugangsdaten.
+Der Sammler baut den Lernstand aus freigegebenen App-Snapshots auf. Er arbeitet ohne Telemetrie von den Handys. Der stündliche Lauf ist im Originalrepository für vier Rasterzellen rund um Duisburg eingerichtet. Die Variable MESSRADAR_ACTIVE=0 pausiert ihn. Die Berechtigung für automatisierten Abruf, Speicherung und Veröffentlichung der abgeleiteten Standortwerte vor der Aktivierung klären. Der Sammler enthält keine Zugangsdaten.
 
 ## Lokal prüfen
 
@@ -13,6 +13,12 @@ python3 tools/messradar/collect.py /srv/messradar --archive /srv/exports/mobile.
 ```
 
 Der Sammler sperrt den Ordner während der Verarbeitung. **private.gz** enthält den Lernstand und muss privat gesichert werden. Nur **forecast.mr.gz** ist für die Ausgabe bestimmt. Sie enthält sechs Zeitfenster mit Koordinaten, Richtung, Anzahl der Einsatztage und Beobachtungen, Stufe und gegebenenfalls einem gerundeten Prozentwert. Diese Werte enthalten weiterhin genaue Standorte. Keine Rohdaten, Tokens oder Testdateien veröffentlichen.
+
+## GitHub als Speicher
+
+Ohne externe Quelle verwendet die Action die freigegebene App-Quelle mit eigener Sitzung und prüft das HTTP-Datum. Die Reichweite wird wie auf dem Smartphone näherungsweise aus dem Abstand zur entferntesten geeigneten Meldung abgeleitet. Unbrauchbare Antworten werden ausgelassen. Die Datenbanken werden nur vorübergehend verarbeitet.
+
+Ohne MESSRADAR_STATE liegen die beiden letzten Lernstände als komprimierte Dateien im unveröffentlichten Release-Entwurf messradar-private. Wer Schreibzugriff hat, kann den Entwurf lesen. Diesen Entwurf niemals veröffentlichen. Ein zusätzlicher GPG-Schlüssel über MESSRADAR_KEY ist für neue Bestände möglich. Bestehende Dateien vor einem Wechsel des Speicherformats migrieren. Nach dem Upload wird die Datei erneut geladen und byteweise geprüft. Das öffentliche Repository nutzt Standard-Runner. Zeitplan und Verfügbarkeit unterliegen den GitHub-Limits.
 
 ## Quellen
 
@@ -39,7 +45,7 @@ Die Antwort muss für den angegebenen Radius vollständig sein und den Aufnahmez
 
 ## Zeitplan und Veröffentlichung
 
-Der GitHub-Actions-Workflow `messradar.yml` gehört in `.github/workflows/`. Er läuft auf dem Hauptzweig stündlich, sobald die Variable `MESSRADAR_ACTIVE` den Wert `1` hat. Ein manueller Lauf ist ebenfalls möglich. Die Zugangsdaten als Repository-Secrets hinterlegen.
+Der GitHub-Actions-Workflow `messradar.yml` gehört in `.github/workflows/`. Er läuft auf dem Hauptzweig stündlich, sofern MESSRADAR_ACTIVE nicht auf 0 steht. Ein manueller Lauf ist ebenfalls möglich. Die Zugangsdaten als Repository-Secrets hinterlegen.
 
 | Name | Bedeutung |
 | --- | --- |
