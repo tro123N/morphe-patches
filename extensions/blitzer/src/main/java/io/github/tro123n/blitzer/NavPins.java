@@ -87,7 +87,7 @@ final class NavPins {
     }
 
     static boolean wanted() {
-        return wantPins() || wantLines();
+        return wantPins() || wantLines() || Messradar.wanted();
     }
 
     /** Whether the pins are drawn over the map now (Maps then gets none of them). */
@@ -230,22 +230,28 @@ final class NavPins {
         try {
             pins = wantPins();
             lines = wantLines();
-            want = (pins || lines) && now - failedAt > 10_000;
+            boolean radar = Messradar.wanted();
+            want = (pins || lines || radar) && now - failedAt > 10_000;
             if (want) {
                 if (now - hostAskedAt > 1000) {
                     hostAskedAt = now;
                     BlitzerDe.MAIN.post(NavPins::ensureHost);
                 }
-                if (now - candidatesAt > 1000 || candidates.isEmpty() && closures.isEmpty() && now - candidatesAt > 250) {
+                if (now - candidatesAt > 1000 || candidates.isEmpty() && closures.isEmpty() && !radar && now - candidatesAt > 250) {
                     candidatesAt = now;
                     candidates = pins ? candidates() : Collections.emptyList();
                     closures = lines ? closures() : Collections.emptyList();
+                    try {
+                        forecasts = radar ? Messradar.nearby(centre()) : Collections.emptyList();
+                    } catch (RuntimeException unavailable) {
+                        forecasts = Collections.emptyList();
+                    }
                     moved = true;   // new things to draw
                 }
                 if (hostShown) {
                     int r = project(pins, lines, moved);
                     if (r >= 0) okAt = now;
-                    if (r > 0) movedAt = now;
+                    if (r > 0 && !moved) movedAt = now;
                     count(now, r > 0 && !moved);
                 }
             } else {
@@ -263,8 +269,9 @@ final class NavPins {
             state = "Fehler: " + t;
             if (failedInRow <= 1) BlitzerDe.log("navpins: " + t);
         }
-        if (!want && frame.n + frame.segs > 0) {
+        if (!want && frame.n + frame.segs + frame.dots > 0) {
             frame = Frame.EMPTY;
+            Messradar.visible = 0;
             invalidateHost();
         }
         boolean ok = want && now - okAt < STALE_MS;
@@ -327,6 +334,7 @@ final class NavPins {
     /** Whether the card looks dark now (BlitzerBanner): the discs in the card's shades for it. */
     static volatile boolean dark;
 
+    private static List<RadarFeed.Point> forecasts = Collections.emptyList();
     private static volatile List<Cand> candidates = Collections.emptyList();
     /** The closures' stretches near the view: lat, lng, lat, lng ... each. */
     private static volatile List<double[]> closures = Collections.emptyList();
@@ -551,7 +559,7 @@ final class NavPins {
         }
         if (n > 0 && MODELS) models.begin(proj, at, sx, sy);
         else models.clear();
-        publish(list, n, top, sh, d, segs, nsegs);
+        publish(list, n, top, sh, d, segs, nsegs, proj, left, sw, sx, sy, zoom);
         state = String.format(Locale.ROOT, "%s%s (Projektion %.0fx%.0f, Fläche %dx%d)",
                 pins ? "Pins " + frame.n + " von " + list.size() + ", 3D " + models.count : "ohne Pins",
                 lines ? ", Linien " + stretches.size() + " (" + nsegs + " Abschnitte)" : ", Linien aus", pw, ph, sw, sh);
@@ -568,7 +576,8 @@ final class NavPins {
     }
 
     /** Worker thread: the projected pins thinned out where they crowd (cameras first, the nearest first), drawn far to near. */
-    private static void publish(List<Cand> list, int n, float top, int sh, float d, float[] segs, int nsegs) {
+    private static void publish(List<Cand> list, int n, float top, int sh, float d, float[] segs, int nsegs,
+                                Object proj, float left, int sw, float sx, float sy, double zoom) {
         Integer[] order = new Integer[n];
         for (int i = 0; i < n; i++) order[i] = i;
         final List<Cand> l = list;
@@ -617,6 +626,27 @@ final class NavPins {
             f.glyph[i] = glyph[j]; f.disc[i] = disc[j]; f.limit[i] = limit[j]; f.away[i] = away[j];
         }
         models.finish();
+        // Forecasts use the current projection, below actual pins and outside their collision boxes.
+        if (zoom >= 13 && Messradar.wanted() && !forecasts.isEmpty()) {
+            f.radar = new float[4 * 18];
+            boolean labels = Messradar.numbers && zoom >= 16;
+            outer: for (RadarFeed.Point point : forecasts) {
+                if (f.dots >= 18) break;
+                if (!Pins.screen(proj, point.lat, point.lon, POINT)) continue;
+                float x = left + POINT[0]*sx, y = top + POINT[1]*sy;
+                if (!(x > left+5*d && x < left+sw-5*d && y > top+5*d && y < top+sh-5*d)) continue;
+                boolean label = labels && point.percent > 0 && x < left+sw-45*d;
+                for (int i=0; i<n; i++) {
+                    if (Math.abs(x-px[i]) < 48*d && Math.abs(y-py[i]) < 76*d) continue outer;
+                }
+                for (int i=0; i<f.dots*4; i+=4) {
+                    if (Math.abs(x-f.radar[i]) < (labels?48:18)*d && Math.abs(y-f.radar[i+1]) < 18*d) continue outer;
+                }
+                int j = 4*f.dots++;
+                f.radar[j]=x; f.radar[j+1]=y; f.radar[j+2]=point.level; f.radar[j+3]=label?point.percent:0;
+            }
+        }
+        Messradar.visible=f.dots;
         frame = f;
         invalidateHost();
     }
@@ -624,6 +654,8 @@ final class NavPins {
     private static final class Frame {
         static final Frame EMPTY = new Frame(0, new float[0], 0);
         final int n, segs;
+        int dots;
+        float[] radar;
         final float[] x, y, s, seg;
         final String[] text;
         final int[] color, glyph, disc, limit;
@@ -737,6 +769,8 @@ final class NavPins {
         private final Map<String, Badge> badges = new HashMap<>();
 
         private final Paint sign = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint forecast = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final String[] rates = new String[101];
 
         Layer() {
             sign.setTextAlign(Paint.Align.CENTER);
@@ -758,6 +792,25 @@ final class NavPins {
                 line.setStrokeWidth(5f * density);
                 canvas.drawLines(f.seg, 0, f.segs * 4, edge);
                 canvas.drawLines(f.seg, 0, f.segs * 4, line);
+            }
+            if (f.dots > 0 && Messradar.wanted()) {
+                float unit = density;
+                forecast.setTextSize(10*unit);
+                for (int i=0; i<f.dots*4; i+=4) {
+                    float x=f.radar[i], y=f.radar[i+1];
+                    int level=(int)f.radar[i+2], percent=(int)f.radar[i+3];
+                    forecast.setColor(0xe628303c);
+                    canvas.drawCircle(x,y,4*unit,forecast);
+                    forecast.setColor(level==3?0xfffa5359:level==2?0xffff922f:0xffffd653);
+                    canvas.drawCircle(x,y,3*unit,forecast);
+                    if (percent>0 && Messradar.numbers) {
+                        if (rates[percent]==null) rates[percent]=percent+"%";
+                        forecast.setColor(0xda202934);
+                        canvas.drawRoundRect(x+5*unit,y-7*unit,x+34*unit,y+7*unit,5*unit,5*unit,forecast);
+                        forecast.setColor(0xffffffff);
+                        canvas.drawText(rates[percent],x+8*unit,y+3.5f*unit,forecast);
+                    }
+                }
             }
             if (f.n == 0 || !wantPins()) return;
             boolean card = LOOK == 0;

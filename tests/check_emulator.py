@@ -102,6 +102,16 @@ else:
     if found_hooks.get('pins') == '+' and re.search(r'pins: [1-9]\d* drawn', log.split('STEP diagnose')[0]):
         if not any(t == '✅ Pins auf der Karte' for t in diag):
             must.append('Maps drew its places with our pins before the Diagnose page opened, which does not show the pins hook as in use')
+radar = texts('06-messradar') + texts('06-messradar-stats')
+if not any('Punkte beim Navigieren' in text for text in radar) or not any('Prognoseprüfung' in text for text in radar):
+    must.append('Messradar display settings or validation missing')
+else:
+    info.append('Messradar display settings and validation opened')
+card = texts('04-card-tap')
+if any('Blitzer.de starten' in text or 'Blitzer.de im Hintergrund' in text for text in card):
+    must.append('obsolete duplicate background controls')
+(info if sum('Blitzer.me im Hintergrund' in text for text in card)==1 else may).append(
+    'number of Blitzer.me controls in the open card: ' + str(sum('Blitzer.me im Hintergrund' in text for text in card)))
 found = texts('06-settings-search')
 # The closure settings as they are named now (the red line, the avoid button, avoiding by itself).
 closure_rows = ('Sperrungen als rote Linie', 'Knopf „Sperrung umfahren“ im Kästchen', 'Sperrungen von selbst umfahren')

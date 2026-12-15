@@ -242,7 +242,7 @@ public final class BlitzerService extends Service {
         String source = BlitzerDe.sourceLabel();
         if (BlitzerWarn.countryMuted()) line = BlitzerDe.t("Warnungen in diesem Land aus", "Warnings off in this country");
         if (muted && !line.contains("🔇")) line += " · 🔇";
-        b.setContentTitle(QuickRide.requested() || BlitzerDe.SERVICE ? BlitzerDe.t("Blitzer.de im Hintergrund", "Blitzer.de in the background")
+        b.setContentTitle(QuickRide.requested() || BlitzerDe.SERVICE ? BlitzerDe.t("Blitzer.me im Hintergrund", "Blitzer.me in the background")
                     : guard ? BlitzerDe.t("Blitzer.de bei Bildschirmsperre", "Blitzer.de when locked")
                     : BlitzerDe.t("Blitzer.de im Fahrmodus", "Blitzer.de in drive mode"))
                 .setContentText(line)

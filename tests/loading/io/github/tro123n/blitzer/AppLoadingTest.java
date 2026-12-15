@@ -223,7 +223,35 @@ public final class AppLoadingTest {
             AppData.sourceChanged();
         }
         check("server pause survives source changes", paused == 2 && boxes.size() == before + 1);
+        radar();
         check("only the fake marker service was used", unexpected == 0);
+    }
+
+    private static void radar() throws Exception {
+        android.content.Context ctx=new android.content.Context();
+        java.io.File state=new java.io.File(ctx.getNoBackupFilesDir(),"messradar-state.gz");
+        ON=APP=true;
+        FALLBACK=false;
+        Messradar.read(ctx);
+        java.time.ZonedDateTime now=java.time.ZonedDateTime.now(RadarModel.ZONE);
+        Cam control=AppData.camera(33,51.595,6.795,4,"","",1,false);
+        Cam fixed=AppData.camera(34,51.456,6.76,1,"50","",1,true);
+        for(int i=11;i>0;i--) {
+            Cam camera=AppData.camera(100+i,51.45,6.75,1,"50","Teststr.",2,false);
+            Messradar.observe(now.minusDays(i).toInstant().toEpochMilli(),51.5,6.7,
+                    java.util.Arrays.asList(camera,control,fixed),true);
+        }
+        await(state::exists);
+        try(java.io.FileInputStream in=new java.io.FileInputStream(state)) {
+            RadarModel model=RadarModel.load(in);
+            check("only mobile app cameras enter the private model",model.sites==1 && model.samples==10 && model.reports==10);
+            RadarModel.Site site=model.cells.get(RadarModel.cell(51.45,6.75)).get(0);
+            check("a site can become visible after restart",RadarFeed.point(model,site,RadarModel.day(System.currentTimeMillis()),
+                    RadarModel.slot(System.currentTimeMillis()))!=null);
+        }
+        Messradar.clear();
+        await(()->!state.exists());
+        check("radar reset removes learned state",!state.exists());
     }
 
     /** Optional wall-clock comparison. Can run against the original v2.45.0 classes too. */

@@ -1,0 +1,60 @@
+# Messradar
+
+Messradar beantwortet eine konkrete Frage. Wie häufig taucht an dieser Stelle zu ähnlichen Zeiten eine mobile Meldung in der App-Quelle auf? Die Schätzung hängt davon ab, was dort gemeldet wird und wann Daten vorliegen. Eine Kontrolle kann ungemeldet bleiben. Auch eine bereits beendete Kontrolle kann noch in der Quelle stehen.
+
+## Erste Schritte
+
+1. In den Blitzer.de-Einstellungen die App-Quelle wählen. **Messradar** lernt standardmäßig auf dem Gerät, wenn der Patch frische mobile Daten lädt. Der Patch fordert dafür keine zusätzlichen Blitzer.de-Abfragen an.
+2. Unter **Blitzer.de → Messradar** nachsehen, ob **Abrufe** und **Standorte** steigen. Die lokale Datenbank startet leer. Ohne neue Antworten, etwa bei einer Umschaltung auf die Website, pausiert das Lernen. Bereits berechnete Punkte können sichtbar bleiben.
+3. **Punkte auf der Karte** und **Punkte beim Navigieren** getrennt einstellen. Über **Mindeststufe** lassen sich nur orange und rote oder nur rote Punkte einblenden. Bei bekannter Messrichtung kann der Patch die Gegenrichtung ausblenden. Er vergleicht die Richtung mit dem Routenverlauf am Punkt. Ohne erkannte Route hilft die Fahrtrichtung höchstens im Umkreis von 150 Metern.
+4. Zum Entfernen der örtlichen Daten **Messradar zurücksetzen** wählen. Um weiteres Lernen zu verhindern, zusätzlich **Messradar** ausschalten.
+
+Fahrende dürfen in Deutschland die Warnfunktion für Verkehrsüberwachungsmaßnahmen gemäß [§ 23 Absatz 1c StVO](https://www.gesetze-im-internet.de/stvo_2013/__23.html) nicht verwenden. Die jeweiligen örtlichen Regeln beachten.
+
+## Was ein Punkt bedeutet
+
+Ein Punkt bezieht sich auf die erste verwertbare Stichprobe des jeweiligen Vierstundenfensters ab 0, 4, 8, 12, 16 oder 20 Uhr in der Zeitzone Europe/Berlin. Die Zeit bezieht sich auf das aktuelle Fenster auf der Karte. Die Ankunftszeit an einem weit entfernten Ziel kann in ein anderes Fenster fallen.
+
+| Farbe | Geschätzte Meldechance |
+| --- | --- |
+| Gelb | 8 bis unter 20 Prozent |
+| Orange | 20 bis unter 40 Prozent |
+| Rot | ab 40 Prozent |
+
+Ab Zoomstufe 13 erscheinen höchstens 18 kleine Punkte. Bei einer geladenen Meldung im Umkreis von 60 Metern weicht der Punkt. Beim Navigieren haben Symbole und 3D-Modelle zusätzlich einen geschützten Bereich auf dem Bildschirm. Punkte lösen weder Ton noch Vibration aus, erscheinen nicht als echte Kamera im Kästchen und ändern keine Route. Die Karte kann trotz vorhandener Daten leer bleiben, etwa bei zu schwacher Datenlage oder stummgeschaltetem Land.
+
+**Meldechance in Prozent** ist optional. Ab Zoomstufe 16 ist eine Zahl in Fünferschritten möglich. Dafür braucht ein Standort mindestens 28 Beobachtungen in diesem Zeitfenster, fünf Einsatztage und ein zeitlich gewichtetes Beobachtungsgewicht von mindestens 14. Im entsprechenden Zehn-Prozent-Bereich müssen außerdem mindestens 100 Prognosen geprüft worden sein. Erwartete und beobachtete Häufigkeit dürfen sich dort im Mittel um höchstens fünf Prozentpunkte unterscheiden. Diese Prüfung über mehrere Standorte kann Unsicherheit an einem einzelnen Standort nicht ausschließen.
+
+## Was gezählt wird
+
+- Mobile Daten kommen aus dem frisch abgerufenen SQLite-Bestand der App-Quelle. Fest installierte Kameras, Polizeikontrollen, Alkoholkontrollen, Baustellen, Website, Waze und wieder eingelesene Cache-Dateien liefern keine Trainingsziele.
+- Ein fester Bezugspunkt bündelt Meldungen in bis zu 20 Metern Entfernung. So können aufeinanderfolgende kleine Abweichungen den Standort nicht eine Straße entlang verschieben. Verschiedene bekannte Straßennamen oder Fahrtrichtungen mit mehr als 60 Grad Unterschied bleiben getrennt. Bei fehlenden Angaben sind Verwechslungen an Kreuzungen oder Parallelstraßen möglich.
+- Derselbe Einsatz zählt höchstens einmal am Tag. Ein neuer Einsatz erfordert mindestens acht Stunden Abstand zum letzten Fund und in der Regel eine neue Meldungsnummer. Unveränderte Nummern werden erst nach mehr als sieben Tagen ohne Fund erneut gezählt. Lange stehende Anhänger können mehrere Zeitfenster belegen.
+- Der Entdeckungstag zählt nur für die Wiederkehr. Für einen Punkt braucht es drei Einsatztage, bei durchgängig fehlenden Bestätigungen fünf. Hinzu kommen mindestens acht beobachtete Tage nach der Entdeckung, darunter zwei Tage mit Meldung, vier Beobachtungen im passenden Fenster und mindestens drei zeitlich gewichtete Beobachtungen dort. Bei mehr als 90 Kalendertagen ohne Fund bleibt der Standort unsichtbar.
+- Ohne verwertbare Antwort entsteht kein negatives Beispiel. Lokal schätzt der Patch die Reichweite einer intakten Antwort mit mindestens zwei Zeilen aus 90 Prozent des Abstands zur entferntesten geeigneten Zeile. Nur innerhalb dieser Reichweite und der eigenen Rasterzelle zählt ein fehlender Eintrag. Das ist eine Näherung. Dichte Gebiete, die Meldebereitschaft und die Auswahl der besuchten Gegenden können die Auswertung verzerren. Ein leerer lokaler Abruf belegt keine Abdeckung.
+- Die auf Tage verdichtete Historie umfasst bis zu 730 zurückliegende Tage und den laufenden Tag. Ältere Befunde verlieren alle 120 Tage die Hälfte ihres Gewichts. Beim nächsten aktiven Tageswechsel oder Start werden veraltete Einträge entfernt. Auf dem Gerät sind höchstens 4.096 Standorte möglich. Der Zähler **ausgelassen** erfasst unter anderem Kapazitätsgrenzen.
+
+## Wie sich das Modell prüft
+
+Die Basis berechnet eine geglättete Meldequote pro Standort, bei der jeder Tag höchstens einmal zählt. Ein zweites Modell bezieht Tageszeit, Wochentag und Werktag oder Wochenende ein. Bei wenigen Beobachtungen nähert sich die Zeitschätzung der Basis an. Das Modell bewertet beide Prognosen vor dem Einlernen der neuen Stichprobe. Sinkt der aufsummierte quadratische Fehler des Zeitmodells im Vergleich zur Basis, wächst sein Einfluss. Das Gewicht gilt für alle Standorte desselben Lernbestands.
+
+Unter **Prognoseprüfung** stehen die lokalen Prüfungen. Die Auswertung enthält auch niedrige Prognosen, die keinen Punkt ergeben. Sie beginnt nach acht beobachteten Tagen mit vier passenden Zeitfenstern. Ab 100 Prüfungen wird ein Vergleich angezeigt.
+
+| Kennzahl | Lesart |
+| --- | --- |
+| Brier | Mittlere quadratische Abweichung zwischen Schätzung und Meldung. Kleinere Werte sind besser. |
+| Basis | Derselbe Fehler für das einfachere Standortmodell. Liegt der Brier-Wert darüber, hat das gemischte Modell bisher schlechter abgeschnitten. |
+| Kalibrierfehler | Nach Anzahl gewichtete absolute Differenz zwischen Vorhersage und beobachtetem Anteil in zehn Gruppen. |
+| Zeitmodell | Gegenwärtiger Anteil der zeitabhängigen Schätzung. Das ist keine Trefferquote. |
+
+Ein Tipp auf **Prognoseprüfung** zeigt pro Gruppe die durchschnittliche Schätzung, den beobachteten Anteil und die Fallzahl. Beispielhaft würden 20 Meldungen bei 100 Beobachtungen zu einer durchschnittlichen Schätzung von 20 Prozent passen. Wiederholte Beobachtungen derselben Stelle können voneinander abhängen. Die Zahlen messen die Vorhersage von Meldungen und lassen keine gesicherte Aussage über alle tatsächlich durchgeführten Kontrollen zu.
+
+Methodischer Hintergrund sind [fortlaufende Prüfung vor dem Lernen bei River](https://riverml.xyz/latest/api/evaluate/progressive-val-score/) und [Kalibrierkurven bei scikit-learn](https://scikit-learn.org/stable/modules/calibration.html). Die Implementierung läuft direkt in Java. Die Tests erzeugen dafür kontrollierte Beobachtungsfolgen. Aus diesen Testdaten lässt sich keine Trefferquote für reale Straßen ableiten.
+
+## Lokale und gemeinsame Daten
+
+Die private Datei im App-Verzeichnis ohne Android-Sicherung enthält Standortanker, einen Hash des Straßennamens, bekannte Richtung, letzte Meldungsnummer und Zeit, Tageswerte, Abrufzeitpunkte der Gebiete und zusammengefasste Prüfergebnisse. Aus den Gebieten können Rückschlüsse auf betrachtete Regionen möglich sein. Messradar lädt weder diese Datei noch GPS-Tracks hoch. Die ohnehin aktivierte App-Quelle erhält weiterhin die für ihre Abfragen erforderlichen Gebiete.
+
+**Gemeinsame Prognosedatei laden** ist standardmäßig aus. Der optionale Download ruft für alle Geräte dieselbe Datei von GitHub ab. GitHub sieht die IP-Adresse. Nur eine Datei des aktuellen Berliner Tages wird ausgewertet. Das Gerät trainiert sein Modell nie mit diesen Vorhersagen. Benachbarte Punkte werden zusammengefasst. Ohne veröffentlichte Datei funktioniert das lokale Lernen weiter.
+
+Der [zentrale Sammler](../tools/messradar/README.md) setzt eine freigegebene Datenquelle und privaten Speicher voraus. Das Patch-Release allein liefert keine historischen Daten.

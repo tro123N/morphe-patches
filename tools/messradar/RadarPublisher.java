@@ -1,0 +1,58 @@
+package io.github.tro123n.blitzer;
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+
+/** Private, single-writer job. Input is a stream of validated SQLite slices from collect.py. */
+public final class RadarPublisher {
+    public static void main(String[] args) throws Exception {
+        Path dir=Paths.get(args[0]), file=dir.resolve("private.gz"), next=dir.resolve("next.gz");
+        long now=System.currentTimeMillis();
+        RadarModel m;
+        if(Files.exists(file)) try(InputStream in=Files.newInputStream(file)) {m=RadarModel.load(in);}
+        else m=new RadarModel();
+        int added=0;
+        long newest=0;
+        try(DataInputStream in=new DataInputStream(new BufferedInputStream(System.in))) {
+            while(true) {
+                long at=in.readLong();
+                if(at==0) break;
+                double lat=in.readDouble(),lon=in.readDouble(),range=in.readDouble();
+                if(!RadarModel.valid(lat,lon) || at>now+300000 || at<now-RadarModel.DAY*RadarModel.RETAIN
+                        || !(range>0 && range<=50000)) throw new IOException("invalid coverage");
+                int n=RadarModel.count(in,50000);
+                List<RadarModel.Hit> hits=new ArrayList<>(n);
+                for(int i=0;i<n;i++) {
+                    double y=in.readDouble(),x=in.readDouble();
+                    long id=in.readLong();
+                    int heading=in.readShort();
+                    boolean confirmed=in.readBoolean();
+                    byte[] street=new byte[in.readUnsignedShort()];
+                    in.readFully(street);
+                    if(!RadarModel.valid(y,x) || heading< -1 || heading>359) throw new IOException("bad row");
+                    int road=RadarModel.street(new String(street,java.nio.charset.StandardCharsets.UTF_8));
+                    hits.add(new RadarModel.Hit(y,x,id,road,heading,confirmed));
+                }
+                if(m.ingest(at,lat,lon,hits,range)) added++;
+                newest=Math.max(newest,at);
+            }
+            if(in.read()!=-1) throw new IOException("unexpected input");
+        }
+        if(newest==0) throw new IOException("missing source");
+        m.prune(now);
+        if(m.overflow>0) throw new IOException("increase and review capacity before publishing");
+        try(OutputStream out=Files.newOutputStream(next)){m.save(out);}
+        Files.move(next,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        if(now-newest>RadarModel.DAY) throw new IOException("stale source; state saved but forecast not published");
+        Path forecast=dir.resolve("forecast.mr.gz");
+        try(OutputStream out=Files.newOutputStream(next)){RadarFeed.export(m,now,out);}
+        RadarFeed.Batch result;
+        try(InputStream in=Files.newInputStream(next)){result=RadarFeed.parse(in,now);}
+        if(Files.size(next)>4*1024*1024) throw new IOException("forecast exceeds client limit");
+        Files.move(next,forecast,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        System.out.printf(Locale.ROOT,"snapshots_added=%d sites=%d dots_now=%d checks=%d brier=%s calibration=%s%n",
+                added,m.sites,result.current(now).size(),m.evaluations,m.evaluations==0?"n/a":m.actualLoss/m.evaluations,
+                m.evaluations==0?"n/a":m.calibrationError());
+    }
+}

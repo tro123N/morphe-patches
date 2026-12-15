@@ -1,11 +1,11 @@
-# Blitzer.de im Hintergrund
+# Blitzer.me im Hintergrund
 
 ## Eine Fahrt ohne Ziel
 
-1. Im Stand das Menü im Kästchen öffnen. Direkt über **Einstellungen** auf **Blitzer.de starten** tippen. Bei laufender Fahrt steht dort **Blitzer.de stoppen**. Diese Aktion ist auch während der Navigation verfügbar.
-2. **Blitzer.de im Hintergrund → Eine Fahrt ohne Ziel** enthält die Auswahl für Ton, Vibration und einen Abstand von 200 bis 3.000 Metern oder die gleichen Abstände wie in der Navigation. Die Auswahl der Warnarten, Einschränkungen nach Land, Stummschaltungen und Geschwindigkeitsfilter bleiben gültig.
-3. Erst den Dienststatus, GPS und den lokalen Datenstand in der Benachrichtigung prüfen. Die Anzeige „Blitzer.de stoppen“ bestätigt den gestarteten Dienst. Die Qualität der Standort- und Meldedaten steht gesondert in der Benachrichtigung. Dann kann das Display gesperrt werden.
-4. Über die Karte oder **Beenden** in der Benachrichtigung stoppen. Ein erneuter Start braucht eine bewusste Auswahl. Die Fahrt wird bei einem Prozessneustart nicht wiederhergestellt.
+1. Im Stand das Menü im Kästchen öffnen. Direkt über **Einstellungen** den Schalter **Blitzer.me im Hintergrund** einschalten. Er ist auch während der Navigation verfügbar.
+2. **Blitzer.me im Hintergrund → Eine Fahrt ohne Ziel** enthält die Auswahl für Ton, Vibration und einen Abstand von 200 bis 3.000 Metern oder die gleichen Abstände wie in der Navigation. Die Auswahl der Warnarten, Einschränkungen nach Land, Stummschaltungen und Geschwindigkeitsfilter bleiben gültig.
+3. Erst den Dienststatus, GPS und den lokalen Datenstand in der Benachrichtigung prüfen. Ein eingeschalteter Schalter zeigt den Startwunsch. Maßgeblich für den laufenden Dienst ist die Benachrichtigung. Dann kann das Display gesperrt werden.
+4. Über denselben Schalter oder **Beenden** in der Benachrichtigung stoppen. Ein erneuter Start braucht eine bewusste Auswahl. Die Fahrt wird bei einem Prozessneustart nicht wiederhergestellt.
 
 Ohne Ziel schätzt der Patch die nächste Strecke aus den Straßen und der Fahrtrichtung. Fehlen Straßendaten, bleibt der Blick entlang der GPS-Richtung. Abzweigungen, parallele Fahrbahnen und Ausfälle des Standorts können zu Fehlwarnungen oder verpassten Warnungen führen.
 
@@ -13,7 +13,7 @@ Bei ausgewählter App-Quelle werden für die manuelle Fahrt mobile Blitzer und K
 
 ## Automatischer Betrieb
 
-In den Blitzer.de-Einstellungen von Maps unter **Blitzer.de im Hintergrund → Wann warnen?** wählen. Das Menü ist auch über die Aktionen im Kästchen erreichbar. Die Auswahl im Einrichtungsassistenten gilt für dieselben Einstellungen.
+In den Blitzer.de-Einstellungen von Maps unter **Blitzer.me im Hintergrund → Wann warnen?** wählen. Im Kästchen öffnet **Einstellungen** die Übersicht. Die Auswahl im Einrichtungsassistenten gilt für dieselben Einstellungen.
 
 | Auswahl | Was bei einem App-Wechsel oder gesperrtem Bildschirm passiert |
 | --- | --- |

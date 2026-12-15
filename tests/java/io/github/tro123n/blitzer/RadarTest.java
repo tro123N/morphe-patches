@@ -1,0 +1,102 @@
+package io.github.tro123n.blitzer;
+
+import java.io.*;
+import java.util.*;
+import java.time.*;
+import static io.github.tro123n.blitzer.DownloadTest.check;
+
+/** Deterministic generated observations only. Never packaged or published. */
+public final class RadarTest {
+    static final double Y=51.45, X=6.75;
+    static final LocalDate DATE=LocalDate.of(2024,1,1);
+    static long at(int d,int h){return DATE.plusDays(d).atTime(h,15).atZone(RadarModel.ZONE).toInstant().toEpochMilli();}
+    static RadarModel.Hit hit(long id,double shift,int road,int angle){
+        return new RadarModel.Hit(Y+shift/111195,X,id,road,angle,true);
+    }
+    static void scan(RadarModel m,int day,int hour,boolean yes){
+        m.ingest(at(day,hour),Y,X,yes?Collections.singletonList(hit(day+1,0,1,90)):Collections.emptyList(),true);
+    }
+    static RadarModel.Site first(RadarModel m){return m.cells.get(RadarModel.cell(Y,X)).get(0);}
+    static void reject(byte[] data,long now,String label) {
+        try {RadarFeed.parse(new ByteArrayInputStream(data),now);check(label,false);}
+        catch(IOException expected){check(label,true);}
+    }
+    public static void main(String[] args) throws Exception {
+        RadarModel m=new RadarModel();
+        scan(m,0,8,true);
+        m.ingest(at(0,9),Y,X,Arrays.asList(hit(2,19,1,90),hit(3,34,1,90)),true);
+        check("19 m joins, 34 m stays separate even through a chain",m.sites==2);
+        m.ingest(at(0,10),Y,X,Arrays.asList(hit(4,4,2,90),hit(5,3,1,270)),true);
+        check("parallel street and opposite directions separate",m.sites==4);
+        check("street normalisation",RadarModel.street("Hauptstraße")==RadarModel.street("Hauptstr."));
+        check("unknown street does not cause a network query",RadarModel.street(null)==0);
+        check("out-of-order and duplicates rejected",!m.ingest(at(0,8),Y,X,Collections.emptyList(),true));
+        check("no discovery leakage",m.samples==0 && m.evaluations==0);
+        m=new RadarModel();
+        for(int d=0;d<32;d++) for(int h=8;h<12;h++)
+            m.ingest(at(d,h),Y,X,Collections.singletonList(hit(99,0,1,90)),true);
+        int now=RadarModel.day(at(32,8));
+        check("128 polls of one trailer are not independent deployments",
+                m.samples==31 && RadarModel.score(first(m),now,2,m.blend()).events==1 &&
+                RadarFeed.point(m,first(m),now,2)==null);
+        check("failed or incomplete coverage is not negative evidence",
+                !m.ingest(at(32,8),Y,X,Collections.emptyList(),false) && m.samples==31);
+        m.ingest(at(32,9),Y+.01,X,Collections.emptyList(),20.0);
+        check("outside observed radius skipped",m.samples==31);
+        check("spring and fall changes stay in local four hour slot",
+                RadarModel.slot(at(90,8))==2 && RadarModel.slot(at(300,8))==2);
+        RadarModel border=new RadarModel(1);
+        for(int i=0;i<3;i++) {
+            RadarModel.Hit across=new RadarModel.Hit(51.5,6.8+(i-1)*.00005,90+i,1,90,true);
+            border.ingest(at(i,8),51.5,6.7,Collections.singletonList(across),true);
+        }
+        check("cell boundary does not create false absences",border.sites==1 && border.samples==2 && border.reports==2);
+        scan(border,4,8,true);
+        check("device cap drops only new locations",border.overflow==1 && border.sites==1);
+        RadarModel training=new RadarModel();
+        for(int d=0;d<365;d++){
+            scan(training,d,8,d%7<5);
+            scan(training,d,16,false);
+        }
+        int day=RadarModel.day(at(365,8));
+        RadarModel.Site s=first(training);
+        RadarModel.Score morning=RadarModel.score(s,day,2,training.blend());
+        RadarModel.Score evening=RadarModel.score(s,day,4,training.blend());
+        check("weekdays and time influence the model",morning.chance>evening.chance+.35
+                && morning.chance>RadarModel.score(s,day+4,2,training.blend()).chance);
+        check("no data at night stays hidden",RadarFeed.point(training,s,day,0)==null);
+        check("out-of-sample improvement on synthetic recurring hour",training.contextLoss<training.baseLoss
+                && training.actualLoss<training.baseLoss && training.blend()>.9);
+        System.out.printf(Locale.ROOT,"Synthetic periodic fixture: n=%d Brier=%.4f baseline=%.4f ECE=%.4f%n",
+                training.evaluations,training.actualLoss/training.evaluations,training.baseLoss/training.evaluations,training.calibrationError());
+        check("scores freeze before first reading",morning.chance==RadarModel.score(s,day,2,training.blend()).chance);
+        double previous=training.actualLoss;
+        scan(training,365,8,false);
+        check("negative outcome evaluated before update",Math.abs(training.actualLoss-previous-morning.chance*morning.chance)<1e-8);
+        check("same period cannot overwrite first reading",training.samples==729);
+        ByteArrayOutputStream data=new ByteArrayOutputStream();
+        training.save(data);
+        RadarModel restored=RadarModel.load(new ByteArrayInputStream(data.toByteArray()));
+        check("learned state survives restart",restored.samples==training.samples && restored.actualLoss==training.actualLoss &&
+                restored.blend()==training.blend() && first(restored).history.size()==s.history.size() &&
+                RadarModel.score(first(restored),day,2,restored.blend()).chance==RadarModel.score(s,day,2,training.blend()).chance);
+        data.reset();
+        RadarFeed.export(restored,at(365,8),data);
+        byte[] bytes=data.toByteArray();
+        RadarFeed.Batch result=RadarFeed.parse(new ByteArrayInputStream(bytes),at(365,9));
+        check("central feed is usable on device",result.current(at(365,9)).size()==1 && result.current(at(365,9)).get(0).level==3);
+        check("day rollover drops old points",result.current(at(366,0)).isEmpty());
+        reject(bytes,at(366,9),"stale forecast rejected");
+        reject(bytes,at(364,9),"future forecast rejected");
+        reject(Arrays.copyOf(bytes,bytes.length-4),at(365,9),"truncated gzip rejected");
+        check("old sites fade",RadarFeed.point(training,s,day+92,2)==null);
+        restored.prune(at(1100,8));
+        check("retention removes old coordinates", restored.sites==0 && restored.clocks.isEmpty());
+        RadarModel cold=new RadarModel();
+        for(int d=0;d<9;d++) scan(cold,d,8,true);
+        RadarFeed.Point dot=RadarFeed.point(cold,first(cold),RadarModel.day(at(9,8)),2);
+        check("levels allowed before calibrated percentage",dot!=null && dot.percent==0);
+        if(DownloadTest.fails>0) System.exit(1);
+        System.out.println("ALL PASSED");
+    }
+}

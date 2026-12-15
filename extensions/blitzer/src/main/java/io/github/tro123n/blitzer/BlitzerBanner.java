@@ -4655,9 +4655,23 @@ final class BlitzerBanner {
         }
         if (!Gps.navigatingNow() && BlitzerDe.MAP) action(a, b, "🔍 " + BlitzerDe.t("In diesem Gebiet suchen", "Search this area"), () -> searchHere(a));
         action(a, b, "📣 " + BlitzerDe.t("Melden (wo ich bin)", "Report (where I am)"), () -> Report.here(a));
-        action(a, b, BlitzerSettings.blitzerTitle(BlitzerSettings.PAGE_BACKGROUND),
-                () -> BlitzerSettings.open(a, BlitzerSettings.PAGE_BACKGROUND));
-        action(a, b, "🔔 " + QuickRide.buttonText(), () -> QuickRide.toggle(a));
+        // One switch for the manual trip. Automatic background policy stays in Settings.
+        android.widget.Switch trip = new android.widget.Switch(a);
+        trip.setText(BlitzerSettings.blitzerTitle(BlitzerSettings.PAGE_BACKGROUND));
+        trip.setTextColor(b.ink());
+        trip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        trip.setSwitchPadding(dp(a, 8));
+        trip.setMinHeight(dp(a, 48));
+        trip.setPadding(dp(a, 6), dp(a, 6), dp(a, 6), dp(a, 6));
+        trip.setChecked(QuickRide.requested());
+        trip.setOnCheckedChangeListener((button, checked) -> {
+            if (checked == QuickRide.requested()) return;
+            setPanel(false);
+            QuickRide.toggle(a);
+            trip.setChecked(QuickRide.requested());
+            dataChanged();
+        });
+        b.panel.addView(trip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         action(a, b, "⚙️ " + BlitzerDe.t("Einstellungen", "Settings"), () -> BlitzerSettings.open(a, null));
         FrameRate.neutral(b.panel);
     }

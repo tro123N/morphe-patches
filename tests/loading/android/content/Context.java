@@ -23,5 +23,6 @@ public class Context {
 
     public SharedPreferences getSharedPreferences(String file, int mode) { return prefs; }
     public File getCacheDir() { return new File(System.getProperty("loading.dir")); }
+    public File getNoBackupFilesDir() { return getCacheDir(); }
     public File getFilesDir() { return getCacheDir(); }
 }

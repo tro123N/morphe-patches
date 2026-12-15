@@ -1,0 +1,56 @@
+# Messradar zentral betreiben
+
+Der Sammler baut den Lernstand aus freigegebenen App-Snapshots auf. Er arbeitet ohne Telemetrie von den Handys. Der stündliche Lauf ist ausgeschaltet, bis eine berechtigte Quelle und ein privater Speicher konfiguriert sind. Die Berechtigung für automatisierten Abruf, Speicherung und Veröffentlichung der abgeleiteten Standortwerte vor der Aktivierung klären. Der Sammler enthält keine Zugangsdaten.
+
+## Lokal prüfen
+
+Linux mit Python ab 3.11 und JDK 21 verwenden. Im Stammverzeichnis des Projekts prüft `python3 tests/radar_publisher.py` den Import und das Dateiformat ohne Netz. Der Test erzeugt alle Daten in einem temporären Verzeichnis.
+
+Für einen ersten echten Import einen privaten Ordner außerhalb des Git-Verzeichnisses wählen.
+
+```sh
+python3 tools/messradar/collect.py /srv/messradar --archive /srv/exports/mobile.zip
+```
+
+Der Sammler sperrt den Ordner während der Verarbeitung. **private.gz** enthält den Lernstand und muss privat gesichert werden. Nur **forecast.mr.gz** ist für die Ausgabe bestimmt. Sie enthält sechs Zeitfenster mit Koordinaten, Richtung, Anzahl der Einsatztage und Beobachtungen, Stufe und gegebenenfalls einem gerundeten Prozentwert. Diese Werte enthalten weiterhin genaue Standorte. Keine Rohdaten, Tokens oder Testdateien veröffentlichen.
+
+## Quellen
+
+Ohne `--archive` holt der Sammler die Quelle per HTTPS von `MESSRADAR_SOURCE`. Bei Bedarf setzt `MESSRADAR_SOURCE_TOKEN` einen Bearer-Token. Weiterleitungen werden abgelehnt.
+
+### ZIP-Archiv
+
+Ohne `MESSRADAR_AREAS` erwartet der Sammler eine ZIP-Datei mit den vollständigen SQLite-Dateien und einer `index.json`. Das folgende Beispiel zeigt die Struktur eines Eintrags mit fiktiven Metadaten.
+
+```json
+[{"file":"region.db","at":1782900000000,"lat":51.5,"lon":6.7,"reach_m":12000,"complete":true}]
+```
+
+- `at` ist der tatsächliche Aufnahmezeitpunkt in Unix-Millisekunden. `lat` und `lon` sind die Mitte einer Zelle des 0,2-Grad-Rasters. `reach_m` bezeichnet den vom Lieferanten abgedeckten Radius um den Mittelpunkt.
+- Nur vollständige Momentaufnahmen als `complete` kennzeichnen. Eine ausdrücklich vollständige leere Datenbank kann als Beobachtung ohne Meldung zählen. Unvollständige Einträge werden übersprungen.
+- Jede Datei muss einen eigenen Namen tragen. Maximal 5.000 Einträge, 8 MiB je Datenbank, insgesamt 128 MiB. Bei historischen Daten mit dem ältesten Archiv anfangen. Ein bereits verarbeiteter Zeitpunkt wird pro Zelle übersprungen.
+- Datenbanktabelle `blitzermob` mit `id`, `lat`, `long`, `type`. Optionale Felder sind `street`, `count` für Bestätigungen und `traffic_heading` als Fahrtrichtung in Grad von 0 bis 359. Die Quelle muss veraltete oder zurückgezogene Meldungen bereits entfernt haben.
+
+### Direkte SQLite-Antworten
+
+Die HTTPS-Adresse in `MESSRADAR_SOURCE` muss die Platzhalter `{lat}` und `{lon}` enthalten. `MESSRADAR_AREAS` enthält eine JSON-Liste mit bis zu 24 vertraglich abgedeckten Gebieten, beispielsweise `[{"lat":51.5,"lon":6.7,"reach_m":12000}]`. Ein Lauf fragt jedes Gebiet einmal mit mindestens drei Sekunden Abstand ab. Der Betreiber muss die Zahl der Gebiete nach dem erlaubten Abrufbudget wählen.
+
+Die Antwort muss für den angegebenen Radius vollständig sein und den Aufnahmezeitpunkt als HTTP-Header `Last-Modified` enthalten. Der Sammler verwirft veraltete oder undatierte Antworten. Bei abweichenden Metadaten das Archivformat verwenden. Weder Gerätekennungen noch Sitzungen aus Maps auf den Server übertragen.
+
+## Zeitplan und Veröffentlichung
+
+Der GitHub-Actions-Workflow `messradar.yml` gehört in `.github/workflows/`. Er läuft auf dem Hauptzweig stündlich, sobald die Variable `MESSRADAR_ACTIVE` den Wert `1` hat. Ein manueller Lauf ist ebenfalls möglich. Die Zugangsdaten als Repository-Secrets hinterlegen.
+
+| Name | Bedeutung |
+| --- | --- |
+| MESSRADAR_SOURCE | HTTPS-Quelle wie oben |
+| MESSRADAR_AREAS | Nur für direkte SQLite-Antworten |
+| MESSRADAR_SOURCE_TOKEN | Optionales Leserecht |
+| MESSRADAR_STATE | Private HTTPS-Objektadresse mit GET und atomarem PUT für den Lernstand |
+| MESSRADAR_STATE_TOKEN | Optionales Schreib- und Leserecht für genau dieses Objekt |
+
+Nur einen schreibenden Prozess pro Lernstand betreiben. Für den ersten Lauf mit einem leeren privaten Objektspeicher einmalig die Variable `MESSRADAR_BOOTSTRAP=1` setzen und danach entfernen. Andernfalls führt ein fehlender oder beschädigter Speicher zum Abbruch. Die öffentliche Datei wird erst nach erfolgreicher Prüfung und Speicherung des Lernstands ausgegeben. Ein reiner Altbestand über 24 Stunden kann lokal eingelesen werden, der Prozess meldet dann einen Fehler und stellt keine neue Tagesprognose bereit.
+
+Das Modell prüft und lernt bei jedem Lauf. Der zweite Job stellt höchstens einmal am Berliner Kalendertag die sechs Vorhersagen auf dem Zweig `messradar-data` unter `forecast.mr.gz` bereit. Das begrenzt Downloads und den Platzbedarf im öffentlichen Git-Verlauf. Die Ausgabe bleibt während der Lernphase leer. Git bewahrt veröffentlichte Dateiversionen auf. Die Aufbewahrungsfrist von 730 Tagen bezieht sich auf den privaten Tagesverlauf.
+
+Der Lauf meldet Anzahl neuer Stichproben, Standorte, aktuell qualifizierte Punkte, Prüfungen, Brier-Wert und Kalibrierfehler. Bei mehr als 50.000 Standorten, mehr als 30.000 Punkten pro Zeitfenster oder über 4 MiB Dateigröße bricht die Ausgabe ab. Keine bestehende Datenbank durch eine neu erzeugte leere Datei ersetzen.

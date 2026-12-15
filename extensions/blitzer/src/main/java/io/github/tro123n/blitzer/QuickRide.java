@@ -38,8 +38,8 @@ final class QuickRide {
     static boolean vibrate() { return running() ? buzz : BlitzerDe.VIBRATE; }
 
     static String buttonText() {
-        return !requested ? BlitzerDe.t("Blitzer.de starten", "Start alerts")
-                : running() ? BlitzerDe.t("Blitzer.de stoppen", "Stop alerts") : BlitzerDe.t("Startet …", "Starting …");
+        return !requested ? BlitzerDe.t("Blitzer.me starten", "Start alerts")
+                : running() ? BlitzerDe.t("Blitzer.me stoppen", "Stop alerts") : BlitzerDe.t("Startet …", "Starting …");
     }
 
     static void toggle(Activity a) {

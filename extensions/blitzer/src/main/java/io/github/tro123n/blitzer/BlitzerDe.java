@@ -102,6 +102,7 @@ public final class BlitzerDe {
 
     static {
         String[] on = {KEY_MAP, KEY_ALERT, KEY_FOLLOW, KEY_FLASH, KEY_HAZARD_WARN, KEY_CHIME, KEY_SPEED_CARD, KEY_SECTION,
+                Messradar.ENABLE, Messradar.MAP, Messradar.NAV, Messradar.DIRECTION,
                 KEY_BACKGROUND, KEY_CHIP, KEY_NEW, KEY_MERGE, KEY_ALTERNATIVES, KEY_GERMAN, KEY_BADGE, KEY_BADGE_LIMIT,
                 KEY_BADGE_FREE, KEY_GLOW, KEY_CARD, KEY_DRAG, KEY_SEARCH_BUTTON, KEY_LIVE, KEY_ONLY, KEY_CLOSURE_LINES,
                 QuickRide.SOUND, QuickRide.BUZZ,
@@ -707,6 +708,7 @@ public final class BlitzerDe {
         HAZARD_WARN = pref(c, KEY_HAZARD_WARN);
         VOICE = pref(c, KEY_VOICE);
         QuickRide.read(c);
+        Messradar.read(c);
         CHIME = pref(c, KEY_CHIME);
         VIBRATE = pref(c, KEY_VIBRATE);
         SPEED_CARD = pref(c, KEY_SPEED_CARD);
@@ -1254,6 +1256,7 @@ public final class BlitzerDe {
 
     /** pump(), never throwing into the caller (a location callback, Maps' own threads). */
     static void pump() {
+        try { Messradar.pulse(); } catch (Throwable ignored) {}
         try {
             pumpNow();
         } catch (Throwable t) {

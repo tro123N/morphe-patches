@@ -1174,6 +1174,41 @@ final class Fr {
     }
 
     private static void backgroundAndMotion() {
+        M.put("Meldeprognosen, Kartenpunkte und Modellgüte", "Prévisions, points sur la carte et qualité du modèle");
+        M.put("Lernt aus neu geladenen mobilen App-Meldungen. Lokale Statistik für bis zu 730 Tage. Keine Fahrt wird hochgeladen.", "Apprentissage sur les nouveaux signalements mobiles de l’appli. Statistiques locales pendant 730 jours maximum. Aucun trajet envoyé.");
+        M.put("Gelb ab 8 %, Orange ab 20 %, Rot ab 40 % geschätzter Meldechance. Keine aktuelle Messung bestätigt. Keine Warntöne für Prognosen.", "Jaune dès 8 %, orange dès 20 %, rouge dès 40 % de probabilité de signalement. Aucun contrôle confirmé. Prévisions silencieuses.");
+        M.put("Punkte auf der Karte", "Points sur la carte");
+        M.put("Punkte beim Navigieren", "Points pendant la navigation");
+        M.put("Bekannte Gegenrichtung ausblenden", "Masquer les sens opposés connus");
+        M.put("Mindeststufe", "Niveau minimum");
+        M.put("Alle Stufen", "Tous les niveaux");
+        M.put("Orange und Rot", "Orange et rouge");
+        M.put("Nur Rot", "Rouge uniquement");
+        M.put("Meldechance in Prozent", "Probabilité de signalement en pourcentage");
+        M.put("Nur bei großem Zoom, genug Beobachtungen und geprüfter Genauigkeit.", "Seulement à fort zoom, avec assez de données et un étalonnage vérifié.");
+        M.put("Gemeinsame Prognosedatei laden", "Télécharger les prévisions partagées");
+        M.put("Optionaler Download von GitHub ohne Koordinaten. GitHub sieht die IP-Adresse. Lokale Daten bleiben auf dem Gerät.", "Téléchargement facultatif depuis GitHub, sans coordonnées. GitHub voit l’adresse IP. Vos données restent sur votre appareil.");
+        M.put("Lernstand", "Apprentissage");
+        M.put("Mindestens drei Einsatztage und acht weitere Beobachtungstage. Eine fehlende Meldung beweist keine freie Straße.", "Au moins trois jours de contrôle et huit jours observés après la découverte. Une route sans signalement peut être contrôlée.");
+        M.put("Standorte und Abdeckung", "Sites et couverture");
+        M.put("Prognoseprüfung", "Évaluation des prévisions");
+        M.put("Je kleiner der Brier-Wert, desto besser. Die Basis ignoriert Uhrzeit und Wochentag. Geprüft wird vor dem Lernen.", "Plus le score de Brier est faible, mieux c’est. La référence ignore l’heure et le jour. Évaluation avant apprentissage.");
+        M.put("Gemeinsame Daten", "Données partagées");
+        M.put("Messradar zurücksetzen", "Réinitialiser Messradar");
+        M.put("Lokale Prognosen und Lernverlauf löschen?", "Effacer les prévisions locales et l’historique d’apprentissage ?");
+        M.put("Standorte %d · Einsatztage %d · Punkte %d", "Sites %d · jours de contrôle %d · points %d");
+        M.put("Messradar aus", "Messradar désactivé");
+        M.put("Lokales Lernen pausiert · App-Quelle fehlt", "Apprentissage suspendu · source de l’appli indisponible");
+        M.put("Abrufe %d · Beobachtungen %d · geprüft %d", "Requêtes %d · observations %d · évaluations %d");
+        M.put("Sichtbar %d · durch Meldungen ersetzt %d · ausgelassen %d", "Visibles %d · remplacés par des signalements %d · ignorés %d");
+        M.put("Speicherfehler · lokale Daten prüfen", "Erreur de stockage · vérifier les données locales");
+        M.put("Bereich · geschätzt → gemeldet (Treffer/Prüfungen)", "Plage · prévision → signalements (succès/évaluations)");
+        M.put("Lernphase · zu wenige unabhängige Prüfungen", "Apprentissage · trop peu d’évaluations indépendantes");
+        M.put("Brier %.3f · Basis %.3f · Kalibrierfehler %.1f %% · Zeitmodell %.0f %%", "Brier %.3f · référence %.3f · erreur d’étalonnage %.1f %% · modèle temporel %.0f %%");
+        M.put("Nur lokale Beobachtungen", "Observations locales uniquement");
+        M.put("Noch keine zentrale Prognosedatei", "Aucune prévision partagée publiée");
+        M.put("Zentrale Punkte %d", "Points partagés %d");
+        M.put("Keine aktuelle zentrale Prognose", "Aucune prévision partagée actuelle");
         M.put("Sprachassistent des Handys", "Assistant vocal du téléphone");
         M.put("Kein Sprachassistent verfügbar", "Aucun assistant vocal disponible");
         M.put("Gebäudekubaturen beim Start", "Bâtiments 3D au démarrage");
@@ -1184,8 +1219,8 @@ final class Fr {
         M.put(" · Rest unvollständig", " · autres données incomplètes");
         M.put("App-Daten hier nicht aktuell bestätigt", "Actualité des données locales de l’appli non confirmée");
         M.put("Wie bei der Navigation", "Comme en navigation");
-        M.put("Blitzer.de starten", "Activer les alertes");
-        M.put("Blitzer.de stoppen", "Arrêter les alertes");
+        M.put("Blitzer.me starten", "Activer les alertes");
+        M.put("Blitzer.me stoppen", "Arrêter les alertes");
         M.put("Warnungen und genauen Standort aktivieren.", "Activez les alertes et la localisation précise.");
         M.put("Dienst nicht gestartet. Standort und Installation prüfen.", "Service non démarré. Vérifiez la localisation et l’installation.");
         M.put("Eine Fahrt ohne Ziel", "Trajet sans destination");
@@ -1241,7 +1276,7 @@ final class Fr {
         M.put("Ton wieder an", "Réactiver le son");
         M.put("15 Min. stumm", "Silence 15 min");
         M.put("Warnungen in diesem Land aus", "Alertes désactivées dans ce pays");
-        M.put("Blitzer.de im Hintergrund", "Blitzer.de en arrière-plan");
+        M.put("Blitzer.me im Hintergrund", "Blitzer.me en arrière-plan");
         M.put("Blitzer.de bei Bildschirmsperre", "Blitzer.de avec écran verrouillé");
         M.put("Blitzer.de im Fahrmodus", "Blitzer.de en mode conduite");
         M.put("Warnungen deaktiviert", "Alertes désactivées");

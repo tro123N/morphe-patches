@@ -43,11 +43,17 @@ Unter **Route → Routenhinweise ausblenden** lassen sich 14 Gruppen von Hinweis
 * **Customization → Hide AI** ist bei einer Neuinstallation aus. Nach einer Änderung Maps neu starten. Beim Patchen unter **Remove permissions** die Option **Remove microphone permission** ausgeschaltet lassen und in Android den Mikrofonzugriff für das gepatchte Maps erlauben. Google steuert weiterhin die Verfügbarkeit von Gemini in Maps. In den Aktionen des Kästchens öffnet **Sprachassistent des Handys** bei laufender Navigation den Android-Assistenten. Ob dieser den Routenverlauf kennt, hängt vom Assistenten ab.
 * **YouTube Music** in Maps als Standard-Musik-App auswählen. Bei einer geänderten Paketkennung den tatsächlich installierten Player unter **Customization → Media apps in navigation** wählen. Falls der Player einen leeren Medienbrowser meldet, kann **Follow playing media** mit dem freiwilligen Android-Benachrichtigungszugriff die aktive Wiedergabe desselben Pakets übernehmen. Welche Titel, Aktionen und Inhalte Google Maps erhält, bestimmt der Player. Ein Player ohne zugänglichen Mediendienst kann nicht vollständig eingebunden werden.
 
-## Blitzer.de im Hintergrund
+## Blitzer.me im Hintergrund
 
-Im Menü des Kästchens steht **Blitzer.de starten** direkt über **Einstellungen**. Ein Tipp startet die Fahrt ohne Ziel. Vor dem Sperren im Stand die Benachrichtigung auf GPS, Meldestand und Stummschaltung prüfen. Den Warnabstand, Ton und Vibration unter **Blitzer.de im Hintergrund → Eine Fahrt ohne Ziel** wählen. Über **Blitzer.de stoppen** oder **Beenden** in der Benachrichtigung endet die Fahrt.
+Im geöffneten Kästchen steht direkt über **Einstellungen** ein Schalter für eine Fahrt ohne Ziel. Vor dem Sperren im Stand in der Benachrichtigung prüfen, ob der Dienst läuft, GPS verfügbar ist und Warnungen hörbar sind. Mit demselben Schalter oder mit **Beenden** in der Benachrichtigung endet die Fahrt.
 
-In **Blitzer.de → Blitzer.de im Hintergrund → Wann warnen?** lässt sich der Betrieb bei gesperrtem Bildschirm und in anderen Apps einschalten. **Hintergrund testen** löst im Stand nach zehn Sekunden eine Probewarnung aus. [Modi, Berechtigungen und Funktionsprüfung](docs/blitzer-hintergrund.md)
+Unter **Blitzer.de → Blitzer.me im Hintergrund** lassen sich Warnabstand, Ton und Vibration für die Fahrt sowie das automatische Verhalten bei gesperrtem Bildschirm einstellen. [Modi, Berechtigungen und Funktionsprüfung](docs/blitzer-hintergrund.md)
+
+## Messradar
+
+**Blitzer.de → Messradar** zeigt, an welchen Stellen zu ähnlichen Zeiten wiederholt mobile Blitzer gemeldet wurden. Der Patch lernt lokal aus frischen Antworten der App-Quelle. Kleine Punkte erscheinen erst nach mehreren beobachteten Tagen. Gelb, Orange und Rot zeigen eine steigende Meldechance an. Ein aktueller Hinweis hat Vorrang. Prognosen lösen keinen Alarm aus.
+
+Die lokale Datenbank startet leer. Der optionale Download einer gemeinsamen Prognose setzt einen eingerichteten, zur Veröffentlichung berechtigten Datenlieferanten voraus. [Lernphase, Anzeige und Prüfung der Prognosen](docs/messradar.md)
 
 ## Was der Patch kann
 

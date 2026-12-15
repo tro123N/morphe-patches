@@ -486,12 +486,12 @@ public final class BlitzerSettings extends Activity {
             PAGE_BLITZER_HAZARDS = "blitzer_hazards", PAGE_BLITZER_WARN = "blitzer_warn", PAGE_BLITZER_CARD = "blitzer_card",
             PAGE_BLITZER_ROUTE = "blitzer_route", PAGE_BLITZER_WAZE = "blitzer_waze", PAGE_BLITZER_DATA = "blitzer_data",
             PAGE_BLITZER_DIAG = "blitzer_diag", PAGE_BLITZER_FREE = "blitzer_free", PAGE_BLITZER_DISTANCE = "blitzer_distance",
-            PAGE_BLITZER_SOURCE = "blitzer_source", PAGE_BACKGROUND = "blitzer_background_mode",
+            PAGE_BLITZER_SOURCE = "blitzer_source", PAGE_BACKGROUND = "blitzer_background_mode", PAGE_RADAR = "messradar",
             // Pages of earlier versions, still opened by old shortcuts and links.
             PAGE_BLITZER_MAP = "blitzer_map", PAGE_BLITZER_DRIVE = "blitzer_drive", PAGE_BLITZER_OFFLINE = "blitzer_offline",
             PAGE_BLITZER_MORE = "blitzer_more", PAGE_BLITZER_SETUP = "blitzer_setup";
     /** Every page, in the order of the main page (and of a search's results). */
-    private static final String[] PAGES = {PAGE_BLITZER_CAMS, PAGE_BLITZER_HAZARDS, PAGE_BLITZER_WARN, PAGE_BACKGROUND, PAGE_BLITZER_DISTANCE,
+    private static final String[] PAGES = {PAGE_BLITZER_CAMS, PAGE_BLITZER_HAZARDS, PAGE_BLITZER_WARN, PAGE_BACKGROUND, PAGE_RADAR, PAGE_BLITZER_DISTANCE,
             PAGE_BLITZER_CARD, PAGE_BLITZER_ROUTE, PAGE_BLITZER_FREE, PAGE_BLITZER_WAZE, PAGE_BLITZER_SOURCE, PAGE_BLITZER_DATA,
             PAGE_BLITZER_DIAG};
 
@@ -500,7 +500,8 @@ public final class BlitzerSettings extends Activity {
         switch (page) {
             case PAGE_BLITZER_CAMS: return BlitzerDe.t("📷 Blitzer und Polizei", "📷 Cameras and police");
             case PAGE_BLITZER_CLOSURES: case PAGE_BLITZER_HAZARDS: return BlitzerDe.t("⚠️ Gefahren: Staus, Unfälle, Baustellen, Sperrungen", "⚠️ Hazards: jams, accidents, roadworks, closures");
-            case PAGE_BACKGROUND: return BlitzerDe.t("Blitzer.de im Hintergrund", "Blitzer.de in the background");
+            case PAGE_RADAR: return "Messradar";
+            case PAGE_BACKGROUND: return BlitzerDe.t("Blitzer.me im Hintergrund", "Blitzer.me in the background");
             case PAGE_BLITZER_WARN: return BlitzerDe.t("🔔 Wie gewarnt wird", "🔔 How warnings come");
             case PAGE_BLITZER_DISTANCE: return BlitzerDe.t("📏 Abstände: wann was erscheint", "📏 Distances: when what comes");
             case PAGE_BLITZER_CARD: return BlitzerDe.t("🗂️ Kästchen oben rechts", "🗂️ Card at the top right");
@@ -524,6 +525,7 @@ public final class BlitzerSettings extends Activity {
                     "What shows where (map, card, warning), red line, avoiding closures");
             case PAGE_BLITZER_DISTANCE: return BlitzerDe.t("Vorschau und Streifen, Warnung, zweite Warnung, letzte Meter in Farbe, Gefahren – automatisch nach Tempo oder fest",
                     "Preview and strip, warning, second warning, last metres in colour, hazards -- by speed or fixed");
+            case PAGE_RADAR: return BlitzerDe.t("Meldeprognosen, Kartenpunkte und Modellgüte", "Report forecasts, dots and model quality");
             case PAGE_BACKGROUND: return BlitzerDe.t("Bildschirmsperre, Benachrichtigungen und GPS", "Screen lock, notifications and GPS");
             case PAGE_BLITZER_WARN: return BlitzerDe.t("Ton, Ansage, Vibration und Stummschaltung", "Chime, speech, vibration and mute");
             case PAGE_BLITZER_CARD: return BlitzerDe.t("Zeile, Streifen, Abschnittskontrolle, Position, Größe, Aussehen",
@@ -559,6 +561,7 @@ public final class BlitzerSettings extends Activity {
             case PAGE_BLITZER_MAP: case PAGE_BLITZER_CAMS: buildCams(body); return;
             case PAGE_BLITZER_CLOSURES: case PAGE_BLITZER_HAZARDS: buildHazards(body); return;
             case PAGE_BLITZER_WARN: buildWarn(body); return;
+            case PAGE_RADAR: buildRadar(body); return;
             case PAGE_BACKGROUND: buildBackground(body); return;
             case PAGE_BLITZER_DISTANCE: buildDistances(body); return;
             case PAGE_BLITZER_DRIVE: case PAGE_BLITZER_CARD: buildCard(body); return;
@@ -1281,6 +1284,42 @@ public final class BlitzerSettings extends Activity {
         }));
         body.addView(countries);
 
+    }
+
+    private void buildRadar(LinearLayout body) {
+        blitzerSwitch(body, Messradar.ENABLE, "Messradar", BlitzerDe.t(
+                "Lernt aus neu geladenen mobilen App-Meldungen. Lokale Statistik für bis zu 730 Tage. Keine Fahrt wird hochgeladen.",
+                "Learns from new mobile app reports. Local statistics for up to 730 days. No trip uploads."));
+        note(body, BlitzerDe.t("Gelb ab 8 %, Orange ab 20 %, Rot ab 40 % geschätzter Meldechance. Keine aktuelle Messung bestätigt. Keine Warntöne für Prognosen.",
+                "Yellow from 8%, orange from 20%, red from 40% estimated report chance. No confirmed live camera. No forecast sounds."));
+        blitzerSwitch(body, Messradar.MAP, BlitzerDe.t("Punkte auf der Karte", "Dots on the map"), null);
+        blitzerSwitch(body, Messradar.NAV, BlitzerDe.t("Punkte beim Navigieren", "Dots during navigation"), null);
+        blitzerSwitch(body, Messradar.DIRECTION, BlitzerDe.t("Bekannte Gegenrichtung ausblenden", "Hide known opposite directions"), null);
+        blitzerChoice(body, Messradar.LEVEL, BlitzerDe.t("Mindeststufe", "Minimum level"),
+                new String[]{BlitzerDe.t("Alle Stufen", "All levels"),BlitzerDe.t("Orange und Rot", "Orange and red"),BlitzerDe.t("Nur Rot", "Red only")},0);
+        blitzerSwitch(body, Messradar.NUMBERS, BlitzerDe.t("Meldechance in Prozent", "Report chance in percent"),
+                BlitzerDe.t("Nur bei großem Zoom, genug Beobachtungen und geprüfter Genauigkeit.", "Only at high zoom with enough data and verified calibration."));
+        blitzerSwitch(body, Messradar.SHARE, BlitzerDe.t("Gemeinsame Prognosedatei laden", "Download shared forecast"),
+                BlitzerDe.t("Optionaler Download von GitHub ohne Koordinaten. GitHub sieht die IP-Adresse. Lokale Daten bleiben auf dem Gerät.",
+                        "Optional download from GitHub without coordinates. GitHub sees your IP address. Local data stays on this device."));
+        heading(body, BlitzerDe.t("Lernstand", "Learning progress"));
+        note(body, BlitzerDe.t("Mindestens drei Einsatztage und acht weitere Beobachtungstage. Eine fehlende Meldung beweist keine freie Straße.",
+                "At least three deployment days and eight days after discovery. A missing report does not mean a clear road."));
+        TextView stats = blitzerAction(body, BlitzerDe.t("Standorte und Abdeckung", "Sites and coverage"), Messradar.stats(), Messradar::pulse);
+        TextView quality = blitzerAction(body, BlitzerDe.t("Prognoseprüfung", "Forecast validation"), Messradar.quality(), () ->
+                new AlertDialog.Builder(this).setTitle("Messradar").setMessage(Messradar.calibrationTable())
+                        .setPositiveButton(android.R.string.ok, null).show());
+        note(body, BlitzerDe.t("Je kleiner der Brier-Wert, desto besser. Die Basis ignoriert Uhrzeit und Wochentag. Geprüft wird vor dem Lernen.",
+                "Lower Brier scores are better. The baseline ignores time and weekday. Predictions are scored before training."));
+        TextView source = blitzerAction(body, BlitzerDe.t("Gemeinsame Daten", "Shared data"), Messradar.source(), Messradar::pulse);
+        live(3000L, () -> {
+            updateText(stats, Messradar.stats());
+            updateText(quality, Messradar.quality());
+            updateText(source, Messradar.source());
+        });
+        String title=BlitzerDe.t("Messradar zurücksetzen", "Reset Messradar");
+        blitzerAction(body, title, null, () -> confirm(title, BlitzerDe.t("Lokale Prognosen und Lernverlauf löschen?",
+                "Delete local forecasts and learning history?"), Messradar::clear));
     }
 
     private void buildBackground(LinearLayout body) {

@@ -1,0 +1,303 @@
+package io.github.tro123n.blitzer;
+
+import java.io.*;
+import java.time.*;
+import java.util.*;
+import java.util.zip.*;
+
+/** Same chronological estimator on device and in the publisher. No Android or network dependency.
+ * Target: mobile report in the first accepted snapshot of a four-hour period, given coverage.
+ * A missing snapshot is never a negative. Discovery day is excluded from fitting and validation. */
+final class RadarModel {
+    static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
+    static final int RETAIN = 730, RADIUS = 20, MAX = 50000, STATE = 0x4d523101, FEED = 0x4d524601;
+    static final long DAY = 86400000L;
+    static int day(long at) { return (int)Instant.ofEpochMilli(at).atZone(ZONE).toLocalDate().toEpochDay(); }
+    static int slot(long at) { return Instant.ofEpochMilli(at).atZone(ZONE).getHour()/4; }
+    static int weekday(int day) { return Math.floorMod(day+3,7); }
+    static int zone(double x) { return (int)Math.floor(x*5 + 1e-8); }
+    static long cell(double lat,double lon) { return ((long)zone(lat)<<32) ^ (zone(lon)&0xffffffffL); }
+    static boolean valid(double lat,double lon) { return Math.abs(lat)<85 && Math.abs(lon)<=180 && (lat!=0 || lon!=0); }
+    static double distance2(double lat,double lon,double y,double x) {
+        double dy=(lat-y)*111195, dx=(lon-x)*111195*Math.cos(Math.toRadians(lat));
+        return dx*dx+dy*dy;
+    }
+    static int street(String name) {
+        if (name==null || name.isEmpty()) return 0;
+        return name.toLowerCase(Locale.ROOT).replace("ß","ss").replace("strasse","str")
+                .replace(" ","").replace(".","").trim().hashCode();
+    }
+    static final class Hit {
+        final double lat,lon;
+        final long id;
+        final int road,heading;
+        final boolean confirmed;
+        Hit(double lat,double lon,long id,int road,int heading,boolean confirmed) {
+            this.lat=lat;this.lon=lon;this.id=id;this.road=road;this.heading=heading;this.confirmed=confirmed;
+        }
+    }
+
+    /** Chronological, sparse, six bytes per observed day, including gaps without polling.
+     * Each site is updated in ascending order. Avoid a map entry and boxed numbers per day. */
+    static final class History {
+        private int[] days=new int[4];
+        private short[] masks=new short[4];
+        private int size;
+        int size(){return size;}
+        int day(int i){return days[i];}
+        int bits(int i){return masks[i];}
+        int lastBits(int day){return size>0 && days[size-1]==day ? masks[size-1] : 0;}
+        void put(int day,int value) {
+            if(value<0 || value>16383 || size>0 && day<days[size-1]) throw new IllegalArgumentException("day order");
+            if(size==0 || day!=days[size-1]) {
+                if(size==days.length) {
+                    days=Arrays.copyOf(days,size*2);
+                    masks=Arrays.copyOf(masks,size*2);
+                }
+                days[size++]=day;
+            }
+            masks[size-1]=(short)value;
+        }
+        void prune(int cutoff) {
+            int n=0;
+            while(n<size && days[n]<cutoff)n++;
+            if(n==0)return;
+            size-=n;
+            System.arraycopy(days,n,days,0,size);
+            System.arraycopy(masks,n,masks,0,size);
+        }
+    }
+
+    static final class Site {
+        // Anchor never moves: chained 19-metre offsets cannot migrate a site down a road.
+        final double lat,lon;
+        final int first;
+        int road,heading;
+        long last, lastId;
+        // Low six bits: observed periods. Next six: reports. 12: new deployment, 13: confirmed.
+        final History history = new History();
+        Site(double lat,double lon,int first,int road,int heading) {
+            this.lat=lat;this.lon=lon;this.first=first;this.road=road;this.heading=heading;
+        }
+        boolean matches(Hit h) {
+            if (road!=0 && h.road!=0 && road!=h.road) return false;
+            return heading<0 || h.heading<0 || Math.abs(Math.IEEEremainder(h.heading-heading,360))<=60;
+        }
+        void record(int day,int slot,long at,Hit h,boolean covered) {
+            int bits=history.lastBits(day), flag=1<<slot;
+            if (covered && (bits&flag)==0) bits|=flag | (h!=null ? flag<<6 : 0);
+            if (h!=null && at>=last) {
+                if (last==0 || (at-last>=8*3600000L && (lastId!=h.id || h.id==0 || at-last>7*DAY)))
+                    bits|=4096;
+                if (h.confirmed) bits|=8192;
+                if (road==0) road=h.road;
+                if (heading<0) heading=h.heading;
+                last=at; lastId=h.id;
+            }
+            history.put(day,bits);
+        }
+    }
+    final Map<Long,List<Site>> cells=new HashMap<>();
+    private final Map<Long,List<Site>> grid=new HashMap<>();
+    final Map<Long,Long> clocks=new HashMap<>();
+    private final int limit;
+    RadarModel(){this(MAX);}
+    RadarModel(int limit){this.limit=limit;}
+    int sites;
+    long samples, reports, evaluations, positives, overflow, updates;
+    double baseLoss, contextLoss, actualLoss;
+    final long[] predicted=new long[10], observed=new long[10];
+    final double[] probability=new double[10];
+    private static long key(int y,int x) { return ((long)y<<32)^(x&0xffffffffL); }
+    private static int tile(double v) { return (int)Math.floor(v*500); }
+    private void index(Site s) {
+        grid.computeIfAbsent(key(tile(s.lat),tile(s.lon)),k->new ArrayList<>()).add(s);
+        cells.computeIfAbsent(cell(s.lat,s.lon),k->new ArrayList<>()).add(s);
+        sites++;
+    }
+    private Site find(Hit h) {
+        int y=tile(h.lat),x=tile(h.lon);
+        Site pick=null;
+        double best=RADIUS*RADIUS;
+        for(int i=y-1;i<=y+1;i++) for(int j=x-2;j<=x+2;j++) {
+            List<Site> list=grid.get(key(i,j));
+            if(list==null) continue;
+            for(Site s:list) {
+                double d=distance2(h.lat,h.lon,s.lat,s.lon);
+                if(d<=best && s.matches(h)) { best=d;pick=s; }
+            }
+        }
+        return pick;
+    }
+
+    /** Source time must advance per home cell. Only that cell may establish an absence.
+     * Accept neighboring positive hits at a border, never borrow their coverage. */
+    boolean ingest(long at,double lat,double lon,List<Hit> hits,boolean complete) {
+        return ingest(at,lat,lon,hits,complete ? Double.POSITIVE_INFINITY : 0);
+    }
+    boolean ingest(long at,double lat,double lon,List<Hit> hits,double reach) {
+        long area=cell(lat,lon);
+        if (!valid(lat,lon) || at<=clocks.getOrDefault(area,0L)) return false;
+        int today=day(at), period=slot(at);
+        Map<Site,Hit> present=new LinkedHashMap<>();
+        for(Hit h:hits) {
+            if(!valid(h.lat,h.lon)) continue;
+            Site s=find(h);
+            // An observation just outside this cell can still belong to an anchor inside it.
+            if(cell(h.lat,h.lon)!=area && (s==null || cell(s.lat,s.lon)!=area)) continue;
+            if(s==null) {
+                if(sites>=limit) { overflow++;continue; }
+                s=new Site(h.lat,h.lon,today,h.road,h.heading);
+                index(s);
+            }
+            Hit old=present.get(s);
+            if(old==null || (!old.confirmed && h.confirmed)) present.put(s,h);
+        }
+        if(present.isEmpty() && (reach<=0 || !cells.containsKey(area))) return false;
+        clocks.put(area,at);
+        updates++;
+        List<Site> local=cells.get(area);
+        if(reach>0 && local!=null) for(Site s:local)
+            if(distance2(lat,lon,s.lat,s.lon)<=reach*reach) present.putIfAbsent(s,null);
+        // Freeze the mixture until all sites in this snapshot have been evaluated.
+        double blend=blend();
+        for(Map.Entry<Site,Hit> pair:present.entrySet()) {
+            Site s=pair.getKey();
+            if(s.last>at || (s.history.size()>0 && today<s.history.day(s.history.size()-1))) continue;
+            Hit h=pair.getValue();
+            int mask=s.history.lastBits(today);
+            boolean covered=reach>0 && distance2(lat,lon,s.lat,s.lon)<=reach*reach && cell(s.lat,s.lon)==area;
+            if(covered && (mask&(1<<period))==0 && s.first<today) {
+                samples++;
+                if(h!=null) reports++;
+                Score before=score(s,today,period,blend);
+                if(before.days>=8 && before.windows>=4) validate(before,h!=null);
+            }
+            s.record(today,period,at,h,covered);
+        }
+        return true;
+    }
+
+    // Exponential weighting of two competing forecasts by their prior squared errors.
+    double blend() {
+        return 1/(1+Math.exp(Math.max(-5,Math.min(5,0.5*(contextLoss-baseLoss)))));
+    }
+    private void validate(Score f,boolean yes) {
+        int target=yes?1:0;
+        evaluations++; positives+=target;
+        baseLoss+=sq(f.base-target); contextLoss+=sq(f.context-target); actualLoss+=sq(f.chance-target);
+        int bin=Math.min(9,(int)(f.chance*10));
+        predicted[bin]++; observed[bin]+=target; probability[bin]+=f.chance;
+    }
+    double calibrationError() {
+        double n=0;
+        for(int i=0;i<10;i++) n+=Math.abs(observed[i]-probability[i]);
+        return n/Math.max(1,evaluations);
+    }
+    private static double sq(double x) { return x*x; }
+    static final class Score {
+        int days,windows,events,confirmed,hitDays;
+        double base,context,chance,weight;
+        boolean ready() { return days>=8 && events>=3 && (confirmed>=1 || events>=5) && windows>=4 && hitDays>=2 && weight>=3; }
+        boolean numeric() { return ready() && windows>=28 && events>=5 && weight>=14; }
+        int level() { return !ready() || chance<0.08 ? 0 : chance<0.20 ? 1 : chance<0.40 ? 2 : 3; }
+    }
+    static final double[] DECAY=new double[RETAIN+1];
+    static { for(int i=0;i<=RETAIN;i++) DECAY[i]=Math.pow(.5,i/120.0); }
+    static Score score(Site s,int day,int slot,double mix) {
+        Score f=new Score();
+        double total=0,yes=0,inSlot=0,similar=0,similarYes=0;
+        int wd=weekday(day);
+        for(int i=0;i<s.history.size();i++) {
+            int d=s.history.day(i), age=day-d, mask=s.history.bits(i);
+            if(age<1 || age>RETAIN) continue;
+            if((mask&4096)!=0) f.events++;
+            if((mask&8192)!=0) f.confirmed++;
+            if(d==s.first) continue;
+            double w=DECAY[age];
+            int n=Integer.bitCount(mask&63), k=Integer.bitCount((mask>>6)&63);
+            if(n==0) continue;
+            f.days++;
+            // Each calendar day contributes at most one unit regardless of polling frequency.
+            total+=w;yes+=w*k/n;
+            if(k>0) f.hitDays++;
+            if((mask&(1<<slot))==0) continue;
+            f.windows++;f.weight+=w;
+            boolean found=(mask&(64<<slot))!=0;
+            if(found) inSlot+=w;
+            int past=weekday(d);
+            double cw=w*(wd==past?1:(wd<5)==(past<5)?.35:.08);
+            similar+=cw;
+            if(found) similarYes+=cw;
+        }
+        // Regularise rare events with a weak prior, then partially pool time and weekday estimates.
+        f.base=(yes+0.5)/(total+5);
+        double byTime=(inSlot+6*f.base)/(f.weight+6);
+        f.context=(similarYes+5*byTime)/(similar+5);
+        f.chance=f.base+mix*(f.context-f.base);
+        return f;
+    }
+    void prune(long now) {
+        int cutoff=day(now)-RETAIN;
+        List<Site> keep=new ArrayList<>();
+        for(List<Site> list:cells.values()) for(Site s:list) {
+            s.history.prune(cutoff);
+            if(s.last>=now-RETAIN*DAY && s.history.size()>0) keep.add(s);
+        }
+        cells.clear();grid.clear();sites=0;
+        for(Site s:keep) index(s);
+        clocks.values().removeIf(t->t<now-RETAIN*DAY);
+    }
+
+    // Private state only. The public file contains forecasts, never this history or report IDs.
+    void save(OutputStream raw) throws IOException {
+        try(DataOutputStream out=new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(raw)))) {
+            out.writeInt(STATE);
+            for(long x:new long[]{samples,reports,evaluations,positives,overflow,updates}) out.writeLong(x);
+            for(double x:new double[]{baseLoss,contextLoss,actualLoss}) out.writeDouble(x);
+            for(int i=0;i<10;i++){out.writeLong(predicted[i]);out.writeLong(observed[i]);out.writeDouble(probability[i]);}
+            out.writeInt(clocks.size());
+            for(Map.Entry<Long,Long> e:clocks.entrySet()){out.writeLong(e.getKey());out.writeLong(e.getValue());}
+            out.writeInt(sites);
+            for(List<Site> list:cells.values()) for(Site s:list) {
+                out.writeDouble(s.lat);out.writeDouble(s.lon);out.writeInt(s.first);
+                out.writeInt(s.road);out.writeInt(s.heading);out.writeLong(s.last);out.writeLong(s.lastId);
+                out.writeInt(s.history.size());
+                for(int i=0;i<s.history.size();i++){out.writeInt(s.history.day(i));out.writeShort(s.history.bits(i));}
+            }
+        }
+    }
+    static RadarModel load(InputStream raw) throws IOException {
+        return load(raw,MAX);
+    }
+    static RadarModel load(InputStream raw,int limit) throws IOException {
+        RadarModel m=new RadarModel(limit);
+        try(DataInputStream in=new DataInputStream(new BufferedInputStream(new GZIPInputStream(raw)))) {
+            if(in.readInt()!=STATE) throw new IOException("radar schema");
+            m.samples=in.readLong();m.reports=in.readLong();m.evaluations=in.readLong();m.positives=in.readLong();
+            m.overflow=in.readLong();m.updates=in.readLong();
+            m.baseLoss=in.readDouble();m.contextLoss=in.readDouble();m.actualLoss=in.readDouble();
+            for(int i=0;i<10;i++){m.predicted[i]=in.readLong();m.observed[i]=in.readLong();m.probability[i]=in.readDouble();}
+            for(int n=count(in,200000);n>0;n--) m.clocks.put(in.readLong(),in.readLong());
+            for(int n=count(in,limit);n>0;n--) {
+                Site s=new Site(in.readDouble(),in.readDouble(),in.readInt(),in.readInt(),in.readInt());
+                if(!valid(s.lat,s.lon)) throw new IOException("radar coordinate");
+                s.last=in.readLong();s.lastId=in.readLong();
+                for(int j=count(in,RETAIN+2);j>0;j--) {
+                    int d=in.readInt(),bits=in.readUnsignedShort();
+                    if(bits>16383 || d<s.first || (s.history.size()>0 && d<=s.history.day(s.history.size()-1)))
+                        throw new IOException("radar history");
+                    s.history.put(d,bits);
+                }
+                m.index(s);
+            }
+            if(in.read()!=-1) throw new IOException("radar trailing bytes");
+        }
+        return m;
+    }
+    static int count(DataInputStream in,int max) throws IOException {
+        int n=in.readInt();
+        if(n<0 || n>max) throw new IOException("radar length");
+        return n;
+    }
+}

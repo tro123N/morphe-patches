@@ -1078,11 +1078,18 @@ final class AppData {
             throw new IOException("mobile database failed its integrity check");
         }
         try {
-            List<BlitzerDe.Cam> cams = parseMobile(tmp);
+            boolean[] intact = {true};
+            List<BlitzerDe.Cam> cams = parseMobile(tmp, intact);
             if (generation != GENERATION || job.dropped) throw new InterruptedException("source changed");
             noteReach(lat, lng, cams);
             replaceFile(tmp, cache);
-            return new Snap(System.currentTimeMillis(), cams,
+            long at = System.currentTimeMillis();
+            try {
+                Messradar.observe(at, lat, lng, cams, intact[0]);
+            } catch (Throwable ignored) {
+                // Optional statistics must never delay or invalidate the live answer.
+            }
+            return new Snap(at, cams,
                     lat - CELL / 2, lng - CELL / 2, lat + CELL / 2, lng + CELL / 2, generation);
         } catch (Throwable t) {
             tmp.delete();
@@ -1091,6 +1098,10 @@ final class AppData {
     }
 
     private static List<BlitzerDe.Cam> parseMobile(File f) throws Exception {
+        return parseMobile(f, new boolean[]{true});
+    }
+
+    private static List<BlitzerDe.Cam> parseMobile(File f, boolean[] intact) throws Exception {
         List<BlitzerDe.Cam> out = new ArrayList<>();
         SQLiteDatabase db = SQLiteDatabase.openDatabase(f.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
         Cursor cur = null;
@@ -1124,6 +1135,7 @@ final class AppData {
                     BlitzerDe.Cam cam = camera(cur.getLong(2), cur.getDouble(0), cur.getDouble(1), type,
                             str(cur, 3), str(cur, 5), intAt(cur, 6), false);
                     if (cam == null) {
+                        intact[0] = false;
                         unknown("app:mobile:" + type);
                         continue;
                     }
@@ -1135,6 +1147,7 @@ final class AppData {
                             curOptional(cur, optional, "confirmed_at"));
                     if (byId.putIfAbsent(cam.id, cam) == null) out.add(cam);
                 } catch (Throwable row) {
+                    intact[0] = false;
                     BlitzerDe.log("app: mobile row skipped: " + shortText(row));
                 }
             }

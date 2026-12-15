@@ -320,6 +320,16 @@ sleep 1
 shot 06-settings-search
 dump 06-settings-search
 
+step "messradar"
+settings messradar
+sleep 5
+shot 06-messradar
+dump 06-messradar
+adb shell input swipe 500 1450 500 320 400
+sleep 2
+shot 06-messradar-stats
+dump 06-messradar-stats
+
 step "diagnose"
 settings blitzer_diag
 sleep 5
