@@ -132,21 +132,20 @@ final class Details {
         java.util.List<String[]> facts = new java.util.ArrayList<>();
         if (cam.vmax > 0 && !cam.hazard()) facts.add(new String[]{BlitzerDe.t("Tempo", "Limit"), cam.vmax + " km/h"});
         if (BlitzerDe.fixed(cam)) facts.add(new String[]{BlitzerDe.t("Art", "Kind"), BlitzerDe.t("fest installiert", "fixed")});
-        if (cam.reported > 0) {
+        if (cam.reported > 0 && (cam.estimated & BlitzerDe.EST_REPORTED)==0) {
             facts.add(new String[]{BlitzerDe.t("Gemeldet", "Reported"),
                     BlitzerDe.approx(cam, BlitzerDe.EST_REPORTED) + BlitzerDe.stamp(cam.reported) + BlitzerDe.t(" Uhr", "")});
-        } else if (cam.seen > 0 && !BlitzerDe.fixed(cam)) {
-            // The app's row without a report time: how long this phone has seen it at least (it may be older).
-            facts.add(new String[]{BlitzerDe.t("Gesehen seit", "Seen since"), BlitzerDe.stamp(cam.seen) + BlitzerDe.t(" Uhr", "")});
+        } else if (!BlitzerDe.fixed(cam)) {
+            facts.add(new String[]{BlitzerDe.t("Gemeldet","Reported"),BlitzerDe.t("unbekannt","unknown")});
         }
-        if (cam.confirmedAt > 0 && !BlitzerDe.fixed(cam)) {
+        if (cam.confirmedAt > 0 && (cam.estimated & BlitzerDe.EST_CONFIRMED)==0 && !BlitzerDe.fixed(cam)) {
             facts.add(new String[]{BlitzerDe.t("Zuletzt bestätigt", "Last confirmed"),
                     BlitzerDe.approx(cam, BlitzerDe.EST_CONFIRMED) + BlitzerDe.stamp(cam.confirmedAt) + BlitzerDe.t(" Uhr", "")});
         } else if (!BlitzerDe.fixed(cam)) {
             facts.add(new String[]{BlitzerDe.t("Bestätigt", "Confirmed"), cam.confirmed ? BlitzerDe.t("ja", "yes") : BlitzerDe.t("noch nicht", "not yet")});
         }
         if (cam.confirmations > 0) facts.add(new String[]{BlitzerDe.t("Bestätigungen", "Confirmations"), String.valueOf(cam.confirmations)});
-        String sure = BlitzerDe.trustLabel(cam);
+        String sure = cam.estimated==0 ? BlitzerDe.trustLabel(cam) : "";
         // The app's row with no time at all: how sure it is cannot be said (rather than a reassuring guess).
         if (sure.isEmpty() && BlitzerDe.fromApp(cam) && !BlitzerDe.fixed(cam) && !cam.hazard()) sure = BlitzerDe.t("unbekannt", "unknown");
         if (!sure.isEmpty()) facts.add(new String[]{BlitzerDe.t("Verlässlichkeit", "Reliability"), sure});
@@ -257,7 +256,7 @@ final class Details {
                 texts.addView(what);
                 String when = BlitzerDe.shortTime(cam);
                 TextView more = text(a, 13, false, pal.onSurfaceVariant);
-                String sure = BlitzerDe.trustLabel(cam);
+                String sure = cam.estimated==0 ? BlitzerDe.trustLabel(cam) : "";
                 more.setText(BlitzerDe.distance(metres) + (ahead ? BlitzerDe.t(" voraus", " ahead") : BlitzerDe.t(" entfernt", " away"))
                         + (when.isEmpty() ? "" : " · " + when) + (sure.isEmpty() ? "" : " · " + sure)
                         + (cam.where.isEmpty() ? "" : " · " + cam.where));
@@ -597,6 +596,7 @@ final class Details {
     /** The sheet's colour: red for closures, amber for other hazards, orange for mobile, blue for fixed. */
     /** The colour of [cam]'s kind, as the card draws it (red what comes and goes, amber fixed, blue hazards ...). */
     private static int accent(BlitzerDe.Cam cam) {
+        if(cam.group==BlitzerDe.G_TRAILER) return pal.dark?0xffc073ef:0xff8826b5;
         int c = CardBrain.category(CardBrain.glyphOf(cam));
         return Look.categoryColor(c == Look.CAT_NONE ? Look.CAT_BLUE : c, pal.dark);
     }

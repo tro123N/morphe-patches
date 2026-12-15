@@ -1,6 +1,6 @@
 # Messradar zentral betreiben
 
-Der Sammler baut den Lernstand aus freigegebenen App-Snapshots auf. Er arbeitet ohne Telemetrie von den Handys. Der stündliche Lauf ist im Originalrepository für vier Rasterzellen rund um Duisburg eingerichtet. Die Variable MESSRADAR_PAUSE=yes pausiert ihn. Die Berechtigung für automatisierten Abruf, Speicherung und Veröffentlichung der abgeleiteten Standortwerte vor der Aktivierung klären. Der Sammler enthält keine Zugangsdaten.
+Der Sammler baut den Lernstand aus freigegebenen App-Snapshots auf. Er arbeitet ohne Telemetrie von den Handys. Der stündliche Lauf ist im Originalrepository für Deutschland mit Schwerpunkt Duisburg eingerichtet. Die Variable MESSRADAR_PAUSE=yes pausiert ihn. Die Berechtigung für automatisierten Abruf, Speicherung und Veröffentlichung der abgeleiteten Standortwerte vor der Aktivierung klären. Der Sammler enthält keine Zugangsdaten.
 
 ## Lokal prüfen
 
@@ -57,6 +57,13 @@ Der GitHub-Actions-Workflow `messradar.yml` gehört in `.github/workflows/`. Er 
 
 Nur einen schreibenden Prozess pro Lernstand betreiben. Für den ersten Lauf mit einem leeren privaten Objektspeicher einmalig die Variable `MESSRADAR_BOOTSTRAP=1` setzen und danach entfernen. Andernfalls führt ein fehlender oder beschädigter Speicher zum Abbruch. Die öffentliche Datei wird erst nach erfolgreicher Prüfung und Speicherung des Lernstands ausgegeben. Ein reiner Altbestand über 24 Stunden kann lokal eingelesen werden, der Prozess meldet dann einen Fehler und stellt keine neue Tagesprognose bereit.
 
-Das Modell prüft und lernt bei jedem Lauf. Der zweite Job stellt höchstens einmal am Berliner Kalendertag die sechs Vorhersagen auf dem Zweig `messradar-data` unter `forecast.mr.gz` bereit. Das begrenzt Downloads und den Platzbedarf im öffentlichen Git-Verlauf. Die Ausgabe bleibt während der Lernphase leer. Git bewahrt veröffentlichte Dateiversionen auf. Die Aufbewahrungsfrist von 730 Tagen bezieht sich auf den privaten Tagesverlauf.
+Das Modell prüft und lernt bei jedem Lauf. Der zweite Job stellt nach jedem erfolgreichen Lauf die sechs Vorhersagen auf dem Zweig `messradar-data` unter `forecast.mr.gz` bereit. Die zusätzliche Datei days.csv enthält nur zusammengefasste Tageswerte für das gesamte Raster und Duisburg plus 20 km. Die Ausgabe bleibt während der Lernphase leer. Git bewahrt veröffentlichte Dateiversionen auf. Die Aufbewahrungsfrist von 730 Tagen bezieht sich auf den privaten Tagesverlauf.
 
-Der Lauf meldet Anzahl neuer Stichproben, Standorte, aktuell qualifizierte Punkte, Prüfungen, Brier-Wert und Kalibrierfehler. Bei mehr als 50.000 Standorten, mehr als 30.000 Punkten pro Zeitfenster oder über 4 MiB Dateigröße bricht die Ausgabe ab. Keine bestehende Datenbank durch eine neu erzeugte leere Datei ersetzen.
+Der Lauf meldet Anzahl neuer Stichproben, Standorte, aktuell qualifizierte Punkte, Prüfungen, Brier-Wert und Kalibrierfehler. Bei mehr als 250.000 Standorten, mehr als 30.000 Punkten pro Zeitfenster oder über 4 MiB Dateigröße bricht die Ausgabe ab. Keine bestehende Datenbank durch eine neu erzeugte leere Datei ersetzen.
+
+
+## Abfrageplan Deutschland
+
+Das Raster in germany.json basiert auf den [Bundeslandgrenzen](https://github.com/isellsoap/deutschlandGeoJSON/blob/main/2_bundeslaender/4_niedrig.geo.json) von deutschlandGeoJSON, Quelle GIS-DATA / DIVA-GIS. Einbezogen sind Rasterzellen von 0,2 Grad mit Schnitt zur um 0,015 Grad erweiterten Geometrie aller 16 Länder. Bis zu vier Zellen teilen sich eine Abfrage. Für fehlende Meldungen reduziert der Sammler die geschätzte Reichweite um den Versatz des Zellenzentrums und 100 Meter Reserve.
+
+Der jüngste gespeicherte Dateiname legt den nächsten Teil fest. Bei einem Abruffehler können einzelne Abfragen fehlen. Bei Drosselung wird der Lauf abgebrochen. Die stündliche GitHub-Planung kann sich verzögern. Jeder Lauf plant 93 bis 94 Anfragen mit mindestens 5,2 Sekunden Abstand.

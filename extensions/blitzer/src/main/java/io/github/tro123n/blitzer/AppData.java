@@ -1264,6 +1264,12 @@ final class AppData {
 
     // ---- the app's own request limit, and the state for Diagnose ------------------------------------
 
+    static String mapDetails(String url) throws Exception {
+        Reply reply=request(url,"details",Collections.singletonMap("Accept","application/json, text/plain, */*"),
+                MAX_EXTRA,8000,15000,RequestBudget.Lane.DETAIL,null);
+        return new String(reply.body,StandardCharsets.UTF_8).trim();
+    }
+
     static void acquireDetail() throws Exception {
         BUDGET.acquire(RequestBudget.Lane.DETAIL, null);
     }

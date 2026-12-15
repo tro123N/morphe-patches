@@ -32,6 +32,35 @@ final class Messradar {
     private static volatile List<RadarFeed.Point> dots=Collections.emptyList();
     private static volatile RadarFeed.Batch shared;
     private static RadarModel model;
+    private static volatile RadarDays[] regional;
+    private static volatile RadarDays local;
+    static RadarDays daily(int area) {
+        RadarDays[] snap=regional;
+        if(!enabled) return null;
+        return area==2 ? local : download && snap!=null ? snap[area] : null;
+    }
+    private static void dailyDownload(int gen) {
+        HttpURLConnection conn=null;
+        try {
+            if(!enabled || !download || gen!=epoch) return;
+            conn=(HttpURLConnection)new URL(URL_FEED.replace("forecast.mr.gz","days.csv")).openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(6000);conn.setReadTimeout(10000);
+            if(conn.getResponseCode()!=200) return;
+            ByteArrayOutputStream data=new ByteArrayOutputStream();
+            try(InputStream in=conn.getInputStream()){
+                byte[] buf=new byte[4096];
+                for(int n;(n=in.read(buf))!=-1;){
+                    if(data.size()+n>262144) return;
+                    data.write(buf,0,n);
+                }
+            }
+            RadarDays[] parsed=RadarDays.read(data.toByteArray(),System.currentTimeMillis());
+            if(download && gen==epoch) regional=parsed;
+        } catch(IOException | RuntimeException ignored) {
+            // The forecast stays usable if the independent statistics are temporarily unavailable.
+        } finally {if(conn!=null) conn.disconnect();}
+    }
     private static boolean dirty, scheduled;
     private static int pruned;
     private static volatile int sites,eligible,sourceState;
@@ -77,14 +106,8 @@ final class Messradar {
         }
         if(download && now>=nextPoll && BlitzerDe.canDownload() && fetching.compareAndSet(false,true)) {
             int gen=epoch;
-            RadarFeed.Batch cache=shared;
-            if(cache!=null && RadarModel.day(cache.at)==RadarModel.day(now)) {
-                fetching.set(false);
-                nextPoll=now+60000;
-                return;
-            }
             nextPoll=now+3600000;
-            NET.execute(()->fetch(gen));
+            NET.execute(()->{fetch(gen);dailyDownload(gen);});
         }
     }
 
@@ -164,6 +187,7 @@ final class Messradar {
             if(p!=null) all.add(p);
         }
         counts[4]=all.size();
+        local=new RadarDays(model.days,0,day);
         progress=counts;
         events=n;sites=model.sites;eligible=all.size();updates=model.updates;overflow=model.overflow;
         checked=model.evaluations;samples=model.samples;
@@ -185,7 +209,7 @@ final class Messradar {
     }
 
     static void clear() {
-        epoch++;dots=Collections.emptyList();shared=null;nextPoll=System.currentTimeMillis()+3600000;
+        epoch++;dots=Collections.emptyList();regional=null;local=null;shared=null;nextPoll=System.currentTimeMillis()+3600000;
         WORK.execute(()->{
             model=new RadarModel(LOCAL_SITES);dirty=false;latest=0;sourceState=0;dropped.set(0);diskError=false;
             progress=new int[5];table="";sites=eligible=visible=suppressed=0;updates=events=samples=checked=overflow=0;

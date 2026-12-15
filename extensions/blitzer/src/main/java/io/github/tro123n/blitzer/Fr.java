@@ -248,6 +248,17 @@ final class Fr {
         M.put("Blitzer pro Alternativroute", "Radars par itinéraire alternatif");
         M.put("Blitzer sichtbar ab", "Radars visibles à partir de");
         M.put("Blitzer, Kontrollen, Staus, Baustellen, Sperrungen und Waze-Meldungen (blau): alle Einstellungen", "Radars, contrôles, bouchons, travaux, fermetures et alertes Waze (bleu) : tous les paramètres");
+        M.put("Teilstationärer Blitzer", "Radar semi-fixe");
+        M.put("Lernphase", "Apprentissage");
+        M.put("Duisburg · 20 km", "Duisbourg · 20 km");
+        M.put("Deutschland · erfasste Gebiete", "Allemagne · zones suivies");
+        M.put("Auf diesem Gerät", "Sur cet appareil");
+        M.put("Tagesverlauf", "Historique quotidien");
+        M.put("Noch keine Tagesdaten", "Aucune donnée quotidienne");
+        M.put("Datentage", "Jours observés");
+        M.put("Letzte 7 volle Tage und Vorwoche", "7 derniers jours complets et semaine précédente");
+        M.put("Brier / Basis · kleiner ist besser", "Brier / référence · plus bas est préférable");
+        M.put("Gemeldete Standorte / beobachtete Zeitfenster", "Sites signalés / créneaux observés");
         M.put("Blitzer-Anhänger", "Remorques radar");
         M.put("Blitzer-Arten", "Types de radars");
         M.put("Blitzer-Wächter aktiv", "Gardien radars actif");

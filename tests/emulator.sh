@@ -332,6 +332,11 @@ dump 06-messradar-stats
 adb shell input swipe 500 1450 500 320 400
 sleep 2
 dump 06-messradar-end
+shot 06-messradar-end
+adb shell input swipe 500 1450 500 320 400
+sleep 2
+shot 06-days
+dump 06-days
 
 step "diagnose"
 settings blitzer_diag

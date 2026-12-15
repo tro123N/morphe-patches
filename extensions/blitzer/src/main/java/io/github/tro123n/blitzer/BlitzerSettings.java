@@ -1331,6 +1331,23 @@ public final class BlitzerSettings extends Activity {
         };
     }
 
+    private String dayReport(int area,boolean expanded) {
+        RadarDays data=Messradar.daily(area);
+        if(data==null || data.count==0) return BlitzerDe.t("Noch keine Tagesdaten","No daily data yet");
+        String title=data.count+" "+BlitzerDe.t("Datentage","days observed");
+        if(!expanded && area!=0) return title;
+        String quality=BlitzerDe.t("Letzte 7 volle Tage und Vorwoche","Last 7 full days and previous week")
+                +"\n"+BlitzerDe.t("Brier / Basis · kleiner ist besser","Brier / baseline · lower is better")+"\n"+data.comparison;
+        String rows=data.history;
+        if(!expanded) {
+            int end=0;
+            for(int i=0;i<3;i++) {int pos=rows.indexOf('\n',end);if(pos<0)break;end=pos+1;}
+            rows=rows.substring(0,end);
+        }
+        return title+"\n"+BlitzerDe.t("Gemeldete Standorte / beobachtete Zeitfenster","Reported sites / observed site windows")
+                +"\n"+rows+"\n"+quality;
+    }
+
     private void buildRadar(LinearLayout body) {
         blitzerSwitch(body, Messradar.ENABLE, "Messradar", BlitzerDe.t(
                 "Lernt aus neu geladenen mobilen App-Meldungen. Lokale Statistik für bis zu 730 Tage. Keine Fahrt wird hochgeladen.",
@@ -1359,7 +1376,19 @@ public final class BlitzerSettings extends Activity {
         note(body, BlitzerDe.t("Je kleiner der Brier-Wert, desto besser. Die Basis ignoriert Uhrzeit und Wochentag. Geprüft wird vor dem Lernen.",
                 "Lower Brier scores are better. The baseline ignores time and weekday. Predictions are scored before training."));
         TextView source = blitzerAction(body, BlitzerDe.t("Gemeinsame Daten", "Shared data"), Messradar.source(), Messradar::pulse);
+        heading(body,BlitzerDe.t("Tagesverlauf","Daily history"));
+        String[] areas={BlitzerDe.t("Duisburg · 20 km","Duisburg · 20 km"),
+                BlitzerDe.t("Deutschland · erfasste Gebiete","Germany · covered areas"),
+                BlitzerDe.t("Auf diesem Gerät","On this device")};
+        TextView[] reports=new TextView[areas.length];
+        for(int i=0;i<areas.length;i++) {
+            int area=i;
+            reports[i]=blitzerAction(body,areas[i],dayReport(i,false),()->
+                    new AlertDialog.Builder(this).setTitle(areas[area]).setMessage(dayReport(area,true))
+                            .setPositiveButton(android.R.string.ok,null).show());
+        }
         live(3000L, () -> {
+            for(int i=0;i<reports.length;i++) updateText(reports[i],dayReport(i,false));
             refreshProgress.run();
             updateText(stats, Messradar.stats());
             updateText(quality, Messradar.quality());

@@ -57,7 +57,7 @@ Die private Datei im App-Verzeichnis ohne Android-Sicherung enthält Standortank
 
 **Gemeinsame Prognosedatei laden** ist ab Version 2.51 standardmäßig aktiv und kann ausgeschaltet werden. Der optionale Download ruft für alle Geräte dieselbe Datei von GitHub ab. GitHub sieht die IP-Adresse. Nur eine Datei des aktuellen Berliner Tages wird ausgewertet. Das Gerät trainiert sein Modell nie mit diesen Vorhersagen. Benachbarte Punkte werden zusammengefasst. Ohne veröffentlichte Datei funktioniert das lokale Lernen weiter.
 
-Der zentrale Lernstand entsteht unabhängig von den Handys. Stündlich sind Abrufe rund um Duisburg vorgesehen. Der Fortschritt im Menü zeigt den lokalen Bestand. Die drei Balken beziehen sich jeweils auf alle lokalen Standorte und zeigen Wiederkehr, beobachtete Zeit und die vollständige Eignung im laufenden Zeitfenster.
+Der zentrale Lernstand entsteht unabhängig von den Handys. Stündlich ist ein Lauf vorgesehen. Das bundesweite Raster umfasst 1.315 Zellen. Vier erfolgreiche Durchläufe bilden einen Zyklus. Die vier Abfragegebiete um Duisburg sind in jedem Lauf enthalten. Ein ausgefallener Lauf verlängert den Zyklus. Die Abdeckung hängt von der Reichweite der App-Antworten ab. Randzellen können auch Nachbarländer enthalten. Der Fortschritt im Menü zeigt den lokalen Bestand. Die drei Balken beziehen sich jeweils auf alle lokalen Standorte und zeigen Wiederkehr, beobachtete Zeit und die vollständige Eignung im laufenden Zeitfenster.
 
 Der [zentrale Sammler](../tools/messradar/README.md) setzt eine freigegebene Datenquelle und privaten Speicher voraus. Das Patch-Release allein liefert keine historischen Daten.
 
@@ -73,3 +73,12 @@ Der [zentrale Sammler](../tools/messradar/README.md) setzt eine freigegebene Dat
 | Das Zeitmuster endet nach 350 Tagen | 331.278 | 0,078588 | 0,093192 | 0,69 Prozentpunkte |
 
 Bei einer festen Rate je Standort ist die einfache Schätzung knapp besser. Den größten Vorteil zeigt das Zeitmodell beim wiederkehrenden Wochenmuster. Für echte Standorte sind die fortlaufenden Prüfungen im eigenen Datenbestand maßgeblich.
+
+
+## Tagesverlauf ab 2.52
+
+Auf **Duisburg · 20 km**, **Deutschland · erfasste Gebiete** oder **Auf diesem Gerät** tippen. Jede Zeile enthält einen Berliner Kalendertag, die Zahl der unterschiedlichen gemeldeten Standorte und die Zahl der beobachteten Standort-Zeitfenster. Eine Meldung am selben Standort zählt pro Tag einmal. Die Balken beziehen sich auf den stärksten angezeigten Tag. Die erste Zahl kann die zweite übersteigen, wenn Standorte am Rand der Abdeckung gemeldet werden. Tage ganz ohne Daten bleiben offen.
+
+Der Radius von 20 km liegt um die Stadtmitte von Duisburg (51,4344° N, 6,7623° O). Der deutschlandweite Verlauf schließt Duisburg ein. Vor dem bundesweiten Ausbau stammen auch die überregionalen Werte aus dem damaligen Pilotgebiet. Bei älteren Beständen sind nur noch die gespeicherten Zeitfenster und Einsatztage rekonstruierbar.
+
+Die erste Vergleichszeile zeigt die letzten sieben abgeschlossenen Tage, die zweite die vorangegangenen sieben. Links steht der Brier-Fehler des zum Beobachtungszeitpunkt berechneten Modells, rechts der Fehler der einfachen Standortquote für dieselben Fälle. Ein kleinerer Wert ist besser. Vor 100 Prüfungen je Zeitraum erscheint die Lernphase. Bei unterschiedlicher Gebietsabdeckung kann sich der Wert auch durch die Auswahl der beobachteten Orte ändern. Die Werte prüfen Meldungen aus der Quelle, keine unabhängigen Vor-Ort-Kontrollen.

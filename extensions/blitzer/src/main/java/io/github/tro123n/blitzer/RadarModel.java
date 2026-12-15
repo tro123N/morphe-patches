@@ -10,7 +10,7 @@ import java.util.zip.*;
  * A missing snapshot is never a negative. Discovery day is excluded from fitting and validation. */
 final class RadarModel {
     static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
-    static final int RETAIN = 730, RADIUS = 20, MAX = 50000, STATE = 0x4d523102, FEED = 0x4d524601;
+    static final int RETAIN = 730, RADIUS = 20, MAX = 250000, STATE = 0x4d523102, FEED = 0x4d524601;
     static final long DAY = 86400000L;
     static final double MAX_ADVANTAGE = 30;
     static int day(long at) { return (int)Instant.ofEpochMilli(at).atZone(ZONE).toLocalDate().toEpochDay(); }

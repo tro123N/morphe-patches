@@ -156,6 +156,19 @@ public final class AppLoadingTest {
     @SuppressWarnings("unchecked")
     private static void run() throws Exception {
         setup(45_000);
+        // Detail fields observed on the map for the Emscherstraße trailer. No external calls.
+        status=200;
+        body="{\"pois\": [{\"id\": \"123\", \"lat\": 51.478909, \"lng\": 6.79136, \"type\": 7, \"vmax\": 30, \"counter\": 1, \"create_date\": \"2026-12-15 19:45:33\", \"confirm_date\": \"2026-12-15 20:33:12\", \"style\": 1, \"info\": {\"partly_fixed\": 1}, \"address\": {\"country\": \"DE\", \"state\": \"DE-NW\", \"city\": \"Duisburg\", \"street\": \"Emscherstraße\"}, \"age_minutes\": 7}]}";
+        Cam trailer=AppData.camera(455,51.478909,6.79136,1,"30","Teilst. - Emscherstraße",1,false);
+        Cam twin=BlitzerDe.twin(trailer);
+        check("unique mapped trailer across different source IDs",twin!=null && twin.group==G_TRAILER);
+        Cam filled=BlitzerDe.enrich(trailer,twin);
+        check("original report and confirmation survive a conflicting age and foreign timezone",
+                filled.where.equals("Emscherstraße, Duisburg") && filled.vmax==30 && filled.estimated==0 &&
+                stamp(filled.reported).endsWith("19:45") && stamp(filled.confirmedAt).endsWith("20:33"));
+        status=404;
+        body="{\"pois\":[]}";
+        boxes.clear();
         tripPolicy();
         GAP_MS = 1;
         pumpOnce();

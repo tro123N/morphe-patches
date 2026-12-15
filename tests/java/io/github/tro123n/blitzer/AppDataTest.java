@@ -292,10 +292,11 @@ public class AppDataTest {
         BlitzerDe.Cam appSpeed = AppData.camera(55, 51.5, 6.7, 1, "50", "Weg", 1, false);
         BlitzerDe.Cam webOther = web(201, 51.50009, 6.7, "0");     // 10 m, another code of the same kind
         BlitzerDe.Cam webSame = web(202, 51.5004, 6.7, "1");       // 45 m, the same code
-        DownloadTest.check("twin: the same code wins over a slightly closer other code",
-                BlitzerDe.twinOf(appSpeed, java.util.Arrays.asList(webOther, webSame)) == webSame);
+        DownloadTest.check("twin: rejects conflicts in speed and position",
+                BlitzerDe.twinOf(appSpeed, java.util.Arrays.asList(webOther, webSame)) == null);
         BlitzerDe.Cam webById = web(55, 51.5012, 6.7, "4");        // 130 m, another kind, but the app's own number
-        DownloadTest.check("twin: the same number wins", BlitzerDe.twinOf(appSpeed, java.util.Arrays.asList(webOther, webSame, webById)) == webById);
+        DownloadTest.check("twin: number alone cannot override location and type", BlitzerDe.twinOf(appSpeed, java.util.Arrays.asList(webOther, webSame, webById)) == null);
+        DownloadTest.check("ambiguous neighbours leave the time unknown", BlitzerDe.twinOf(trailer, java.util.Arrays.asList(webMobile,web(104,51.47441,6.83581,"1")))==null);
         BlitzerDe.Cam appRoadworks = AppData.camera(66, 51.5, 6.7, 22, "", "A40", 0, false);
         BlitzerDe.Cam webRoadworks = web(301, 51.5001, 6.7, "26");
         DownloadTest.check("twin: roadworks 22 and long-term roadworks 26 are one kind",
