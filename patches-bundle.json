@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-15T20:13:18",
-  "description": "## [2.51.0](https://github.com/tro123N/morphe-patches/compare/v2.50.0...v2.51.0) (2026-12-15)\n\n### ✨ New Features\n\n* **maps:** Messradar zeigt den Lernfortschritt grafisch und lädt gemeinsame Tagesprognosen ([8cf1769](https://github.com/tro123N/morphe-patches/commit/8cf1769495cb406d949734bc83f093420c2cd82c))",
-  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.51.0/patches-2.51.0.mpp",
+  "created_at": "2026-12-15T21:02:32",
+  "description": "## [2.52.0](https://github.com/tro123N/morphe-patches/compare/v2.51.0...v2.52.0) (2026-12-15)\n\n### ✨ New Features\n\n* **maps:** Messradar deutschlandweit mit Tagesverlauf, Schwerpunkt Duisburg und geprüften Meldezeiten ([a6aa812](https://github.com/tro123N/morphe-patches/commit/a6aa8125bd8e9c2eb102678b6c02785e7300d031))",
+  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.52.0/patches-2.52.0.mpp",
   "signature_download_url": "",
-  "version": "2.51.0"
+  "version": "2.52.0"
 }

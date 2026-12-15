@@ -1,3 +1,9 @@
+## [2.52.0](https://github.com/tro123N/morphe-patches/compare/v2.51.0...v2.52.0) (2026-12-15)
+
+### ✨ New Features
+
+* **maps:** Messradar deutschlandweit mit Tagesverlauf, Schwerpunkt Duisburg und geprüften Meldezeiten ([a6aa812](https://github.com/tro123N/morphe-patches/commit/a6aa8125bd8e9c2eb102678b6c02785e7300d031))
+
 ## [2.51.0](https://github.com/tro123N/morphe-patches/compare/v2.50.0...v2.51.0) (2026-12-15)
 
 ### ✨ New Features
