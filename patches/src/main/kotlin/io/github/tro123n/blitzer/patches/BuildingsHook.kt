@@ -1,5 +1,11 @@
 package io.github.tro123n.blitzer.patches
 
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
+import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
 import com.android.tools.smali.dexlib2.Opcode
@@ -43,21 +49,32 @@ internal fun BytecodePatchContext.hookBuildings() {
     check(selection.definingClass == store)
     val ins = init.code()
     val publish = ins.indexOfLast { it.methodRef()?.toString() == "Ljava/util/EnumSet;->addAll(Ljava/util/Collection;)Z" } + 1
-    // On the supported shape the final addAll falls through to the store's publisher. Its temporary
-    // registers v0..v3 are dead. Decline an unfamiliar version instead of modifying its register state.
+    // The publisher captures a reference in v0 and later casts it to Maps' holder type.
+    // No scratch register in this constructor is ours, even after the last addAll.
     check(publish > 0 && ins[publish].opcode == Opcode.IGET_OBJECT &&
         ins[publish].fieldRef()?.type == "Ljava/util/concurrent/Executor;" &&
         ins[publish + 1].opcode == Opcode.NEW_INSTANCE && ins[publish + 7].opcode == Opcode.RETURN_VOID)
-    val locals = init.implementation!!.registerCount - 1 - init.params().sumOf { if (it == "J" || it == "D") 2L else 1L }
-    check(locals >= 4)
-    init.addInstructionsAtLabel(publish, """
-        move-object/from16 v0, p0
-        sget-object v1, $field
-        invoke-direct {v0, v1}, $supported
-        move-result v2
-        invoke-direct {v0, v1}, $conflicts
-        move-result-object v3
-        iget-object v0, v0, $selection
-        invoke-static {v0, v1, v2, v3}, $BUILDINGS->select(Ljava/util/EnumSet;Ljava/lang/Object;ZLjava/util/Collection;)V
-    """.trimIndent())
+    val name = "blitzerSelectBuildings"
+    check(owner.methods.none { it.name == name })
+    val helper = ImmutableMethod(
+        store, name, listOf(ImmutableMethodParameter(store, null, null)), "V",
+        AccessFlags.PRIVATE.value or AccessFlags.STATIC.value, null, null, MutableMethodImplementation(5),
+    ).toMutable().apply {
+        addInstructions(0, """
+            sget-object v1, $field
+            invoke-direct {p0, v1}, $supported
+            move-result v2
+            invoke-direct {p0, v1}, $conflicts
+            move-result-object v3
+            iget-object v0, p0, $selection
+            invoke-static {v0, v1, v2, v3}, $BUILDINGS->select(Ljava/util/EnumSet;Ljava/lang/Object;ZLjava/util/Collection;)V
+            return-void
+        """.trimIndent())
+    }
+    owner.methods.add(helper)
+    init.addInstructionsAtLabel(publish, "invoke-static/range {p0 .. p0}, $store->$name($store)V")
+    // Guard the register-preservation invariant on every supported APK.
+    val patched = init.code()
+    check(patched.size == ins.size + 1 && patched[publish].opcode == Opcode.INVOKE_STATIC_RANGE &&
+        patched[publish].methodRef()?.name == name)
 }
