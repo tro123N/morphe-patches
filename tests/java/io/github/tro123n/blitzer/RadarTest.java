@@ -96,6 +96,28 @@ public final class RadarTest {
         for(int d=0;d<9;d++) scan(cold,d,8,true);
         RadarFeed.Point dot=RadarFeed.point(cold,first(cold),RadarModel.day(at(9,8)),2);
         check("levels allowed before calibrated percentage",dot!=null && dot.percent==0);
+        RadarModel shift=new RadarModel();
+        for(int d=0;d<300;d++) {
+            scan(shift,d,8,true);
+            scan(shift,d,16,false);
+        }
+        check("time specialist can build a limited advantage",shift.advantage==RadarModel.MAX_ADVANTAGE && shift.blend()>.99);
+        // The schedule disappears: both morning and evening now have the same frequency.
+        for(int d=300;d<720;d++) {
+            scan(shift,d,8,d%2==0);
+            scan(shift,d,16,d%2==0);
+        }
+        check("disappearing pattern yields to the simpler reference",shift.blend()<.05 && shift.contextLoss<shift.baseLoss);
+        RadarModel qualified=new RadarModel();
+        for(int d=0;d<60;d++) scan(qualified,d,8,true);
+        int target=RadarModel.day(at(60,8));
+        RadarModel.Site frequent=first(qualified);
+        int bin=(int)(10*RadarModel.score(frequent,target,2,qualified.blend()).chance);
+        check("no unvalidated number even with many local reports",RadarFeed.point(qualified,frequent,target,2).percent==0);
+        qualified.predicted[bin]=100;qualified.probability[bin]=96;qualified.observed[bin]=73;
+        check("large calibration error blocks a percentage",RadarFeed.point(qualified,frequent,target,2).percent==0);
+        qualified.observed[bin]=94;
+        check("validated percentages are capped",RadarFeed.point(qualified,frequent,target,2).percent==95);
         if(DownloadTest.fails>0) System.exit(1);
         System.out.println("ALL PASSED");
     }

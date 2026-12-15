@@ -114,7 +114,7 @@ final class Messradar {
                     dirty=true;latest=at;
                     if(!scheduled) {
                         scheduled=true;
-                        WORK.schedule(()->{scheduled=false;refresh();},4,TimeUnit.SECONDS);
+                        WORK.schedule(()->{scheduled=false;refresh();},model.sites>1000?60:4,TimeUnit.SECONDS);
                     }
                 }
             } catch(RuntimeException e) {dropped.incrementAndGet();}

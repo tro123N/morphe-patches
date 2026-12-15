@@ -36,7 +36,7 @@ Ab Zoomstufe 13 erscheinen höchstens 18 kleine Punkte. Bei einer geladenen Meld
 
 ## Wie sich das Modell prüft
 
-Die Basis berechnet eine geglättete Meldequote pro Standort, bei der jeder Tag höchstens einmal zählt. Ein zweites Modell bezieht Tageszeit, Wochentag und Werktag oder Wochenende ein. Bei wenigen Beobachtungen nähert sich die Zeitschätzung der Basis an. Das Modell bewertet beide Prognosen vor dem Einlernen der neuen Stichprobe. Sinkt der aufsummierte quadratische Fehler des Zeitmodells im Vergleich zur Basis, wächst sein Einfluss. Das Gewicht gilt für alle Standorte desselben Lernbestands.
+Die Basis berechnet eine geglättete Meldequote pro Standort, bei der jeder Tag höchstens einmal zählt. Ein zweites Modell bezieht Tageszeit, Wochentag und Werktag oder Wochenende ein. Bei wenigen Beobachtungen nähert sich die Zeitschätzung der Basis an. Das Modell bewertet beide Prognosen vor dem Einlernen der neuen Stichprobe. Sinkt der aufsummierte quadratische Fehler des Zeitmodells im Vergleich zur Basis, wächst sein Einfluss. Der Vorsprung ist auf 30 summierte Fehlerpunkte begrenzt. So kann das Modell auf veränderte Gewohnheiten reagieren. Die Diagnose behält die vollständigen Fehlerwerte. Das Gewicht gilt für alle Standorte desselben Lernbestands.
 
 Unter **Prognoseprüfung** stehen die lokalen Prüfungen. Die Auswertung enthält auch niedrige Prognosen, die keinen Punkt ergeben. Sie beginnt nach acht beobachteten Tagen mit vier passenden Zeitfenstern. Ab 100 Prüfungen wird ein Vergleich angezeigt.
 
@@ -58,3 +58,16 @@ Die private Datei im App-Verzeichnis ohne Android-Sicherung enthält Standortank
 **Gemeinsame Prognosedatei laden** ist standardmäßig aus. Der optionale Download ruft für alle Geräte dieselbe Datei von GitHub ab. GitHub sieht die IP-Adresse. Nur eine Datei des aktuellen Berliner Tages wird ausgewertet. Das Gerät trainiert sein Modell nie mit diesen Vorhersagen. Benachbarte Punkte werden zusammengefasst. Ohne veröffentlichte Datei funktioniert das lokale Lernen weiter.
 
 Der [zentrale Sammler](../tools/messradar/README.md) setzt eine freigegebene Datenquelle und privaten Speicher voraus. Das Patch-Release allein liefert keine historischen Daten.
+
+## Reproduzierbarer Modellvergleich
+
+`bash tests/run.sh RadarBenchmark` erzeugt vier **künstliche** Verläufe mit je 80 Standorten über 700 Tage und sechs vollständigen Stichproben pro Tag. Der Startwert des Zufallsgenerators ist 91. Die Szenarien dienten auch zur Wahl der Gewichtungsgrenze. Sie sind Funktionstests und keine unabhängige Feldstudie.
+
+| Szenario | Geprüfte Beobachtungen | Brier Messradar | Brier Basis | Kalibrierfehler |
+| --- | ---: | ---: | ---: | ---: |
+| Seltene Zufallsmeldungen | 328.446 | 0,019339 | 0,019341 | 0,37 Prozentpunkte |
+| Feste Rate je Standort | 331.092 | 0,125724 | 0,125723 | 0,30 Prozentpunkte |
+| Wiederkehrendes Zeitfenster Montag bis Freitag | 331.098 | 0,038484 | 0,053837 | 1,15 Prozentpunkte |
+| Das Zeitmuster endet nach 350 Tagen | 331.278 | 0,078588 | 0,093192 | 0,69 Prozentpunkte |
+
+Bei einer festen Rate je Standort ist die einfache Schätzung knapp besser. Den größten Vorteil zeigt das Zeitmodell beim wiederkehrenden Wochenmuster. Für echte Standorte sind die fortlaufenden Prüfungen im eigenen Datenbestand maßgeblich.

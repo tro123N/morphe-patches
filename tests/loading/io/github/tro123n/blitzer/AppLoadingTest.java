@@ -227,6 +227,7 @@ public final class AppLoadingTest {
         check("only the fake marker service was used", unexpected == 0);
     }
 
+    @SuppressWarnings("unchecked")
     private static void radar() throws Exception {
         android.content.Context ctx=new android.content.Context();
         java.io.File state=new java.io.File(ctx.getNoBackupFilesDir(),"messradar-state.gz");
@@ -249,6 +250,19 @@ public final class AppLoadingTest {
             check("a site can become visible after restart",RadarFeed.point(model,site,RadarModel.day(System.currentTimeMillis()),
                     RadarModel.slot(System.currentTimeMillis()))!=null);
         }
+        double[] centre={51.45,6.75,16};
+        MAP=true;
+        await(Messradar::wanted);
+        check("zoom hides clutter",Messradar.nearby(new double[]{51.45,6.75,12}).isEmpty());
+        check("one forecast with no live warning", Messradar.nearby(centre).size()==1 && near(51.45,6.75).isEmpty());
+        Map<Long,List<Cam>> tiles=(Map<Long,List<Cam>>)field(BlitzerDe.class,"TILES").get(null);
+        Cam real=AppData.camera(505,51.4503,6.75,1,"50","Teststr.",2,false);
+        long key=tile(real.lat,real.lng);
+        tiles.put(key,Collections.singletonList(real));
+        check("nearby live camera hides forecast",Messradar.nearby(centre).isEmpty() && Messradar.suppressed==1);
+        tiles.remove(key);
+        check("forecast returns after live camera leaves",Messradar.nearby(centre).size()==1);
+        MAP=false;
         Messradar.clear();
         await(()->!state.exists());
         check("radar reset removes learned state",!state.exists());

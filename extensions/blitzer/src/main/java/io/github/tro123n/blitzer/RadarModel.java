@@ -10,8 +10,9 @@ import java.util.zip.*;
  * A missing snapshot is never a negative. Discovery day is excluded from fitting and validation. */
 final class RadarModel {
     static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
-    static final int RETAIN = 730, RADIUS = 20, MAX = 50000, STATE = 0x4d523101, FEED = 0x4d524601;
+    static final int RETAIN = 730, RADIUS = 20, MAX = 50000, STATE = 0x4d523102, FEED = 0x4d524601;
     static final long DAY = 86400000L;
+    static final double MAX_ADVANTAGE = 30;
     static int day(long at) { return (int)Instant.ofEpochMilli(at).atZone(ZONE).toLocalDate().toEpochDay(); }
     static int slot(long at) { return Instant.ofEpochMilli(at).atZone(ZONE).getHour()/4; }
     static int weekday(int day) { return Math.floorMod(day+3,7); }
@@ -105,7 +106,7 @@ final class RadarModel {
     RadarModel(int limit){this.limit=limit;}
     int sites;
     long samples, reports, evaluations, positives, overflow, updates;
-    double baseLoss, contextLoss, actualLoss;
+    double baseLoss, contextLoss, actualLoss, advantage;
     final long[] predicted=new long[10], observed=new long[10];
     final double[] probability=new double[10];
     private static long key(int y,int x) { return ((long)y<<32)^(x&0xffffffffL); }
@@ -160,7 +161,7 @@ final class RadarModel {
         if(reach>0 && local!=null) for(Site s:local)
             if(distance2(lat,lon,s.lat,s.lon)<=reach*reach) present.putIfAbsent(s,null);
         // Freeze the mixture until all sites in this snapshot have been evaluated.
-        double blend=blend();
+        double blend=blend(), delta=0;
         for(Map.Entry<Site,Hit> pair:present.entrySet()) {
             Site s=pair.getKey();
             if(s.last>at || (s.history.size()>0 && today<s.history.day(s.history.size()-1))) continue;
@@ -171,23 +172,28 @@ final class RadarModel {
                 samples++;
                 if(h!=null) reports++;
                 Score before=score(s,today,period,blend);
-                if(before.days>=8 && before.windows>=4) validate(before,h!=null);
+                if(before.days>=8 && before.windows>=4) delta+=validate(before,h!=null);
             }
             s.record(today,period,at,h,covered);
         }
+        // Keep evidence for switching models bounded. Otherwise a past year of predictable
+        // deployments can outweigh months of change. Full diagnostic losses stay uncapped.
+        advantage=Math.max(-MAX_ADVANTAGE,Math.min(MAX_ADVANTAGE,advantage+delta));
         return true;
     }
 
     // Exponential weighting of two competing forecasts by their prior squared errors.
     double blend() {
-        return 1/(1+Math.exp(Math.max(-5,Math.min(5,0.5*(contextLoss-baseLoss)))));
+        return 1/(1+Math.exp(Math.max(-5,Math.min(5,-0.5*advantage))));
     }
-    private void validate(Score f,boolean yes) {
+    private double validate(Score f,boolean yes) {
         int target=yes?1:0;
         evaluations++; positives+=target;
-        baseLoss+=sq(f.base-target); contextLoss+=sq(f.context-target); actualLoss+=sq(f.chance-target);
+        double base=sq(f.base-target),time=sq(f.context-target);
+        baseLoss+=base; contextLoss+=time; actualLoss+=sq(f.chance-target);
         int bin=Math.min(9,(int)(f.chance*10));
         predicted[bin]++; observed[bin]+=target; probability[bin]+=f.chance;
+        return base-time;
     }
     double calibrationError() {
         double n=0;
@@ -254,7 +260,7 @@ final class RadarModel {
         try(DataOutputStream out=new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(raw)))) {
             out.writeInt(STATE);
             for(long x:new long[]{samples,reports,evaluations,positives,overflow,updates}) out.writeLong(x);
-            for(double x:new double[]{baseLoss,contextLoss,actualLoss}) out.writeDouble(x);
+            for(double x:new double[]{baseLoss,contextLoss,actualLoss,advantage}) out.writeDouble(x);
             for(int i=0;i<10;i++){out.writeLong(predicted[i]);out.writeLong(observed[i]);out.writeDouble(probability[i]);}
             out.writeInt(clocks.size());
             for(Map.Entry<Long,Long> e:clocks.entrySet()){out.writeLong(e.getKey());out.writeLong(e.getValue());}
@@ -276,7 +282,8 @@ final class RadarModel {
             if(in.readInt()!=STATE) throw new IOException("radar schema");
             m.samples=in.readLong();m.reports=in.readLong();m.evaluations=in.readLong();m.positives=in.readLong();
             m.overflow=in.readLong();m.updates=in.readLong();
-            m.baseLoss=in.readDouble();m.contextLoss=in.readDouble();m.actualLoss=in.readDouble();
+            m.baseLoss=in.readDouble();m.contextLoss=in.readDouble();m.actualLoss=in.readDouble();m.advantage=in.readDouble();
+            if(!(Math.abs(m.advantage)<=MAX_ADVANTAGE)) throw new IOException("radar weights");
             for(int i=0;i<10;i++){m.predicted[i]=in.readLong();m.observed[i]=in.readLong();m.probability[i]=in.readDouble();}
             for(int n=count(in,200000);n>0;n--) m.clocks.put(in.readLong(),in.readLong());
             for(int n=count(in,limit);n>0;n--) {
