@@ -1,3 +1,9 @@
+## [2.50.0](https://github.com/tro123N/morphe-patches/compare/v2.49.3...v2.50.0) (2026-12-15)
+
+### ✨ New Features
+
+* **maps:** Messradar lernt aus mobilen Meldungen und Blitzer.me bündelt den Hintergrundbetrieb ([ada631a](https://github.com/tro123N/morphe-patches/commit/ada631a1d34683559ac1b574e40d8f4e03bee6ce))
+
 ## [2.49.3](https://github.com/tro123N/morphe-patches/compare/v2.49.2...v2.49.3) (2026-12-15)
 
 ### 🐛 Bug Fixes

@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-15T18:01:03",
-  "description": "## [2.49.3](https://github.com/tro123N/morphe-patches/compare/v2.49.2...v2.49.3) (2026-12-15)\n\n### 🐛 Bug Fixes\n\n* **maps:** Blitzer.de nur im aufgeklappten Kästchen direkt über Einstellungen starten und stoppen ([33fb583](https://github.com/tro123N/morphe-patches/commit/33fb583746fbbafa2d42b41c48e56362d6d3adcd))",
-  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.49.3/patches-2.49.3.mpp",
+  "created_at": "2026-12-15T19:19:04",
+  "description": "## [2.50.0](https://github.com/tro123N/morphe-patches/compare/v2.49.3...v2.50.0) (2026-12-15)\n\n### ✨ New Features\n\n* **maps:** Messradar lernt aus mobilen Meldungen und Blitzer.me bündelt den Hintergrundbetrieb ([ada631a](https://github.com/tro123N/morphe-patches/commit/ada631a1d34683559ac1b574e40d8f4e03bee6ce))",
+  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.50.0/patches-2.50.0.mpp",
   "signature_download_url": "",
-  "version": "2.49.3"
+  "version": "2.50.0"
 }
