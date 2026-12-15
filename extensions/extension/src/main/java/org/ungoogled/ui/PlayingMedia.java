@@ -309,9 +309,8 @@ public final class PlayingMedia {
             MediaController browsed = new MediaController(c, (MediaSession.Token) own);
             String pkg = browsed.getPackageName();
             CHOSEN.put(pkg, (MediaSession.Token) own);
-            if (playing(browsed)) return compat;
-            MediaController now = sessionOf(c, pkg, false);
-            if (now == null || now.getSessionToken().equals(own)) return compat;
+            MediaController now = sessionOf(c, pkg, true);
+            if (now == null || now.getSessionToken().equals(own) || rank(now) <= rank(browsed)) return compat;
             android.util.Log.i("UA", "media: following " + pkg + "'s playing session");
             CHOSEN.put(pkg, now.getSessionToken());
             return compatToken(compat.getClass(), now.getSessionToken());
@@ -561,6 +560,10 @@ public final class PlayingMedia {
                 public void onPlaybackStateChanged(PlaybackState state) {
                     later();
                 }
+                @Override
+                public void onMetadataChanged(MediaMetadata data) {
+                    later();
+                }
             };
             e.getValue().registerCallback(cb, MAIN);
             WATCHED.put(e.getKey(), cb);
@@ -571,8 +574,8 @@ public final class PlayingMedia {
     private static final Runnable CHECK = PlayingMedia::check;
 
     private static void later() {
-        MAIN.removeCallbacks(CHECK);
-        MAIN.postDelayed(CHECK, 700);
+        // Periodic position callbacks must not keep pushing the next check into the future.
+        if (!MAIN.hasCallbacks(CHECK)) MAIN.postDelayed(CHECK, 350);
     }
 
     /** Reconnects the panel when its app plays in a session other than the one the panel controls. */
@@ -583,13 +586,12 @@ public final class PlayingMedia {
             Context c = Shapes.appContext();
             if (p == null || pkg == null || c == null) return;
             MediaSession.Token current = CHOSEN.get(pkg);
-            MediaController play = null;
-            for (MediaController s : sessions(c)) {
-                if (!pkg.equals(s.getPackageName()) || !playing(s)) continue;
-                if (s.getSessionToken().equals(current)) return;
-                if (play == null) play = s;
+            MediaController play = sessionOf(c, pkg, false);
+            if (play == null || play.getSessionToken().equals(current)) return;
+            if (current != null) {
+                MediaController old = new MediaController(c, current);
+                if (rank(old) >= rank(play)) return;
             }
-            if (play == null) return;
             long now = android.os.SystemClock.uptimeMillis();
             if (now - restarted < 3000) {
                 MAIN.postDelayed(CHECK, 3000);
@@ -708,17 +710,38 @@ public final class PlayingMedia {
         return playing;
     }
 
-    /** The app's playing session, or with {@code any} the first it has open; null without notification access. */
+    /** Prefer the actual player over a second browser session stuck on connecting or missing its title. */
+    private static int rank(MediaController s) {
+        PlaybackState state = s.getPlaybackState();
+        if (state == null) return 0;
+        MediaMetadata data = s.getMetadata();
+        boolean title = data != null && (data.getText(MediaMetadata.METADATA_KEY_TITLE) != null
+                || data.getText(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) != null);
+        int score;
+        switch (state.getState()) {
+            case PlaybackState.STATE_PLAYING: score = 50; break;
+            case PlaybackState.STATE_BUFFERING: score = 30; break;
+            case PlaybackState.STATE_CONNECTING: score = 10; break;
+            case PlaybackState.STATE_PAUSED: score = title ? 20 : 2; break;
+            default: score = playing(s) ? 40 : 0;
+        }
+        return score + (title ? 4 : 0) + (state.getActions() != 0 ? 1 : 0);
+    }
+
+    /** Compare sessions only inside the exact selected package and with Android notification access. */
     private static MediaController sessionOf(Context c, String pkg, boolean any) {
         if (!allowed(c)) return null;
-        List<MediaController> all = sessions(c);
-        MediaController first = null;
-        for (MediaController s : all) {
-            if (!pkg.equals(s.getPackageName())) continue;
-            if (playing(s)) return s;
-            if (first == null) first = s;
+        MediaController best = null;
+        int highest = 0;
+        for (MediaController s : sessions(c)) {
+            if (!pkg.equals(s.getPackageName()) || (!any && !playing(s))) continue;
+            int score = rank(s);
+            if (score > highest) {
+                highest = score;
+                best = s;
+            }
         }
-        return any ? first : null;
+        return best;
     }
 
     private static boolean playing(MediaController s) {

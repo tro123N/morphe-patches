@@ -26,13 +26,22 @@ Während der Zielführung zeigt der Patch mobile Blitzer als Kamera auf einem Dr
 
 ![Die zwölf 3D-Modelle der Navigation](docs/blitzer-3d.png)
 
-Unter **Blitzer und Polizei → Auf der Karte** sind **Pins von Blitzer.de auf der Karte**, **In der Navigation immer sichtbar** und **3D-Modelle in der Navigation** dafür erforderlich. Die Modelle sitzen auf den von Maps projizierten Kartenpunkten. Sie werden in einer eigenen Ebene gezeichnet und können deshalb vor Gebäuden sichtbar bleiben. Die Ausrichtung folgt bei festen Kameras einer bekannten Blickrichtung, sonst dem Routenverlauf oder der Straße. Ohne Richtungsdaten zeigt die Vorschau die Vorderseite. Die Form steht für die gemeldete Art. Der genaue Gerätetyp und die tatsächliche Blickrichtung mobiler Kameras sind oft unbekannt.
+Unter **Blitzer und Polizei → Auf der Karte** sind **Pins von Blitzer.de auf der Karte**, **In der Navigation immer sichtbar** und **3D-Modelle in der Navigation** dafür erforderlich. Die Modelle sitzen auf den von Maps projizierten Kartenpunkten. Sie werden in einer eigenen Ebene gezeichnet und können deshalb vor Gebäuden sichtbar bleiben. Explizite Angaben zur Fahrtrichtung in einer Meldung haben Vorrang. Für feste und Ampelblitzer berücksichtigt der Patch danach die Blickrichtung aus OpenStreetMap, soweit vorhanden und aktiviert. Sonst orientiert er sich an der Fahrbahn, der Route und der GPS-Richtung. Ohne Richtungsdaten zeigt die Vorschau die Vorderseite. Die Form steht für die gemeldete Art. Der genaue Gerätetyp und die tatsächliche Blickrichtung mobiler Kameras sind oft unbekannt.
+
+**Gebäudekubaturen beim Start** schaltet in unterstützten Maps-Versionen die native Gebäudeebene beim Laden der Karte ein. Die Ebene bleibt über das Kartenmenü umschaltbar. Wer nur die eigene Maps-Auswahl nutzen möchte, schaltet die Option unter **Blitzer und Polizei → Auf der Karte** aus und wählt die Ebene in Maps ab.
+
+In der Vorschau zeigt das Kästchen die Art der nächsten Meldung mit einem **?** für vier Sekunden. Ein Tipp auf diese Zeile öffnet die Details. Danach bleiben Symbol, Entfernung und geschätzte Zeit stehen. Neue Warnungen und laufende Abschnittskontrollen haben Vorrang. Das gelbe Kamerasymbol bezeichnet die Art der Meldung. Den Datenstand zeigt der kleine Punkt daneben.
 
 Ein **Wisch nach rechts** klappt das Kästchen auch während der Navigation zum Kreis zusammen. Ein Tipp öffnet es wieder. Eine neue Vorschau oder Warnung öffnet es automatisch. Mit **Klein, wenn nichts ansteht** schrumpft es nach etwa 1,5 ruhigen Sekunden auch von selbst, wenn in den nächsten fünf Kilometern oder der längeren eingestellten Vorschau keine Meldung bekannt ist. Ein Kreis ohne Häkchen bedeutet, dass die Strecke noch nicht sicher als frei bestätigt ist.
 
 Unter **Wie gewarnt wird → Tempolimit** erscheint der aktuelle Maps-Wert unten links. Fehlt der Wert, kann **Gespeicherte Straßen als Ersatz** ein bekanntes Limit aus den bereits geladenen Straßendaten mit der Kennzeichnung „OSM“ anzeigen. Das Laden zusätzlicher Straßen lässt sich getrennt einschalten. Ohne verwertbaren Wert bleibt das Schild ausgeblendet.
 
 Unter **Route → Routenhinweise ausblenden** lassen sich 14 Gruppen von Hinweisen auswählen. Für geschlossene Geschäfte gibt es **Ziel geschlossen oder bei Ankunft geschlossen**. Die Erkennung umfasst Standarddialoge und lesbare Ankunftshinweise auf Ortsseiten. Unter **Weitere Hinweise ausblenden** lassen sich zusätzliche Meldungen mit ihrem genauen Text eintragen, eine pro Zeile.
+
+## Sprache und Musik in der Navigation
+
+* **Customization → Hide AI** ist bei einer Neuinstallation aus. Nach einer Änderung Maps neu starten. Google steuert weiterhin die Verfügbarkeit von Gemini in Maps. In den Aktionen des Kästchens öffnet **Sprachassistent des Handys** bei laufender Navigation den Android-Assistenten. Ob dieser den Routenverlauf kennt, hängt vom Assistenten ab.
+* **YouTube Music** in Maps als Standard-Musik-App auswählen. Bei einer geänderten Paketkennung den tatsächlich installierten Player unter **Customization → Media apps in navigation** wählen. Falls der Player einen leeren Medienbrowser meldet, kann **Follow playing media** mit dem freiwilligen Android-Benachrichtigungszugriff die aktive Wiedergabe desselben Pakets übernehmen. Welche Titel, Aktionen und Inhalte Google Maps erhält, bestimmt der Player. Ein Player ohne zugänglichen Mediendienst kann nicht vollständig eingebunden werden.
 
 ## Blitzer.de im Hintergrund
 

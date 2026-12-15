@@ -52,25 +52,55 @@ final class NavigationModels {
         return fix != null && fix.hasBearing() ? fix.getBearing() : Double.NaN;
     }
 
-    /** Direction of travel past the model. A recorded optical axis points back towards approaching traffic. */
+    // Interpret only explicit directions of traffic, never a town, a street number or a speed.
+    private static final java.util.regex.Pattern HEADING = java.util.regex.Pattern.compile(
+            "\\b(?:(?:fahrtrichtung|richtung|ri\\.|direction)\\s*[:=]?\\s*(\\p{L}+(?:-\\p{L}+)?|[0-9]{1,3}\\s*°)(?![\\p{L}0-9/-])"
+            + "|(north|south|east|west)bound\\b)(?!\\s*(?:/|und\\b|and\\b))",
+            java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
+    static double reportedCourse(String words) {
+        if (words == null || words.isEmpty()) return Double.NaN;
+        java.util.regex.Matcher m = HEADING.matcher(words);
+        if (!m.find()) return Double.NaN;
+        String token = m.group(1) == null ? m.group(2) : m.group(1);
+        if (m.find()) return Double.NaN;
+        switch (token.toLowerCase(java.util.Locale.ROOT).replace("-", "")) {
+            case "nord": case "norden": case "north": return 0;
+            case "nordost": case "nordosten": case "northeast": case "no": return 45;
+            case "ost": case "osten": case "east": case "o": return 90;
+            case "südost": case "südosten": case "southeast": case "so": return 135;
+            case "süd": case "süden": case "south": return 180;
+            case "südwest": case "südwesten": case "southwest": return 225;
+            case "west": case "westen": return 270;
+            case "nordwest": case "nordwesten": case "northwest": return 315;
+            default: return Roads.facing(token.replace("°", ""));
+        }
+    }
+
+    /** The front of the model looks against traffic. Only an optical axis needs inversion. */
     static double course(BlitzerDe.Cam c, Roads.Graph g, double route, double travel) {
-        if (g == null) return route;
-        if (Direction.OSM_FACING && c.group == BlitzerDe.G_FIXED) {
-            double axis = g.cameraFacing(c.lat,c.lng,35);
+        double heading = reportedCourse(c.desc);
+        if (Double.isNaN(heading)) heading = reportedCourse(c.note);
+        if (Double.isNaN(heading)) heading = reportedCourse(c.where);
+        if (!Double.isNaN(heading)) return heading;
+        double fallback = Double.isNaN(route) ? travel : route;
+        if (g == null) return fallback;
+        if (Direction.OSM_FACING && (c.group == BlitzerDe.G_FIXED || c.group == BlitzerDe.G_RED)) {
+            double axis = g.cameraFacing(c.lat,c.lng,22);
             if (!Double.isNaN(axis)) return (axis + 180) % 360;
         }
-        if (!Double.isNaN(route)) return route;
-        double best = 35, course = Double.NaN;
+        double best = 35, course = fallback;
         for (int s : g.near(c.lat,c.lng,35)) {
-            double d = g.project(s,c.lat,c.lng)[0];
-            if (d >= best) continue;
+            double distance = g.project(s,c.lat,c.lng)[0];
+            if (distance >= best) continue;
             boolean forward = Direction.ok(g,s,true), reverse = Direction.ok(g,s,false);
             if (!forward && !reverse) continue;
             double angle = g.bearing(g.segA[s],g.segB[s]);
-            if (reverse && (!forward || (!Double.isNaN(travel) && Roads.turn(travel,angle)>90)))
+            if (reverse && (!forward || (!Double.isNaN(fallback) && Roads.turn(fallback,angle)>90)))
                 angle = (angle+180)%360;
-            course = angle;
-            best = d;
+            // Trust the route at crossings. A close parallel one-way street can be the opposite carriageway.
+            boolean parallel = Roads.turn(route, angle) > 140 || Roads.turn(route, angle) < 40;
+            course = Double.isNaN(route) || (forward != reverse && parallel && distance <= 18) ? angle : route;
+            best = distance;
         }
         return course;
     }

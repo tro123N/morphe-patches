@@ -34,6 +34,7 @@ internal const val FOLLOW = "${PKG}Follow;"
 internal const val PERF = "${PKG}Perf;"
 internal const val UPDATE = "${PKG}Update;"
 internal const val LIMITS = "${PKG}Limits;"
+internal const val BUILDINGS = "${PKG}Buildings;"
 internal const val IMMUTABLE_LIST = "Lcom/google/common/collect/ImmutableList;"
 
 /**

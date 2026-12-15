@@ -264,6 +264,7 @@ val blitzerPatch = bytecodePatch(
         hook("trip") { hookPrimaryTrip() }
         hook("powersave") { hookPowerSave() }
         hook("limits") { hookSpeedLimits() }
+        hook("buildings") { hookBuildings() }
         hook("route") {
             val segments = try {
                 hookRouteColour()

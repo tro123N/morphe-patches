@@ -7,6 +7,20 @@ final class CardDynamics {
         return alert ? id == foldedAlert : !ahead || next == foldedAhead;
     }
 
+    /** One introduction per next report. GPS ticks, distance and ETA changes never extend it. */
+    static final class DetailPeek {
+        private long id;
+        private long until;
+        void reset() { until = 0; }
+        long remaining(long next, long now) {
+            if (until == 0 || id != next) {
+                id = next;
+                until = now + 4000;
+            }
+            return Math.max(0, until - now);
+        }
+    }
+
     private CardDynamics() {}
 
     static float smooth(float t) {

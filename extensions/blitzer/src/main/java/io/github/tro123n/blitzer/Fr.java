@@ -1174,6 +1174,11 @@ final class Fr {
     }
 
     private static void backgroundAndMotion() {
+        M.put("Sprachassistent des Handys", "Assistant vocal du téléphone");
+        M.put("Kein Sprachassistent verfügbar", "Aucun assistant vocal disponible");
+        M.put("Gebäudekubaturen beim Start", "Bâtiments 3D au démarrage");
+        M.put("Aktiviert beim Start die 3D-Gebäude von Maps, wo verfügbar. Die Kartenebene bleibt umschaltbar.",
+                "Active les bâtiments 3D de Maps au démarrage si disponibles. Le calque reste modifiable.");
         M.put("Kameras hier · %s", "Radars locaux · %s");
         M.put(" · Rest lädt", " · chargement du reste");
         M.put(" · Rest unvollständig", " · autres données incomplètes");

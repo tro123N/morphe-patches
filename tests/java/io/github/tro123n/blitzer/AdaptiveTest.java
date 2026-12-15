@@ -78,6 +78,12 @@ public final class AdaptiveTest {
     }
 
     public static void main(String[] args) {
+        CardDynamics.DetailPeek peek = new CardDynamics.DetailPeek();
+        check("four seconds per report, independent of GPS ticks", peek.remaining(42, 100) == 4000
+                && peek.remaining(42, 4099) == 1 && peek.remaining(42, 4100) == 0
+                && peek.remaining(42, 7000) == 0 && peek.remaining(43, 7000) == 4000);
+        peek.reset();
+        check("a new trip can reintroduce the same camera", peek.remaining(43, 12000) == 4000);
         check("all 12 model types: visible and unclipped in 432 poses, exclusions, deterministic depth buffer", models());
         check("screen projection follows rotation and pitch, including north crossing", projection());
         check("fold survives distance changes and reopens on new warning or new preview",

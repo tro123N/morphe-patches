@@ -64,6 +64,19 @@ public class SpeedTest {
         BlitzerDe.Cam far = new BlitzerDe.Cam(3, 50.0080, 7.0001, "6", 50, 0, true, "", BlitzerDe.G_FIXED);
         check("a fixed camera with none mapped beside it stays", !Direction.facesAway(g, far, 5));
         check("navigation orientation: fixed optical axis wins over route", NavigationModels.course(cam,g,0,0)==180);
+        mobile.desc = "Fahrtrichtung: Süd-Osten";
+        check("reported travel direction overrides route even offline",
+                NavigationModels.course(mobile, null, 0, 0) == 135);
+        mobile.desc = "";
+        check("explicit bearings and ambiguous place names", NavigationModels.reportedCourse("Richtung 270°") == 270
+                && NavigationModels.reportedCourse("Richtung NO") == 45
+                && NavigationModels.reportedCourse("northbound") == 0
+                && Double.isNaN(NavigationModels.reportedCourse("Richtung Nordhausen"))
+                && Double.isNaN(NavigationModels.reportedCourse("Richtung 50 km/h"))
+                && Double.isNaN(NavigationModels.reportedCourse("Richtung Ost/West"))
+                && Double.isNaN(NavigationModels.reportedCourse("Richtung Ost und West")));
+        check("red light camera also uses the mapped optical axis", NavigationModels.course(
+                new BlitzerDe.Cam(4, cam.lat, cam.lng, "2", 0, 0, true, "", BlitzerDe.G_RED), g, 0, 0) == 180);
         check("mobile tripod follows route before matching nearest road", NavigationModels.course(mobile,g,42,90)==42);
         check("without route use road direction nearest to travel",
                 Roads.turn(NavigationModels.course(mobile,g,Double.NaN,178),180)<1);

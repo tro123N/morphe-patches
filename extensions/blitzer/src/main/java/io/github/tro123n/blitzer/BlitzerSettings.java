@@ -232,6 +232,7 @@ public final class BlitzerSettings extends Activity {
                 {"trip", BlitzerDe.t("Angetippte Route erkennen", "Knowing the route you tapped")},
                 {"powersave", BlitzerDe.t("Höchstleistung trotz Energiesparmodus", "Top performance despite battery saver")},
                 {"limits", BlitzerDe.t("Tempolimit von Maps (Diagnose)", "Maps' speed limit (diagnosis)")},
+                {"buildings", BlitzerDe.t("Gebäudekubaturen beim Start", "3D buildings at startup")},
                 {"route", BlitzerDe.t("Route einfärben", "Route colour")},
                 {"lines", BlitzerDe.t("Sperrungen als Linie", "Closures as lines")},
         };
@@ -1106,6 +1107,12 @@ public final class BlitzerSettings extends Activity {
         blitzerSwitch(body, BlitzerDe.KEY_NAV_MODELS, BlitzerDe.t("3D-Modelle in der Navigation", "3D models in navigation"),
                 BlitzerDe.t("Zeigt Blitzer und Gefahren von Blitzer.de räumlich. Baustellen und Sperrungen bleiben flach.",
                         "Shows Blitzer.de cameras and hazards in 3D. Roadworks and closures stay flat."));
+        if (Hooks.has("buildings")) {
+            blitzerSwitch(body, BlitzerDe.KEY_BUILDINGS,
+                    BlitzerDe.t("Gebäudekubaturen beim Start", "3D buildings at startup"),
+                    BlitzerDe.t("Aktiviert beim Start die 3D-Gebäude von Maps, wo verfügbar. Die Kartenebene bleibt umschaltbar.",
+                            "Enables Maps’ 3D buildings at startup where available. You can still toggle the layer."));
+        }
         blitzerChoice(body, BlitzerDe.KEY_NAV_PIN_LOOK, BlitzerDe.t("Stil der 2D-Pins", "2D pin style"), BlitzerDe.navPinLookLabels(), 0);
         blitzerChoice(body, BlitzerDe.KEY_NAV_CAM_SIZE, BlitzerDe.t("Blitzer-Pins in der Navigation", "Camera pins while navigating"), BlitzerDe.navCamSizeLabels(), 1);
         if (BlitzerDe.pinZoomHooked()) {

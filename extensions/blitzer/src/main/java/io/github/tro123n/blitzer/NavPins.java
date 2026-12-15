@@ -383,7 +383,7 @@ final class NavPins {
         if (MODELS && !out.isEmpty()) {
             Roads.Graph g = Roads.graph();
             double travel = NavigationModels.travel();
-            for (int i = 0; g != null && i < Math.min(64, out.size()); i++) {
+            for (int i = 0; i < Math.min(96, out.size()); i++) {
                 Cand c = out.get(i);
                 if (c.model >= 0) c.course = NavigationModels.course((BlitzerDe.Cam) c.what, g, c.course, travel);
             }

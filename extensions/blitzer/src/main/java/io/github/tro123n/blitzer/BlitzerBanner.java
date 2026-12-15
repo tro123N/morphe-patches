@@ -1669,6 +1669,8 @@ final class BlitzerBanner {
     /** Another mode: the actions close, the card is big again, gliding to its place for the mode, with its touch sizes. */
     private static void modeChanged(Activity a, CardView b, int was, int now) {
         Trace.event("card: mode " + new String[]{"Karte", "Routenwahl", "Navigation", "Fahrmodus"}[now]);
+        detailPeek.reset();
+        BlitzerDe.MAIN.removeCallbacks(END_DETAIL);
         modeSince = SystemClock.uptimeMillis();
         quietNavSince = 0;
         activity();
@@ -2095,7 +2097,7 @@ final class BlitzerBanner {
     private static CharSequence nextLine(CardView b, String prefix, List<Object[]> next) {
         boolean showing = isOpen(b.alert) && (alertOn || aheadOn);
         double at = (Double) next.get(0)[1];
-        if (quietNow() && !showing) {
+        if (quietNow() && !showing && at > Math.max(5000, BlitzerDe.cardLead(BlitzerWarn.cruise()))) {
             // Clear up to the next one -- as far as the route is known, no further.
             double known = Math.min(at, checked());
             if (known >= 1000) return colored(prefix + "✓ " + CardBrain.clearFor(known), b.ok());
@@ -2160,6 +2162,15 @@ final class BlitzerBanner {
      * together as one line); choosing a route, the other routes and how each compares with the first, the one with the
      * fewest cameras ticked. Before them, navigating: the strip of the way ahead (what it shows, they leave out).
      */
+    private static final CardDynamics.DetailPeek detailPeek = new CardDynamics.DetailPeek();
+    private static final Runnable END_DETAIL = () -> {
+        Activity a = host.get();
+        CardView b = box.get();
+        if (a == null || b == null || b.getParent() == null) return;
+        fillExtra(a, b);
+        snugSoon();
+    };
+
     private static void fillExtra(Activity a, CardView b) {
         // The strip first: what it shows, the small lines leave out.
         fillBand(b);
@@ -2230,7 +2241,8 @@ final class BlitzerBanner {
             int lead = BlitzerDe.cardLead(BlitzerWarn.cruise());
             double nearest = all.isEmpty() ? -1 : (Double) all.get(0)[1];
             int span = CardBrain.span(bandSpan, lead, bandOn);
-            want = CardBrain.bandShows(bandOn, nearest, span);
+            want = CardBrain.bandShows(bandOn, nearest, span)
+                    && (alertOn || aheadOn || !BlitzerDe.CHIP || nearest > Math.max(5000, lead));
             if (want) {
                 int n = Math.min(all.size(), 12);
                 long[] ids = new long[n];
@@ -2315,6 +2327,22 @@ final class BlitzerBanner {
     private static List<CharSequence> rowsNow(CardView b, List<BlitzerDe.Cam> cams) {
         List<CharSequence> rows = new ArrayList<>();
         int m = mode();
+        if (!alertOn && !aheadOn && !mini && !covered && BlitzerDe.ON && BlitzerDe.CHIP
+                && (m == M_NAV || m == M_DRIVE) && BlitzerWarn.sectionNow() == null) {
+            List<Object[]> next = upcoming(b);
+            if (!next.isEmpty() && (Double) next.get(0)[1] <= Math.max(5000, BlitzerDe.cardLead(BlitzerWarn.cruise()))) {
+                BlitzerDe.Cam cam = (BlitzerDe.Cam) next.get(0)[0];
+                long left = detailPeek.remaining(cam.id, SystemClock.uptimeMillis());
+                if (left > 0) {
+                    // A tap on the question opens details. Distance and time already appear in the main line.
+                    rows.add(BlitzerDe.nameOf(cam) + "   ?");
+                    cams.add(cam);
+                    BlitzerDe.MAIN.removeCallbacks(END_DETAIL);
+                    BlitzerDe.MAIN.postDelayed(END_DETAIL, left);
+                }
+                return rows;
+            }
+        }
         if (quietNow()) return rows;
         if (BlitzerDe.ON && (BlitzerDe.routeLive() || m == M_DRIVE)) {
             if (m == M_NAV || m == M_DRIVE) {
@@ -4587,6 +4615,18 @@ final class BlitzerBanner {
         b.panel.addView(top, tl);
         // Quick switches: pins, mute, chime, voice, the screen-off guard.
         toggles(a, b);
+        if (Gps.navigatingNow()) {
+            action(a, b, "🎙 " + BlitzerDe.t("Sprachassistent des Handys", "Phone voice assistant"), () -> {
+                // User action only. Let Android choose the assistant. Maps' own microphone is independent.
+                try {
+                    if (a.showAssist(null)) return;
+                    a.startActivity(new Intent(Intent.ACTION_ASSIST));
+                } catch (RuntimeException unavailable) {
+                    android.widget.Toast.makeText(a, BlitzerDe.t("Kein Sprachassistent verfügbar",
+                            "No voice assistant available"), android.widget.Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
         // What the card shows now: its details, away for now, and never again (a camera).
         BlitzerDe.Cam cam = isOpen(b.alert) && (alertOn || aheadOn) ? BlitzerWarn.current() : null;
         if (cam != null) {

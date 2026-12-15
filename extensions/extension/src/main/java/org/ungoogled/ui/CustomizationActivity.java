@@ -260,9 +260,11 @@ public final class CustomizationActivity extends Activity {
         if (Shapes.hideAiPatched()) {
             Switch ai = new Switch(this);
             ai.setChecked(Shapes.hideAiEnabled(this));
-            body.addView(toggleRow("Hide AI", null, ai));
-            // read each time a place sheet opens, so no restart
-            ai.setOnCheckedChangeListener((CompoundButton b, boolean on) -> Shapes.setHideAiEnabled(this, on));
+            body.addView(toggleRow("Hide AI", "Hide Ask Maps, Gemini in navigation and AI summaries", ai));
+            ai.setOnCheckedChangeListener((CompoundButton b, boolean on) -> {
+                Shapes.setHideAiEnabled(this, on);
+                restartSoon(b);
+            });
         }
 
         if (Shapes.screenshotSharePatched()) {
