@@ -1,3 +1,14 @@
+## [2.49.0](https://github.com/tro123N/morphe-patches/compare/v2.48.0...v2.49.0) (2026-12-15)
+
+### 🐛 Bug Fixes
+
+* **maps:** Mikrofon für Gemini und Sprachsuche erhalten, Entfernen als Option anbieten ([5eb71a6](https://github.com/tro123N/morphe-patches/commit/5eb71a60153fd8b010a63f3c437fdbe55718683d))
+
+### ✨ New Features
+
+* **maps:** Blitzerfahrt ohne Ziel, aktueller Datenstand, schnellere Karte und geglättete Modelle ([df5d8e8](https://github.com/tro123N/morphe-patches/commit/df5d8e8a210cb6a9f75c19702a204eba8717dcfd))
+* **maps:** Kamerarichtung, Gebäudekubaturen und vier Sekunden Vorschau, Gemini und YouTube Music in der Navigation ([b2ce4e7](https://github.com/tro123N/morphe-patches/commit/b2ce4e79a88454510e3a0edf517ecb48717d174d))
+
 ## [2.48.0](https://github.com/tro123N/morphe-patches/compare/v2.47.0...v2.48.0) (2026-12-14)
 
 ### ✨ New Features
