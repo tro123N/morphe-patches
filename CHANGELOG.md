@@ -1,3 +1,9 @@
+## [2.51.0](https://github.com/tro123N/morphe-patches/compare/v2.50.0...v2.51.0) (2026-12-15)
+
+### ✨ New Features
+
+* **maps:** Messradar zeigt den Lernfortschritt grafisch und lädt gemeinsame Tagesprognosen ([8cf1769](https://github.com/tro123N/morphe-patches/commit/8cf1769495cb406d949734bc83f093420c2cd82c))
+
 ## [2.50.0](https://github.com/tro123N/morphe-patches/compare/v2.49.3...v2.50.0) (2026-12-15)
 
 ### ✨ New Features
