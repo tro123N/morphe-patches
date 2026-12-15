@@ -1,3 +1,9 @@
+## [2.49.1](https://github.com/tro123N/morphe-patches/compare/v2.49.0...v2.49.1) (2026-12-15)
+
+### 🐛 Bug Fixes
+
+* **maps:** Startabsturz beim Speichern der Gebäudeebene durch getrennte Register beheben ([5f06f06](https://github.com/tro123N/morphe-patches/commit/5f06f0665d092ab8b1fe34ef0f679b062c4d1700))
+
 ## [2.49.0](https://github.com/tro123N/morphe-patches/compare/v2.48.0...v2.49.0) (2026-12-15)
 
 ### 🐛 Bug Fixes

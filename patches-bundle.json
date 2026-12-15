@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-15T05:58:01",
-  "description": "## [2.49.0](https://github.com/tro123N/morphe-patches/compare/v2.48.0...v2.49.0) (2026-12-15)\n\n### 🐛 Bug Fixes\n\n* **maps:** Mikrofon für Gemini und Sprachsuche erhalten, Entfernen als Option anbieten ([5eb71a6](https://github.com/tro123N/morphe-patches/commit/5eb71a60153fd8b010a63f3c437fdbe55718683d))\n\n### ✨ New Features\n\n* **maps:** Blitzerfahrt ohne Ziel, aktueller Datenstand, schnellere Karte und geglättete Modelle ([df5d8e8](https://github.com/tro123N/morphe-patches/commit/df5d8e8a210cb6a9f75c19702a204eba8717dcfd))\n* **maps:** Kamerarichtung, Gebäudekubaturen und vier Sekunden Vorschau, Gemini und YouTube Music in der Navigation ([b2ce4e7](https://github.com/tro123N/morphe-patches/commit/b2ce4e79a88454510e3a0edf517ecb48717d174d))",
-  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.49.0/patches-2.49.0.mpp",
+  "created_at": "2026-12-15T06:30:03",
+  "description": "## [2.49.1](https://github.com/tro123N/morphe-patches/compare/v2.49.0...v2.49.1) (2026-12-15)\n\n### 🐛 Bug Fixes\n\n* **maps:** Startabsturz beim Speichern der Gebäudeebene durch getrennte Register beheben ([5f06f06](https://github.com/tro123N/morphe-patches/commit/5f06f0665d092ab8b1fe34ef0f679b062c4d1700))",
+  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.49.1/patches-2.49.1.mpp",
   "signature_download_url": "",
-  "version": "2.49.0"
+  "version": "2.49.1"
 }
