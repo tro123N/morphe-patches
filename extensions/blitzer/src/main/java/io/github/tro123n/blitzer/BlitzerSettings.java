@@ -1286,6 +1286,51 @@ public final class BlitzerSettings extends Activity {
 
     }
 
+    private Runnable radarProgress(LinearLayout body) {
+        String[] names={
+            BlitzerDe.t("Genug wiederkehrende Meldungen","Enough repeat reports"),
+            BlitzerDe.t("Genug Beobachtungszeit","Enough observation time"),
+            BlitzerDe.t("Prognose möglich","Ready for prediction")
+        };
+        TextView total=new TextView(this);
+        total.setTextSize(20);
+        total.setTextColor(text());
+        total.setPadding(dp(20),dp(6),dp(20),dp(6));
+        body.addView(total);
+        TextView[] labels=new TextView[3];
+        android.widget.ProgressBar[] bars=new android.widget.ProgressBar[3];
+        int[] colors={0xff5997ee,0xff9575cd,0xff009e85};
+        for(int i=0;i<3;i++) {
+            TextView label=labels[i]=new TextView(this);
+            label.setPadding(dp(20),dp(8),dp(20),0);
+            label.setTextColor(text());
+            body.addView(label);
+            android.widget.ProgressBar bar=bars[i]=new android.widget.ProgressBar(this,null,
+                    android.R.attr.progressBarStyleHorizontal);
+            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(colors[i]));
+            bar.setPadding(dp(20),0,dp(20),0);
+            body.addView(bar,new LinearLayout.LayoutParams(-1,dp(16)));
+        }
+        TextView detail=new TextView(this);
+        detail.setTextColor(summary());
+        detail.setPadding(dp(20),dp(6),dp(20),dp(10));
+        body.addView(detail);
+        return () -> {
+            int[] n=Messradar.progress;
+            updateText(total,n[0]==0 ? BlitzerDe.t("Noch keine lokalen Standorte","No local sites yet") :
+                    BlitzerDe.f("%d von %d Standorten bereit","%d of %d sites ready",n[3],n[0]));
+            for(int i=0;i<3;i++) {
+                String value=names[i]+"   "+n[i+1]+" / "+n[0];
+                updateText(labels[i],value);
+                bars[i].setMax(Math.max(1,n[0]));
+                bars[i].setProgress(n[i+1]);
+                bars[i].setContentDescription(value);
+            }
+            updateText(detail,BlitzerDe.f("Aktuelles Zeitfenster · %d lokale Punkte ab 8 %% Meldechance",
+                    "Current time window · %d local dots above the 8%% threshold",n[4]));
+        };
+    }
+
     private void buildRadar(LinearLayout body) {
         blitzerSwitch(body, Messradar.ENABLE, "Messradar", BlitzerDe.t(
                 "Lernt aus neu geladenen mobilen App-Meldungen. Lokale Statistik für bis zu 730 Tage. Keine Fahrt wird hochgeladen.",
@@ -1303,6 +1348,8 @@ public final class BlitzerSettings extends Activity {
                 BlitzerDe.t("Optionaler Download von GitHub ohne Koordinaten. GitHub sieht die IP-Adresse. Lokale Daten bleiben auf dem Gerät.",
                         "Optional download from GitHub without coordinates. GitHub sees your IP address. Local data stays on this device."));
         heading(body, BlitzerDe.t("Lernstand", "Learning progress"));
+        Runnable refreshProgress=radarProgress(body);
+        refreshProgress.run();
         note(body, BlitzerDe.t("Mindestens drei Einsatztage und acht weitere Beobachtungstage. Eine fehlende Meldung beweist keine freie Straße.",
                 "At least three deployment days and eight days after discovery. A missing report does not mean a clear road."));
         TextView stats = blitzerAction(body, BlitzerDe.t("Standorte und Abdeckung", "Sites and coverage"), Messradar.stats(), Messradar::pulse);
@@ -1313,6 +1360,7 @@ public final class BlitzerSettings extends Activity {
                 "Lower Brier scores are better. The baseline ignores time and weekday. Predictions are scored before training."));
         TextView source = blitzerAction(body, BlitzerDe.t("Gemeinsame Daten", "Shared data"), Messradar.source(), Messradar::pulse);
         live(3000L, () -> {
+            refreshProgress.run();
             updateText(stats, Messradar.stats());
             updateText(quality, Messradar.quality());
             updateText(source, Messradar.source());

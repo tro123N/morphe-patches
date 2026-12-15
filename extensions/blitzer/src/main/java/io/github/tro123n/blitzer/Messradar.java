@@ -50,7 +50,7 @@ final class Messradar {
             boolean changed=on!=enabled || download!=BlitzerDe.pref(c,SHARE);
             enabled=on;
             download=BlitzerDe.pref(c,SHARE);
-            if(!on) { dots=Collections.emptyList(); visible=0; }
+            if(!on) { progress=new int[5]; dots=Collections.emptyList(); visible=0; }
             if(!download) { shared=null; sourceState=0; }
             if(!changed && root!=null) return;
             epoch++; nextPoll=nextRefresh=0;
@@ -150,11 +150,21 @@ final class Messradar {
         if(!enabled) return;
         List<RadarFeed.Point> all=new ArrayList<>();
         long n=0;
+        int[] counts=new int[5];
+        counts[0]=model.sites;
         for(List<RadarModel.Site> list:model.cells.values()) for(RadarModel.Site site:list) {
             for(int i=0;i<site.history.size();i++) if((site.history.bits(i)&4096)!=0) n++;
+            if(day-RadarModel.day(site.last)<=90) {
+                RadarModel.Score score=RadarModel.score(site,day,slot,model.blend());
+                if(score.events>=3 && (score.confirmed>0 || score.events>=5)) counts[1]++;
+                if(score.days>=8 && score.windows>=4 && score.weight>=3) counts[2]++;
+                if(score.ready()) counts[3]++;
+            }
             RadarFeed.Point p=RadarFeed.point(model,site,day,slot);
             if(p!=null) all.add(p);
         }
+        counts[4]=all.size();
+        progress=counts;
         events=n;sites=model.sites;eligible=all.size();updates=model.updates;overflow=model.overflow;
         checked=model.evaluations;samples=model.samples;
         brier=model.actualLoss/Math.max(1,checked);reference=model.baseLoss/Math.max(1,checked);
@@ -178,7 +188,7 @@ final class Messradar {
         epoch++;dots=Collections.emptyList();shared=null;nextPoll=System.currentTimeMillis()+3600000;
         WORK.execute(()->{
             model=new RadarModel(LOCAL_SITES);dirty=false;latest=0;sourceState=0;dropped.set(0);diskError=false;
-            table="";sites=eligible=visible=suppressed=0;updates=events=samples=checked=overflow=0;
+            progress=new int[5];table="";sites=eligible=visible=suppressed=0;updates=events=samples=checked=overflow=0;
             if(root!=null) for(String f:new String[]{"state","writing","feed","fetch"}) {
                 File x=file(f);if(x.exists() && !x.delete()) diskError=true;
             }
@@ -260,6 +270,8 @@ final class Messradar {
         return result;
     }
 
+    // Counts for the current time slot. None of these ratios is a predicted probability.
+    static volatile int[] progress=new int[5];
     static String stats() {
         String main=BlitzerDe.f("Standorte %d · Einsatztage %d · Punkte %d","Sites %d · deployment days %d · dots %d",sites,events,eligible);
         if(!enabled) main=t("Messradar aus","Messradar off");

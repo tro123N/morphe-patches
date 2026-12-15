@@ -102,7 +102,7 @@ else:
     if found_hooks.get('pins') == '+' and re.search(r'pins: [1-9]\d* drawn', log.split('STEP diagnose')[0]):
         if not any(t == '✅ Pins auf der Karte' for t in diag):
             must.append('Maps drew its places with our pins before the Diagnose page opened, which does not show the pins hook as in use')
-radar = texts('06-messradar') + texts('06-messradar-stats')
+radar = texts('06-messradar') + texts('06-messradar-stats') + texts('06-messradar-end')
 if not any('Punkte beim Navigieren' in text for text in radar) or not any('Prognoseprüfung' in text for text in radar):
     must.append('Messradar display settings or validation missing')
 else:

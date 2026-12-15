@@ -1179,6 +1179,12 @@ final class Fr {
         M.put("Gelb ab 8 %, Orange ab 20 %, Rot ab 40 % geschätzter Meldechance. Keine aktuelle Messung bestätigt. Keine Warntöne für Prognosen.", "Jaune dès 8 %, orange dès 20 %, rouge dès 40 % de probabilité de signalement. Aucun contrôle confirmé. Prévisions silencieuses.");
         M.put("Punkte auf der Karte", "Points sur la carte");
         M.put("Punkte beim Navigieren", "Points pendant la navigation");
+        M.put("Genug wiederkehrende Meldungen", "Signalements répétés suffisants");
+        M.put("Genug Beobachtungszeit", "Durée suffisante");
+        M.put("Prognose möglich", "Prévision disponible");
+        M.put("Noch keine lokalen Standorte", "Aucun site local");
+        M.put("%d von %d Standorten bereit", "%d sites prêts sur %d");
+        M.put("Aktuelles Zeitfenster · %d lokale Punkte ab 8 %% Meldechance", "Créneau actuel · %d points locaux dès 8 %% de probabilité");
         M.put("Bekannte Gegenrichtung ausblenden", "Masquer les sens opposés connus");
         M.put("Mindeststufe", "Niveau minimum");
         M.put("Alle Stufen", "Tous les niveaux");

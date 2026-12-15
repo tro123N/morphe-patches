@@ -233,6 +233,7 @@ public final class AppLoadingTest {
         java.io.File state=new java.io.File(ctx.getNoBackupFilesDir(),"messradar-state.gz");
         ON=APP=true;
         FALLBACK=false;
+        prefs(ctx).edit().putBoolean(Messradar.SHARE,false).apply();
         Messradar.read(ctx);
         java.time.ZonedDateTime now=java.time.ZonedDateTime.now(RadarModel.ZONE);
         Cam control=AppData.camera(33,51.595,6.795,4,"","",1,false);
