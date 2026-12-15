@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-15T15:09:52",
-  "description": "## [2.49.2](https://github.com/tro123N/morphe-patches/compare/v2.49.1...v2.49.2) (2026-12-15)\n\n### 🐛 Bug Fixes\n\n* **maps:** Blitzer.de direkt im Kästchen starten und stoppen, auch während der Navigation ([529af6e](https://github.com/tro123N/morphe-patches/commit/529af6e214dc1b0718977777ed1d4bd1b3058869))",
-  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.49.2/patches-2.49.2.mpp",
+  "created_at": "2026-12-15T18:01:03",
+  "description": "## [2.49.3](https://github.com/tro123N/morphe-patches/compare/v2.49.2...v2.49.3) (2026-12-15)\n\n### 🐛 Bug Fixes\n\n* **maps:** Blitzer.de nur im aufgeklappten Kästchen direkt über Einstellungen starten und stoppen ([33fb583](https://github.com/tro123N/morphe-patches/commit/33fb583746fbbafa2d42b41c48e56362d6d3adcd))",
+  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.49.3/patches-2.49.3.mpp",
   "signature_download_url": "",
-  "version": "2.49.2"
+  "version": "2.49.3"
 }

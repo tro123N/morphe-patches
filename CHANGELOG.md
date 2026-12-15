@@ -1,3 +1,9 @@
+## [2.49.3](https://github.com/tro123N/morphe-patches/compare/v2.49.2...v2.49.3) (2026-12-15)
+
+### 🐛 Bug Fixes
+
+* **maps:** Blitzer.de nur im aufgeklappten Kästchen direkt über Einstellungen starten und stoppen ([33fb583](https://github.com/tro123N/morphe-patches/commit/33fb583746fbbafa2d42b41c48e56362d6d3adcd))
+
 ## [2.49.2](https://github.com/tro123N/morphe-patches/compare/v2.49.1...v2.49.2) (2026-12-15)
 
 ### 🐛 Bug Fixes
