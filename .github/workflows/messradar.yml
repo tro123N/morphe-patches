@@ -16,7 +16,7 @@ jobs:
   collect:
     permissions:
       contents: write
-    if: github.repository == 'tro123N/morphe-patches' && github.ref == 'refs/heads/main' && vars.MESSRADAR_ACTIVE != '0'
+    if: github.repository_id == '1476605349' && github.ref_name == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -30,6 +30,7 @@ jobs:
       - name: Evaluate authorized mobile exports
         env:
           GH_TOKEN: ${{ github.token }}
+          MESSRADAR_PAUSE: ${{ vars.MESSRADAR_PAUSE }}
           MESSRADAR_APP: '1'
           MESSRADAR_DRAFT_ONLY: '1'
           MESSRADAR_CELLS: '[[51.5,6.7],[51.5,6.9],[51.3,6.7],[51.3,6.9]]'
@@ -41,6 +42,7 @@ jobs:
           MESSRADAR_STATE_TOKEN: ${{ secrets.MESSRADAR_STATE_TOKEN }}
           MESSRADAR_BOOTSTRAP: ${{ github.event_name == 'push' && '1' || vars.MESSRADAR_BOOTSTRAP }}
         run: |
+          if [[ "$MESSRADAR_PAUSE" == yes ]]; then echo "Paused"; exit 1; fi
           if [[ -n "$MESSRADAR_STATE" ]]; then
             env -u GH_TOKEN -u MESSRADAR_KEY python3 tools/messradar/collect.py "$RUNNER_TEMP/radar" --remote-state
           else

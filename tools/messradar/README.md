@@ -1,6 +1,6 @@
 # Messradar zentral betreiben
 
-Der Sammler baut den Lernstand aus freigegebenen App-Snapshots auf. Er arbeitet ohne Telemetrie von den Handys. Der stündliche Lauf ist im Originalrepository für vier Rasterzellen rund um Duisburg eingerichtet. Die Variable MESSRADAR_ACTIVE=0 pausiert ihn. Die Berechtigung für automatisierten Abruf, Speicherung und Veröffentlichung der abgeleiteten Standortwerte vor der Aktivierung klären. Der Sammler enthält keine Zugangsdaten.
+Der Sammler baut den Lernstand aus freigegebenen App-Snapshots auf. Er arbeitet ohne Telemetrie von den Handys. Der stündliche Lauf ist im Originalrepository für vier Rasterzellen rund um Duisburg eingerichtet. Die Variable MESSRADAR_PAUSE=yes pausiert ihn. Die Berechtigung für automatisierten Abruf, Speicherung und Veröffentlichung der abgeleiteten Standortwerte vor der Aktivierung klären. Der Sammler enthält keine Zugangsdaten.
 
 ## Lokal prüfen
 
@@ -45,7 +45,7 @@ Die Antwort muss für den angegebenen Radius vollständig sein und den Aufnahmez
 
 ## Zeitplan und Veröffentlichung
 
-Der GitHub-Actions-Workflow `messradar.yml` gehört in `.github/workflows/`. Er läuft auf dem Hauptzweig stündlich, sofern MESSRADAR_ACTIVE nicht auf 0 steht. Ein manueller Lauf ist ebenfalls möglich. Die Zugangsdaten als Repository-Secrets hinterlegen.
+Der GitHub-Actions-Workflow `messradar.yml` gehört in `.github/workflows/`. Er läuft auf dem Hauptzweig stündlich, sofern MESSRADAR_PAUSE nicht auf yes steht. Ein manueller Lauf ist ebenfalls möglich. Die Zugangsdaten als Repository-Secrets hinterlegen.
 
 | Name | Bedeutung |
 | --- | --- |
