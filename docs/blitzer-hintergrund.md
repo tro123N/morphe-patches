@@ -2,7 +2,7 @@
 
 ## Eine Fahrt ohne Ziel
 
-1. Im Stand im Kästchen **Blitzer.de starten** antippen. Der Knopf bleibt auch während der Navigation im geöffneten Kästchen. Ein Tipp auf den verkleinerten Kreis öffnet es wieder.
+1. Im Stand das Menü im Kästchen öffnen. Direkt über **Einstellungen** auf **Blitzer.de starten** tippen. Bei laufender Fahrt steht dort **Blitzer.de stoppen**. Diese Aktion ist auch während der Navigation verfügbar.
 2. **Blitzer.de im Hintergrund → Eine Fahrt ohne Ziel** enthält die Auswahl für Ton, Vibration und einen Abstand von 200 bis 3.000 Metern oder die gleichen Abstände wie in der Navigation. Die Auswahl der Warnarten, Einschränkungen nach Land, Stummschaltungen und Geschwindigkeitsfilter bleiben gültig.
 3. Erst den Dienststatus, GPS und den lokalen Datenstand in der Benachrichtigung prüfen. Die Anzeige „Blitzer.de stoppen“ bestätigt den gestarteten Dienst. Die Qualität der Standort- und Meldedaten steht gesondert in der Benachrichtigung. Dann kann das Display gesperrt werden.
 4. Über die Karte oder **Beenden** in der Benachrichtigung stoppen. Ein erneuter Start braucht eine bewusste Auswahl. Die Fahrt wird bei einem Prozessneustart nicht wiederhergestellt.

@@ -45,7 +45,7 @@ Unter **Route → Routenhinweise ausblenden** lassen sich 14 Gruppen von Hinweis
 
 ## Blitzer.de im Hintergrund
 
-**Blitzer.de starten** im Kästchen startet eine Fahrt ohne Ziel. Vor dem Sperren im Stand die Benachrichtigung auf GPS, Meldestand und Stummschaltung prüfen. Den Warnabstand, Ton und Vibration unter **Blitzer.de im Hintergrund → Eine Fahrt ohne Ziel** wählen. Über **Blitzer.de stoppen** oder **Beenden** in der Benachrichtigung endet die Fahrt.
+Im Menü des Kästchens steht **Blitzer.de starten** direkt über **Einstellungen**. Ein Tipp startet die Fahrt ohne Ziel. Vor dem Sperren im Stand die Benachrichtigung auf GPS, Meldestand und Stummschaltung prüfen. Den Warnabstand, Ton und Vibration unter **Blitzer.de im Hintergrund → Eine Fahrt ohne Ziel** wählen. Über **Blitzer.de stoppen** oder **Beenden** in der Benachrichtigung endet die Fahrt.
 
 In **Blitzer.de → Blitzer.de im Hintergrund → Wann warnen?** lässt sich der Betrieb bei gesperrtem Bildschirm und in anderen Apps einschalten. **Hintergrund testen** löst im Stand nach zehn Sekunden eine Probewarnung aus. [Modi, Berechtigungen und Funktionsprüfung](docs/blitzer-hintergrund.md)
 

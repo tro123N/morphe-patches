@@ -390,7 +390,7 @@ final class BlitzerBanner {
     static final class CardView extends LinearLayout {
         final float scale;
         final LinearLayout alert, idle, panel, texts, extra, statusRow;
-        final TextView distance, title, sub, speed, main, status, avoid, report, drive, trip, explain, hint;
+        final TextView distance, title, sub, speed, main, status, avoid, report, drive, explain, hint;
         final CardParts.IconRing ring;
         final CardParts.LimitSign sign;
         final CardParts.GlyphButton refresh;
@@ -657,9 +657,6 @@ final class BlitzerBanner {
             report = button(a);
             addView(report, buttonPlace(a));
             // The drive mode's button in the card (its setting): start it, or -- filled -- it runs, tap to end it.
-            trip = button(a);
-            trip.setTag(Boolean.TRUE);
-            addView(trip, buttonPlace(a));
             drive = button(a);
             drive.setTag(Boolean.TRUE);
             addView(drive, buttonPlace(a));
@@ -1005,7 +1002,7 @@ final class BlitzerBanner {
         if (paletteIfChanged(a, b)) chipText = null;
         boolean alert = alertOn && BlitzerDe.CARD, ahead = aheadOn && BlitzerDe.BADGE;
         boolean warn = alert || ahead, line = BlitzerDe.CHIP;
-        if (!warn && !line && !avoidOn && !reportOn && !BlitzerDe.ON && !drivePillWanted()) {
+        if (!warn && !line && !avoidOn && !reportOn && !drivePillWanted()) {
             show(b, View.GONE);
             return;
         }
@@ -1947,7 +1944,7 @@ final class BlitzerBanner {
                         if (v instanceof TextView) inner = Math.max(inner, natural((TextView) v) + b.extra.getPaddingLeft() + b.extra.getPaddingRight());
                     }
                 }
-                for (TextView t : new TextView[]{b.explain, b.hint, b.avoid, b.report, b.drive, b.trip}) {
+                for (TextView t : new TextView[]{b.explain, b.hint, b.avoid, b.report, b.drive}) {
                     if (isOpen(t)) inner = Math.max(inner, natural(t));
                 }
                 int step = dp(c, 8);
@@ -4366,7 +4363,7 @@ final class BlitzerBanner {
         if (bigTouch == big) return;
         bigTouch = big;
         int v = dp(a, big ? 12 : 8), hz = dp(a, 16);
-        for (TextView t : new TextView[]{b.avoid, b.report, b.drive, b.trip}) {
+        for (TextView t : new TextView[]{b.avoid, b.report, b.drive}) {
             t.setPadding(hz, v, hz, v);
             t.setMinHeight(dp(a, big ? 48 : 40));
         }
@@ -4660,6 +4657,7 @@ final class BlitzerBanner {
         action(a, b, "📣 " + BlitzerDe.t("Melden (wo ich bin)", "Report (where I am)"), () -> Report.here(a));
         action(a, b, BlitzerSettings.blitzerTitle(BlitzerSettings.PAGE_BACKGROUND),
                 () -> BlitzerSettings.open(a, BlitzerSettings.PAGE_BACKGROUND));
+        action(a, b, "🔔 " + QuickRide.buttonText(), () -> QuickRide.toggle(a));
         action(a, b, "⚙️ " + BlitzerDe.t("Einstellungen", "Settings"), () -> BlitzerSettings.open(a, null));
         FrameRate.neutral(b.panel);
     }
@@ -5622,10 +5620,6 @@ final class BlitzerBanner {
                         BlitzerDe.log("card avoid: " + t);
                     }
                 });
-                c.trip.setOnClickListener(v -> {
-                    tick(v);
-                    QuickRide.toggle(a);
-                });
                 c.drive.setOnClickListener(v -> {
                     tick(v);
                     try {
@@ -5815,23 +5809,6 @@ final class BlitzerBanner {
         }
     }
 
-    /** The trip control stays inside the expanded card in every mode. */
-    private static void tripPill(CardView b) {
-        TextView trip = b.trip;
-        boolean visible = BlitzerDe.ON && !mini;
-        if (visible) {
-            String label = QuickRide.buttonText();
-            boolean on = QuickRide.requested();
-            put(trip, label);
-            trip.setContentDescription(label);
-            Look.Palette p = b.look;
-            inkOf(trip, on ? p.onPrimary : p.onSecondaryContainer);
-            if (trip.getBackground() instanceof GradientDrawable)
-                ((GradientDrawable) trip.getBackground()).setColor(on ? p.primary : p.secondaryContainer);
-        }
-        setOpen(trip, visible);
-    }
-
     static void driveChanged() {
         try {
             TextView db = driveButton.get();
@@ -5866,7 +5843,6 @@ final class BlitzerBanner {
     }
 
     private static void drivePill(CardView b) {
-        tripPill(b);
         boolean nav = Gps.navigatingNow();
         boolean on = Drive.on();
         boolean show = drivePillWanted() && !mini;
