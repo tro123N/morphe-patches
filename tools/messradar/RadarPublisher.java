@@ -51,6 +51,14 @@ public final class RadarPublisher {
         try(InputStream in=Files.newInputStream(next)){result=RadarFeed.parse(in,now);}
         if(Files.size(next)>4*1024*1024) throw new IOException("forecast exceeds client limit");
         Files.move(next,forecast,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        try(BufferedWriter stats=Files.newBufferedWriter(dir.resolve("days.csv"))) {
+            stats.write("day,sites,windows,checks,loss,base,du_sites,du_windows,du_checks,du_loss,du_base\n");
+            for(Map.Entry<Integer,double[]> row:m.days.entrySet()){
+                stats.write(Integer.toString(row.getKey()));
+                for(double x:row.getValue()) stats.write(","+x);
+                stats.newLine();
+            }
+        }
         System.out.printf(Locale.ROOT,"snapshots_added=%d sites=%d dots_now=%d checks=%d brier=%s calibration=%s%n",
                 added,m.sites,result.current(now).size(),m.evaluations,m.evaluations==0?"n/a":m.actualLoss/m.evaluations,
                 m.evaluations==0?"n/a":m.calibrationError());

@@ -18,7 +18,7 @@ jobs:
       contents: write
     if: github.repository_id == '1476605349' && github.ref_name == 'main'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,14 +33,14 @@ jobs:
           MESSRADAR_PAUSE: ${{ vars.MESSRADAR_PAUSE }}
           MESSRADAR_APP: '1'
           MESSRADAR_DRAFT_ONLY: '1'
-          MESSRADAR_CELLS: '[[51.5,6.7],[51.5,6.9],[51.3,6.7],[51.3,6.9]]'
+          MESSRADAR_CELLS: 'DE'
           MESSRADAR_KEY: ${{ secrets.MESSRADAR_KEY }}
           MESSRADAR_SOURCE: ${{ secrets.MESSRADAR_SOURCE }}
           MESSRADAR_AREAS: ${{ secrets.MESSRADAR_AREAS }}
           MESSRADAR_SOURCE_TOKEN: ${{ secrets.MESSRADAR_SOURCE_TOKEN }}
           MESSRADAR_STATE: ${{ secrets.MESSRADAR_STATE }}
           MESSRADAR_STATE_TOKEN: ${{ secrets.MESSRADAR_STATE_TOKEN }}
-          MESSRADAR_BOOTSTRAP: ${{ github.event_name == 'push' && '1' || vars.MESSRADAR_BOOTSTRAP }}
+          MESSRADAR_BOOTSTRAP: ${{ vars.MESSRADAR_BOOTSTRAP }}
         run: |
           if [[ "$MESSRADAR_PAUSE" == yes ]]; then echo "Paused"; exit 1; fi
           if [[ -n "$MESSRADAR_STATE" ]]; then
@@ -51,7 +51,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: forecast
-          path: ${{ runner.temp }}/radar/forecast.mr.gz
+          path: |
+            ${{ runner.temp }}/radar/forecast.mr.gz
+            ${{ runner.temp }}/radar/days.csv
           if-no-files-found: error
           retention-days: 1
   publish:
@@ -76,10 +78,9 @@ jobs:
           if git ls-remote --exit-code origin "$ref" >/dev/null; then
             git fetch --depth=1 origin "$ref"
             parents=(-p FETCH_HEAD)
-            # At most one public file per Berlin day. Private learning continues hourly.
-            if [ "$(TZ=Europe/Berlin date -d "@$(git show -s --format=%ct FETCH_HEAD)" +%F)" = "$(TZ=Europe/Berlin date +%F)" ]; then exit 0; fi
           fi
           blob=$(git hash-object -w "$file")
-          tree=$(printf '100644 blob %s\tforecast.mr.gz\n' "$blob" | git mktree)
+          stats=$(git hash-object -w forecast/days.csv)
+          tree=$(printf '100644 blob %s\tdays.csv\n100644 blob %s\tforecast.mr.gz\n' "$stats" "$blob" | git mktree)
           commit=$(git commit-tree "$tree" "${parents[@]}" -m 'Messradar forecast [skip ci]')
           git push origin "$commit:$ref"

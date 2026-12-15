@@ -22,12 +22,13 @@ def sample(model, direct, rows, archive, temporary, areas):
     headers={"User-Agent":"Blitzer.de/"+version+" (Android)", "Accept-Encoding":"identity",
              "Referer":"https://www.blitzer.de/karte/","Cookie":"vl_einsatz=app"}
     index=[]
-    if not 1<=len(areas)<=24:
+    nationwide=isinstance(areas,dict)
+    if not 1<=len(areas)<=(100 if nationwide else 24):
         raise ValueError("area count")
     with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED) as z:
         for i,(lat,lon) in enumerate(areas):
             if i:
-                time.sleep(3)
+                time.sleep(5.2)
             url=(base+f"?v=4&lat={lat:.6f}&lon={lon:.6f}&session={session}&ver={version}"
                  +"&cspeed=0&direction=0&key="+field("APP_KEY"))
             try:
@@ -41,6 +42,9 @@ def sample(model, direct, rows, archive, temporary, areas):
                         raise ValueError("outdated snapshot")
                     data=response.read(8388609)
             except Exception as error:
+                if nationwide and getattr(error,"code",None) not in (401,403,429,503) and i-len(index)<6:
+                    print(f"Skipped unavailable area {i}")
+                    continue
                 raise RuntimeError(f"App source unavailable in cell {i}: {type(error).__name__}") from None
             if len(data)>8388608 or not data.startswith(b"SQLite format 3"):
                 raise ValueError("invalid mobile data")
@@ -49,12 +53,15 @@ def sample(model, direct, rows, archive, temporary, areas):
             for row in rows(temporary):
                 y,x=struct.unpack_from(">dd",row)
                 distances.append(111195*math.hypot(y-lat,(x-lon)*math.cos(math.radians(lat))))
-            if len(distances)<2:
+            if not distances:
                 continue
-            reach=min(18000,.9*max(distances))
+            reach=min(50000,.9*max(distances)) if len(distances)>=2 else 1
             if reach<=0:
                 continue
             name=f"{i}.db"
             z.writestr(name,data)
             index.append(dict(at=at,lat=lat,lon=lon,reach_m=reach,complete=True,file=name))
+            if nationwide:
+                index[-1]["cells"]=areas[lat,lon]
+        print(f"requests={len(areas)} usable={len(index)}")
         z.writestr("index.json",json.dumps(index))

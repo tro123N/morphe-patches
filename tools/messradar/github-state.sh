@@ -22,12 +22,19 @@ fi
 [[ "$draft" =~ ^([0-9]+)[[:space:]]true$ ]] || { echo "Private draft unavailable"; exit 1; }
 id=${BASH_REMATCH[1]}
 list_states() {
-    gh api "$repo/releases/$id/assets?per_page=100" --jq '.[] | select(.state=="uploaded" and (.name | test("^state-[0-9]+-[0-9]+[.](gpg|gz)$"))) | .id' | sort -nr
+    gh api "$repo/releases/$id/assets?per_page=100" --jq '.[] | select(.state=="uploaded" and (.name | test("^state-[0-9]+-[0-9]+(-de[0-3])?[.](gpg|gz)$"))) | .id' | sort -nr
 }
 crypt() {
     printf '%s\n' "$MESSRADAR_KEY" | gpg --quiet --batch --pinentry-mode loopback --passphrase-fd 0 "$@"
 }
 states=$(list_states)
+export MESSRADAR_PART=0
+if [[ -n "$states" && ${MESSRADAR_CELLS:-} == DE ]]; then
+    last=$(gh api "$repo/releases/assets/${states%%$'\n'*}" --jq .name)
+    if [[ $last =~ ^state-[0-9]+-[0-9]+-de([0-3])[.] ]]; then
+        export MESSRADAR_PART=$(( (BASH_REMATCH[1]+1)%4 ))
+    fi
+fi
 if [[ -n "$states" ]]; then
     gh api "$repo/releases/assets/${states%%$'\n'*}" -H 'Accept: application/octet-stream' > "$dir/in.gpg"
     if [[ "$suffix" == gz ]]; then
@@ -40,7 +47,7 @@ elif [[ ${MESSRADAR_BOOTSTRAP:-0} != 1 ]]; then
     exit 1
 fi
 env -u GH_TOKEN -u MESSRADAR_KEY python3 tools/messradar/collect.py "$dir"
-file="$dir/state-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.$suffix"
+file="$dir/state-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-de$MESSRADAR_PART.$suffix"
 if [[ "$suffix" == gz ]]; then
     cp "$dir/private.gz" "$file"
 else

@@ -118,7 +118,7 @@ def rows(dbfile):
         db.close()
 
 
-def convert(archive, temporary, output):
+def convert(archive, temporary, output, national=False):
     with zipfile.ZipFile(archive) as z:
         if (len(set(z.namelist()))!=len(z.namelist()) or sum(f.file_size for f in z.infolist())>LIMIT
                 or z.getinfo("index.json").file_size>2000000):
@@ -132,7 +132,7 @@ def convert(archive, temporary, output):
                 continue
             lat,lon = float(entry["lat"]),float(entry["lon"])
             # One complete 0.2 degree home cell per timestamp. Never infer absence outside the supplied radius.
-            if any(not math.isclose((x*5)%1, .5, abs_tol=1e-6) for x in (lat,lon)):
+            if not national and any(not math.isclose((x*5)%1, .5, abs_tol=1e-6) for x in (lat,lon)):
                 raise ValueError("specify cell centre")
             if entry["file"] in seen or int(entry["at"])<=0:
                 raise ValueError("invalid or reused snapshot")
@@ -141,9 +141,20 @@ def convert(archive, temporary, output):
                 raise ValueError("database limit")
             temporary.write_bytes(z.read(entry["file"]))
             data = list(rows(temporary))
-            output.write(struct.pack(">qdddi",int(entry["at"]),lat,lon,float(entry["reach_m"]),len(data)))
-            for row in data:
-                output.write(row)
+            for y,x in (entry["cells"] if national else [(lat,lon)]):
+                reach=float(entry["reach_m"])
+                selected=data
+                if national:
+                    # Only use a radius entirely within the estimated footprint of the parent query.
+                    reach=max(1,reach-111195*math.hypot(y-lat,(x-lon)*math.cos(math.radians(lat)))-100)
+                    selected=[]
+                    for row in data:
+                        a,b=struct.unpack_from(">dd",row)
+                        if math.floor(a*5+1e-8)==int(y*5) and math.floor(b*5+1e-8)==int(x*5):
+                            selected.append(row)
+                output.write(struct.pack(">qdddi",int(entry["at"]),y,x,reach,len(selected)))
+                for row in selected:
+                    output.write(row)
             if output.tell()>LIMIT:
                 raise ValueError("input size")
     output.write(struct.pack(">q",0))
@@ -161,11 +172,20 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         root = Path(work)
         archive = args.archive or root/"source.zip"
+        national=False
         if not args.archive:
             areas = os.environ.get("MESSRADAR_AREAS")
             if not os.environ.get("MESSRADAR_SOURCE") and os.environ.get("MESSRADAR_APP")=="1":
                 from app_export import sample
-                sample(MODEL,Direct,rows,archive,root/"source.db",json.loads(os.environ["MESSRADAR_CELLS"]))
+                from germany import region
+                national=os.environ.get("MESSRADAR_CELLS")=="DE"
+                if national:
+                    part=int(os.environ["MESSRADAR_PART"])
+                    cells=region(part)
+                    print(f"Germany part={part+1}/4 cells={sum(map(len,cells.values()))}")
+                else:
+                    cells=json.loads(os.environ["MESSRADAR_CELLS"])
+                sample(MODEL,Direct,rows,archive,root/"source.db",cells)
             elif areas:
                 fresh_export(archive,root/"source.db",json.loads(areas))
             else:
@@ -174,7 +194,7 @@ def main():
         if args.remote_state:
             transfer("STATE", private)
         with (root/"in").open("w+b") as inputs:
-            convert(archive,root/"slice.db",inputs)
+            convert(archive,root/"slice.db",inputs,national)
             inputs.seek(0)
             subprocess.run(["javac","-encoding","UTF-8","-d",str(root),str(MODEL/"RadarModel.java"),
                             str(MODEL/"RadarFeed.java"),str(HERE/"RadarPublisher.java")],check=True)

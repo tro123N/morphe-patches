@@ -105,6 +105,23 @@ final class RadarModel {
     RadarModel(){this(MAX);}
     RadarModel(int limit){this.limit=limit;}
     int sites;
+    // Two series (all sampled cells, Duisburg 20 km). Unique sites reported, observed
+    // site-windows, checks, squared loss and reference loss, per Berlin day.
+    final TreeMap<Integer,double[]> days=new TreeMap<>();
+    private void daily(Site s,int date,boolean hit,boolean window,Score score) {
+        if(!hit && !window) return;
+        double[] a=days.computeIfAbsent(date,k->new double[10]);
+        int end=distance2(51.4344,6.7623,s.lat,s.lon)<=400000000 ? 10 : 5;
+        for(int i=0;i<end;i+=5) {
+            if(hit && (s.last==0 || day(s.last)!=date)) a[i]++;
+            if(window) a[i+1]++;
+            if(score!=null && score.days>=8 && score.windows>=4) {
+                a[i+2]++;
+                a[i+3]+=sq(score.chance-(hit?1:0));
+                a[i+4]+=sq(score.base-(hit?1:0));
+            }
+        }
+    }
     long samples, reports, evaluations, positives, overflow, updates;
     double baseLoss, contextLoss, actualLoss, advantage;
     final long[] predicted=new long[10], observed=new long[10];
@@ -168,12 +185,15 @@ final class RadarModel {
             Hit h=pair.getValue();
             int mask=s.history.lastBits(today);
             boolean covered=reach>0 && distance2(lat,lon,s.lat,s.lon)<=reach*reach && cell(s.lat,s.lon)==area;
-            if(covered && (mask&(1<<period))==0 && s.first<today) {
+            boolean window=covered && (mask&(1<<period))==0;
+            Score before=null;
+            if(window && s.first<today) {
                 samples++;
                 if(h!=null) reports++;
-                Score before=score(s,today,period,blend);
+                before=score(s,today,period,blend);
                 if(before.days>=8 && before.windows>=4) delta+=validate(before,h!=null);
             }
+            daily(s,today,h!=null,window,before);
             s.record(today,period,at,h,covered);
         }
         // Keep evidence for switching models bounded. Otherwise a past year of predictable
@@ -245,6 +265,7 @@ final class RadarModel {
     }
     void prune(long now) {
         int cutoff=day(now)-RETAIN;
+        days.headMap(cutoff).clear();
         List<Site> keep=new ArrayList<>();
         for(List<Site> list:cells.values()) for(Site s:list) {
             s.history.prune(cutoff);
@@ -270,6 +291,12 @@ final class RadarModel {
                 out.writeInt(s.road);out.writeInt(s.heading);out.writeLong(s.last);out.writeLong(s.lastId);
                 out.writeInt(s.history.size());
                 for(int i=0;i<s.history.size();i++){out.writeInt(s.history.day(i));out.writeShort(s.history.bits(i));}
+            }
+            out.writeByte(1);
+            out.writeInt(days.size());
+            for(Map.Entry<Integer,double[]> entry:days.entrySet()){
+                out.writeInt(entry.getKey());
+                for(double n:entry.getValue()) out.writeDouble(n);
             }
         }
     }
@@ -298,7 +325,28 @@ final class RadarModel {
                 }
                 m.index(s);
             }
-            if(in.read()!=-1) throw new IOException("radar trailing bytes");
+            int schema=in.read();
+            if(schema==1) {
+                for(int n=count(in,RETAIN+2);n>0;n--){
+                    int date=in.readInt();
+                    double[] a=new double[10];
+                    for(int i=0;i<10;i++) a[i]=in.readDouble();
+                    m.days.put(date,a);
+                }
+                if(in.read()!=-1) throw new IOException("radar trailing bytes");
+            } else if(schema==-1) {
+                // Older checkpoints only record one result per window.
+                for(List<Site> list:m.cells.values()) for(Site site:list) {
+                    long last=site.last;
+                    site.last=0;
+                    for(int i=0;i<site.history.size();i++){
+                        int mask=site.history.bits(i),date=site.history.day(i);
+                        if((mask&16320)!=0) m.daily(site,date,true,false,null);
+                        for(int j=Integer.bitCount(mask&63);j>0;j--) m.daily(site,date,false,true,null);
+                    }
+                    site.last=last;
+                }
+            } else throw new IOException("radar trailing bytes");
         }
         return m;
     }
