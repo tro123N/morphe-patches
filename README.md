@@ -40,7 +40,7 @@ Unter **Route → Routenhinweise ausblenden** lassen sich 14 Gruppen von Hinweis
 
 ## Sprache und Musik in der Navigation
 
-* **Customization → Hide AI** ist bei einer Neuinstallation aus. Nach einer Änderung Maps neu starten. Google steuert weiterhin die Verfügbarkeit von Gemini in Maps. In den Aktionen des Kästchens öffnet **Sprachassistent des Handys** bei laufender Navigation den Android-Assistenten. Ob dieser den Routenverlauf kennt, hängt vom Assistenten ab.
+* **Customization → Hide AI** ist bei einer Neuinstallation aus. Nach einer Änderung Maps neu starten. Beim Patchen unter **Remove permissions** die Option **Remove microphone permission** ausgeschaltet lassen und in Android den Mikrofonzugriff für das gepatchte Maps erlauben. Google steuert weiterhin die Verfügbarkeit von Gemini in Maps. In den Aktionen des Kästchens öffnet **Sprachassistent des Handys** bei laufender Navigation den Android-Assistenten. Ob dieser den Routenverlauf kennt, hängt vom Assistenten ab.
 * **YouTube Music** in Maps als Standard-Musik-App auswählen. Bei einer geänderten Paketkennung den tatsächlich installierten Player unter **Customization → Media apps in navigation** wählen. Falls der Player einen leeren Medienbrowser meldet, kann **Follow playing media** mit dem freiwilligen Android-Benachrichtigungszugriff die aktive Wiedergabe desselben Pakets übernehmen. Welche Titel, Aktionen und Inhalte Google Maps erhält, bestimmt der Player. Ein Player ohne zugänglichen Mediendienst kann nicht vollständig eingebunden werden.
 
 ## Blitzer.de im Hintergrund
