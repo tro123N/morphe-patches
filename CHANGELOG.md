@@ -1,3 +1,9 @@
+## [2.49.2](https://github.com/tro123N/morphe-patches/compare/v2.49.1...v2.49.2) (2026-12-15)
+
+### 🐛 Bug Fixes
+
+* **maps:** Blitzer.de direkt im Kästchen starten und stoppen, auch während der Navigation ([529af6e](https://github.com/tro123N/morphe-patches/commit/529af6e214dc1b0718977777ed1d4bd1b3058869))
+
 ## [2.49.1](https://github.com/tro123N/morphe-patches/compare/v2.49.0...v2.49.1) (2026-12-15)
 
 ### 🐛 Bug Fixes
