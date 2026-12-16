@@ -131,8 +131,7 @@ public final class Shapes {
     public static volatile boolean HIDE_EXPLORE = hideExplorePatched();
     public static volatile boolean HIDE_TABS = hideTabsPatched();
     public static volatile boolean HIDE_DIRECTORY = hideDirectoryPatched();
-    // Navigation eligibility can be cached before wrap() reads the user's choice. Preserve Maps' default.
-    public static volatile boolean HIDE_AI = false;
+    public static volatile boolean HIDE_AI = hideAiPatched();
     public static volatile boolean HIDE_SCREENSHOT_SHARE = screenshotSharePatched();
     /** Off by default, unlike the others: it costs battery. */
     public static volatile boolean HIGH_REFRESH = false;
@@ -273,7 +272,7 @@ public final class Shapes {
     public static final String KEY_HIDE_AI = "hide_ai";
 
     public static boolean hideAiEnabled(Context c) {
-        return hideAiPatched() && prefs(c).getBoolean(KEY_HIDE_AI, false);
+        return hideAiPatched() && prefs(c).getBoolean(KEY_HIDE_AI, true);
     }
 
     public static void setHideAiEnabled(Context c, boolean on) {

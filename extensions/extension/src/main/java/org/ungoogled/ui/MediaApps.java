@@ -83,12 +83,7 @@ public final class MediaApps {
 
     /** Whether Maps lists the app whatever is chosen: an Android Auto app or a partner. */
     static boolean listedAnyway(Context c, String pkg) {
-        return partner(pkg) || musicPlayer(pkg) || androidAuto(c.getPackageManager(), pkg);
-    }
-
-    // A repackaged player is a separate browser. Never substitute the stock package or its session.
-    private static boolean musicPlayer(String pkg) {
-        return pkg != null && pkg.endsWith(".apps.youtube.music");
+        return partner(pkg) || androidAuto(c.getPackageManager(), pkg);
     }
 
     private static boolean partner(String pkg) {
@@ -126,9 +121,7 @@ public final class MediaApps {
             String pkg = PlayingMedia.servicePackage(connection);
             if (pkg == null) return false;
             long[] known = ANSWERS.get(pkg);
-            // A cold player can decline while starting. Retry on the next probe instead of losing it for ten minutes.
-            if (known == null || (known[1] == 0 && musicPlayer(pkg))
-                    || android.os.SystemClock.elapsedRealtime() - known[0] > KEEP_MS) {
+            if (known == null || android.os.SystemClock.elapsedRealtime() - known[0] > KEEP_MS) {
                 ASKING.put(listener, pkg);
                 return false;
             }
@@ -195,7 +188,7 @@ public final class MediaApps {
             if (pkg.equals(c.getPackageName()) || !seen.add(pkg)) continue;
             // Also every app of the user's own with a media browser (issue #78: YouTube Morphe has no Android Auto
             // support, so it was offered only while playing or once picked as the default media app).
-            if (partner(pkg) || musicPlayer(pkg) || androidAuto(pm, pkg) || open.contains(pkg) || pm.getLaunchIntentForPackage(pkg) != null) out.add(pkg);
+            if (partner(pkg) || androidAuto(pm, pkg) || open.contains(pkg) || pm.getLaunchIntentForPackage(pkg) != null) out.add(pkg);
         }
         Collections.sort(out, (a, b) -> label(c, a).compareToIgnoreCase(label(c, b)));
         return out;
@@ -328,8 +321,8 @@ public final class MediaApps {
             for (ResolveInfo r : pm.queryIntentServices(new Intent("android.media.browse.MediaBrowserService"), 0)) {
                 if (r.serviceInfo == null) continue;
                 String pkg = r.serviceInfo.packageName;
-                if (!r.serviceInfo.exported || partner(pkg) || pkg.equals(c.getPackageName()) || !seen.add(pkg)) continue;
-                if (!musicPlayer(pkg) && !androidAuto(pm, pkg) && !open.contains(pkg) && !picked.contains(pkg)) continue;
+                if (partner(pkg) || pkg.equals(c.getPackageName()) || !seen.add(pkg)) continue;
+                if (!androidAuto(pm, pkg) && !open.contains(pkg) && !picked.contains(pkg)) continue;
                 add.invoke(builder, entry.newInstance(pkg, COLOR, TOUCH_COLOR));
             }
         } catch (Throwable t) {
@@ -373,16 +366,12 @@ public final class MediaApps {
             for (Object entry : (List<?>) list) listed.add((String) name.get(entry));
             Set<String> browsers = new HashSet<>();
             for (ResolveInfo r : c.getPackageManager().queryIntentServices(new Intent("android.media.browse.MediaBrowserService"), 0)) {
-                if (r.serviceInfo != null && r.serviceInfo.exported) browsers.add(r.serviceInfo.packageName);
+                if (r.serviceInfo != null) browsers.add(r.serviceInfo.packageName);
             }
             Constructor<?> entry = entryType.getConstructor(String.class, int.class, int.class);
             List<Object> all = new ArrayList<>((List<?>) list);
             for (String pkg : LISTED_PARTNERS) {
                 if (!listed.contains(pkg) && browsers.contains(pkg)) all.add(entry.newInstance(pkg, COLOR, TOUCH_COLOR));
-            }
-            for (String pkg : browsers) {
-                if (musicPlayer(pkg) && !LISTED_PARTNERS.contains(pkg) && !listed.contains(pkg))
-                    all.add(entry.newInstance(pkg, COLOR, TOUCH_COLOR));
             }
             if (all.size() == ((List<?>) list).size()) return list;
             return Class.forName("com.google.common.collect.ImmutableList", false, list.getClass().getClassLoader())
