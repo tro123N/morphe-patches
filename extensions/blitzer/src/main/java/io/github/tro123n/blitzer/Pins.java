@@ -40,6 +40,18 @@ public final class Pins {
     /** Pins handed to Maps since the start (the tests read it from the log). */
     private static volatile int drawn;
     private static volatile long lastDrawLog;
+    private static final PinRecovery recovery=new PinRecovery();
+
+    /** Leave the native places installed during recovery. A late successful zoom callback
+     * then disables the substitute immediately. Navigation has its own exclusive layer. */
+    static boolean fallback() {
+        if (BlitzerDe.labelled()!=0 || Gps.resumedCount()==0) return false;
+        BlitzerDe.View v=BlitzerDe.viewNow();
+        if (v==null) return false;
+        int choice=Math.max(0,Math.min(BlitzerDe.PIN_ZOOMS.length-1,BlitzerDe.PIN_ZOOM));
+        return recovery.needed(android.os.SystemClock.uptimeMillis(),BlitzerDe.labelled(),v.zoom,
+                BlitzerDe.PIN_ZOOMS[choice]);
+    }
 
     /** From the generator's place setter: [places] (Maps') with the pins added -- only the pins while a route is drawn. */
     public static Object withPins(Object labels, Object places) {
@@ -74,7 +86,7 @@ public final class Pins {
             List<Object> pins = new ArrayList<>();
             // While NavPins draws them over the navigation map, Maps gets none of them: no pin shows twice (and none is
             // made for Maps only to be thrown away, each time Maps asks while it zooms along the drive).
-            boolean overNav = NavPins.drawing();
+            boolean overNav = NavPins.exclusive();
             if (!overNav) {
                 try {
                     BlitzerDe.pins(pins);
@@ -85,12 +97,17 @@ public final class Pins {
             synchronized (ours) {
                 ours.addAll(pins);
             }
+            int nativeCount=maps.size();
             out.addAll(pins);
             drawn = pins.size();
             long now = android.os.SystemClock.uptimeMillis();
+            if (recovery.offered(drawn,BlitzerDe.pinZoomHooked() && !Gps.navigatingNow(),
+                    BlitzerDe.labelled(),now)) {
+                main.postDelayed(()->{if(fallback()) NavPins.kick();},PinRecovery.GRACE_MS);
+            }
             if (now - lastDrawLog > 30_000L) {
                 lastDrawLog = now;
-                BlitzerDe.log("pins: " + pins.size() + " drawn" + (route ? " on the route" : "") + ", " + maps.size() + " of Maps' places, "
+                BlitzerDe.log("pins: " + pins.size() + " drawn" + (route ? " on the route" : "") + ", " + nativeCount + " of Maps' places, "
                         + BlitzerDe.labelled() + " labelled by Maps");
             }
             return immutable(out);

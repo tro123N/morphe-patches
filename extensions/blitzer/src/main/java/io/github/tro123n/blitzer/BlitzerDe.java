@@ -2635,6 +2635,7 @@ public final class BlitzerDe {
         return a.lat == b.lat && a.lng == b.lng && a.code.equals(b.code) && a.vmax == b.vmax && a.confirmed == b.confirmed
                 && Math.abs(a.reported - b.reported) < 3 * 60_000L && a.note.equals(b.note) && a.line.equals(b.line)
                 && a.where.equals(b.where) && a.delay == b.delay && a.km == b.km && a.from == b.from && a.until == b.until
+                && a.dayFrom == b.dayFrom && a.dayUntil == b.dayUntil
                 && a.confirmedAt == b.confirmedAt && a.confirmations == b.confirmations && a.desc.equals(b.desc) && a.trafficHeading == b.trafficHeading
                 && a.estimated == b.estimated && a.key.equals(b.key);
     }
@@ -4398,7 +4399,7 @@ public final class BlitzerDe {
         List<Cam> picked = pick();
         long minute = pinMinute();
         Map<String, Object> lists = new HashMap<>();
-        Map<Long, Object[]> was = ITEMS, keep = new HashMap<>();
+        Map<Long, MapItem> was = ITEMS, keep = new HashMap<>();
         Set<Object> keys = Collections.newSetFromMap(new IdentityHashMap<>());
         int n = 0, hazards = 0;
         // Höchstleistung: far out (the whole region in view) the hundreds of hazards' pins stay off -- Maps draws
@@ -4411,10 +4412,11 @@ public final class BlitzerDe {
             String emoji = pinSymbol(cam);
             // What the pin shows: its list and symbol, the language, the "new" mark, a reported camera's age.
             String look = key + "|" + emoji + "|" + GERMAN + "|" + Fr.ON + "|" + NEW + (fixed(cam) ? "" : "|" + minute);
-            Object[] made = was.get(cam.id);
+            MapItem made = was.get(cam.id);
+            long version = pinVersion(cam);
             Object item;
-            if (made != null && ((Cam) made[0]).id == cam.id && look.equals(made[1])) {
-                item = made[2];
+            if (made != null && made.matches(cam, look, version)) {
+                item = made.item;
             } else {
                 String listId = "tro123n:blitzer:" + key + ":" + Integer.toHexString(emoji.hashCode());
                 Object list = lists.get(listId);
@@ -4427,7 +4429,7 @@ public final class BlitzerDe {
                 item = Pins.item(0, 0, cam.lat, cam.lng, title, more, 0, list, false);
             }
             if (item == null) continue;
-            keep.put(cam.id, new Object[]{cam, look, item});
+            keep.put(cam.id, new MapItem(cam, look, item, version));
             Object pk = pinKeyOf(item);
             if (pk != null) keys.add(pk);
             out.add(item);
@@ -4481,7 +4483,7 @@ public final class BlitzerDe {
      * brings new objects for the same cameras). */
     private static long signature(List<Cam> picked) {
         long h = 1125899906842597L ^ picked.size() ^ (pinMinute() * 0x632BE59BD9B4E019L);
-        for (Cam cam : picked) h = h * 31 + cam.id * 0x9E3779B97F4A7C15L + pinSymbol(cam).hashCode();
+        for (Cam cam : picked) h = h * 31 + pinVersion(cam) + pinSymbol(cam).hashCode();
         return h;
     }
 
@@ -4505,7 +4507,46 @@ public final class BlitzerDe {
     }
 
     /** The pins made last, by camera: kept while the camera and its look stay (fewer objects, no stutter). */
-    private static volatile Map<Long, Object[]> ITEMS = new HashMap<>();
+    static final class MapItem {
+        final Cam cam;
+        final String look;
+        final Object item;
+        final long version;
+
+        MapItem(Cam cam, String look, Object item, long version) {
+            this.cam=cam; this.look=look; this.item=item; this.version=version;
+        }
+
+        boolean matches(Cam row, String style, long stamp) {
+            return version==stamp && cam.id==row.id && look.equals(style) && (row==cam || same(cam,row));
+        }
+    }
+
+    /** Immutable stamp of everything used for pin placement, title and details. A report's
+     * source ID may stay the same after a move, a corrected speed or a confirmation. */
+    static long pinVersion(Cam cam) {
+        long h=cam.id*0x9E3779B97F4A7C15L;
+        h=31*h+Double.doubleToLongBits(cam.lat);
+        h=31*h+Double.doubleToLongBits(cam.lng);
+        h=31*h+cam.code.hashCode();
+        h=31*h+cam.vmax;
+        h=31*h+cam.where.hashCode();
+        h=31*h+cam.note.hashCode();
+        h=31*h+cam.desc.hashCode();
+        h=31*h+cam.delay;
+        h=31*h+Double.doubleToLongBits(cam.km);
+        h=31*h+cam.trafficHeading;
+        h=31*h+cam.reported/60_000L;
+        h=31*h+cam.confirmedAt/60_000L;
+        h=31*h+cam.confirmations;
+        h=31*h+(cam.confirmed?1:0);
+        h=31*h+cam.from;
+        h=31*h+cam.until;
+        h=31*h+cam.dayFrom;
+        h=31*h+cam.dayUntil;
+        return 31*h+cam.estimated;
+    }
+    private static volatile Map<Long, MapItem> ITEMS = new HashMap<>();
 
     /** How many pins Maps got in its last draw. */
     static int pinnedCount() {
@@ -4515,7 +4556,7 @@ public final class BlitzerDe {
     /** The cameras and hazards handed to Maps as pins in its last draw (PinTaps finds a tapped one among them). */
     static List<Cam> pinnedCams() {
         List<Cam> out = new ArrayList<>();
-        for (Object[] o : ITEMS.values()) out.add((Cam) o[0]);
+        for (MapItem pin : ITEMS.values()) if (shown(pin.cam)) out.add(pin.cam);
         return out;
     }
     private static final Object PIN_LOCK = new Object();
@@ -4669,7 +4710,7 @@ public final class BlitzerDe {
             // While NavPins draws the pins over the navigation map, Maps holds none of them: having Maps lay out all its
             // places again would change nothing but cost it a stutter, every few seconds of the drive. (NavPins has Maps
             // draw them again itself as it starts and stops.)
-            if (!forced && NavPins.drawing()) return;
+            if (!forced && NavPins.exclusive()) return;
             try {
                 if (!forced && MAP && lastPins != 0 && signature(pick()) == lastPins) return;
             } catch (Throwable t) {

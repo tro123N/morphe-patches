@@ -4,6 +4,16 @@ package io.github.tro123n.blitzer;
 public class AppDataTest {
     public static void main(String[] args) {
         android.util.Log.QUIET = true;
+        PinRecovery recovery=new PinRecovery();
+        DownloadTest.check("no duplicate timer while the native map starts",
+                recovery.offered(40,true,0,100) && !recovery.offered(20,true,0,500)
+                        && !recovery.needed(4099,0,15,12) && recovery.needed(4100,0,15,12));
+        DownloadTest.check("respect zoom and stop as soon as the first native label appears",
+                !recovery.needed(4200,0,9,0) && !recovery.needed(4200,0,13,14)
+                        && !recovery.needed(4200,1,16,14));
+        DownloadTest.check("an empty area or a missing zoom hook cannot start recovery",
+                !recovery.offered(0,true,0,5000) && !recovery.offered(100,false,0,5000)
+                        && !recovery.needed(10_000,0,18,0));
         long response = 1_755_024_000_000L;
         DownloadTest.check("HTTP Age and malformed timestamps", AppData.responseTime(response," 67 ")==response-67_000L
                 && AppData.responseTime(response,null)==response && AppData.responseTime(response,"")==response
@@ -18,6 +28,20 @@ public class AppDataTest {
         DownloadTest.check("mobile speed camera", mobile != null && "1".equals(mobile.code) && mobile.group == BlitzerDe.G_MOBILE
                 && mobile.vmax == 50 && "Weg".equals(mobile.where) && mobile.confirmations == 3 && !BlitzerDe.fixed(mobile));
         DownloadTest.check("mobile id source bit", (mobile.id & BlitzerDe.FLAG) != 0 && (mobile.id & (1L << 42)) != 0);
+
+        BlitzerDe.MapItem pinned = new BlitzerDe.MapItem(mobile,"style",new Object(),BlitzerDe.pinVersion(mobile));
+        BlitzerDe.Cam same = new BlitzerDe.Cam(mobile);
+        BlitzerDe.Cam moved = AppData.camera(1234,51.501,6.7,1,"50","Weg",3,false);
+        BlitzerDe.Cam corrected = AppData.camera(1234,51.5,6.7,1,"30","Weg",3,false);
+        DownloadTest.check("an unchanged app pin can be reused", pinned.matches(same,"style",BlitzerDe.pinVersion(same)));
+        DownloadTest.check("a corrected location or speed invalidates the redraw signature",
+                BlitzerDe.pinVersion(mobile)!=BlitzerDe.pinVersion(moved)
+                && BlitzerDe.pinVersion(mobile)!=BlitzerDe.pinVersion(corrected)
+                && !pinned.matches(moved,"style",BlitzerDe.pinVersion(moved)));
+        mobile.confirmations++;
+        DownloadTest.check("an in-place change also invalidates a pin",
+                !pinned.matches(mobile,"style",BlitzerDe.pinVersion(mobile)));
+        mobile.confirmations--;
 
         BlitzerDe.Cam mobileRed = AppData.camera(9, 51.5, 6.7, 2, "", "", 0, false);
         DownloadTest.check("mobile red light", mobileRed != null && "2".equals(mobileRed.code) && mobileRed.group == BlitzerDe.G_RED);

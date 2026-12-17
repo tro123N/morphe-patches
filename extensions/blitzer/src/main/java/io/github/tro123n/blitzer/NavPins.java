@@ -67,14 +67,21 @@ final class NavPins {
 
     // ---- what goes on ---------------------------------------------------------------------
 
-    private static volatile boolean drawing, linesDrawing;
+    private static volatile boolean drawing, linesDrawing, replacesNative;
+    private static volatile boolean recoveryLogged;
     private static volatile long okAt;
     private static volatile String state = "aus";
     private static volatile Frame frame = Frame.EMPTY;
 
-    /** Whether the pins should be drawn over the map: navigating, with Blitzer.de's pins on the map. */
+    /** Always honour the navigation switch. On the ordinary map, the second path
+     * needs both a failed native label handshake and a known camera projection. */
     static boolean wantPins() {
-        return BlitzerDe.ON && BlitzerDe.NAV_PINS && BlitzerDe.MAP && Gps.navigatingNow();
+        return BlitzerDe.ON && BlitzerDe.MAP && (Gps.navigatingNow()
+                ? BlitzerDe.NAV_PINS : camera.get()!=null && Pins.fallback());
+    }
+
+    static boolean exclusive() {
+        return replacesNative && Gps.navigatingNow();
     }
 
     /**
@@ -90,7 +97,7 @@ final class NavPins {
         return wantPins() || wantLines() || Messradar.wanted();
     }
 
-    /** Whether the pins are drawn over the map now (Maps then gets none of them). */
+    /** Whether the overlay is handling pin taps now. */
     static boolean drawing() {
         return drawing;
     }
@@ -228,6 +235,7 @@ final class NavPins {
 
     private static long hostAskedAt, candidatesAt, failedAt, movedAt;
     private static int failedInRow;
+    private static boolean lastPins, lastModels;
 
     /** Worker thread, once a frame while the map moves (ten times a second while it stands, once off the screen). */
     private static void tick() {
@@ -244,9 +252,12 @@ final class NavPins {
                     hostAskedAt = now;
                     BlitzerDe.MAIN.post(NavPins::ensureHost);
                 }
-                if (radarRevision!=Messradar.revision() || now - candidatesAt > 1000 || candidates.isEmpty() && closures.isEmpty() && !radar && now - candidatesAt > 250) {
+                boolean renderModels=pins && MODELS && Gps.navigatingNow();
+                if (pins!=lastPins || renderModels!=lastModels || radarRevision!=Messradar.revision() || now - candidatesAt > 1000 || candidates.isEmpty() && closures.isEmpty() && !radar && now - candidatesAt > 250) {
                     candidatesAt = now;
-                    candidates = pins ? candidates() : Collections.emptyList();
+                    lastPins=pins;
+                    lastModels=renderModels;
+                    candidates = pins ? candidates(renderModels) : Collections.emptyList();
                     closures = lines ? closures() : Collections.emptyList();
                     try {
                         radarRevision=Messradar.revision();
@@ -282,14 +293,21 @@ final class NavPins {
             Messradar.visible = 0;
             invalidateHost();
         }
-        boolean ok = want && now - okAt < STALE_MS;
+        if(!want) lastPins=lastModels=false;
+        boolean ok = want && hostShown && okAt>0 && now - okAt < STALE_MS;
         boolean draw = ok && pins, drawLines = ok && lines;
-        if (draw != drawing) {
-            drawing = draw;
+        boolean exclusive=draw && Gps.navigatingNow();
+        if (draw!=drawing || replacesNative!=exclusive) {
+            boolean refresh=replacesNative!=exclusive;
+            replacesNative=exclusive;
+            drawing=draw;
             if (!draw) models.clear();
-            if (Trace.on()) Trace.event(draw ? "navpins: draws the pins over the navigation map" : "navpins: Maps draws the pins again");
-            BlitzerDe.log(draw ? "navpins: pins over the navigation map" : "navpins: pins back to Maps");
-            Pins.refresh();
+            String message=exclusive?"navpins: pins over the navigation map":
+                    draw?"navpins: recovering missing map labels":"navpins: pins back to Maps";
+            if (Trace.on()) Trace.event(message);
+            BlitzerDe.log(message);
+            if(refresh) Pins.refresh();
+            invalidateHost();
         }
         if (drawLines != linesDrawing) {
             linesDrawing = drawLines;
@@ -301,7 +319,7 @@ final class NavPins {
             return;
         }
         if (!hostShown) scheduleIn(1000);   // Maps not on the screen (navigating in the background): once a second
-        else if (pins || now - movedAt < 1500) schedule();
+        else if (exclusive || now - movedAt < 1500) schedule();
         else scheduleIn(100);
     }
 
@@ -348,7 +366,7 @@ final class NavPins {
     private static final Map<Long, double[]> DECODED = new HashMap<>();   // worker thread only
 
     /** The map's cameras and hazards, nearest to the camera first. */
-    private static List<Cand> candidates() {
+    private static List<Cand> candidates(boolean renderModels) {
         List<Cand> out = new ArrayList<>();
         try {
             boolean dk = dark;
@@ -362,7 +380,7 @@ final class NavPins {
                 int limit = !c.hazard() && c.vmax > 0 ? c.vmax : 0;
                 int rank = c.hazard() ? 1 : glyph == Icons.CAMERA_MOBILE ? 4 : 3;
                 Cand k = new Cand(c.lat, c.lng, BlitzerDe.pinSymbol(c), BlitzerDe.pinColor(c), rank, c, glyph, disc, limit);
-                if (MODELS) {
+                if (renderModels) {
                     k.model = StreetModels.kind(glyph, c.code);
                     Double along = r == null || k.model < 0 ? null : r.along.get(c.id);
                     if (along != null) k.course = BlitzerWarn.bearingAt(r, along);
@@ -384,7 +402,7 @@ final class NavPins {
             Collections.sort(out, (x, y) -> Double.compare(sq(x, lat, lng, k), sq(y, lat, lng, k)));
         }
         // Match nearby points once per candidate refresh, never per animation frame. Use only loaded roads.
-        if (MODELS && !out.isEmpty()) {
+        if (renderModels && !out.isEmpty()) {
             Roads.Graph g = Roads.graph();
             double travel = NavigationModels.travel();
             for (int i = 0; i < Math.min(96, out.size()); i++) {
@@ -553,7 +571,7 @@ final class NavPins {
                 px[n] = x; py[n] = y; pi[n] = i; n++;
             }
         }
-        if (n > 0 && MODELS) models.begin(proj, at, sx, sy);
+        if (n > 0 && lastModels) models.begin(proj, at, sx, sy);
         else models.clear();
         publish(list, n, top, sh, d, segs, nsegs, proj, left, sw, sx, sy, zoom);
         state = String.format(Locale.ROOT, "%s%s (Projektion %.0fx%.0f, Fläche %dx%d)",
@@ -596,7 +614,7 @@ final class NavPins {
             // Far up the tilted map (near the horizon) a little smaller.
             float depth = sh > 0 ? Math.max(0f, Math.min(1f, (y - top) / sh)) : 1f;
             Cand c = l.get(pi[i]);
-            float s = (0.62f + 0.38f * depth) * (c.camera ? CAMERA_SCALE : 1f);
+            float s = Gps.navigatingNow() ? (0.62f + 0.38f * depth) * (c.camera ? CAMERA_SCALE : 1f) : .90f;
             float gap = base * s * (MODELS && c.model >= 0 ? 1.22f : .85f);
             boolean free = true;
             for (int j = 0; j < m; j++) {
@@ -802,6 +820,10 @@ final class NavPins {
                 for(int i=0;i<f.dots;i++) f.radar[i].draw(canvas,forecast,density);
             }
             if (f.n == 0 || !wantPins()) return;
+            if(!recoveryLogged && !Gps.navigatingNow()) {
+                recoveryLogged=true;
+                BlitzerDe.log("navpins: fallback drew "+f.n+" projected pins");
+            }
             boolean card = LOOK == 0;
             for (int i = 0; i < f.n; i++) {
                 if (MODELS && f.models[i] != null) {

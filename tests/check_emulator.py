@@ -103,7 +103,7 @@ else:
         if not any(t == '✅ Pins auf der Karte' for t in diag):
             must.append('Maps drew its places with our pins before the Diagnose page opened, which does not show the pins hook as in use')
 radar = texts('06-messradar') + texts('06-messradar-stats') + texts('06-messradar-end')
-if not any('Punkte beim Navigieren' in text for text in radar) or not any('Prognoseprüfung' in text for text in radar):
+if not any('Messradar in der Navigation' in text for text in radar) or not any('Prognoseprüfung' in text for text in radar):
     must.append('Messradar display settings or validation missing')
 else:
     info.append('Messradar display settings and validation opened')
@@ -135,8 +135,10 @@ else:
 labelled = [int(n) for n in re.findall(r'(\d+) labelled by Maps', log)]
 if labelled and max(labelled) > 0:
     info.append(f'Maps\' own label builder took up our pins {max(labelled)} times (pins are drawn by Maps)')
+elif recovered := re.search(r'navpins: fallback drew ([1-9]\d*) projected pins',log):
+    info.append(f'The map overlay drew {recovered[1]} projected pins after the label timeout')
 elif pins and max(pins) > 0:
-    may.append('Maps took the pins but its label builder did not draw any yet')
+    may.append('Maps took the pins but neither native labels nor projected pins were seen')
 if blitzer(r'blitzer\.de: location: listening'):
     info.append('location: listening')
 else:
