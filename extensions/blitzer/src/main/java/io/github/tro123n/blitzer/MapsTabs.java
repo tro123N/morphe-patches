@@ -23,7 +23,9 @@ import java.util.WeakHashMap;
 final class MapsTabs extends Drawable implements View.OnAttachStateChangeListener,
         ViewTreeObserver.OnPreDrawListener, View.OnLayoutChangeListener {
     private final View root;
-    private final Drawable glass;
+    private Drawable glass;
+    private boolean night, solidPage;
+    private final Paint page = new Paint();
     private final Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final ArrayList<View> tabs=new ArrayList<>(5);
     private final RectF pill=new RectF();
@@ -33,19 +35,28 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
     private View selected;
     private float centre, target, half, lag;
     private boolean listening, rebuilding;
-    private final ColorStateList ink;
+    private ColorStateList ink;
     private final WeakHashMap<View,Boolean> decorated = new WeakHashMap<>();
     private final ArrayList<ImageView> icons = new ArrayList<>();
     private int tabCount;
     private ViewGroup owner;
 
     private MapsTabs(View root, Look.Palette p, int gutter, int lift, int bottom) {
-        ink=new ColorStateList(new int[][]{{android.R.attr.state_selected},{android.R.attr.state_activated},
-                {android.R.attr.state_checked},{}},new int[]{p.onSurface,p.onSurface,p.onSurface,p.onSurfaceVariant});
         this.root=root; this.gutter=gutter; this.lift=lift; this.bottom=bottom;
         inset=Glass.dp(root.getContext(),4);
+        theme(p);
+    }
+
+    void theme(Look.Palette p) {
+        if(glass!=null && p.dark==night) return;
+        night=p.dark;
+        page.setColor(night ? 0xFF000000 : 0xFFFFFFFF);
+        ink=new ColorStateList(new int[][]{{android.R.attr.state_selected},{android.R.attr.state_activated},
+                {android.R.attr.state_checked},{}},new int[]{p.onSurface,p.onSurface,p.onSurface,p.onSurfaceVariant});
         glass=Glass.surface(root.getContext(),p,0,246,64);
         fill.setColor(Look.alpha(p.onSurface,.14f));
+        if(listening) rebuild();
+        invalidateSelf();
     }
 
     static void install(View strip, Look.Palette p, int x, int y, int bottom) {
@@ -210,6 +221,10 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
             });
             spring.start();
         }
+        // Full-screen Saved and Contribute end just above the footer. Continue their
+        // canvas into the gutter, while Explore stays transparent over the map.
+        String id = name(tab);
+        solidPage = "saved_tab_strip_button".equals(id) || "contribute_tab_strip_button".equals(id);
         selected=tab;
     }
 
@@ -220,6 +235,7 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         int offset=Math.max(0,Math.min(lift,(h-bottom-Glass.dp(root.getContext(),62))/2));
         int y1=offset, y2=h-bottom-offset;
         if(w<=2*gutter || y2<=y1) return;
+        if (solidPage && selected!=null) canvas.drawRect(0,0,w,h,page);
         glass.setBounds(gutter,y1,w-gutter,y2);
         glass.draw(canvas);
         if(selected==null || half<=0 || y2-y1<=2*inset) return;

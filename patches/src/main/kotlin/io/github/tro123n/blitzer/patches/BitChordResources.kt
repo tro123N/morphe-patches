@@ -57,6 +57,27 @@ internal object BitChordResources {
         return raw.dropLast(6) + rgb
     }
 
+    /** Geo Aqua roles as compiled into Maps' Compose theme. Only known foreground,
+     * surface and control colours are eligible. Error, traffic, routes, marker, star,
+     * saved-list and informational colours deliberately retain their semantic roles. */
+    internal fun packed(rgb: Int, day: Boolean): Int? = when (rgb) {
+        0x007B8B, 0x007382, 0x002025, 0x1F1F1F -> 0x0D0D0F
+        0x58B9CA, 0x9FEFFF, 0xD2F7FF -> 0xFFFFFF
+        0x014F5A -> if (day) 0x0D0D0F else 0x2C2C2E
+        0x00363E, 0x252B2C, 0x2D2F33, 0x31343A -> 0x1C1C1E
+        0x131314 -> 0x000000
+        0x1A2122, 0x161D1E, 0x292A2D -> 0x0D0D0F
+        0x303637, 0x394A4E, 0x424849, 0x32363C, 0x353940, 0x393939, 0x474747 -> 0x2C2C2E
+        0xD3F7FF, 0xC0EAF4, 0xE9EFF0, 0xF2F2F2 -> 0xF2F2F7
+        0xA9DDE9, 0xD5E6EA, 0xE3E9EA, 0xDEE3E4 -> 0xE5E5EA
+        0xEFF5F6, 0xF4FBFC -> 0xF7F7F9
+        0xE3E3E3 -> if (day) 0xE5E5EA else 0xFFFFFF
+        0x5E5E5E -> 0x55555D
+        0xABABAB -> 0xBDBDC6
+        0xC7C7C7 -> 0xC5C5CE
+        else -> null
+    }
+
     private fun tone(name: String, raw: String): String {
         if (!eligible(name) || raw.length !in listOf(7, 9)) return raw
         val rgb = raw.takeLast(6).toInt(16)

@@ -14,6 +14,8 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMuta
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction31i
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
@@ -66,6 +68,7 @@ val bitChordPatch = bytecodePatch(
     }
     finalize {
         // After optional AMOLED hooks have matched their own unmodified fingerprints.
+        runCatching { composePalette() }.onFailure { log.warning("BitChord: Compose palette unavailable: $it") }
         runCatching { colourTokens() }.onFailure { log.warning("BitChord: dynamic colours unavailable: $it") }
     }
 }
@@ -145,4 +148,55 @@ private fun BytecodePatchContext.colourTokens() {
         }
     }
     log.info("BitChord: $sites dynamic palette hooks in ${owners.size} Maps resolvers")
+}
+
+
+/**
+ * Maps' Compose and generated day/night colour tables are initialised from packed ARGB
+ * constants. They bypass both the XML resources and the per-context colour resolver.
+ * Require the full Aqua signature inside a static table. Never replace an isolated
+ * literal in route drawing code, third-party libraries or the map renderer.
+ */
+private fun BytecodePatchContext.composePalette() {
+    val palettes = mutableMapOf<String, Boolean>()
+    classDefForEach { cls ->
+        if (cls.superclass != "Ljava/lang/Object;" || cls.instanceFields.any()) return@classDefForEach
+        val init = cls.methods.firstOrNull { it.name == "<clinit>" } ?: return@classDefForEach
+        val fields = cls.staticFields.toList()
+        val packed = fields.count { it.type == "J" } >= 8
+        val pair = fields.size == 2 && fields[0].type.startsWith("L") && fields[0].type == fields[1].type
+        if (!packed && !pair) return@classDefForEach
+        val code = init.implementation?.instructions ?: return@classDefForEach
+        val colours = hashSetOf<Int>()
+        for (i in code) {
+            if (i.opcode != Opcode.CONST) continue
+            val v = (i as NarrowLiteralInstruction).narrowLiteral
+            if (v ushr 24 == 255) colours += v and 0xFFFFFF
+        }
+        val day = 0xA9DDE9 in colours && 0xC0EAF4 in colours && 0xEFF5F6 in colours
+        val night = 0x00363E in colours && 0x1A2122 in colours && 0x252B2C in colours
+        if (0x58B9CA !in colours || 0x014F5A !in colours || 0x002025 !in colours) return@classDefForEach
+        if (packed && (day xor night) && 0x007B8B in colours || pair && night && 0x007382 in colours && 0xEFF5F6 in colours) {
+            palettes[cls.type] = day
+        }
+    }
+    require(palettes.size <= 6)
+    var sites = 0
+    for ((owner, day) in palettes) {
+        val clinit = mutableClassDefBy(owner).methods.single { it.name == "<clinit>" }
+        val impl = clinit.implementation ?: continue
+        val code = impl.instructions
+        for (i in code.indices) {
+            val insn = code[i]
+            if (insn.opcode != Opcode.CONST) continue
+            val v = (insn as NarrowLiteralInstruction).narrowLiteral
+            if (v ushr 24 != 255) continue
+            val next = BitChordResources.packed(v and 0xFFFFFF, day) ?: continue
+            // Same opcode, register, instruction width and labels.
+            impl.replaceInstruction(i, BuilderInstruction31i(Opcode.CONST,
+                (insn as OneRegisterInstruction).registerA, next or -0x1000000))
+            sites++
+        }
+    }
+    log.info("BitChord: $sites colour literals in ${palettes.size} Maps palette tables")
 }

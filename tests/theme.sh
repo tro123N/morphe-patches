@@ -61,6 +61,19 @@ import android.content.Context;
 public final class TestMaps extends android.app.Application {
  public void onCreate() { super.onCreate(); }
  static class TestActivity extends android.app.Activity {}
+ static long pack(int color) { return ((long)color) << 32; }
+ static final class DayPalette {
+   static long a=pack(0xff007b8b), b=pack(0xff58b9ca), c=pack(0xff014f5a), d=pack(0xff002025);
+   static long e=pack(0xffa9dde9), f=pack(0xffc0eaf4), g=pack(0xffeff5f6), info=pack(0xff0b57d0);
+ }
+ static final class NightPalette {
+   static long a=pack(0xff007b8b), b=pack(0xff58b9ca), c=pack(0xff014f5a), d=pack(0xff002025);
+   static long e=pack(0xff00363e), f=pack(0xff1a2122), g=pack(0xff252b2c), error=pack(0xffd32f28);
+ }
+ static final class MapGraphics {
+   static long a=pack(0xff007b8b), b=pack(0xff58b9ca);
+ }
+
  static abstract class Token { abstract int color(Context ctx); }
  static final class Attribute extends Token {
   public int color(Context ctx) {
@@ -117,10 +130,16 @@ grep -qF '#ff1c1c1e' menu
 unzip -q patched-fixture.apk 'classes*.dex'
 for file in classes*.dex; do
     dexdump -c "$file"
-    dexdump -d "$file" | awk '/^Class descriptor|^  Class descriptor/ { host = ($0 ~ /Lcom\/example\/TestMaps/) } host && /invoke-static/ {print}' >> calls
+    dexdump -d "$file" | awk '/^Class descriptor|^  Class descriptor/ { host = ($0 ~ /Lcom\/example\/TestMaps/); owner=$0 } host && /invoke-static/ {print} host && /: const / {print owner,$0 >> "literals"}' >> calls
 done
 grep -qF 'MapsAppearance;.install:' calls
 grep -qF 'MapsAppearance;.homeTabs:' calls
 grep -qF 'Holder;.bitChordTabs:' calls
 test "$(grep -cF 'MapsTone;.color:' calls)" -eq 3
-echo 'PASS local test APK, application hook, three palette sources, day and night, search, place sheet and home tabs'
+grep -qE 'DayPalette.*#ffe5e5ea' literals
+grep -qE 'DayPalette.*#ff0b57d0' literals
+grep -qE 'NightPalette.*#ff1c1c1e' literals
+grep -qE 'NightPalette.*#ffd32f28' literals
+grep -qE 'MapGraphics.*#ff007b8b' literals
+if grep -qE 'Palette.*#ff007b8b' literals; then echo 'Unmodified palette'; exit 1; fi
+echo 'PASS local APK, application hook, three resolvers, assembled Compose palettes, day and night, search, place sheet and home tabs'

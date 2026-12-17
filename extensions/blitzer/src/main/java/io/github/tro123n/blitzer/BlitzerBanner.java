@@ -4622,7 +4622,9 @@ final class BlitzerBanner {
         i.setGravity(Gravity.CENTER);
         i.setIncludeFontPadding(false);
         TextView l = CardView.text(a, 10.5f, true);
-        l.setText(label);
+        // Keep the full label for TalkBack. "Stumm 1 h" otherwise ellipsises at
+        // standard width even at the minimum font size in the four-item pill.
+        l.setText(icon.equals("🔕") ? "1 h" : label);
         l.setAutoSizeTextTypeUniformWithConfiguration(9, 11, 1, TypedValue.COMPLEX_UNIT_SP);
         l.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);

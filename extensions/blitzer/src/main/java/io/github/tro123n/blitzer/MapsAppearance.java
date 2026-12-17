@@ -164,11 +164,11 @@ public final class MapsAppearance {
                     if(type.startsWith("io.github.tro123n.blitzer.") || type.startsWith("android.webkit.")) continue;
                     String key=key(item,type);
                     if(!skip(key)) {
-                        int stamp=stamp(item);
+                        int stamp=stamp(item,key);
                         Integer old=styled.get(item);
                         if(old==null || old!=stamp) {
                             decorate(item,key);
-                            styled.put(item,stamp(item));
+                            styled.put(item,stamp(item,key));
                         }
                     }
                     if(item instanceof ViewGroup) {
@@ -202,9 +202,13 @@ public final class MapsAppearance {
             return "";
         }
 
-        private int stamp(View item) {
+        private int stamp(View item,String key) {
             Drawable d=item.getBackground();
             int s=31*item.getId()+System.identityHashCode(d);
+            // Maps can switch the theme without replacing the views or changing the
+            // Android configuration. Track the host setting for our own surfaces only.
+            if (d instanceof MapsTabs || "mod_search_omnibox_layout".equals(key))
+                s=31*s+(dark(item)?1:0);
             if(d instanceof ColorDrawable) s=s*31+((ColorDrawable)d).getColor();
             if(d instanceof GradientDrawable) s=31*s+System.identityHashCode(((GradientDrawable)d).getColor());
             if(item.getWidth()>0 && item.getHeight()>0) s=31*s+1;
@@ -249,7 +253,23 @@ public final class MapsAppearance {
         return 0;
     }
 
+    /** Identify only a background installed by this patch. A new search state supplied by
+     * Maps (e.g. active editing) may have a custom drawable and must keep it. */
+    private static final class SearchSurface extends GradientDrawable {
+        final boolean night;
+        SearchSurface(Context context,Look.Palette palette) {
+            super(Orientation.TL_BR,Glass.tones(palette,0,252));
+            night=palette.dark;
+            setCornerRadius(Glass.dp(context,32));
+            setStroke(Glass.stroke(context),Glass.edge(night));
+        }
+    }
+
     static void decorate(View view,String key) {
+        if (view.getBackground() instanceof MapsTabs) {
+            ((MapsTabs)view.getBackground()).theme(Look.of(dark(view)));
+            return;
+        }
         if(view instanceof CompoundButton || view instanceof EditText || skip(key)) return;
         // The omnibox is a transparent layout inside a shadow/click host, not a SearchView.
         // Match it by stable resource name and dimensions, never by its query or screen position.
@@ -257,9 +277,14 @@ public final class MapsAppearance {
                 && view.getWidth()>=Glass.dp(view.getContext(),220)
                 && view.getHeight()>=Glass.dp(view.getContext(),40)
                 && view.getHeight()<=Glass.dp(view.getContext(),88)
-                && view.getBackground()==null) {
-            Look.Palette p=Look.of(dark(view));
-            view.setBackground(Glass.surface(view.getContext(),p,0,246,32));
+                && (view.getBackground()==null || view.getBackground() instanceof SearchSurface)) {
+            boolean night=dark(view);
+            SearchSurface surface=(SearchSurface)view.getBackground();
+            if (surface==null || surface.night!=night) {
+                int left=view.getPaddingLeft(),top=view.getPaddingTop(),right=view.getPaddingRight(),bottom=view.getPaddingBottom();
+                view.setBackground(new SearchSurface(view.getContext(),Look.of(night)));
+                view.setPadding(left,top,right,bottom);
+            }
             return;
         }
         Context c=view.getContext();
@@ -346,8 +371,11 @@ public final class MapsAppearance {
                     }
                     if (w < Glass.dp(strip.getContext(), 270) || h > Glass.dp(strip.getContext(), 145)
                             || h < Glass.dp(strip.getContext(), 44)) return;
-                    if (strip.getBackground() instanceof MapsTabs) return;
                     Look.Palette p = Look.of(dark(strip));
+                    if (strip.getBackground() instanceof MapsTabs) {
+                        ((MapsTabs)strip.getBackground()).theme(p);
+                        return;
+                    }
                     int left = strip.getPaddingLeft(), right = strip.getPaddingRight();
                     int top = strip.getPaddingTop(), bottom = strip.getPaddingBottom();
                     int gutter = Glass.dp(strip.getContext(), 19);
