@@ -17,7 +17,7 @@ Der Sammler sperrt den Ordner während der Verarbeitung. **private.gz** enthält
 | Datei | Inhalt |
 | --- | --- |
 | `forecast.mr.gz` | Tagesprognosen im bisherigen Format für ältere Clients |
-| `forecast-v2.mr.gz` | Sechs Vierstundenfenster je Standort mit Trefferzahlen und 60-Tage-Verlauf |
+| `forecast-v2.mr.gz` | Sechs Vierstundenfenster je Standort mit Trefferzahlen, 60-Tage-Verlauf, Zeitpunkt der jüngsten Stichprobe und aggregierten Prüfwerten |
 | `history.csv.gz` | Monatswerte wiederkehrender Standorte über bis zu 730 abgeschlossene Tage |
 | `days.csv` | Tagesstatistik für alle Gebiete und Duisburg plus 20 km |
 
@@ -25,7 +25,6 @@ Die CSV ist UTF-8-kodiert und mit Kommas getrennt. Jede Zeile fasst einen Stando
 
 In die Tabelle gelangen Standorte mit acht beobachteten Folgetagen, davon zwei mit Fund, sowie drei erkannten Einsatztagen mit mindestens einer Bestätigung oder fünf ohne. Die Tagesprognose erfordert zusätzlich genügend Evidenz im jeweiligen Zeitfenster. V2 speichert pro Standort zwei 60-Bit-Masken für Einsatztage und Beobachtungen. Bit 0 ist gestern, Bit 59 ist der älteste Tag. Gemeinsame und lokale Prognosen entstehen mit demselben Java-Modell.
 
-## GitHub als Speicher
 ## GitHub als Speicher
 
 Ohne externe Quelle verwendet die Action die freigegebene App-Quelle mit eigener Sitzung und prüft das HTTP-Datum. Die Reichweite wird wie auf dem Smartphone näherungsweise aus dem Abstand zur entferntesten geeigneten Meldung abgeleitet. Unbrauchbare Antworten werden ausgelassen. Die Datenbanken werden nur vorübergehend verarbeitet.
@@ -69,7 +68,7 @@ Der GitHub-Actions-Workflow `messradar.yml` gehört in `.github/workflows/`. Er 
 
 Nur einen schreibenden Prozess pro Lernstand betreiben. Für den ersten Lauf mit einem leeren privaten Objektspeicher einmalig die Variable `MESSRADAR_BOOTSTRAP=1` setzen und danach entfernen. Andernfalls führt ein fehlender oder beschädigter Speicher zum Abbruch. Die öffentliche Datei wird erst nach erfolgreicher Prüfung und Speicherung des Lernstands ausgegeben. Ein reiner Altbestand über 24 Stunden kann lokal eingelesen werden, der Prozess meldet dann einen Fehler und stellt keine neue Tagesprognose bereit.
 
-Das Modell prüft und lernt bei jedem Lauf. Der zweite Job stellt nach jedem erfolgreichen Lauf die sechs Vorhersagen auf dem Zweig `messradar-data` unter `forecast.mr.gz` bereit. Die zusätzliche Datei days.csv enthält nur zusammengefasste Tageswerte für das gesamte Raster und Duisburg plus 20 km. Die Ausgabe bleibt während der Lernphase leer. Git bewahrt veröffentlichte Dateiversionen auf. Die Aufbewahrungsfrist von 730 Tagen bezieht sich auf den privaten Tagesverlauf.
+Das Modell prüft und lernt bei jedem Lauf. Der zweite Job übernimmt ausschließlich die vier oben beschriebenen Dateien auf den Zweig `messradar-data`. Während der Lernphase kann die Tagesstatistik schon Beobachtungen zeigen, bevor ein Standort für eine Prognose infrage kommt. Die zweite Version der Prognose enthält die Anzahl der Prüfungen, Erfolge und unterschiedlichen Prüftage je gerundeter Prozentstufe über die 180 abgeschlossenen Berliner Tage. Die App prüft diese Angaben beim Einlesen. Alte private Lernstände behalten ihren Verlauf. Prüfwerte pro Prozentstufe entstehen erst bei den nächsten verwertbaren Beobachtungen. Git bewahrt veröffentlichte Dateiversionen auf. Die Aufbewahrungsfrist von 730 Tagen bezieht sich auf den privaten Tagesverlauf.
 
 Der Lauf meldet Anzahl neuer Stichproben, Standorte, aktuell qualifizierte Punkte, Prüfungen, Brier-Wert und Kalibrierfehler. Bei mehr als 250.000 Standorten, mehr als 30.000 Punkten pro Zeitfenster oder über 4 MiB je Prognose oder über 80 MiB für die komprimierte Monatsdatei bricht die Ausgabe ab. Keine bestehende Datenbank durch eine neu erzeugte leere Datei ersetzen.
 

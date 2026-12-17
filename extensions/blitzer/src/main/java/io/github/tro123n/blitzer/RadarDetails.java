@@ -29,7 +29,8 @@ final class RadarDetails {
 
     static String days(RadarFeed.Point p) {
         if(!p.history()) return f("%d Einsatztage gesamt","%d deployment days total",p.events);
-        return f("%d von 60 Tagen","%d of 60 days",p.recent());
+        return p.recent()==1?t("1 Einsatztag in 60 Tagen","1 deployment day in 60 days"):
+                f("%d Einsatztage in 60 Tagen","%d deployment days in 60 days",p.recent());
     }
 
     private static String date(int day) {
@@ -53,7 +54,7 @@ final class RadarDetails {
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
             lp.setMargins(0,dp(c,16),0,dp(c,6));
             body.addView(card,lp);
-            label(card,days(p)+"  ·  "+t("neuer Einsatz","new deployment"),17,true,ink,0);
+            label(card,days(p),17,true,ink,0);
             label(card,date(p.day-60)+" – "+date(p.day-1),13,false,sub,3);
             card.addView(new Calendar(c,p,pal),new LinearLayout.LayoutParams(-1,dp(c,88)));
             label(card,t("Farbe steht für einen neuen Einsatz. Grau zeigt Tage mit Stichprobe. Leere Felder sind Datenlücken.",
@@ -69,6 +70,13 @@ final class RadarDetails {
         }
         label(body,f("%d Einsatztage in der gesamten Historie · bis zu 730 Tage",
                 "%d deployment days in the full history · up to 730 days",p.events),14,false,sub,4);
+        RadarModel.Verification v=Messradar.verification(p);
+        if(v!=null && Messradar.numbers) {
+            int i=p.percent/5;
+            label(body,f("Von %d vergleichbaren Schätzungen an %d Tagen trafen %d auf eine Meldung.",
+                    "Of %d comparable estimates over %d days, %d were followed by a report.",
+                    v.checked[i],v.dates[i],v.found[i]),14,false,sub,8);
+        }
         if(p.percent==0 && Messradar.numbers) label(body,t(
                 "Für eine Prozentangabe fehlen noch Stichproben oder eine ausreichend genaue Prüfung.",
                 "A percentage requires more samples or better calibration."),14,false,sub,8);
@@ -84,7 +92,7 @@ final class RadarDetails {
         LinearLayout.LayoutParams box=new LinearLayout.LayoutParams(-1,-2);
         box.topMargin=dp(c,16);
         close.setLayoutParams(box);
-        close.setOnClickListener(v->dismiss.run());
+        close.setOnClickListener(button->dismiss.run());
         return body;
     }
 

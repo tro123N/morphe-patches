@@ -54,7 +54,7 @@ public final class RadarPublisher {
         for(boolean withHistory:new boolean[]{false,true}) {
             Path forecast=dir.resolve(withHistory?"forecast-v2.mr.gz":"forecast.mr.gz");
             try(OutputStream out=Files.newOutputStream(next)) {
-                if(withHistory) RadarFeed.exportEvidence(m,now,out);
+                if(withHistory) RadarFeed.exportEvidence(m,now,newest,out);
                 else RadarFeed.export(m,now,out);
             }
             if(Files.size(next)>4*1024*1024) throw new IOException("forecast exceeds client limit");

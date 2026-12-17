@@ -80,6 +80,15 @@ public class ForecastTest {
         put(Messradar.class,"validFrom",System.currentTimeMillis()-10000);
         put(Messradar.class,"validUntil",System.currentTimeMillis()+3600000);
         put(Messradar.class,"dots",Collections.singletonList(point));
+        RadarFeed.Batch summary=new RadarFeed.Batch(System.currentTimeMillis(),true);
+        summary.sampledAt=summary.at-5*3600_000L;
+        summary.sites=86;
+        summary.verification=new RadarModel.Verification(point.day);
+        summary.verification.checked[5]=400;
+        summary.verification.found[5]=101;
+        summary.verification.dates[5]=69;
+        put(Messradar.class,"shared",summary);
+        put(Messradar.class,"download",true);
         Messradar.numbers=true;
         track=new RadarRoute.Track(north,100);
     }
@@ -92,6 +101,9 @@ public class ForecastTest {
     }
 
     @Test public void navigationWithoutMapPins() throws Exception {
+        String state=Messradar.source();
+        assertTrue(state,state.contains("86") && state.contains("vier Stunden"));
+        assertTrue(Messradar.verification(point).allows(25));
         assertFalse(Messradar.wanted());
         assertTrue(Messradar.cardRequested());
         follow(track);

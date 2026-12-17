@@ -7,7 +7,7 @@ import java.util.zip.*;
 /** A daily forecast, not a historical dump. All six periods are scored before today's outcomes. */
 final class RadarFeed {
     static final int MAX_POINTS=30000;
-    private static final int EVIDENCE=0x4d524602;
+    private static final int EVIDENCE=0x4d524602, SUMMARY=0x4d525332;
     static final class Point {
         final double lat, lon;
         final int heading, events, windows, level, percent;
@@ -35,11 +35,7 @@ final class RadarFeed {
         if (day-RadarModel.day(s.last)>90 || s.history.size()<9) return null;
         RadarModel.Score f=RadarModel.score(s,day,slot,m.blend());
         if(f.level()==0) return null;
-        int bin=Math.min(9,(int)(10*f.chance));
-        // Numerical estimates need both sufficient local support and prior calibration in this risk band.
-        boolean calibrated=m.predicted[bin]>=100 &&
-                Math.abs(m.probability[bin]-m.observed[bin])<=.05*m.predicted[bin];
-        int percent=f.numeric() && calibrated ? Math.max(5,Math.min(95,5*(int)Math.round(20*f.chance))) : 0;
+        int percent=f.numeric() && m.verification(day).allows(f.rounded()) ? f.rounded() : 0;
         return new Point(s.lat,s.lon,s.heading,f.events,f.windows,f.level(),percent,
                 day,slot,f.slotHits,f.deployments,f.coverage,false);
     }
@@ -65,6 +61,11 @@ final class RadarFeed {
     }
     /** Group slots by anchor so the 60-day evidence is sent only once, even in busy areas. */
     static void exportEvidence(RadarModel m,long at,OutputStream raw) throws IOException {
+        long latest=0;
+        for(long time:m.clocks.values()) latest=Math.max(latest,time);
+        exportEvidence(m,at,latest,raw);
+    }
+    static void exportEvidence(RadarModel m,long at,long latest,OutputStream raw) throws IOException {
         int day=RadarModel.day(at);
         try(DataOutputStream out=new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(raw)))) {
             out.writeInt(EVIDENCE); out.writeLong(at);
@@ -90,11 +91,18 @@ final class RadarFeed {
                 }
             }
             out.writeByte(0);
+            out.writeInt(SUMMARY);
+            out.writeLong(latest);
+            out.writeInt(m.sites);
+            m.verification(day).write(out);
         }
     }
 
     static final class Batch {
         final long at;
+        long sampledAt;
+        int sites;
+        RadarModel.Verification verification;
         final boolean evidence;
         final List<List<Point>> slots=new ArrayList<>(6);
         Batch(long at,boolean evidence){
@@ -106,12 +114,27 @@ final class RadarFeed {
             return RadarModel.day(at)==RadarModel.day(now) && now>=at-300000L ?
                     slots.get(RadarModel.slot(now)) : Collections.emptyList();
         }
+        private void summary(DataInputStream in,int day) throws IOException {
+            if(in.readInt()!=SUMMARY) throw new IOException("forecast summary");
+            sampledAt=in.readLong();
+            sites=RadarModel.count(in,RadarModel.MAX);
+            if(sampledAt<0 || sampledAt>at+300000L || (sites>0 && sampledAt==0))
+                throw new IOException("forecast sampling time");
+            verification=RadarModel.Verification.read(in,day);
+            for(List<Point> slot:slots) {
+                if(slot.size()>sites) throw new IOException("forecast site count");
+                for(Point p:slot) if(p.percent>0 && !verification.allows(p.percent))
+                    throw new IOException("unverified forecast percentage");
+            }
+        }
         private void add(int day,int slot,double lat,double lon,int heading,int events,
                          int windows,int level,int percent,int hits,long deployments,long coverage) throws IOException {
             List<Point> points=slots.get(slot);
             if(points.size()>=MAX_POINTS || !RadarModel.valid(lat,lon) || heading< -1 || heading>359 ||
                     events<3 || events>RadarModel.RETAIN || windows<4 || windows>RadarModel.RETAIN ||
                     level<1 || level>3 || percent>95 || percent%5!=0 || (percent!=0 && (windows<28 || events<5)) ||
+                    (percent!=0 && (percent<10 || level==1 && percent>20 || level==2 && (percent<20 || percent>40)
+                            || level==3 && percent<40)) ||
                     hits>windows || deployments>>>60!=0 || coverage>>>60!=0 || Long.bitCount(deployments)>events)
                 throw new IOException("invalid forecast");
             points.add(new Point(lat,lon,heading,events,windows,level,percent,
@@ -137,6 +160,7 @@ final class RadarFeed {
                         batch.add(day,i,y,x,h,e,w,in.readUnsignedByte(),in.readUnsignedByte(),hits,deployments,coverage);
                     }
                 }
+                batch.summary(in,day);
             } else {
                 for(int i=0;i<6;i++) for(int n=RadarModel.count(in,MAX_POINTS);n>0;n--) {
                     double y=in.readInt()/100000.0,x=in.readInt()/100000.0;

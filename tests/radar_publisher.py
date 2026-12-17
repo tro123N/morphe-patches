@@ -90,6 +90,9 @@ def main():
         assert struct.unpack_from(">I",enriched)==(0x4d524602,)
         assert struct.unpack_from(">BiihhQQhhBBB",enriched,12)==(
             8,5145000,675000,90,12,4095,4095,11,11,3,0,0)
+        marker, last_sample, sites = struct.unpack_from(">Iqi", enriched, 12+struct.calcsize(">BiihhQQhhBBB"))
+        assert marker==0x4d525332 and last_sample>0 and sites==1
+        assert enriched[-18*9:]==bytes(18*9), "short history cannot validate a percentage"
         history=gzip.decompress((root/"history.csv.gz").read_bytes()).decode()
         assert "Teststr." not in history and "Police" not in history
         monthly=list(csv.DictReader(history.splitlines()))

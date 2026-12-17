@@ -192,6 +192,10 @@ final class RadarModel {
                 if(h!=null) reports++;
                 before=score(s,today,period,blend);
                 if(before.days>=8 && before.windows>=4) delta+=validate(before,h!=null);
+                // Only forecasts eligible to be shown as numbers go into the display audit.
+                // This is the first independent sample in this slot, before recording it.
+                if(before.numeric() && before.level()!=0 && today-day(s.last)<=90)
+                    audit(today,before.rounded(),h!=null);
             }
             daily(s,today,h!=null,window,before);
             s.record(today,period,at,h,covered);
@@ -220,6 +224,60 @@ final class RadarModel {
         for(int i=0;i<10;i++) n+=Math.abs(observed[i]-probability[i]);
         return n/Math.max(1,evaluations);
     }
+    /** Display validation is separate from the lifetime diagnostic bins above. Compare
+     * the actual rounded percentages with the first sampled outcome, ignoring today's
+     * observations. A single busy day and years of obsolete data cannot qualify a band. */
+    static final int VALIDATION_DAYS=180;
+    static final class Verification {
+        final int day;
+        final int[] checked=new int[20], found=new int[20], dates=new int[20];
+        Verification(int day) {this.day=day;}
+        boolean allows(int percent) {
+            if(percent<10 || percent>95 || percent%5!=0) return false;
+            int i=percent/5;
+            return checked[i]>=100 && dates[i]>=14 &&
+                    Math.abs(100L*found[i]-(long)percent*checked[i])<=5L*checked[i];
+        }
+        void write(DataOutputStream out) throws IOException {
+            for(int i=2;i<20;i++) {
+                out.writeInt(checked[i]);out.writeInt(found[i]);out.writeByte(dates[i]);
+            }
+        }
+        static Verification read(DataInputStream in,int day) throws IOException {
+            Verification v=new Verification(day);
+            for(int i=2;i<20;i++) {
+                int n=count(in,MAX*6*VALIDATION_DAYS);
+                v.checked[i]=n;
+                v.found[i]=count(in,n);
+                int dates=in.readUnsignedByte();
+                if(dates>VALIDATION_DAYS || dates>n || (dates==0)!=(n==0) || n>dates*MAX*6)
+                    throw new IOException("radar verification");
+                v.dates[i]=dates;
+            }
+            return v;
+        }
+    }
+
+    private final TreeMap<Integer,int[]> audits=new TreeMap<>();
+    private Verification previous;
+    void audit(int date,int percent,boolean found) {
+        int i=percent/5;
+        int[] row=audits.computeIfAbsent(date,d->new int[40]);
+        row[i]++;
+        if(found) row[20+i]++;
+        if(previous!=null && date<previous.day) previous=null;
+    }
+    Verification verification(int day) {
+        if(previous!=null && previous.day==day) return previous;
+        Verification v=new Verification(day);
+        for(int[] row:audits.subMap(day-VALIDATION_DAYS,true,day,false).values()) {
+            for(int i=2;i<20;i++) if(row[i]>0) {
+                v.checked[i]+=row[i];v.found[i]+=row[20+i];v.dates[i]++;
+            }
+        }
+        return previous=v;
+    }
+
     private static double sq(double x) { return x*x; }
     static final class Score {
         int days, windows, events, confirmed, hitDays, slotHits;
@@ -229,6 +287,7 @@ final class RadarModel {
         double base,context,chance,weight;
         boolean ready() { return days>=8 && events>=3 && (confirmed>=1 || events>=5) && windows>=4 && hitDays>=2 && weight>=3; }
         boolean numeric() { return ready() && windows>=28 && events>=5 && weight>=14; }
+        int rounded() { return Math.max(10,Math.min(95,5*(int)Math.round(20*chance))); }
         int level() { return !ready() || chance<0.08 ? 0 : chance<0.20 ? 1 : chance<0.40 ? 2 : 3; }
     }
     static final double[] DECAY=new double[RETAIN+1];
@@ -273,6 +332,8 @@ final class RadarModel {
     void prune(long now) {
         int cutoff=day(now)-RETAIN;
         days.headMap(cutoff).clear();
+        audits.headMap(day(now)-VALIDATION_DAYS).clear();
+        previous=null;
         List<Site> keep=new ArrayList<>();
         for(List<Site> list:cells.values()) for(Site s:list) {
             s.history.prune(cutoff);
@@ -299,11 +360,16 @@ final class RadarModel {
                 out.writeInt(s.history.size());
                 for(int i=0;i<s.history.size();i++){out.writeInt(s.history.day(i));out.writeShort(s.history.bits(i));}
             }
-            out.writeByte(1);
+            out.writeByte(2);
             out.writeInt(days.size());
             for(Map.Entry<Integer,double[]> entry:days.entrySet()){
                 out.writeInt(entry.getKey());
                 for(double n:entry.getValue()) out.writeDouble(n);
+            }
+            out.writeInt(audits.size());
+            for(Map.Entry<Integer,int[]> entry:audits.entrySet()) {
+                out.writeInt(entry.getKey());
+                for(int n:entry.getValue()) out.writeInt(n);
             }
         }
     }
@@ -333,12 +399,23 @@ final class RadarModel {
                 m.index(s);
             }
             int schema=in.read();
-            if(schema==1) {
+            if(schema==1 || schema==2) {
                 for(int n=count(in,RETAIN+2);n>0;n--){
                     int date=in.readInt();
                     double[] a=new double[10];
-                    for(int i=0;i<10;i++) a[i]=in.readDouble();
-                    m.days.put(date,a);
+                    for(int i=0;i<10;i++) {
+                        a[i]=in.readDouble();
+                        if(!(a[i]>=0 && a[i]<=MAX*6)) throw new IOException("radar daily value");
+                    }
+                    if(m.days.put(date,a)!=null) throw new IOException("duplicate day");
+                }
+                // V1 checkpoints intentionally start with an empty audit. The original
+                // aggregate bins cannot reconstruct eligible predictions after the fact.
+                if(schema==2) for(int n=count(in,RETAIN+2);n>0;n--) {
+                    int date=in.readInt();
+                    int[] row=new int[40];
+                    for(int i=0;i<40;i++) row[i]=count(in,i<20?MAX*6:row[i-20]);
+                    if(m.audits.put(date,row)!=null) throw new IOException("duplicate audit date");
                 }
                 if(in.read()!=-1) throw new IOException("radar trailing bytes");
             } else if(schema==-1) {

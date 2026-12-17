@@ -92,6 +92,10 @@ public final class RadarTest {
         byte[] detailed=data.toByteArray();
         RadarFeed.Batch decoded=RadarFeed.parse(new ByteArrayInputStream(detailed),at(365,10));
         RadarFeed.Point history=decoded.current(at(365,10)).get(0);
+        check("v2 dates the data and verifies rounded forecast cohorts",
+                decoded.sites==restored.sites && decoded.sampledAt==at(365,8) &&
+                decoded.verification.day==day && Arrays.equals(decoded.verification.checked,restored.verification(day).checked)
+                && Arrays.stream(decoded.verification.checked).sum()>0);
         check("v2 only counts the previous 60 Berlin dates and excludes today",
                 decoded.evidence && history.history() && history.recent()==42 && history.observed()==60 &&
                 history.slotHits==260 && history.windows==364 && history.lastDeployment()==day-1);
@@ -140,7 +144,46 @@ public final class RadarTest {
         qualified.predicted[bin]=100;qualified.probability[bin]=96;qualified.observed[bin]=73;
         check("large calibration error blocks a percentage",RadarFeed.point(qualified,frequent,target,2).percent==0);
         qualified.observed[bin]=94;
+        check("unqualified lifetime bins cannot imply validated numbers",RadarFeed.point(qualified,frequent,target,2).percent==0);
+        for(int i=0;i<120;i++) {
+            qualified.audit(target,95,false);
+            qualified.audit(target-181,95,false);
+            qualified.audit(target-1,25,i<30);
+            qualified.audit(target-1-i%15,50,i<36);
+            qualified.audit(target-1-i%15,95,i<113);
+        }
+        RadarModel.Verification ver=qualified.verification(target);
+        check("many scores from one day or a poor match cannot qualify",!ver.allows(25) && !ver.allows(50));
+        check("no current-day or old evidence credited",ver.dates[19]==31 && ver.checked[19]==151 && ver.found[19]==144);
         check("validated percentages are capped",RadarFeed.point(qualified,frequent,target,2).percent==95);
+        check("later deterioration suppresses the number",!qualified.verification(target+1).allows(95));
+        data.reset();
+        qualified.save(data);
+        RadarModel stored=RadarModel.load(new ByteArrayInputStream(data.toByteArray()));
+        check("audit survives a restart and expires",stored.verification(target).allows(95)
+                && !stored.verification(target+181).allows(95));
+        data.reset();
+        RadarFeed.exportEvidence(stored,at(60,8),data);
+        byte[] valid=data.toByteArray();
+        RadarFeed.Batch served=RadarFeed.parse(new ByteArrayInputStream(valid),at(60,9));
+        check("the client can verify the percentage",served.current(at(60,9)).get(0).percent==95 &&
+                served.verification.allows(95));
+        byte[] manipulated=new java.util.zip.GZIPInputStream(new ByteArrayInputStream(valid)).readAllBytes();
+        Arrays.fill(manipulated,manipulated.length-9,manipulated.length,(byte)0);
+        data.reset();
+        try(OutputStream gzip=new java.util.zip.GZIPOutputStream(data)){gzip.write(manipulated);}
+        reject(data.toByteArray(),at(60,9),"a numerical claim without supporting checks is rejected");
+        // Construct an original schema-1 checkpoint, without the newer validation table.
+        data.reset();
+        cold.save(data);
+        byte[] saved=new java.util.zip.GZIPInputStream(new ByteArrayInputStream(data.toByteArray())).readAllBytes();
+        saved[saved.length-4-(cold.days.size()*84)-5]=1;
+        data.reset();
+        try(OutputStream gzip=new java.util.zip.GZIPOutputStream(data)){gzip.write(saved,0,saved.length-4);}
+        RadarModel legacy=RadarModel.load(new ByteArrayInputStream(data.toByteArray()));
+        check("upgrade keeps learned history without backfilling validation",
+                legacy.days.size()==cold.days.size() && legacy.sites==cold.sites &&
+                Arrays.stream(legacy.verification(target).checked).sum()==0);
         check("daily history expires with retention",restored.days.size()==0 && training.days.size()==366);
         RadarModel area=new RadarModel();
         scan(area,0,8,true);

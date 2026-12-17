@@ -1395,5 +1395,12 @@ final class Fr {
         M.put("Ein kurzer Lichtimpuls am Rand kündigt die Warnung an. Bei Blitzern leuchtet das Symbol auf den letzten Metern einmal auf. Nachts ist beides gedimmt.", "Une brève lueur sur le bord annonce l’alerte. L’icône du radar s’éclaire une fois à l’approche. La nuit, les deux effets sont atténués.");
         M.put("Messradar in der Navigation", "Messradar pendant la navigation");
         M.put("Stiller Hinweis im Kästchen bis 1 km voraus. Bei aktiven Kartenpins erscheinen auch die Punkte.", "Indication silencieuse dans l’encart jusqu’à 1 km. Les points apparaissent quand les repères sur la carte sont activés.");
+        M.put("Abruf pausiert · Serverlimit", "Téléchargement suspendu · limite du serveur");
+        M.put("Letzte Stichprobe %s Uhr (Berlin) · %d Standorte im Bestand", "Dernier échantillon %s (Berlin) · %d sites dans l’historique");
+        M.put("Seit mindestens vier Stunden keine neue Stichprobe.", "Aucun nouvel échantillon depuis au moins quatre heures.");
+        M.put("Für das aktuelle Zeitfenster fehlen ausreichend belegte Standorte.", "Aucun site suffisamment documenté pour le créneau actuel.");
+        M.put("1 Einsatztag in 60 Tagen", "1 jour de déploiement sur 60 jours");
+        M.put("%d Einsatztage in 60 Tagen", "%d jours de déploiement sur 60 jours");
+        M.put("Von %d vergleichbaren Schätzungen an %d Tagen trafen %d auf eine Meldung.", "Sur %d estimations similaires en %d jours, %d ont été suivies d’un signalement.");
     }
 }
