@@ -42,6 +42,7 @@ public class ServiceTest {
         put(App.class, "started", true);
         put(App.class, "app", app);
         put(Gps.class, "resumed", 1);
+        put(Gps.class, "navigating", false);
         shadowOf(app).grantPermissions(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, POST_NOTIFICATIONS);
         BlitzerDe.ON = BlitzerDe.ALERT = BlitzerDe.BACKGROUND = true;
         BlitzerDe.POCKET = BlitzerDe.SERVICE = BlitzerDe.FOLLOW = false;
@@ -125,5 +126,6 @@ public class ServiceTest {
         BlitzerService.visibleAgain();
         Pocket.mapsInFront(app);
         assertNotNull("explicit reopening restores the requested service mode", shadowOf(app).getNextStartedService());
+        BlitzerService.stop(app);
     }
 }

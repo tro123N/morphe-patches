@@ -1521,6 +1521,11 @@ final class BlitzerBanner {
             fitAt = 0;   // the room found for the other mode is not this one's
             b.setLayoutParams(lp);
             float dx = oldLeft - (pw - lp.rightMargin - width), dy = oldTop - lp.topMargin;
+            if (Math.abs(dx)>dp(b.getContext(),32) || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                b.setTranslationX(0);
+                b.setTranslationY(0);
+                return;
+            }
             b.setTranslationX(dx);
             b.setTranslationY(dy);
             if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
@@ -2748,10 +2753,8 @@ final class BlitzerBanner {
                 || isOpen(b.explain) || (passLine != null && SystemClock.uptimeMillis() < passUntil);
         boolean explain = attention.hold((int) freshness()[0], SystemClock.uptimeMillis());
         boolean nothing = !busy && !explain && nothingToTell(b, m);
-        // No room above Maps' sheet for the whole card: small at once (the button fits where the card does not), and
-        // small while the sheet stays up -- big again it would not fit again.
-        if (tucked && !busy && !mini) miniForSheet = true;
-        if (lastSheet == 0 || busy) miniForSheet = false;
+        // A collapsed card can yield to Maps controls, but must never hide an event.
+        if (busy || forecastShown != null) miniForSheet = false;
         long wait = m == M_MAP && BlitzerDe.CARD_IN_VIEW ? MINI_AFTER_COUNTING_MS : MINI_AFTER_MS;
         long now = SystemClock.uptimeMillis();
         boolean travelling = m == M_NAV || m == M_DRIVE;
@@ -2767,7 +2770,7 @@ final class BlitzerBanner {
         else if (mini) miniFace(b);
     }
 
-    /** Small because Maps' sheet left no room for the whole card (until the sheet goes down). */
+    /** Temporarily small because neither edge can fit the expanded card. */
     private static boolean miniForSheet;
 
     /**
@@ -2902,7 +2905,8 @@ final class BlitzerBanner {
                 else if (symbol != null && from > 0) glideIn(b, symbol, from);
                 // Grown out of its place in Maps' column: to its own place at once, gliding as it widens -- not first
                 // big over Maps' buttons there until the next looks move it (a second or two, every time).
-                if (evadeX != 0 || evadeY != 0) moveAside(b, 0, 0);
+                // Keep the current edge until the expanded width has been measured.
+                b.post(() -> fitNow(b));
                 activity();
                 chipText = null;
                 statusShown = null;
@@ -3524,287 +3528,130 @@ final class BlitzerBanner {
     private static int evadeX, evadeY;
     private static android.animation.AnimatorSet evading;
     private static boolean dragging;
-    /** A place out of the way worked out but not moved to yet, and how many looks in a row it came out the same. */
+    private static long returnSince;
     private static int evadeNextX, evadeNextY, evadeSeen;
-
-    /**
-     * Twice a second, not while navigating: Maps' own buttons, bars and cards under the card (drawn over the map, not
-     * the map itself) -- the card moves below them (or to their left) while they stay, then back to its own place. Only
-     * for what stays: a place is moved to when two looks in a row found it, and back only after three. Navigating the
-     * card stays at its place for navigation (where it was put, or its own): nothing moves on the screen but the map,
-     * and Maps' screen is not looked through while it drives the map along.
-     */
-    private static void evade(Activity a, CardView b) {
-        if (Gps.navigatingNow()) {
-            evadeNav(a, b);
-            return;
-        }
-        // Not while it is moved, spread, its actions are open (they may reach over Maps' buttons for a moment), or a
-        // finger moves the map (Maps' buttons come and go with it).
-        if (dragging || wide || panelOpen || covered || faded || (b.getVisibility() != View.VISIBLE && !tucked) || !(b.getParent() instanceof View)
-                || !(b.getLayoutParams() instanceof FrameLayout.LayoutParams)) {
-            evadeSeen = 0;
-            return;
-        }
-        View parent = (View) b.getParent();
-        // Its top part counts (what it always shows): a warning folding open below does not push it around.
-        int pw = parent.getWidth(), ph = parent.getHeight(), w = b.getWidth(), h = Math.min(b.getHeight(), dp(a, 120));
-        if (pw == 0 || ph == 0 || w == 0 || h == 0) return;
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) b.getLayoutParams();
-        int left = (lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.RIGHT ? pw - lp.rightMargin - w : lp.leftMargin;
-        android.graphics.Rect home = new android.graphics.Rect(left, lp.topMargin, left + w, lp.topMargin + h);
-        List<android.graphics.Rect> things = obstacles(a, pw, ph);
-        int gap = dp(a, 8), dx = 0, dy = 0;
-        android.graphics.Rect at = new android.graphics.Rect(home);
-        // Big, where it would go small: ready for the moment it does (setMini glides there at once).
-        noteSlot(a, things, ph, pw, lp);
-        // Small in its own place: one more of Maps' round buttons, in their column with their spacing.
-        android.graphics.Rect slot = mini && (chipX() < 0 || atEdge(chipX())) ? columnSlot(a, things, ph, home) : null;
-        if (slot != null) at.set(slot);
-        fitAt = 0;
-        // Big: all of it clear of what stands in its stretch of the screen, at its side -- grown taller (a warning, the
-        // dot's explanation) it grows upwards where there is room, rather than down over Maps' buttons or aside into the
-        // map; and back to its place as it gets shorter.
-        boolean placed = false;
-        {
-            // Small, the room is worked out for the card big (its width then): ready for the moment it grows (fitNow).
-            int bigLeft = mini && (lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.RIGHT ? home.right - Math.max(w, cardWidth) : home.left;
-            List<int[]> spans = new ArrayList<>();
-            int maxBottom = (lastSheet > 0 ? lastSheet : ph - dp(a, 96)) - gap;
-            for (android.graphics.Rect r : things) {
-                if (r.left >= home.right || r.right <= bigLeft) continue;
-                if (lastSheet > 0 && r.top >= lastSheet - gap) continue;   // inside the sheet itself
-                spans.add(new int[]{r.top, r.bottom});
-            }
-            int minTop = dp(a, 24) + gap, reach = Math.round(ph * 0.35f);
-            fitSpans = spans;
-            fitMinTop = minTop;
-            fitMaxBottom = maxBottom;
-            fitGap = gap;
-            fitAt = SystemClock.uptimeMillis();
-            if (slot == null) {
-                int t = CardBrain.clearTop(home.top, b.getHeight(), minTop, maxBottom, spans, gap);
-                if (t == CardBrain.NOWHERE || Math.abs(t - home.top) > reach) t = CardBrain.clearTop(home.top, h, minTop, maxBottom, spans, gap);
-                if (t != CardBrain.NOWHERE && Math.abs(t - home.top) <= reach) {
-                    at.offsetTo(home.left, t);
-                    placed = true;
-                }
-            }
-        }
-        for (int round = 0; round < 3 && slot == null && !placed; round++) {
-            int bottom = -1, leftmost = Integer.MAX_VALUE;
-            for (android.graphics.Rect r : things) {
-                if (!android.graphics.Rect.intersects(r, at)) continue;
-                bottom = Math.max(bottom, r.bottom);
-                leftmost = Math.min(leftmost, r.left);
-            }
-            if (bottom < 0) break;
-            if (bottom + gap + h <= ph - dp(a, 96)) {
-                at.offsetTo(at.left, bottom + gap);
-            } else if (leftmost - gap - w >= gap) {
-                at.offsetTo(leftmost - gap - w, at.top);
-            } else {
-                at.set(home);   // no room: stays where it is
-                break;
-            }
-        }
-        // Maps' sheet pulled half up (search results, a place): the whole card stays above its top edge -- moved up, and
-        // left of Maps' buttons there; no room above it at all: out of sight until the sheet goes down again.
-        int full = b.getHeight(), sheet = lastSheet;
-        boolean tuck = false;
-        if (slot == null && sheet > 0 && at.top + full > sheet - gap) {
-            at.offsetTo(at.left, sheet - gap - full);
-            for (int round = 0; round < 3; round++) {
-                android.graphics.Rect whole = new android.graphics.Rect(at.left, at.top, at.right, at.top + full);
-                int leftmost = Integer.MAX_VALUE;
-                for (android.graphics.Rect r : things) {
-                    if (r.top >= sheet - gap) continue;   // inside the sheet itself
-                    if (android.graphics.Rect.intersects(r, whole)) leftmost = Math.min(leftmost, r.left);
-                }
-                if (leftmost == Integer.MAX_VALUE) break;
-                if (leftmost - gap - w >= gap) at.offsetTo(leftmost - gap - w, at.top);
-                else {
-                    tuck = true;
-                    break;
-                }
-            }
-            if (at.top < dp(a, 56)) tuck = true;   // up under the search bar: no room
-            // A warning is never put out of sight: then it stays where it was, over the sheet.
-            if (tuck && (alertOn || aheadOn)) {
-                tuck = false;
-                at.set(home);
-            }
-        }
-        if (tuck != tucked) {
-            tucked = tuck;
-            Trace.event(tuck ? "card: no room above Maps' sheet, out of sight" : "card: room again");
-            render();
-            if (tuck) {
-                miniCheck();   // on the map: small at once -- the round button may well fit
-                return;
-            }
-        }
-        if (tuck) return;
-        dx = at.left - home.left;
-        dy = at.top - home.top;
-        // A few pixels are no reason to move.
-        int still = dp(a, 6);
-        if (Math.abs(dx - evadeX) < still && Math.abs(dy - evadeY) < still) {
-            evadeSeen = 0;
-            return;
-        }
-        if (evadeSeen > 0 && Math.abs(dx - evadeNextX) < still && Math.abs(dy - evadeNextY) < still) {
-            evadeSeen++;
-        } else {
-            evadeNextX = dx;
-            evadeNextY = dy;
-            evadeSeen = 1;
-        }
-        // Further out of the way at the second look; back (or less far) only once that stayed so a while. Just after
-        // another mode (Maps' screen built anew for it), at the first look.
-        boolean back = Math.abs(dx) + Math.abs(dy) < Math.abs(evadeX) + Math.abs(evadeY);
-        boolean settling = SystemClock.uptimeMillis() < settleUntil;
-        if (evadeSeen < (settling ? 1 : back ? 3 : 2)) return;
-        evadeSeen = 0;
-        moveAside(b, dx, dy);
-    }
-
-    /**
-     * Navigating: only Maps' green banner at the top (the next turn, lanes, "then") is kept clear -- the card goes
-     * below it, and back up when it gets short again. Maps' other buttons come and go too often there to dodge them.
-     */
-    private static void evadeNav(Activity a, CardView b) {
-        if (dragging || wide || panelOpen || covered || faded || (b.getVisibility() != View.VISIBLE && !tucked) || !(b.getParent() instanceof View)
-                || !(b.getLayoutParams() instanceof FrameLayout.LayoutParams)) {
-            evadeSeen = 0;
-            return;
-        }
-        View parent = (View) b.getParent();
-        int pw = parent.getWidth(), ph = parent.getHeight(), h = Math.min(b.getHeight(), dp(a, 120));
-        if (pw == 0 || ph == 0 || h == 0) return;
-        List<android.graphics.Rect> things = obstacles(a, pw, ph);   // notes lastTopBar too
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) b.getLayoutParams();
-        int gap = dp(a, 8), dy = 0, dx = 0;
-        // Big, where it would go small: ready for the moment it does (setMini glides there at once).
-        noteSlot(a, things, ph, pw, lp);
-        // Small in its own place: one more of Maps' round buttons, in their column with their spacing.
-        android.graphics.Rect slot = null;
-        if (mini && (chipX() < 0 || atEdge(chipX())) && (lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.RIGHT) {
-            int homeLeft = pw - lp.rightMargin - b.getWidth();
-            slot = columnSlot(a, things, ph, new android.graphics.Rect(homeLeft, lp.topMargin, homeLeft + b.getWidth(), lp.topMargin + h));
-            if (slot != null) {
-                dx = slot.left - homeLeft;
-                dy = slot.top - lp.topMargin;
-            }
-        }
-        // Big at the right edge: it stays there, clear of Maps' column of round buttons (sound, search, report ...) --
-        // grown taller (a warning, the dot's explanation) it grows upwards into the room under the green banner instead
-        // of over the buttons, and back down as it gets shorter. It used to slide left of the column for that, into the
-        // middle of the screen, over the map. Only where there is no room up there either does it still go aside.
-        boolean placed = false;
-        fitAt = 0;
-        if ((lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.RIGHT) {
-            // Small, the room is worked out for the card big (its width then): ready for the moment it grows (fitNow).
-            int right = pw - lp.rightMargin, left = right - (mini ? Math.max(b.getWidth(), cardWidth) : b.getWidth());
-            List<int[]> spans = new ArrayList<>();
-            int maxBottom = (lastSheet > 0 ? lastSheet : ph - dp(a, 96)) - gap;
-            for (android.graphics.Rect r : things) {
-                if (r.left >= right || r.right <= left) continue;
-                // Maps' bar along the bottom (the time and distance left): the card ends above it.
-                if (r.top > ph / 2 && r.width() > dp(a, 88)) maxBottom = Math.min(maxBottom, r.top - gap);
-                // What hangs below the green banner in the card's stretch (the next turn after it, "Dann:", the lanes):
-                // the card stays under that too, as it grows upwards.
-                if (lastTopBar > 0 && r.top <= lastTopBar + dp(a, 12) && r.bottom > lastTopBar && r.bottom < ph / 2) {
-                    spans.add(new int[]{r.top, r.bottom});
-                    continue;
-                }
-                if (r.right < pw - dp(a, 28) || r.width() > dp(a, 88) || r.height() > dp(a, 88) || r.top < lastTopBar) continue;
-                spans.add(new int[]{r.top, r.bottom});
-            }
-            int minTop = (lastTopBar > 0 ? lastTopBar : dp(a, 24)) + gap, reach = Math.round(ph * 0.4f);
-            fitSpans = spans;
-            fitMinTop = minTop;
-            fitMaxBottom = maxBottom;
-            fitGap = gap;
-            fitAt = SystemClock.uptimeMillis();
-            if (slot == null) {
-                int t = CardBrain.clearTop(lp.topMargin, b.getHeight(), minTop, maxBottom, spans, gap);
-                // Not all of it fits there: at least what it always shows (a long warning may reach over a button for a moment).
-                if (t == CardBrain.NOWHERE || Math.abs(t - lp.topMargin) > reach) t = CardBrain.clearTop(lp.topMargin, h, minTop, maxBottom, spans, gap);
-                if (t != CardBrain.NOWHERE && Math.abs(t - lp.topMargin) <= reach) {
-                    dx = 0;
-                    dy = t - lp.topMargin;
-                    placed = true;
-                }
-            }
-        }
-        if (!placed && slot == null && lastTopBar > 0 && lp.topMargin < lastTopBar + gap && lastTopBar + gap + h <= ph - dp(a, 96)) dy = lastTopBar + gap - lp.topMargin;
-        // No room at the right edge at all: the card keeps to the column's left, where there is room for it -- the
-        // buttons stay reachable.
-        if (!placed && slot == null && (lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.RIGHT) {
-            int right = pw - lp.rightMargin, left = right - b.getWidth(), top = lp.topMargin + dy, bottom = top + h;
-            int column = Integer.MAX_VALUE;
-            for (android.graphics.Rect r : things) {
-                if (r.right < pw - dp(a, 28) || r.width() > dp(a, 88) || r.height() > dp(a, 88) || r.top < lastTopBar) continue;
-                if (r.bottom <= top || r.top >= bottom) continue;
-                column = Math.min(column, r.left);
-            }
-            if (column != Integer.MAX_VALUE && column - gap < right && left + (column - gap - right) >= gap) dx = column - gap - right;
-        }
-        // Navigation's sheet pulled up (its menu: search along the route, the route's list, traffic ...): above it when
-        // there is room, else out of sight while it is up -- a warning stays, over it.
-        int full = b.getHeight(), sheet = lastSheet;
-        boolean tuck = false;
-        if (slot == null && sheet > 0 && lp.topMargin + dy + full > sheet - gap) {
-            int up = sheet - gap - full;
-            if (up >= Math.max(dp(a, 56), lastTopBar + gap)) dy = up - lp.topMargin;
-            else tuck = !(alertOn || aheadOn);
-        }
-        if (tuck != tucked) {
-            tucked = tuck;
-            Trace.event(tuck ? "card: navigation's sheet is up, out of sight" : "card: navigation's sheet down, back");
-            render();
-            if (tuck) {
-                miniCheck();   // small at once: the button may well fit above the sheet
-                return;
-            }
-        }
-        if (tuck) return;
-        int still = dp(a, 6);
-        if (Math.abs(dx - evadeX) < still && Math.abs(dy - evadeY) < still) {
-            evadeSeen = 0;
-            return;
-        }
-        if (evadeSeen > 0 && Math.abs(dx - evadeNextX) < still && Math.abs(dy - evadeNextY) < still) evadeSeen++;
-        else {
-            evadeNextX = dx;
-            evadeNextY = dy;
-            evadeSeen = 1;
-        }
-        // Out of the way at the second look (a second apart); back only once that stayed so a while -- just after the
-        // navigation started (its banner coming), at the first.
-        boolean back = Math.abs(dx) + Math.abs(dy) < Math.abs(evadeX) + Math.abs(evadeY);
-        boolean settling = SystemClock.uptimeMillis() < settleUntil;
-        if (evadeSeen < (settling ? 1 : back ? 3 : 2)) return;
-        evadeSeen = 0;
-        moveAside(b, dx, dy);
-    }
-
-    /**
-     * The bottom of a bar as wide as the screen at its top (navigation's green banner, the directions' from-and-to
-     * panel), found by the last look at Maps' screen; 0: none. The card keeps below it.
-     */
-    private static int lastTopBar;
-
-    /**
-     * The free room at the card's side from the last look (evadeNav): what stands there ({top, bottom}), the band it
-     * keeps inside, and when that was (uptime; 0: none) -- for the card growing or shrinking in between (fitNow).
-     */
-    private static List<int[]> fitSpans = new ArrayList<>();
-    private static int fitMinTop, fitMaxBottom, fitGap;
+    private static int foldedWidth, foldedHeight;
+    private static EdgePlacement room;
     private static long fitAt;
 
-    /** No room for the card above Maps' sheet: it is out of sight (rendered invisible) until there is again. */
+    private static boolean important() {
+        return alertOn || aheadOn || avoidOn || reportOn || hintOn || forecastShown != null || isExplaining();
+    }
+
+    private static boolean isExplaining() {
+        CardView b = box.get();
+        return b != null && isOpen(b.explain);
+    }
+
+    private static EdgePlacement measureRoom(Activity a, View parent, List<android.graphics.Rect> things) {
+        int pw = parent.getWidth(), ph = parent.getHeight(), gap = dp(a,8);
+        int start=0, end=0, top=dp(a,24), bottom=0;
+        android.view.WindowInsets in = parent.getRootWindowInsets();
+        if (in != null) {
+            start = in.getSystemWindowInsetLeft();
+            end = in.getSystemWindowInsetRight();
+            top = in.getSystemWindowInsetTop();
+            bottom = in.getSystemWindowInsetBottom();
+            if (android.os.Build.VERSION.SDK_INT >= 28 && in.getDisplayCutout() != null) {
+                android.view.DisplayCutout cutout = in.getDisplayCutout();
+                start = Math.max(start,cutout.getSafeInsetLeft());
+                end = Math.max(end,cutout.getSafeInsetRight());
+                top = Math.max(top,cutout.getSafeInsetTop());
+                bottom = Math.max(bottom,cutout.getSafeInsetBottom());
+            }
+        }
+        List<int[]> visible = new ArrayList<>(things.size());
+        for (android.graphics.Rect r : things) if (!r.isEmpty() && r.left<pw && r.top<ph && r.right>0 && r.bottom>0)
+            visible.add(new int[]{r.left,r.top,r.right,r.bottom});
+        int min = Math.max(top,lastTopBar)+gap;
+        int max = Math.min(lastSheet>0 ? lastSheet : ph-dp(a,72),ph-bottom)-gap;
+        return new EdgePlacement(start+gap,min,pw-end-gap,max,gap,
+                Gps.navigatingNow() || Drive.active(),visible);
+    }
+
+    /** Re-evaluate the whole card when Maps changes layout. Move away immediately, but wait
+     * for the gap to remain open before returning. The user's saved coordinates never change. */
+    private static void evade(Activity a, CardView b) {
+        if (dragging || wide || covered || faded || (b.getVisibility()!=View.VISIBLE && !tucked)
+                || !(b.getParent() instanceof View) || !(b.getLayoutParams() instanceof FrameLayout.LayoutParams)) {
+            evadeSeen=0;
+            return;
+        }
+        View parent = (View) b.getParent();
+        int pw=parent.getWidth(), ph=parent.getHeight(), w=b.getWidth(), h=b.getHeight();
+        if (pw<=0 || ph<=0 || w<=0 || h<=0) return;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) b.getLayoutParams();
+        List<android.graphics.Rect> things = obstacles(a,pw,ph);
+        room = measureRoom(a,parent,things);
+        fitAt = SystemClock.uptimeMillis();
+        noteSlot(a,things,ph,pw,lp);
+        int x = pw-lp.rightMargin-w, y = lp.topMargin;
+        boolean manual = chipX()>=0 && !atEdge(chipX());
+        boolean mustShow = important() || panelOpen;
+        EdgePlacement.Position next = null;
+        if (mini && !manual && morphing==null) {
+            android.graphics.Rect slot = columnSlot(a,things,ph,new android.graphics.Rect(x,y,x+w,y+h));
+            if (slot!=null && room.free(slot.left,slot.top,w,h,true))
+                next = new EdgePlacement.Position(slot.left,slot.top);
+        }
+        if (next==null) next = room.choose(x,y,w,h,manual,true);
+        // Keep the idle button folded only while the larger card really has no room.
+        if (miniForSheet && mini && !mustShow && morphing==null && foldedWidth>0
+                && room.choose(pw-lp.rightMargin-foldedWidth,y,foldedWidth,foldedHeight,manual,true)!=null) {
+            miniForSheet = false;
+            foldedWidth = foldedHeight = 0;
+            miniCheck();
+        }
+        if (next==null && !mini && !mustShow && BlitzerDe.CARD_MINI && BlitzerDe.CHIP && morphing==null) {
+            foldedWidth=w; foldedHeight=h;
+            miniForSheet=true;
+            miniCheck();
+            if (mini) return;
+        }
+        // Never hide an alert. When no placement frees the entire corridor, keep the controls
+        // clear first. An intentionally opened menu may use more space than an idle button.
+        if (next==null) next = room.choose(x,y,w,h,manual,false);
+        if (next==null && mustShow) next = room.leastOverlap(x,y,w,h);
+        boolean tuck = next==null;
+        if (tucked!=tuck) {
+            tucked=tuck;
+            Trace.event(tuck ? "card: no free edge" : "card: room again");
+            render();
+        }
+        if (next==null) return;
+        int dx=next.x-x, dy=next.y-y;
+        int still=dp(a,4);
+        boolean currentFree = room.free(x+evadeX,y+evadeY,w,h,true);
+        if ((dx==evadeX && dy==evadeY) || (currentFree
+                && Math.abs(dx-evadeX)<still && Math.abs(dy-evadeY)<still)) {
+            evadeSeen=0;
+            return;
+        }
+        if (currentFree && fitAt>=settleUntil) {
+            if (evadeSeen==0 || Math.abs(dx-evadeNextX)>=still || Math.abs(dy-evadeNextY)>=still) {
+                evadeNextX=dx; evadeNextY=dy; evadeSeen=1;
+                returnSince=fitAt;
+                BlitzerDe.MAIN.removeCallbacks(RECHECK_GAP);
+                BlitzerDe.MAIN.postDelayed(RECHECK_GAP,620);
+                return;
+            }
+            if (fitAt-returnSince<600) return;
+        }
+        evadeSeen=0;
+        moveAside(b,dx,dy);
+    }
+
+    private static final Runnable RECHECK_GAP = () -> {
+        Activity a=host.get();
+        CardView b=box.get();
+        if (a!=null && b!=null && evadeSeen!=0) {
+            try { evade(a,b); } catch (RuntimeException e) { BlitzerDe.log("card return: "+e); }
+        }
+    };
+
+    private static int lastTopBar;
+
+    /** Temporarily invisible because Maps occupies both edges. */
     private static boolean tucked;
 
     /** The top of Maps' sheet pulled part way up, found by the last look at Maps' screen (obstacles); 0: none. */
@@ -3825,20 +3672,26 @@ final class BlitzerBanner {
      */
     private static void fitNow(CardView b) {
         try {
-            if (fitAt == 0 || SystemClock.uptimeMillis() - fitAt > 3000 || dragging || wide || panelOpen
-                    || mini || tucked || evadeX != 0 || (evading != null && evading.isRunning())
+            if (room==null || fitAt==0 || SystemClock.uptimeMillis()-fitAt>2200 || dragging || wide
+                    || tucked || !(b.getParent() instanceof View) || b.getHeight()<=0 || b.getWidth()<=0
                     || !(b.getLayoutParams() instanceof FrameLayout.LayoutParams)) return;
-            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) b.getLayoutParams();
-            if ((lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) != Gravity.RIGHT || b.getHeight() <= 0) return;
-            int t = CardBrain.clearTop(lp.topMargin, b.getHeight(), fitMinTop, fitMaxBottom, fitSpans, fitGap);
-            if (t == CardBrain.NOWHERE) return;   // all of it does not fit: the next look decides
-            int dy = t - lp.topMargin;
-            if (Math.abs(dy - b.getTranslationY()) < 1f) return;
-            evadeY = dy;
-            evadeSeen = 0;
-            b.setTranslationY(dy);
-        } catch (Throwable t) {
-            BlitzerDe.log("card fit now: " + t);
+            FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)b.getLayoutParams();
+            int w=b.getWidth(), h=b.getHeight();
+            int x=((View)b.getParent()).getWidth()-lp.rightMargin-w, y=lp.topMargin;
+            // Width and height animate. Reuse the last immutable snapshot without traversing
+            // Maps again, and do nothing while the currently occupied rectangle remains clear.
+            if (room.free(x+evadeX,y+evadeY,w,h,true)) return;
+            boolean manual=chipX()>=0 && !atEdge(chipX());
+            EdgePlacement.Position to=room.choose(x,y,w,h,manual,true);
+            if (to==null && (important() || panelOpen)) to=room.choose(x,y,w,h,manual,false);
+            if (to==null || (to.x-x==evadeX && to.y-y==evadeY)) return;
+            if (evading!=null) evading.cancel();
+            evadeX=to.x-x; evadeY=to.y-y;
+            evadeSeen=0;
+            b.setTranslationX(evadeX);
+            b.setTranslationY(evadeY);
+        } catch (RuntimeException e) {
+            BlitzerDe.log("card fit now: "+e);
         }
     }
 
@@ -3853,7 +3706,7 @@ final class BlitzerBanner {
             if (mini || !(chipX() < 0 || atEdge(chipX())) || (lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) != Gravity.RIGHT) return;
             int size = miniSize(a), homeLeft = pw - lp.rightMargin - size;
             android.graphics.Rect s = columnSlot(a, things, ph, new android.graphics.Rect(homeLeft, lp.topMargin, homeLeft + size, lp.topMargin + size));
-            if (s == null) return;
+            if (s == null || room==null || !room.free(s.left,s.top,size,size,true)) return;
             slotDx = s.left - homeLeft;
             slotDy = s.top - lp.topMargin;
             slotAt = SystemClock.uptimeMillis();
@@ -3868,11 +3721,20 @@ final class BlitzerBanner {
         Trace.event("card: out of the way by " + dx + "," + dy);
         logPlace("aside " + dx + "," + dy, b);
         if (evading != null) evading.cancel();
+        // A horizontal trip through the centre would obscure the route. Snap to the new
+        // rail on a side change and animate only small movements along the same edge.
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()
+                || Math.abs(dx-b.getTranslationX())>dp(b.getContext(),32)
+                || Math.abs(dy-b.getTranslationY())>dp(b.getContext(),170)) {
+            b.setTranslationX(dx);
+            b.setTranslationY(dy);
+            return;
+        }
         android.animation.AnimatorSet set = new android.animation.AnimatorSet();
         set.playTogether(android.animation.ObjectAnimator.ofFloat(b, View.TRANSLATION_X, dx),
                 android.animation.ObjectAnimator.ofFloat(b, View.TRANSLATION_Y, dy));
         // Fluid (ColorOS 17): it glides, slowing into place, a little quicker at speed.
-        set.setDuration(Motion.ms(300));
+        set.setDuration(Motion.ms(155));
         set.setInterpolator(Look.Motion.CHANGE);
         set.addListener(new android.animation.AnimatorListenerAdapter() {
             private boolean cancelled;
@@ -3929,8 +3791,13 @@ final class BlitzerBanner {
         lastSheetAt = SystemClock.uptimeMillis();
         walkW = pw;
         walkH = ph;
+        visited=0;
+        virtualControls=false;
         View s = NavPins.mapSurface(a);
-        if (s == null) return out;
+        if (s == null) {
+            columnStats(a);
+            return out;
+        }
         long screen = (long) pw * ph;
         View child = s;
         android.view.ViewParent p = s.getParent();
@@ -3940,6 +3807,18 @@ final class BlitzerBanner {
             for (int i = at + 1; i < g.getChildCount(); i++) collect(g.getChildAt(i), screen, out, 0);
             child = g;
             p = g.getParent();
+        }
+        // The current Maps release paints some controls as virtual children of a
+        // full-screen Compose view. Reserve the layers and action-button areas when
+        // their individual bounds are unavailable. No accessibility service is used.
+        if (virtualControls && COLUMN.size()<2) {
+            int rail = dp(a,72), x = Math.max(0,pw-rail);
+            if (!Gps.navigatingNow()) {
+                int layers = Math.max(dp(a,108),lastTopBar);
+                out.add(new android.graphics.Rect(x,layers,pw,layers+rail));
+            }
+            int base = lastSheet>0 ? lastSheet : ph-dp(a,72);
+            out.add(new android.graphics.Rect(x,base-dp(a,Gps.navigatingNow()?236:132),pw,base));
         }
         columnStats(a);
         // The round buttons' own size (the most common one, as they show), not the widest touch frame at the edge.
@@ -3956,7 +3835,8 @@ final class BlitzerBanner {
     }
 
     /** Maps' square buttons at the right edge seen in this look (the widest), 0: none. */
-    private static int buttonsSeen;
+    private static int buttonsSeen, visited;
+    private static boolean virtualControls;
 
     /**
      * Maps' buttons at the right edge in this look: {left, top, right, bottom} of what shows (shownPart), then the same
@@ -4210,8 +4090,9 @@ final class BlitzerBanner {
     private static final int[] XY = new int[2];
 
     private static void collect(View v, long screen, List<android.graphics.Rect> out, int depth) {
-        if (v == null || v.getVisibility() != View.VISIBLE || v.getAlpha() < 0.5f || depth > 25 || out.size() >= 60) return;
-        if (v == box.get() || v == searchButton.get() || v == edge.get() || v == driveButton.get()) return;
+        if (v == null || v.getVisibility() != View.VISIBLE || v.getAlpha() < 0.5f || depth > 25
+                || out.size() >= 60 || ++visited>850) return;
+        if (v == box.get() || v == edge.get()) return;
         int w = v.getWidth(), h = v.getHeight();
         if (w <= 0 || h <= 0) return;
         long area = (long) w * h;
@@ -4243,10 +4124,13 @@ final class BlitzerBanner {
                 return;
             }
         }
-        boolean takes = v.isClickable() && area <= screen / 12;
+        if (area>=screen/2 && v.getClass().getName().endsWith(".GmmComposeView"))
+            virtualControls=true;
+        boolean takes = (v.isClickable() || v instanceof SpeedLimit.Sign) && area<=screen/12;
         if ((painted && area <= screen / 5) || takes) {
             // Where it is, only for what counts (not for every layer on the way to it).
             v.getLocationInWindow(XY);
+            if (XY[0]>=walkW || XY[1]>=walkH || XY[0]+w<=0 || XY[1]+h<=0) return;
             out.add(new android.graphics.Rect(XY[0], XY[1], XY[0] + w, XY[1] + h));
             // One of Maps' square buttons at the right edge (layers, compass, sound ...): the small card takes its size.
             android.content.Context c = v.getContext();
@@ -4264,7 +4148,8 @@ final class BlitzerBanner {
         }
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) collect(g.getChildAt(i), screen, out, depth + 1);
+            for (int i=0; i<g.getChildCount() && visited<=850 && out.size()<60; i++)
+                collect(g.getChildAt(i), screen, out, depth+1);
         }
     }
 
@@ -5259,7 +5144,11 @@ final class BlitzerBanner {
         coverSoon = false;
         Activity a = host.get();
         try {
-            if (a != null && box.get() != null) checkCovered(a);
+            CardView b=box.get();
+            if (a!=null && b!=null) {
+                checkCovered(a);
+                if (SystemClock.uptimeMillis()-fitAt>=90) evade(a,b);
+            }
         } catch (Throwable t) {
             BlitzerDe.log("card cover: " + t);
         }
@@ -5268,7 +5157,7 @@ final class BlitzerBanner {
     private static final android.view.ViewTreeObserver.OnGlobalLayoutListener LAID_OUT = () -> {
         if (coverSoon) return;
         coverSoon = true;
-        BlitzerDe.MAIN.postDelayed(COVER_SOON, Gps.navigatingNow() ? 400 : 120);
+        BlitzerDe.MAIN.postDelayed(COVER_SOON, 110);
     };
 
     private static void checkCovered(Activity a) {
@@ -5625,7 +5514,7 @@ final class BlitzerBanner {
                 // Grown taller (whole texts, a button): never past the screen's bottom -- it moves up as far as needed.
                 c.addOnLayoutChangeListener((v, l, t, r, bottom, ol, ot, or, ob) -> {
                     // Growing or shrinking (a part folding open or shut): clear of Maps' buttons frame by frame.
-                    if (bottom - t != ob - ot) fitNow(c);
+                    if (bottom-t!=ob-ot || r-l!=or-ol || l!=ol || t!=ot) fitNow(c);
                     if (bottom != ob) BlitzerDe.MAIN.post(() -> keepAboveBottom(c));
                 });
                 paletteIfChanged(a, c);
@@ -5730,6 +5619,9 @@ final class BlitzerBanner {
                 faded = false;
                 dragging = false;
                 evadeX = evadeY = evadeSeen = 0;
+                tucked=false;
+                room=null;
+                foldedWidth=foldedHeight=0;
                 fitAt = slotAt = 0;          // the room and the column seen for the card before
                 passingUntil = 0;
                 hushed = afterQuiet = false; // its line's row there (a new card's own)
@@ -6448,6 +6340,8 @@ final class BlitzerBanner {
         BlitzerDe.MAIN.removeCallbacks(NARROW);
         BlitzerDe.MAIN.removeCallbacks(COVER);
         BlitzerDe.MAIN.removeCallbacks(COVER_SOON);
+        BlitzerDe.MAIN.removeCallbacks(RECHECK_GAP);
+        room=null;
         BlitzerDe.MAIN.removeCallbacks(PANEL_CLOSE);
         BlitzerDe.MAIN.removeCallbacks(TICK);
         BlitzerDe.MAIN.removeCallbacks(PIN_WATCH);

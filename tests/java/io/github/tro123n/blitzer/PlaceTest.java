@@ -9,6 +9,7 @@ public class PlaceTest {
     public static void main(String[] args) {
         android.util.Log.QUIET = true;
 
+        edges();
         // The navigation screen from the report: green banner down to 395, Maps' column of six round buttons on the
         // right from 1060 down, the card at 35 % (850) -- with the dot's explanation open it is 510 px high.
         List<int[]> column = spans(1060, 1205, 1265, 1420, 1475, 1625, 1685, 1835, 1890, 2045, 2100, 2255);
@@ -91,6 +92,59 @@ public class PlaceTest {
             System.exit(1);
         }
         System.out.println("PlaceTest passed");
+    }
+
+    private static void edges() {
+        List<int[]> blocks=new ArrayList<>();
+        EdgePlacement room = new EdgePlacement(32,120,1048,2020,16,true,blocks);
+        EdgePlacement.Position full = room.choose(428,750,620,510,false,true);
+        DownloadTest.check("full card avoids the central route corridor", full!=null && full.x==428
+                && full.y+510<=120+Math.round(.35f*1900));
+        blocks.add(new int[]{894,90,1080,2170});
+        EdgePlacement.Position side=room.choose(808,588,240,770,false,true);
+        DownloadTest.check("a solid button column switches to the opposite edge",side!=null && side.x==32 && side.y==588);
+        blocks.add(new int[]{0,900,175,1450});
+        side=room.choose(808,588,240,770,false,true);
+        DownloadTest.check("entire height counts even below 120 dp",side==null);
+        EdgePlacement.Position least=room.leastOverlap(808,588,240,770);
+        DownloadTest.check("impossible fit keeps a priority alert at the safer edge",least.x==32
+                && least.y>=120 && least.y+770<=2020);
+        EdgePlacement.Position small=room.choose(928,588,120,120,false,true);
+        DownloadTest.check("small button can use remaining space",small!=null && small.x==32 && small.y==588);
+        EdgePlacement.Position safe=room.choose(237,317,100,100,true,true);
+        DownloadTest.check("manual coordinates survive when safe",safe!=null && safe.x==237 && safe.y==317);
+        EdgePlacement.Position moved=room.choose(490,1110,100,100,true,true);
+        DownloadTest.check("blocked manual position never moves to the middle",moved!=null && moved.x==32);
+        DownloadTest.check("a split screen smaller than the card has no valid full placement",
+                room.choose(0,0,1200,100,false,false)==null && room.choose(0,0,100,2000,false,false)==null);
+        DownloadTest.check("left/right and nearest vertical fit match pixel search across 5,000 layouts",oracle());
+    }
+
+    private static boolean oracle() {
+        java.util.Random random=new java.util.Random(0xB17C0DEL);
+        for (int run=0; run<5000; run++) {
+            int width=60+random.nextInt(300), height=64+random.nextInt(300);
+            List<int[]> blocks=new ArrayList<>();
+            for (int i=random.nextInt(12); i>0; i--) {
+                int x=random.nextInt(width)-8,y=random.nextInt(height)-8;
+                blocks.add(new int[]{x,y,x+1+random.nextInt(78),y+1+random.nextInt(100)});
+            }
+            EdgePlacement room=new EdgePlacement(5,9,width-5,height-7,random.nextInt(7),run%2==0,blocks);
+            int w=12+random.nextInt(width-21), h=9+random.nextInt(height-20);
+            int x=(run%3==0)?5:width-5-w, y=random.nextInt(height+40)-20;
+            EdgePlacement.Position solution=room.choose(x,y,w,h,false,true);
+            int best=Integer.MAX_VALUE, wantX=-1,wantY=-1;
+            for (int edge : new int[]{x,width-w-x}) {
+                for (int t=9; t+h<=height-7; t++) {
+                    if (Math.abs(t-y)<best && room.free(edge,t,w,h,true)) {
+                        wantX=edge; wantY=t; best=Math.abs(t-y);
+                    }
+                }
+                if (wantX>=0) break;
+            }
+            if ((solution==null)!=(wantX<0) || (solution!=null && (solution.x!=wantX || solution.y!=wantY))) return false;
+        }
+        return true;
     }
 
     private static List<int[]> spans(int... v) {
