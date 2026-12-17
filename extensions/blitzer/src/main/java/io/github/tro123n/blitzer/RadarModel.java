@@ -59,6 +59,13 @@ final class RadarModel {
             }
             masks[size-1]=(short)value;
         }
+        History copy() {
+            History h=new History();
+            h.days=Arrays.copyOf(days,size);
+            h.masks=Arrays.copyOf(masks,size);
+            h.size=size;
+            return h;
+        }
         void prune(int cutoff) {
             int n=0;
             while(n<size && days[n]<cutoff)n++;
@@ -285,7 +292,8 @@ final class RadarModel {
         // of a deployment, but does not expand measured coverage or train a probability.
         long deployments, coverage;
         double base,context,chance,weight;
-        boolean ready() { return days>=8 && events>=3 && (confirmed>=1 || events>=5) && windows>=4 && hitDays>=2 && weight>=3; }
+        boolean recurring() { return days>=8 && events>=3 && (confirmed>=1 || events>=5) && hitDays>=2; }
+        boolean ready() { return recurring() && windows>=4 && weight>=3; }
         boolean numeric() { return ready() && windows>=28 && events>=5 && weight>=14; }
         int rounded() { return Math.max(10,Math.min(95,5*(int)Math.round(20*chance))); }
         int level() { return !ready() || chance<0.08 ? 0 : chance<0.20 ? 1 : chance<0.40 ? 2 : 3; }

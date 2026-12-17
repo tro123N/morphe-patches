@@ -46,12 +46,58 @@ final class Messradar {
     static int revision() { return revision.get(); }
     private static void invalidate() {
         track=null; next=null; dots=Collections.emptyList(); visible=suppressed=0;
-        localChecks=null;
+        localChecks=null;exportDays=exportSites=false;
         revision.incrementAndGet();
     }
     private static RadarModel model;
     private static volatile RadarDays[] regional;
     private static volatile RadarDays local;
+    private static volatile boolean exportDays,exportSites;
+    private static final AtomicBoolean exporting=new AtomicBoolean();
+    static boolean canSave(boolean monthly) {
+        return enabled && (monthly?exportSites:exportDays);
+    }
+
+    /** The picker grants access to a single destination. Take a consistent snapshot on WORK,
+     * then leave both the GPS/learner queue and the feed downloader free during document I/O.
+     * Completion is on a worker and never holds an Activity. No URI or coordinates in logs. */
+    static void export(android.content.ContentResolver resolver,android.net.Uri uri,boolean monthly,
+                       java.util.function.IntConsumer done) {
+        int gen=epoch;
+        if(!canSave(monthly) || uri==null || !"content".equals(uri.getScheme()) || uri.getAuthority()==null
+                || !exporting.compareAndSet(false,true)) { done.accept(-1); return; }
+        WORK.execute(()->{
+            boolean launched=false;
+            try {
+                if(gen!=epoch || !enabled || model==null) return;
+                RadarHistory data=RadarHistory.snapshot(model,RadarModel.day(System.currentTimeMillis()),monthly);
+                if(data.size()==0 || gen!=epoch) return;
+                Thread writer=new Thread(()->{
+                    int result=-1;
+                    try {
+                        if(gen!=epoch) return;
+                        try(OutputStream out=resolver.openOutputStream(uri,"wt")) {
+                            if(out==null || gen!=epoch) return;
+                            data.write(out);
+                        }
+                        result=data.size();
+                    } catch(IOException | RuntimeException ignored) {
+                        // A revoked grant, a write failure or a failed close must not be reported as a save.
+                    } finally {
+                        exporting.set(false);
+                        done.accept(result);
+                    }
+                },"messradar-export");
+                writer.setDaemon(true);
+                writer.start();
+                launched=true;
+            } catch(RuntimeException ignored) {
+                // Leave the active model untouched on failure.
+            } finally {
+                if(!launched) { exporting.set(false); done.accept(-1); }
+            }
+        });
+    }
     static RadarDays daily(int area) {
         RadarDays[] snap=regional;
         if(!enabled) return null;
@@ -227,12 +273,16 @@ final class Messradar {
         if(!enabled) return;
         List<RadarFeed.Point> all=new ArrayList<>();
         long n=0;
+        boolean recurring=false;
         int[] counts=new int[5];
         counts[0]=model.sites;
         for(List<RadarModel.Site> list:model.cells.values()) for(RadarModel.Site site:list) {
             for(int i=0;i<site.history.size();i++) if((site.history.bits(i)&4096)!=0) n++;
-            if(day-RadarModel.day(site.last)<=90) {
+            boolean recent=day-RadarModel.day(site.last)<=90;
+            if(recent || (!recurring && site.history.size()>=8)) {
                 RadarModel.Score score=RadarModel.score(site,day,slot,model.blend());
+                recurring|=score.recurring();
+                if(!recent) continue;
                 if(score.events>=3 && (score.confirmed>0 || score.events>=5)) counts[1]++;
                 if(score.days>=8 && score.windows>=4 && score.weight>=3) counts[2]++;
                 if(score.ready()) counts[3]++;
@@ -262,6 +312,8 @@ final class Messradar {
             if(gen!=epoch || !enabled) return;
             validFrom=start.atZone(RadarModel.ZONE).toInstant().toEpochMilli();
             validUntil=start.plusHours(4).atZone(RadarModel.ZONE).toInstant().toEpochMilli();
+            exportSites=recurring;
+            exportDays=!model.days.subMap(day-RadarModel.RETAIN,true,day,false).isEmpty();
             localChecks=model.verification(day);
             dots=Collections.unmodifiableList(all);
             next=null;

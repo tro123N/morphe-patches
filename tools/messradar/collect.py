@@ -206,7 +206,8 @@ def main():
             convert(archive,root/"slice.db",inputs,national)
             inputs.seek(0)
             subprocess.run(["javac","-encoding","UTF-8","-d",str(root),str(MODEL/"RadarModel.java"),
-                            str(MODEL/"RadarFeed.java"),str(HERE/"RadarPublisher.java")],check=True)
+                            str(MODEL/"RadarFeed.java"),str(MODEL/"RadarHistory.java"),
+                            str(HERE/"RadarPublisher.java")],check=True)
             subprocess.run(["java","-cp",str(root),"io.github.tro123n.blitzer.RadarPublisher",str(args.state)],
                            stdin=inputs,check=True)
         if args.remote_state:

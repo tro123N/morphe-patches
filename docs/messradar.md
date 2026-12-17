@@ -69,6 +69,15 @@ Der zentrale Lernstand entsteht unabhängig von den Handys. Stündlich ist ein L
 
 Der [zentrale Sammler](../tools/messradar/README.md) setzt eine freigegebene Datenquelle und privaten Speicher voraus. Das Patch-Release allein liefert keine historischen Daten.
 
+## Eigene Daten speichern
+
+Unter **Messradar → Lokale Statistik speichern** stehen zwei Dateien zur Auswahl. Die gemeinsame Prognose ist darin nicht enthalten. Die App schreibt nur auf ausdrücklichen Wunsch über den Dateidialog von Android. Bei einem Cloud-Speicher als Ziel erhält dieser Anbieter die Datei.
+
+* **Tageszahlen ohne Orte als CSV** enthält für jeden abgeschlossenen Tag mit Daten die Zahl gemeldeter Standorte, erfasster Zeitfenster und Modellprüfungen. Die beiden Brier-Werte bleiben bei fehlenden Prüfungen leer. Die Datei enthält keine Koordinaten.
+* **Monatsdaten je Standort als CSV.gz** verwendet dasselbe Format wie die gemeinsame Historie. Die Datei enthält die Koordinaten der Meldestellen und die Kalendertage. Daraus kann jemand auf betrachtete Gebiete schließen. Vor dem Speichern erscheint ein Hinweis. Die Datei enthält weder persönliche Fahrwege noch Meldungsnummern oder Straßennamen. Nur wiederkehrende Standorte mit ausreichenden Beobachtungen werden aufgenommen.
+
+Beide Dateien umfassen bis zu 730 abgeschlossene Berliner Kalendertage. Vor dem ersten geeigneten Eintrag erklärt die App die Lernphase. Beim Zurücksetzen des Lernstands bleiben bereits exportierte Dateien am gewählten Speicherort bestehen.
+
 ## Herunterladbare Historie
 
 Über **Öffentliche Statistik herunterladen** lässt sich [days.csv](https://raw.githubusercontent.com/tro123N/morphe-patches/messradar-data/days.csv) mit dem Tagesverlauf für Deutschland und Duisburg abrufen. Die Spalte `day` zählt Tage seit dem 1. Januar 1970. Sobald das Gerät eine Prognose im erweiterten Format geladen hat, steht auch [history.csv.gz](https://raw.githubusercontent.com/tro123N/morphe-patches/messradar-data/history.csv.gz) als zweite Datei zur Auswahl. Der Download ist manuell. Er umfasst zusammengefasste Monatswerte für wiederkehrende Standorte, einschließlich der abgedeckten Zeitfenster und der erkannten Einsatztage. Die Datei enthält weder persönliche Fahrten noch Meldungsnummern. Sie wird unabhängig vom Smartphone erzeugt. Während der Lernphase kann sie nur die Spaltennamen enthalten. [Spalten und Dateiformate](../tools/messradar/README.md)

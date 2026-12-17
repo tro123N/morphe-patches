@@ -102,6 +102,11 @@ def main():
             assert sum(int(row[key]) for row in monthly)==12, history
         yesterday=datetime.now(ZoneInfo("Europe/Berlin")).date()-timedelta(days=1)
         assert monthly[-1]["last_deployment"]==str(yesterday)
+        expected=[str(yesterday-timedelta(days=i)) for i in reversed(range(12))]
+        for key in ["covered_dates","positive_dates","deployment_dates"]:
+            assert [date for row in monthly for date in row[key].split("|")]==expected
+        assert all(row["month"]==date[:7] for row in monthly for date in row["covered_dates"].split("|"))
+        assert all(int(row["deployment_days"])==len(row["deployment_dates"].split("|")) for row in monthly)
         assert all(int(row["samples_0"])==0 for row in monthly)
         private=root/"private.gz"
         saved=gzip.decompress(private.read_bytes())

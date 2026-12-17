@@ -21,7 +21,39 @@ public final class RadarTest {
         try {RadarFeed.parse(new ByteArrayInputStream(data),now);check(label,false);}
         catch(IOException expected){check(label,true);}
     }
+    private static String table(RadarHistory h) throws IOException {
+        ByteArrayOutputStream data=new ByteArrayOutputStream();
+        h.write(data);
+        try(InputStream in=new java.util.zip.GZIPInputStream(new ByteArrayInputStream(data.toByteArray()))) {
+            return new String(in.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
+    private static void export() throws IOException {
+        RadarModel m=new RadarModel();
+        for(int i=0;i<8;i++) scan(m,i,8,true);
+        int start=RadarModel.day(at(0,8));
+        check("too few completed days for a site export",RadarHistory.snapshot(m,start+8,true).size()==0);
+        for(int i=8;i<61;i++) {
+            scan(m,i,8,i%2==0);
+            if(i%4==0) scan(m,i,13,true);
+        }
+        RadarHistory snap=RadarHistory.snapshot(m,start+60,true);
+        String feb=table(snap);
+        check("monthly rows only include completed days, including leap day",snap.size()==1 &&
+                feb.contains("2024-02-29") && !feb.contains("2024-03-01") && feb.contains(",2024-02,29,36,21,14,2024-02-28,"));
+        check("two samples of one deployment do not double count the day",
+                feb.contains("2024-02-02|2024-02-04|2024-02-06"));
+        m.prune(at(850,9));
+        check("in-progress export is independent of model mutation",table(snap).equals(feb));
+        check("pruned data cannot enter a fresh export",RadarHistory.snapshot(m,start+850,true).size()==0);
+        m=new RadarModel();
+        for(int i=0;i<40;i++) m.ingest(at(i,8),Y,X,Collections.singletonList(hit(4000,0,1,90)),true);
+        check("one continuous report cannot expose a site",RadarHistory.snapshot(m,start+40,true).size()==0);
+    }
+
     public static void main(String[] args) throws Exception {
+        export();
         RadarModel m=new RadarModel();
         scan(m,0,8,true);
         m.ingest(at(0,9),Y,X,Arrays.asList(hit(2,19,1,90),hit(3,34,1,90)),true);

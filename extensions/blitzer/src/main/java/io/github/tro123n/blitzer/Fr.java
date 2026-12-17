@@ -1402,5 +1402,16 @@ final class Fr {
         M.put("1 Einsatztag in 60 Tagen", "1 jour de déploiement sur 60 jours");
         M.put("%d Einsatztage in 60 Tagen", "%d jours de déploiement sur 60 jours");
         M.put("Von %d vergleichbaren Schätzungen an %d Tagen trafen %d auf eine Meldung.", "Sur %d estimations similaires en %d jours, %d ont été suivies d’un signalement.");
+        M.put("Statistik konnte nicht gespeichert werden", "Enregistrement des statistiques impossible");
+        M.put("Gespeicherte Standorte: %d", "Sites enregistrés : %d");
+        M.put("Gespeicherte Tage: %d", "Jours enregistrés : %d");
+        M.put("Lokale Statistik speichern", "Enregistrer les statistiques locales");
+        M.put("Tageszahlen ohne Orte oder Monatsdaten je Standort. Nur abgeschlossene Tage.", "Totaux journaliers sans lieux ou données mensuelles par site. Jours terminés uniquement.");
+        M.put("Tageszahlen ohne Orte als CSV", "Totaux journaliers sans lieux au format CSV");
+        M.put("Noch keine wiederkehrenden Standorte mit genügend Beobachtungstagen. Siehe Lernstand.", "Aucun site récurrent avec suffisamment de jours d’observation. Voir la progression de l’apprentissage.");
+        M.put("Noch keine abgeschlossenen Tage mit lokalen Beobachtungen.", "Aucune journée complète avec des observations locales.");
+        M.put("Kein Dateidialog verfügbar", "Sélecteur de fichiers indisponible");
+        M.put("Standortdaten speichern?", "Enregistrer les données de localisation ?");
+        M.put("Die Datei enthält genaue Koordinaten der Meldestellen und Kalendertage. Daraus lassen sich betrachtete Regionen ableiten. Es werden keine Fahrten oder Meldungsnummern exportiert.", "Le fichier comprend les coordonnées exactes des sites signalés et les dates. Ces données peuvent révéler les régions consultées. Les trajets et les identifiants des signalements sont exclus.");
     }
 }

@@ -3,10 +3,6 @@ package io.github.tro123n.blitzer;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
-import java.util.zip.GZIPOutputStream;
-import java.time.LocalDate;
-import java.time.YearMonth;
-import java.nio.charset.StandardCharsets;
 
 /** Private, single-writer job. Input is a stream of validated SQLite slices from collect.py. */
 public final class RadarPublisher {
@@ -61,7 +57,9 @@ public final class RadarPublisher {
             try(InputStream in=Files.newInputStream(next)){result=RadarFeed.parse(in,now);}
             Files.move(next,forecast,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
         }
-        history(m, RadarModel.day(now), next);
+        try(OutputStream out=Files.newOutputStream(next)) {
+            RadarHistory.publish(m,RadarModel.day(now),out);
+        }
         if(Files.size(next)>80*1024*1024) throw new IOException("monthly history exceeds publication limit");
         Files.move(next,dir.resolve("history.csv.gz"),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
         try(BufferedWriter stats=Files.newBufferedWriter(dir.resolve("days.csv"))) {
@@ -75,51 +73,5 @@ public final class RadarPublisher {
         System.out.printf(Locale.ROOT,"snapshots_added=%d sites=%d dots_now=%d checks=%d brier=%s calibration=%s%n",
                 added,m.sites,result.current(now).size(),m.evaluations,m.evaluations==0?"n/a":m.actualLoss/m.evaluations,
                 m.evaluations==0?"n/a":m.calibrationError());
-    }
-
-    /** Public research table. No source IDs, text, device data, current day or one-off reports. */
-    private static void history(RadarModel m,int today,Path path) throws IOException {
-        try(BufferedWriter out=new BufferedWriter(new OutputStreamWriter(
-                new GZIPOutputStream(Files.newOutputStream(path)), StandardCharsets.UTF_8))) {
-            out.write("lat,lon,traffic_heading,month,covered_days,observed_windows,positive_windows,deployment_days,last_deployment");
-            for(int i=0;i<24;i+=4) out.write(",samples_"+i+",reports_"+i);
-            out.newLine();
-            List<RadarModel.Site> recurring=new ArrayList<>();
-            for(List<RadarModel.Site> list:m.cells.values()) for(RadarModel.Site site:list) {
-                if(site.history.size()<9) continue;
-                RadarModel.Score f=RadarModel.score(site,today,0,0);
-                if(f.days>=8 && f.hitDays>=2 && f.events>=3 && (f.confirmed>0 || f.events>=5)) recurring.add(site);
-            }
-            recurring.sort(Comparator.comparingDouble((RadarModel.Site s)->s.lat)
-                    .thenComparingDouble(s->s.lon).thenComparingInt(s->s.heading));
-            for(RadarModel.Site site:recurring) {
-                String prefix=String.format(Locale.ROOT,"%.5f,%.5f,%d,",site.lat,site.lon,site.heading);
-                RadarModel.History h=site.history;
-                for(int i=0;i<h.size() && h.day(i)<today;) {
-                    YearMonth month=YearMonth.from(LocalDate.ofEpochDay(h.day(i)));
-                    long end=Math.min(today,month.plusMonths(1).atDay(1).toEpochDay());
-                    int observed=0, windows=0, positives=0, deployments=0;
-                    int[] counts=new int[12];
-                    String last="";
-                    while(i<h.size() && h.day(i)<end) {
-                        int mask=h.bits(i);
-                        if((mask&4096)!=0) {
-                            deployments++;
-                            last=LocalDate.ofEpochDay(h.day(i)).toString();
-                        }
-                        if((mask&63)!=0) observed++;
-                        for(int j=0;j<6;j++) {
-                            if((mask&(1<<j))!=0) { counts[2*j]++; windows++; }
-                            if((mask&(64<<j))!=0) { counts[2*j+1]++; positives++; }
-                        }
-                        i++;
-                    }
-                    if(observed==0 && deployments==0) continue;
-                    out.write(prefix+month+","+observed+","+windows+","+positives+","+deployments+","+last);
-                    for(int n:counts) out.write(","+n);
-                    out.newLine();
-                }
-            }
-        }
     }
 }

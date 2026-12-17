@@ -832,7 +832,7 @@ public final class BlitzerSettings extends Activity {
 
     // ---- the first-start setup ---------------------------------------------------------------------------
 
-    private static final int REQ_EXPORT = 41, REQ_IMPORT = 42;
+    private static final int REQ_EXPORT = 41, REQ_IMPORT = 42, REQ_DAYS = 43, REQ_SITES = 44;
 
     @Override
     protected void onActivityResult(int request, int result, android.content.Intent data) {
@@ -840,7 +840,16 @@ public final class BlitzerSettings extends Activity {
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         android.net.Uri uri = data.getData();
         try {
-            if (request == REQ_EXPORT) {
+            if (request == REQ_DAYS || request == REQ_SITES) {
+                boolean monthly=request==REQ_SITES;
+                Context app=getApplicationContext();
+                Messradar.export(app.getContentResolver(),uri,monthly,count->BlitzerDe.MAIN.post(()->{
+                    String message=count<1 ? BlitzerDe.t("Statistik konnte nicht gespeichert werden","Could not save statistics")
+                            : monthly ? BlitzerDe.f("Gespeicherte Standorte: %d","Sites saved: %d",count)
+                            : BlitzerDe.f("Gespeicherte Tage: %d","Days saved: %d",count);
+                    android.widget.Toast.makeText(app,message,android.widget.Toast.LENGTH_LONG).show();
+                }));
+            } else if (request == REQ_EXPORT) {
                 try (java.io.OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
                     out.write(Backup.export(this).getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 }
@@ -1442,6 +1451,12 @@ public final class BlitzerSettings extends Activity {
                         (dialog,which)->publicFile(which==0?Messradar.HISTORY:Messradar.DAYS)).show();
             } else publicFile(Messradar.DAYS);
         });
+        String save=BlitzerDe.t("Lokale Statistik speichern","Save local statistics");
+        blitzerAction(body,save,BlitzerDe.t("Tageszahlen ohne Orte oder Monatsdaten je Standort. Nur abgeschlossene Tage.",
+                "Daily totals without locations or monthly records by site. Completed days only."),()->
+                new AlertDialog.Builder(this).setTitle(save).setItems(new String[]{
+                        BlitzerDe.t("Tageszahlen ohne Orte als CSV","Daily totals without locations as CSV"),monthly},
+                        (dialog,which)->saveHistory(which==1)).show());
         heading(body, BlitzerDe.t("Lernstand", "Learning progress"));
         Runnable refreshProgress=radarProgress(body);
         refreshProgress.run();
@@ -1476,6 +1491,33 @@ public final class BlitzerSettings extends Activity {
         String title=BlitzerDe.t("Messradar zurücksetzen", "Reset Messradar");
         blitzerAction(body, title, null, () -> confirm(title, BlitzerDe.t("Lokale Prognosen und Lernverlauf löschen?",
                 "Delete local forecasts and learning history?"), Messradar::clear));
+    }
+
+    private void saveHistory(boolean monthly) {
+        if(!Messradar.canSave(monthly)) {
+            String text=monthly
+                    ? BlitzerDe.t("Noch keine wiederkehrenden Standorte mit genügend Beobachtungstagen. Siehe Lernstand.",
+                            "No recurring sites with enough observation days yet. See learning progress.")
+                    : BlitzerDe.t("Noch keine abgeschlossenen Tage mit lokalen Beobachtungen.",
+                            "No completed days with local observations yet.");
+            android.widget.Toast.makeText(this,text,android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        Runnable picker=()->{
+            try {
+                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType(monthly?"application/gzip":"text/csv")
+                        .putExtra(Intent.EXTRA_TITLE,monthly?"messradar-monate.csv.gz":"messradar-tage.csv"),
+                        monthly?REQ_SITES:REQ_DAYS);
+            } catch(android.content.ActivityNotFoundException | SecurityException unavailable) {
+                android.widget.Toast.makeText(this,BlitzerDe.t("Kein Dateidialog verfügbar","File picker unavailable"),
+                        android.widget.Toast.LENGTH_LONG).show();
+            }
+        };
+        if(monthly) confirm(BlitzerDe.t("Standortdaten speichern?","Save location data?"),
+                BlitzerDe.t("Die Datei enthält genaue Koordinaten der Meldestellen und Kalendertage. Daraus lassen sich betrachtete Regionen ableiten. Es werden keine Fahrten oder Meldungsnummern exportiert.",
+                        "The file includes precise report locations and dates. These can reveal areas you viewed. Trips and report IDs are excluded."),picker);
+        else picker.run();
     }
 
     private void publicFile(String url) {
