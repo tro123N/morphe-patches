@@ -246,8 +246,8 @@ final class AppData {
         }
     }
 
-    private static RequestBudget.Lane lane(BlitzerDe.Job j) {
-        if (j.kind == BlitzerDe.K_VIEW || j.kind == BlitzerDe.K_GPS) return RequestBudget.Lane.NEAR;
+    static RequestBudget.Lane lane(BlitzerDe.Job j) {
+        if (j.kind == BlitzerDe.K_GPS || j.kind == BlitzerDe.K_VIEW && j.prio == BlitzerDe.P_VIEW) return RequestBudget.Lane.NEAR;
         if (j.kind <= BlitzerDe.K_ROUTE) return RequestBudget.Lane.ROUTE;
         return RequestBudget.Lane.TILE;
     }

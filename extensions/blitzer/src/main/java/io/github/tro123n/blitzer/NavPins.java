@@ -62,7 +62,7 @@ final class NavPins {
     static void camera(Object c) {
         if (c == null) return;
         if (camera.get() != c) camera = new WeakReference<>(c);
-        if (!running && wanted()) kick();
+        if (!running && Gps.visible() && wanted()) kick();
     }
 
     // ---- what goes on ---------------------------------------------------------------------
@@ -157,7 +157,7 @@ final class NavPins {
 
     private static Handler worker;
     private static Choreographer choreographer;
-    private static boolean queued;   // worker thread only
+    private static boolean queued, delayed;   // worker thread only
 
     private static synchronized void ensureThread() {
         if (worker != null) return;
@@ -176,9 +176,10 @@ final class NavPins {
 
     /** Something changed (navigation, a setting, Maps came to the front): look again. Any thread. */
     static void kick() {
+        if (!running && !Gps.visible()) return;
         try {
             ensureThread();
-            worker.post(NavPins::schedule);
+            worker.post(NavPins::wake);
         } catch (Throwable t) {
             BlitzerDe.log("navpins: " + t);
         }
@@ -216,6 +217,20 @@ final class NavPins {
         countedSince = now;
     }
 
+    /** Clear the layer without waiting for a vsync when the screen switches off.
+     * Returning from the background should not wait for a slow surface retry. */
+    private static void wake() {
+        boolean visible=Gps.visible();
+        if(queued && (delayed || !visible)) {
+            worker.removeCallbacks(LATER);
+            if(choreographer!=null) choreographer.removeFrameCallback(FRAME);
+            queued=delayed=false;
+        }
+        if(!visible) {
+            if(running) tick();
+        } else schedule();
+    }
+
     /** Worker thread: the next frame. */
     private static void schedule() {
         if (queued) return;
@@ -230,6 +245,7 @@ final class NavPins {
         if (queued) return;
         queued = true;
         running = true;
+        delayed=true;
         worker.postDelayed(LATER, ms);
     }
 
@@ -239,21 +255,22 @@ final class NavPins {
 
     /** Worker thread, once a frame while the map moves (ten times a second while it stands, once off the screen). */
     private static void tick() {
-        queued = false;
+        queued=delayed=false;
         long now = SystemClock.uptimeMillis();
         boolean want = false, pins = false, lines = false, moved = false;
         try {
             pins = wantPins();
             lines = wantLines();
             boolean radar = Messradar.wanted();
-            want = (pins || lines || radar) && now - failedAt > 10_000;
+            want = Gps.visible() && (pins || lines || radar) && (failedAt==0 || now - failedAt > 10_000);
             if (want) {
-                if (now - hostAskedAt > 1000) {
+                if (hostAskedAt==0 || now - hostAskedAt > 1000) {
                     hostAskedAt = now;
                     BlitzerDe.MAIN.post(NavPins::ensureHost);
                 }
                 boolean renderModels=pins && MODELS && Gps.navigatingNow();
-                if (pins!=lastPins || renderModels!=lastModels || radarRevision!=Messradar.revision() || now - candidatesAt > 1000 || candidates.isEmpty() && closures.isEmpty() && !radar && now - candidatesAt > 250) {
+                if (hostShown && (pins!=lastPins || renderModels!=lastModels || radarRevision!=Messradar.revision()
+                        || now - candidatesAt > 1000 || candidates.isEmpty() && closures.isEmpty() && !radar && now - candidatesAt > 250)) {
                     candidatesAt = now;
                     lastPins=pins;
                     lastModels=renderModels;
@@ -293,7 +310,14 @@ final class NavPins {
             Messradar.visible = 0;
             invalidateHost();
         }
-        if(!want) lastPins=lastModels=false;
+        if(!want) {
+            lastPins=lastModels=hostShown=false;
+            hostAskedAt=okAt=candidatesAt=0;
+            candidates=Collections.emptyList();
+            closures=Collections.emptyList();
+            forecasts=Collections.emptyList();
+            radarRevision=-1;
+        }
         boolean ok = want && hostShown && okAt>0 && now - okAt < STALE_MS;
         boolean draw = ok && pins, drawLines = ok && lines;
         boolean exclusive=draw && Gps.navigatingNow();
@@ -716,7 +740,7 @@ final class NavPins {
     private static void ensureHost() {
         try {
             Activity a = BlitzerBanner.mapsNow();
-            if (a == null || !wanted()) {
+            if (a == null || !Gps.visible() || !wanted()) {
                 hostShown = false;
                 return;
             }
@@ -745,7 +769,9 @@ final class NavPins {
             surfTop = s.getTop();
             surfW = s.getWidth();
             surfH = s.getHeight();
+            boolean before=hostShown;
             hostShown = parent.isShown() && parent.getWindowVisibility() == View.VISIBLE;
+            if(hostShown && !before) kick();
         } catch (Throwable t) {
             hostShown = false;
             BlitzerDe.log("navpins host: " + t);

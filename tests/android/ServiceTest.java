@@ -42,6 +42,7 @@ public class ServiceTest {
         put(App.class, "started", true);
         put(App.class, "app", app);
         put(Gps.class, "resumed", 1);
+        put(Gps.class, "displayOff", false);
         put(Gps.class, "navigating", false);
         shadowOf(app).grantPermissions(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, POST_NOTIFICATIONS);
         BlitzerDe.ON = BlitzerDe.ALERT = BlitzerDe.BACKGROUND = true;
@@ -66,6 +67,13 @@ public class ServiceTest {
         assertNotNull(n);
         assertEquals(BlitzerVoice.CHANNEL_BACKGROUND,n.getChannelId());
         assertEquals(2,n.actions.length);
+        assertTrue(Gps.visible());
+        Gps.screen(false);
+        assertFalse("screen off stops visible-map work",Gps.visible());
+        assertTrue("guidance continues",Gps.foreground());
+        assertTrue(BlitzerDe.canDownload());
+        Gps.screen(true);
+        assertTrue("screen on resumes map work",Gps.visible());
         put(Gps.class,"resumed",0);
         shadowOf(app.getSystemService(PowerManager.class)).setIsInteractive(false);
         assertTrue("guidance with display off", BackgroundMode.allowWarnings());

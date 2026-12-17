@@ -5,6 +5,8 @@ Die nachstehenden Vergleichsmessungen stammen aus der Entwicklung auf Grundlage 
 ## Was sich in Maps ändert
 
 - **Beim Öffnen** erscheinen vorhandene lokale Daten frühzeitig. Ohne Standort und ohne Kartenausschnitt wartet die Anzeige auf ein Ziel.
+- **Bei laufender Fahrt** reserviert der Planer zuerst die Umgebung des aktuellen Standorts. Automatische Abfragen für einen verschobenen Kartenausschnitt lassen Platz für die Strecke. Ist Maps unsichtbar oder das Display aus, pausiert die Zeichenebene. Standort und aktive Hintergrundwarnungen können weiterlaufen.
+- **Bei GPS-Ausfall** entfällt die bisherige Entfernungsangabe. Das Kästchen zeigt den fehlenden Standort an und verzichtet auf das grüne Häkchen für die Strecke.
 - **Bei unvollständigen Antworten** bleiben vorhandene Meldungen sichtbar. Der Planer versucht es frühestens nach 60 Sekunden erneut. Der Zeitpunkt hängt auch vom nächsten Kartenereignis, dem verfügbaren Anfragebudget und dem Server ab.
 - **Beim manuellen Aktualisieren** zählt das beim Antippen sichtbare Gebiet. Weiter entfernte Cache-Einträge bleiben nutzbar. Eine Serverpause bleibt auch beim erneuten Antippen oder Wechsel der Quelle bestehen.
 - **Während der Routenwahl** zählen nur vollständig geladene Blöcke als abgedeckt. Die Prüfung berücksichtigt zusätzlich fehlende Live-Daten entlang der Route. Die Anzeige beschreibt die verfügbaren Meldungen und kann keine freie Strecke garantieren.

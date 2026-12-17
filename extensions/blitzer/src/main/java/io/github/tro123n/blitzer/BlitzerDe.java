@@ -1473,23 +1473,12 @@ public final class BlitzerDe {
         lastPump = up;
         long now = System.currentTimeMillis();
         List<Job> add = new ArrayList<>();
-        boolean away = background && BlitzerService.running;
+        boolean away = background;
         View v = away ? null : currentView();
         boolean nav = Gps.navigatingNow();
+        boolean ride = nav || QuickRide.running() || Drive.active();
         boolean idle = SAVER && !BlitzerWarn.moving() && !nav && !QuickRide.running();
-        // 1. The box the map shows (a bit more, for the edges and tilt).
-        double[] viewBox = null;
-        if (v != null && v.zoom >= LIVE_ZOOM) {
-            double hs = v.latSpan * 0.6, hw = v.lngSpan * 0.6;
-            viewBox = new double[]{v.lat - hs, v.lng - hw, v.lat + hs, v.lng + hw};
-            dropViews(viewBox);
-            boxJob(add, K_VIEW, P_VIEW, viewBox, LIVE_MS, false, 4);
-        }
-        // 2. Around you, about 2 km each way (standing still with the data saver: not again).
-        if (!Double.isNaN(gpsLat) && !idle) {
-            double dLat = 0.02, dLng = 0.02 / Math.max(0.3, Math.cos(Math.toRadians(gpsLat)));
-            boxJob(add, K_GPS, P_GPS, new double[]{gpsLat - dLat, gpsLng - dLng, gpsLat + dLat, gpsLng + dLng}, LIVE_MS, false, 4);
-        }
+        planLive(add,v,ride,idle);
         // 3. The route.
         boolean routeOn = routeLive();
         if (routeOn && LIVE) routeJobs(add, nav);
@@ -1528,6 +1517,28 @@ public final class BlitzerDe {
         // 5. The offline download, when nothing else waits.
         if (add.isEmpty() && now >= offlineNotBefore && idleQueue()) offlineJob();
         kick();
+    }
+
+    static void planLive(List<Job> add,View v,boolean ride,boolean idle) {
+        // During a trip the position reserves its cells before a panned viewport can
+        // claim them. A manual refresh keeps its own priority.
+        if (ride && !idle) planPosition(add);
+        double[] viewBox = null;
+        if (v != null && v.zoom >= LIVE_ZOOM) {
+            double hs = v.latSpan * 0.6, hw = v.lngSpan * 0.6;
+            viewBox = new double[]{v.lat - hs, v.lng - hw, v.lat + hs, v.lng + hw};
+            dropViews(viewBox);
+            boxJob(add, K_VIEW, ride ? P_AHEAD : P_VIEW, viewBox, LIVE_MS, false, 4);
+        }
+        if (!ride && !idle) planPosition(add);
+    }
+
+    /** Around the car, about 2 km each way. */
+    private static void planPosition(List<Job> add) {
+        double lat=gpsLat,lng=gpsLng;
+        if(!Double.isFinite(lat) || !Double.isFinite(lng)) return;
+        double dy=0.02,dx=dy/Math.max(0.3,Math.cos(Math.toRadians(lat)));
+        boxJob(add,K_GPS,P_GPS,new double[]{lat-dy,lng-dx,lat+dy,lng+dx},LIVE_MS,false,4);
     }
 
     /** The route's next 15 km often, the rest of it and of the other routes offered now and then (all: what comes and goes). */
@@ -1921,7 +1932,7 @@ public final class BlitzerDe {
 
     /** What a download is for, and how urgent it is (lower first). */
     static final int K_VIEW = 0, K_GPS = 1, K_AHEAD = 2, K_STEER = 3, K_ROUTE = 4, K_TILES = 5, K_OFFLINE = 6;
-    private static final int P_VIEW = 0, P_GPS = 1, P_AHEAD = 2, P_STEER = 2, P_ROUTE = 3, P_TILES = 4, P_ROUTE_TILES = 5, P_OFFLINE = 9;
+    static final int P_VIEW = 0, P_GPS = 1, P_AHEAD = 2, P_STEER = 2, P_ROUTE = 3, P_TILES = 4, P_ROUTE_TILES = 5, P_OFFLINE = 9;
 
     /** One download: a box and what of it; done when every grouped quarter it led to is answered too. */
     static final class Job {
@@ -5044,7 +5055,7 @@ public final class BlitzerDe {
 
     private static final Runnable VIEW_POLL = new Runnable() {
         @Override public void run() {
-            if (!ON || !FOLLOW || !Gps.foreground()) return;
+            if (!ON || !FOLLOW || !Gps.visible()) return;
             try {
                 readView();
             } catch (Throwable t) {
@@ -5059,12 +5070,12 @@ public final class BlitzerDe {
         MAIN.post(() -> {
             MAIN.removeCallbacks(TICK);
             MAIN.removeCallbacks(VIEW_POLL);
-            background = !Gps.foreground();
+            background = !Gps.visible();
             if (!canDownload()) {
                 dropAll();
                 return;
             }
-            if (background && !BlitzerService.running) return;
+            if (background && !Gps.foreground() && !BlitzerService.running) return;
             if (background) dropViews(null);
             kick();
             MAIN.post(TICK);
@@ -5261,7 +5272,7 @@ public final class BlitzerDe {
 
     /** What the card's freshness line can say, truthfully (freshness). */
     static final int FRESH_NONE = 0, FRESH_OFFLINE = 1, FRESH_LIMIT = 2, FRESH_LOADING = 3, FRESH_NOW = 4, FRESH_OLDER = 5,
-            FRESH_PARTLY = 6, FRESH_FAR = 7, FRESH_WAITING = 8;
+            FRESH_PARTLY = 6, FRESH_FAR = 7, FRESH_WAITING = 8, FRESH_GPS = 9;
     /** "aktuell": every part of it downloaded within this long. */
     static final long FRESH_MS = 2 * 60_000L;
 
@@ -5445,10 +5456,13 @@ public final class BlitzerDe {
         if (!ON) return new long[]{FRESH_NONE, 0};
         freshIncomplete = 0;
         long now = System.currentTimeMillis();
+        if (driving && !FixPolicy.live(Gps.lastLocation(), SystemClock.elapsedRealtimeNanos()))
+            return new long[]{FRESH_GPS, 0};
         long[] f;
         List<Route> offered = ROUTES;
         // Choosing: the route tapped (first in the list); else the one you are on.
-        Route r = !routeLive() ? null : choosing && !offered.isEmpty() ? offered.get(0) : route();
+        Route r = !routeLive() || (driving && !Gps.navigatingNow()) ? null
+                : choosing && !offered.isEmpty() ? offered.get(0) : route();
         if (choosing && r != null) {
             f = routeFreshness(r, 0, true);
         } else if (driving && r != null) {
@@ -5456,7 +5470,7 @@ public final class BlitzerDe {
             long[] ahead = routeFreshness(r, Math.max(0, BlitzerWarn.progressOn(r)), false);
             f = around[0] == FRESH_FAR || around[0] == FRESH_NONE || around[0] == FRESH_WAITING ? ahead : worse(around, ahead);
         } else {
-            f = freshnessOf(true, false);
+            f = freshnessOf(true, driving);
         }
         if (remaining() > 0 && !green(f, now) && f[0] != FRESH_WAITING && f[0] != FRESH_FAR) {
             boolean limit = budgetPause || (lastError != null && lastError.startsWith("HTTP 429"));
@@ -5578,7 +5592,7 @@ public final class BlitzerDe {
      * 15 km and around you; else about what you see.
      */
     static String cardFreshnessWhy(boolean choosing, boolean driving) {
-        boolean route = (choosing || driving) && routeLive();
+        boolean route = (choosing || driving && Gps.navigatingNow()) && routeLive();
         String what = !route ? null : choosing ? t("die ganze Route", "the whole route")
                 : t("die nächsten 15 km der Route und um dich herum", "the route's next 15 km and around you");
         return why(cardFreshness(choosing, driving), what);
@@ -5601,6 +5615,9 @@ public final class BlitzerDe {
                         + t("). Mobile Blitzer, Kontrollen und Gefahren kommen jede Minute neu, feste Blitzer alle ",
                         "). Mobile cameras, checks and hazards come every minute, fixed cameras every ") + TTL / 60_000L
                         + t(" Min. – ⟳ lädt sofort.", " min -- ⟳ loads now.");
+            case FRESH_GPS:
+                return t("Keine aktuelle GPS-Position. Warnungen und Entfernungen pausieren, bis wieder eine genaue Position vorliegt.",
+                        "No current GPS fix. Alerts and distances are paused until a precise fix returns.");
             case FRESH_WAITING:
                 return t("Wartet auf deinen Standort oder die Karte", "Waiting for your location or the map");
             case FRESH_LOADING:

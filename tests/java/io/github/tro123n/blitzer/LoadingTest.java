@@ -87,6 +87,30 @@ public class LoadingTest {
         }
         partial(15, true, false);
         reset();
+        set("gpsLat",52.5201d);
+        set("gpsLng",13.401d);
+        List<Job> trip=new ArrayList<>();
+        planLive(trip,currentView(),true,false);
+        check("trip plans vehicle cells before a panned viewport",trip.size()==2
+                && trip.get(0).kind==K_GPS && trip.get(1).kind==K_VIEW
+                && trip.get(0).prio<trip.get(1).prio);
+        check("panning during guidance cannot consume reserved GPS slots",
+                AppData.lane(trip.get(0))==RequestBudget.Lane.NEAR &&
+                AppData.lane(trip.get(1))==RequestBudget.Lane.ROUTE);
+        check("a panned view cannot attest to a car position without GPS",
+                cardFreshness(false,true)[0]==FRESH_GPS && !green(cardFreshness(false,true),System.currentTimeMillis()));
+        reset();
+        trip.clear();
+        planLive(trip,null,true,false);
+        check("with display off only the car is requested",trip.size()==1 && trip.get(0).kind==K_GPS);
+        reset();
+        trip.clear();
+        planLive(trip,currentView(),false,false);
+        check("ordinary browsing keeps viewport priority",trip.size()==2 && trip.get(0).kind==K_VIEW
+                && AppData.lane(trip.get(0))==RequestBudget.Lane.NEAR);
+        set("gpsLat",Double.NaN);
+        set("gpsLng",Double.NaN);
+        reset();
         set("view", null);
         check("no target: no blue point, no successful refresh", cardFreshness(false, false)[0] == FRESH_WAITING
                 && queued() == 0 && !refreshedSince(System.currentTimeMillis()));

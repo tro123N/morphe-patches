@@ -138,7 +138,10 @@ public final class BlitzerService extends Service {
         // The screen going off while Maps is being left: the guard stays (the phone went into a pocket).
         screen = new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) {
-                if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) {
+                boolean off=Intent.ACTION_SCREEN_OFF.equals(i.getAction());
+                if(Intent.ACTION_SCREEN_ON.equals(i.getAction()) && Pocket.screenAway(c)) return;
+                Gps.screen(!off);
+                if (off) {
                     Pocket.screenOff();
                     if (running && !Gps.slowNow()) keepAwake(true);
                 } else if (Gps.resumedCount() == 0) {
@@ -149,6 +152,7 @@ public final class BlitzerService extends Service {
         };
         try {
             IntentFilter events = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+            events.addAction(Intent.ACTION_SCREEN_ON);
             events.addAction(Intent.ACTION_USER_PRESENT);
             registerReceiver(screen, events);
         } catch (Throwable t) {

@@ -124,6 +124,11 @@ public class ForecastTest {
         BlitzerDe.ROUTES=Collections.singletonList(north);
         follow(null);
         assertNull("GPS lost",Messradar.ahead());
+        put(Gps.class,"last",null);
+        assertEquals(BlitzerDe.FRESH_GPS,BlitzerDe.cardFreshness(false,true)[0]);
+        assertFalse(BlitzerDe.green(BlitzerDe.cardFreshness(false,true),System.currentTimeMillis()));
+        put(Gps.class,"last",fix);
+        assertNotEquals(BlitzerDe.FRESH_GPS,BlitzerDe.cardFreshness(false,true)[0]);
         put(Messradar.class,"nav",false);
         follow(track);
         assertNull("opt out",Messradar.ahead());

@@ -1657,7 +1657,7 @@ final class BlitzerBanner {
 
     private static long[] cardFreshness() {
         int m = mode();
-        return BlitzerDe.cardFreshness(m == M_ROUTE, m == M_NAV);
+        return BlitzerDe.cardFreshness(m == M_ROUTE, m == M_NAV || m == M_DRIVE);
     }
 
     /** How many closures lie on the route ahead (BlitzerDe.closuresOnRoute, from this update's list). */
@@ -2034,6 +2034,7 @@ final class BlitzerBanner {
         // "Hinweise und Warnungen unterwegs" off, or a country chosen for no warnings: nothing of what lies ahead (as the
         // switch says; the warnings themselves stop there too) -- and never "Route frei" for a route nobody looked along.
         if (!aheadAllowed() && (m == M_NAV || m == M_DRIVE)) {
+            if (BlitzerDe.ALERT && !BlitzerWarn.countryMuted()) return BlitzerDe.t("GPS fehlt · Warnungen pausieren", "No GPS · alerts paused");
             return "🔇 " + (BlitzerWarn.countryMuted() ? BlitzerDe.t("Keine Warnungen in diesem Land", "No warnings in this country")
                     : BlitzerDe.t("Warnungen unterwegs aus", "Warnings on the way off"));
         }
@@ -2186,7 +2187,9 @@ final class BlitzerBanner {
     /** What comes on the route after the warning the card shows (all of it without one): {cam, metres}, nearest first. */
     /** Whether the card may tell what lies ahead: the notes on the way on, not in a country chosen for no warnings. */
     private static boolean aheadAllowed() {
-        return BlitzerDe.ALERT && !BlitzerWarn.countryMuted();
+        if (!BlitzerDe.ALERT || BlitzerWarn.countryMuted()) return false;
+        int m=mode();
+        return m!=M_NAV && m!=M_DRIVE || FixPolicy.live(Gps.lastLocation(),android.os.SystemClock.elapsedRealtimeNanos());
     }
 
     private static List<Object[]> upcoming(CardView b) {
@@ -2502,6 +2505,8 @@ final class BlitzerBanner {
             case BlitzerDe.FRESH_OLDER:
                 // A few minutes is the refresh's own rhythm (and Blitzer.de's): green; amber once it is older.
                 return dot(BlitzerDe.green(f, now) ? DOT_GREEN : DOT_AMBER, BlitzerDe.t("Stand ", "as of ") + BlitzerDe.clock(f[1]));
+            case BlitzerDe.FRESH_GPS:
+                return dot(DOT_AMBER, BlitzerDe.t("GPS fehlt · Warnungen pausieren", "No GPS · alerts paused"));
             case BlitzerDe.FRESH_WAITING:
                 return dot(DOT_GREY, BlitzerDe.t("Wartet auf deinen Standort oder die Karte", "Waiting for your location or the map"));
             case BlitzerDe.FRESH_LOADING:
@@ -2840,7 +2845,8 @@ final class BlitzerBanner {
                 && ((m != M_NAV && m != M_DRIVE) || checked() >= BlitzerDe.cardHorizon(BlitzerWarn.cruise()))
                 && nothingToTell(b, m) && upcoming(b).isEmpty();
         long[] f = freshness();
-        String wait = f[0] == BlitzerDe.FRESH_LIMIT || f[0] == BlitzerDe.FRESH_OFFLINE ? CardBrain.waitShort(f[1] - System.currentTimeMillis()) : "";
+        String wait = f[0] == BlitzerDe.FRESH_GPS ? "GPS"
+                : f[0] == BlitzerDe.FRESH_LIMIT || f[0] == BlitzerDe.FRESH_OFFLINE ? CardBrain.waitShort(f[1] - System.currentTimeMillis()) : "";
         CharSequence st = statusLine();
         int dot = dotColor(st);
         int waitColor = f[0] == BlitzerDe.FRESH_OFFLINE ? DOT_RED : DOT_AMBER;
@@ -3446,7 +3452,7 @@ final class BlitzerBanner {
     /** Why the dot has its colour, as the card says it (BlitzerDe.cardFreshnessWhy, for the mode now). */
     private static CharSequence explainText(CardView b) {
         int m = mode();
-        return Glyph.decorate(BlitzerDe.cardFreshnessWhy(m == M_ROUTE, m == M_NAV), false, b.dark);
+        return Glyph.decorate(BlitzerDe.cardFreshnessWhy(m == M_ROUTE, m == M_NAV || m == M_DRIVE), false, b.dark);
     }
 
     /**

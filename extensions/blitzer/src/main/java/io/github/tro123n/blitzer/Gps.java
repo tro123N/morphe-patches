@@ -52,6 +52,18 @@ final class Gps {
     /** Whether GPS itself is asked (not only the rough sources: "approximate location" only, at first). */
     private static boolean listeningGps;
     private static volatile int resumed;
+    private static volatile boolean displayOff;
+
+    /** A guidance session keeps location and route data alive, not the last viewport. */
+    static boolean visible() { return resumed>0 && !displayOff; }
+
+    static void screen(boolean on) {
+        boolean hidden=!on;
+        if(displayOff==hidden) return;
+        displayOff=hidden;
+        NavPins.kick();
+        BlitzerDe.foreground();
+    }
 
     /** At start, at every screen of Maps and after a change in the settings: re-reads them and listens as needed. */
     static void refresh(Context c) {
@@ -329,6 +341,7 @@ final class Gps {
     private static final class Lifecycle implements Application.ActivityLifecycleCallbacks {
         @Override public void onActivityResumed(Activity a) {
             resumed++;
+            displayOff=false;
             BlitzerService.visibleAgain();
             listen();
             BlitzerDe.activity(a, true);

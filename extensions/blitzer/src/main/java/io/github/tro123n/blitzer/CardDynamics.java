@@ -131,7 +131,7 @@ final class CardDynamics {
         private boolean problem;
         boolean hold(int status, long now) {
             boolean bad = status == BlitzerDe.FRESH_OFFLINE || status == BlitzerDe.FRESH_LIMIT
-                    || status == BlitzerDe.FRESH_PARTLY;
+                    || status == BlitzerDe.FRESH_PARTLY || status == BlitzerDe.FRESH_GPS;
             if (bad) {
                 if (!problem) until = now + 1800;
                 problem = true;

@@ -1418,5 +1418,7 @@ final class Fr {
         M.put("GPS wieder verfügbar.", "Signal GPS rétabli.");
         M.put("GPS-Signal verloren. Warnungen pausieren.", "Signal GPS perdu. Alertes en pause.");
         M.put("GPS unterbrochen · Warnungen pausieren", "GPS interrompu · alertes en pause");
+        M.put("GPS fehlt · Warnungen pausieren", "GPS absent · alertes en pause");
+        M.put("Keine aktuelle GPS-Position. Warnungen und Entfernungen pausieren, bis wieder eine genaue Position vorliegt.", "Aucune position GPS à jour. Les alertes et les distances sont suspendues jusqu’au retour d’une position précise.");
     }
 }
