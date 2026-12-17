@@ -154,6 +154,11 @@ public final class AppLoadingTest {
                 snaps.put(key,ctor.newInstance(now,Collections.singletonList(point),51.2,6.2,51.4,6.4,gen,true));
                 check("a new answer restores all outputs", AppData.currentForRide(point) && shown(point)
                         && carded(point) && warnable(point));
+                Cam hazard = AppData.camera(34,51.34,6.34,20,"","",1,false);
+                check("withdrawn mobile hazards suppressed", !AppData.currentForRide(hazard) && !shownKind(hazard));
+                snaps.put(key,ctor.newInstance(now,java.util.Arrays.asList(point,hazard),51.2,6.2,51.4,6.4,gen,true));
+                check("co-located hazard and speed camera are both available",
+                        AppData.currentForRide(hazard) && AppData.currentForRide(point));
                 Cam moved = AppData.camera(33,51.341,6.341,1,"50","",1,false);
                 Cam changed = AppData.camera(33,51.34,6.34,1,"30","",1,false);
                 check("an old route cannot warn at a former position or old limit", !warnable(moved) && !warnable(changed));

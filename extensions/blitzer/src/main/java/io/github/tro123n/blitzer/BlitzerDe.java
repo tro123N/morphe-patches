@@ -1387,7 +1387,7 @@ public final class BlitzerDe {
 
     /** A kind shown on the map (its time aside: whether it applies is asked apart). */
     static boolean shownKind(Cam cam) {
-        if (cam.hazard()) return (HAZARDS & (1 << (cam.group - 100))) != 0 && young(cam);
+        if (cam.hazard()) return AppData.currentMobile(cam) && (HAZARDS & (1 << (cam.group - 100))) != 0 && young(cam);
         return shown(cam);
     }
 

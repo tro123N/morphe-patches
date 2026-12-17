@@ -119,7 +119,7 @@ final class AppData {
             this.cams = cams;
             this.intact = intact;
             reports = new HashMap<>();
-            for (BlitzerDe.Cam cam : cams) if (!cam.hazard()) reports.put(cam.id, cam);
+            for (BlitzerDe.Cam cam : cams) reports.put(cam.id, cam);
             this.s = s;
             this.w = w;
             this.n = n;
@@ -148,7 +148,7 @@ final class AppData {
      * neighbouring database is not independent confirmation. A changed location or speed
      * limit must not trigger the old warning while a route is being rebuilt. */
     static boolean currentMobile(BlitzerDe.Cam cam) {
-        if (!BlitzerDe.APP || cam.hazard() || (cam.id & (1L << 42)) == 0) return true;
+        if (!BlitzerDe.APP || (cam.id & (1L << 42)) == 0) return true;
         Snap snap = SNAPS.get(cell(cam.lat, cam.lng));
         if (snap == null || snap.generation != GENERATION
                 || !withinAge(snap.at, System.currentTimeMillis(), BlitzerDe.GREEN_MS)) return false;
@@ -161,7 +161,8 @@ final class AppData {
     /** Fixed offline cameras keep their separate policy. A manual app-source trip requires
      * a current local edition. Navigation also checks new app editions for withdrawals. */
     static boolean currentForRide(BlitzerDe.Cam cam) {
-        if (!BlitzerDe.APP || cam.hazard()) return true;
+        if (!BlitzerDe.APP) return true;
+        if (cam.hazard()) return currentMobile(cam);
         if (!BlitzerDe.fromApp(cam)) return !QuickRide.running();
         if ((cam.id & (1L << 41)) == 0) return currentMobile(cam);
         if (!QuickRide.running() && !fixedCurrent(System.currentTimeMillis())) return true;
@@ -889,11 +890,13 @@ final class AppData {
                 cur = db.rawQuery(q.toString(), new String[]{num(s), num(n), num(w), num(e)});
                 Map<Long, BlitzerDe.Cam> byId = new LinkedHashMap<>();
                 long now = System.currentTimeMillis();
+                int scanned = 0;
                 while (cur.moveToNext()) {
-                    if (out.size() >= MAX_ROWS) throw new IOException("fixed database: more than " + MAX_ROWS + " rows in view");
+                    if (++scanned > MAX_ROWS) throw new IOException("fixed database: more than " + MAX_ROWS + " rows in view");
                     try {
-                        int type = cur.getInt(4);
-                        BlitzerDe.Cam cam = camera(cur.getLong(2), cur.getDouble(0), cur.getDouble(1), type,
+                        int type = (int) requiredInteger(cur, 4, -2, 255);
+                        BlitzerDe.Cam cam = camera(requiredInteger(cur, 2, 0, (1L << 40) - 1),
+                                requiredNumber(cur, 0), requiredNumber(cur, 1), type,
                                 str(cur, 3), str(cur, 5), optionalInt(cur, optional, "count", 0), true);
                         if (cam == null) {
                             unknown("app:fixed:" + type);
@@ -1093,9 +1096,11 @@ final class AppData {
             if (snap.generation != GENERATION || snap.at > now || now - snap.at > MOBILE_MAX_AGE) continue;
             for (BlitzerDe.Cam cam : snap.cams) {
                 if (cam.lat < s || cam.lat > n || cam.lng < w || cam.lng > e) continue;
-                // Adjacent SQLite areas can overlap. A newer answer in the home cell can withdraw a report.
+                // Prefer the fresh home snapshot, even if a neighbour sent a conflicting
+                // copy later. This must agree with the snapshot used by currentMobile().
                 Snap home = SNAPS.get(cell(cam.lat, cam.lng));
-                if (home != null && home.generation == GENERATION && home.at > snap.at && home.at <= now) continue;
+                if (home != null && home != snap && home.generation == GENERATION && home.at <= now
+                        && (home.at >= snap.at || withinAge(home.at, now, BlitzerDe.GREEN_MS))) continue;
                 // Never overwrite the newest ID with an older location. A hazard and a camera
                 // can occupy the same spot and must survive the position de-duplication.
                 if (best.containsKey(cam.id)) continue;
@@ -1184,11 +1189,14 @@ final class AppData {
             cur = db.rawQuery(q.toString(), null);
             Map<Long, BlitzerDe.Cam> byId = new LinkedHashMap<>();
             long now = System.currentTimeMillis();
+            int scanned = 0;
+            Set<Long> conflicts = new HashSet<>();
             while (cur.moveToNext()) {
-                if (out.size() >= MAX_ROWS) throw new IOException("mobile database: more than " + MAX_ROWS + " rows");
+                if (++scanned > MAX_ROWS) throw new IOException("mobile database: more than " + MAX_ROWS + " rows");
                 try {
-                    int type = cur.getInt(4);
-                    BlitzerDe.Cam cam = camera(cur.getLong(2), cur.getDouble(0), cur.getDouble(1), type,
+                    int type = (int) requiredInteger(cur, 4, -2, 255);
+                    BlitzerDe.Cam cam = camera(requiredInteger(cur, 2, 0, (1L << 40) - 1),
+                            requiredNumber(cur, 0), requiredNumber(cur, 1), type,
                             str(cur, 3), str(cur, 5), intAt(cur, 6), false);
                     if (cam == null) {
                         intact[0] = false;
@@ -1202,12 +1210,28 @@ final class AppData {
                             curOptional(cur, optional, "reported_at"), curOptional(cur, optional, "created"));
                     cam.confirmedAt = firstTime(now, curOptional(cur, optional, "confirm_date"),
                             curOptional(cur, optional, "confirmed_at"));
-                    if (byId.putIfAbsent(cam.id, cam) == null) out.add(cam);
-                } catch (Throwable row) {
+                    if (conflicts.contains(cam.id)) continue;
+                    BlitzerDe.Cam old = byId.get(cam.id);
+                    if (old == null) {
+                        byId.put(cam.id, cam);
+                    } else if (old.reported > 0 && cam.reported > 0 && old.reported != cam.reported) {
+                        if (cam.reported > old.reported) byId.put(cam.id, cam);
+                    } else if (!old.code.equals(cam.code) || Math.abs(old.lat - cam.lat) >= .00001
+                            || Math.abs(old.lng - cam.lng) >= .00001 || old.vmax != cam.vmax
+                            || old.trafficHeading != cam.trafficHeading) {
+                        // No reliable ordering of two contradictory records. Neither can
+                        // justify an alert or make this snapshot a complete negative sample.
+                        intact[0] = false;
+                        byId.remove(cam.id);
+                        conflicts.add(cam.id);
+                    } else if (cam.confirmations > old.confirmations || (cam.confirmations == old.confirmations
+                            && cam.confirmedAt > old.confirmedAt)) byId.put(cam.id, cam);
+                } catch (RuntimeException row) {
+                    if (intact[0]) BlitzerDe.log("app: malformed mobile row skipped");
                     intact[0] = false;
-                    BlitzerDe.log("app: mobile row skipped: " + shortText(row));
                 }
             }
+            out.addAll(byId.values());
         } finally {
             if (cur != null) cur.close();
             db.close();
@@ -1434,6 +1458,31 @@ final class AppData {
         return out;
     }
 
+    /** SQLite's getDouble/getLong silently turn NULL and malformed strings into zero.
+     * Reject them explicitly. Zero is itself a legitimate coordinate. */
+    private static double requiredNumber(Cursor c, int i) {
+        double n;
+        switch (c.getType(i)) {
+            case Cursor.FIELD_TYPE_FLOAT:
+            case Cursor.FIELD_TYPE_INTEGER:
+                n = c.getDouble(i);
+                break;
+            case Cursor.FIELD_TYPE_STRING:
+                n = Double.parseDouble(c.getString(i).trim());
+                break;
+            default:
+                throw new IllegalArgumentException("missing numeric column");
+        }
+        if (!Double.isFinite(n)) throw new IllegalArgumentException("non-finite number");
+        return n;
+    }
+
+    private static long requiredInteger(Cursor c, int i, long min, long max) {
+        double n = requiredNumber(c, i);
+        if (n < min || n > max || n != Math.rint(n)) throw new IllegalArgumentException("invalid integer");
+        return (long) n;
+    }
+
     private static String str(Cursor c, int i) {
         try {
             return c.isNull(i) ? "" : c.getString(i);
@@ -1500,13 +1549,15 @@ final class AppData {
             if (v.matches("\\d{1,2}:\\d{2}")) {
                 Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("Europe/Berlin"));
                 cal.setTimeInMillis(now);
+                cal.setLenient(false);
                 String[] hm = v.split(":");
                 cal.set(Calendar.HOUR_OF_DAY, Integer.parseInt(hm[0]));
                 cal.set(Calendar.MINUTE, Integer.parseInt(hm[1]));
                 cal.set(Calendar.SECOND, 0);
                 cal.set(Calendar.MILLISECOND, 0);
                 long t = cal.getTimeInMillis();
-                return t > now + 12 * 3600_000L ? t - 24 * 3600_000L : t;
+                if (t > now + 12 * 3600_000L) cal.add(Calendar.DAY_OF_MONTH, -1);
+                return cal.getTimeInMillis();
             }
             String[] patterns = {"yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd'T'HH:mm:ss",
                     "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd", "dd.MM.yyyy HH:mm:ss", "dd.MM.yyyy HH:mm", "dd.MM.yyyy"};
@@ -1515,8 +1566,9 @@ final class AppData {
                     SimpleDateFormat f = new SimpleDateFormat(pattern, Locale.ROOT);
                     f.setLenient(false);
                     f.setTimeZone(TimeZone.getTimeZone(pattern.contains("XXX") ? "UTC" : "Europe/Berlin"));
-                    Date d = f.parse(v);
-                    if (d != null) return d.getTime();
+                    java.text.ParsePosition pos = new java.text.ParsePosition(0);
+                    Date d = f.parse(v, pos);
+                    if (d != null && pos.getIndex() == v.length()) return d.getTime();
                 } catch (Exception ignored) {
                 }
             }

@@ -66,6 +66,13 @@ public class AppDataTest {
                 && mobileSection.group == BlitzerDe.G_SECTION && mobileSection.vmax == 80);
         DownloadTest.check("app mobile freshness is two minutes", AppData.MOBILE_TTL == 2 * 60_000L);
         long stampNow = System.currentTimeMillis();
+        DownloadTest.check("no silent clock roll-over or date prefix",
+                AppData.parseTime("25:10",stampNow)==0 && AppData.parseTime("23:61",stampNow)==0
+                && AppData.parseTime("2026-02-31 13:15",stampNow)==0
+                && AppData.parseTime("2026-12-09 unexpected",stampNow)==0);
+        DownloadTest.check("ISO offset uses the explicit timezone",
+                AppData.parseTime("2026-12-09T12:43:02+01:00",stampNow)
+                        ==AppData.parseTime("2026-12-09T11:43:02Z",stampNow));
         DownloadTest.check("app timestamps: ISO with zone", AppData.parseTime("2026-12-09T11:43:02Z", stampNow) > 0);
         DownloadTest.check("app timestamps: clock time", AppData.parseTime("11:43", stampNow) > 0);
         DownloadTest.check("app timestamps: epoch milliseconds", AppData.parseTime("1765276982000", stampNow) > 0);
