@@ -411,6 +411,10 @@ final class Messradar {
     static boolean wanted() {
         return BlitzerDe.MAP && current() && (Gps.navigatingNow() || Drive.active()?nav:map);
     }
+    /** Recheck a held tap after a possible time-window or data change. */
+    static boolean displayed(RadarFeed.Point point) {
+        return wanted() && dots.contains(point);
+    }
     static boolean cardRequested() {
         return nav && BlitzerDe.ALERT && BlitzerDe.CHIP && current() && (Gps.navigatingNow() || Drive.active());
     }

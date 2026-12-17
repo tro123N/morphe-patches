@@ -161,7 +161,7 @@ final class NavigationModels {
         return Math.toDegrees(Math.acos((a-b)/(a+b)));
     }
 
-    void begin(Object projection, double[] at, float sx, float sy) {
+    void begin(NavPins.Projection projection, double[] at, float sx, float sy) {
         pending = false;
         visible.clear();
         missing.clear();
@@ -170,12 +170,12 @@ final class NavigationModels {
         bearing = v != null && !Float.isNaN(v.bearing) ? v.bearing : travel();
         if (Double.isNaN(bearing)) bearing = 0;
         double angle = v != null && !Float.isNaN(v.tilt) ? v.tilt : 52;
-        if (at != null && Math.abs(at[0])<85 && Pins.screen(projection,at[0],at[1],point)) {
+        if (at != null && Math.abs(at[0])<85 && projection.screen(at[0],at[1],point)) {
             float x = point[0], y = point[1];
             double step = Math.max(.00004,Math.min(.005,.00045*Math.pow(2,15-at[2])));
-            if (Pins.screen(projection,at[0],at[1]+step/Math.cos(Math.toRadians(at[0])),point)) {
+            if (projection.screen(at[0],at[1]+step/Math.cos(Math.toRadians(at[0])),point)) {
                 double ex = (point[0]-x)*sx, ey = (point[1]-y)*sy;
-                if (Pins.screen(projection,at[0]+step,at[1],point)) {
+                if (projection.screen(at[0]+step,at[1],point)) {
                     double nx = (point[0]-x)*sx, ny = (point[1]-y)*sy;
                     double pitch = pitch(ex,ey,nx,ny);
                     if (!Double.isNaN(pitch)) {

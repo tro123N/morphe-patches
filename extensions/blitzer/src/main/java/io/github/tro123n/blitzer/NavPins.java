@@ -52,6 +52,44 @@ final class NavPins {
      * forth makes Maps lay out all its places anew each time, and the pins blink out meanwhile.
      */
     private static final long STALE_MS = 6000;
+    /** A brief projection glitch may skip a few frames. Hide detached symbols well
+     * before handing ownership back to Maps, which would rebuild all its labels. */
+    private static final long FRAME_GRACE_MS = 450;
+    private static long statsAt;
+
+    interface Projection {
+        boolean screen(double lat, double lng, float[] out);
+    }
+
+    /** Published as a unit so the worker can never mix two layouts or two windows. */
+    static final class Area {
+        final int left, top, width, height;
+        Area(int x, int y, int w, int h) { left=x; top=y; width=w; height=h; }
+    }
+
+    // A renderer lock can also block the worker, so expire the last painted
+    // positions on the main looper. Only one timer per burst of visible frames.
+    private static final java.util.concurrent.atomic.AtomicBoolean expiry =
+            new java.util.concurrent.atomic.AtomicBoolean();
+    private static void watchFrame() {
+        if (expiry.compareAndSet(false,true)) BlitzerDe.MAIN.postDelayed(NavPins::expire,FRAME_GRACE_MS);
+    }
+
+    private static void expire() {
+        expiry.set(false);
+        Frame f=frame;
+        if (f==Frame.EMPTY || f.n+f.segs+f.dots==0) return;
+        long remaining=FRAME_GRACE_MS-(SystemClock.uptimeMillis()-okAt);
+        if (remaining<=0 || f.area!=area || !hostShown || !Gps.visible()) invalidateHost();
+        else if (expiry.compareAndSet(false,true)) BlitzerDe.MAIN.postDelayed(NavPins::expire,remaining);
+    }
+
+    private static volatile Area area;
+    private static boolean current(Frame f) {
+        long age=SystemClock.uptimeMillis()-okAt;
+        return f!=Frame.EMPTY && f.area!=null && f.area==area && Gps.visible() && hostShown
+                && age>=0 && age<FRAME_GRACE_MS;
+    }
 
     // ---- from the patch -------------------------------------------------------------------
 
@@ -128,7 +166,7 @@ final class NavPins {
         ViewGroup h = host.get();
         boolean live=drawing && wantPins() && f.n>0;
         boolean radar=f.dots>0 && f.revision==Messradar.revision() && Messradar.wanted();
-        if ((!live && !radar) || h==null || !h.isShown() || SystemClock.uptimeMillis()-okAt>STALE_MS) return null;
+        if ((!live && !radar) || h==null || !h.isShown() || !current(f)) return null;
         h.getLocationInWindow(HOST_AT);
         float d = density;
         Object best = null;
@@ -279,14 +317,16 @@ final class NavPins {
                     try {
                         radarRevision=Messradar.revision();
                         forecasts = radar ? Messradar.nearby(centre()) : Collections.emptyList();
+                        nativeLabels = !pins && !forecasts.isEmpty() ? BlitzerDe.pinnedCams() : Collections.emptyList();
                     } catch (RuntimeException unavailable) {
                         forecasts = Collections.emptyList();
+                        nativeLabels = Collections.emptyList();
                     }
                     moved = true;   // new things to draw
                 }
                 if (hostShown) {
-                    int r = project(pins, lines, moved);
-                    if (r >= 0) okAt = now;
+                    int r = project(pins, lines, moved || frame==Frame.EMPTY);
+                    if (r >= 0) okAt = SystemClock.uptimeMillis();
                     if (r > 0 && !moved) movedAt = now;
                     count(now, r > 0 && !moved);
                 }
@@ -305,7 +345,7 @@ final class NavPins {
             state = "Fehler: " + t;
             if (failedInRow <= 1) BlitzerDe.log("navpins: " + t);
         }
-        if (!want && frame.n + frame.segs + frame.dots > 0) {
+        if ((!want || !hostShown || now - okAt >= FRAME_GRACE_MS) && frame != Frame.EMPTY) {
             frame = Frame.EMPTY;
             Messradar.visible = 0;
             invalidateHost();
@@ -316,6 +356,7 @@ final class NavPins {
             candidates=Collections.emptyList();
             closures=Collections.emptyList();
             forecasts=Collections.emptyList();
+            nativeLabels=Collections.emptyList();
             radarRevision=-1;
         }
         boolean ok = want && hostShown && okAt>0 && now - okAt < STALE_MS;
@@ -384,6 +425,7 @@ final class NavPins {
 
     private static int radarRevision;
     private static List<RadarFeed.Point> forecasts = Collections.emptyList();
+    private static List<BlitzerDe.Cam> nativeLabels = Collections.emptyList();
     private static volatile List<Cand> candidates = Collections.emptyList();
     /** The closures' stretches near the view: lat, lng, lat, lng ... each. */
     private static volatile List<double[]> closures = Collections.emptyList();
@@ -491,15 +533,24 @@ final class NavPins {
             state = "keine Projektion (Patch?)";
             return -1;
         }
-        int sw = surfW, sh = surfH;
-        if (sw <= 0 || sh <= 0) {
+        Area bounds=area;
+        if (bounds==null || bounds.width <= 0 || bounds.height <= 0) {
             state = "wartet auf die Kartenfläche";
             return -1;
         }
         SIZES[0] = SIZES[1] = 0;
         Pins.sizes(proj, SIZES);
-        float a = SIZES[0], b = SIZES[1];
-        if (a <= 0 || b <= 0) {
+        return projectFrame(pins, lines, changed, bounds, SIZES[0], SIZES[1],
+                (lat,lng,out) -> Pins.screen(proj, lat, lng, out));
+    }
+
+    /** Worker only. Points are measured in projection pixels and scaled to this exact surface. */
+    static int projectFrame(boolean pins, boolean lines, boolean changed, Area bounds,
+                            float a, float b, Projection proj) {
+        int sw=bounds.width, sh=bounds.height;
+        changed |= bounds != frame.area;
+
+        if (a <= 0 || b <= 0 || !Float.isFinite(a) || !Float.isFinite(b) || sw <= 0 || sh <= 0) {
             state = "Projektion ohne Größe";
             return -1;
         }
@@ -507,7 +558,7 @@ final class NavPins {
         double shape = (double) sw / sh;
         float pw, ph;
         if (Math.abs(a / b - shape) <= Math.abs(b / a - shape)) { pw = a; ph = b; } else { pw = b; ph = a; }
-        float sx = sw / pw, sy = sh / ph, left = surfLeft, top = surfTop;
+        float sx = sw / pw, sy = sh / ph, left = bounds.left, top = bounds.top;
         float d = density, margin = 40 * d;
 
         double[] at = centre();
@@ -519,15 +570,16 @@ final class NavPins {
         // middle of the screen, so a point of the world is taken, kept until it is far off the screen).
         if (at != null) {
             if (Double.isNaN(anchorLat)) { anchorLat = lat0; anchorLng = lng0; changed = true; }
-            boolean okA = Pins.screen(proj, anchorLat, anchorLng, POINT);
+            boolean okA = proj.screen(anchorLat, anchorLng, POINT);
             float ax = POINT[0], ay = POINT[1];
-            boolean okB = okA && Pins.screen(proj, anchorLat + 0.01, anchorLng + 0.01, POINT);
+            boolean okB = okA && proj.screen(anchorLat + 0.01, anchorLng + 0.01, POINT);
             float bx = POINT[0], by = POINT[1];
             if (!okA || !okB || Math.abs(ax - pw / 2) > 3 * pw || Math.abs(ay - ph / 2) > 3 * ph) {
                 anchorLat = lat0;
                 anchorLng = lng0;
                 changed = true;
             }
+            ax *= sx; bx *= sx; ay *= sy; by *= sy;
             boolean same = !changed && near(ax, LAST[0]) && near(ay, LAST[1]) && near(bx, LAST[2]) && near(by, LAST[3])
                     && LAST[4] == sw && LAST[5] == sh;
             LAST[0] = ax; LAST[1] = ay; LAST[2] = bx; LAST[3] = by; LAST[4] = sw; LAST[5] = sh;
@@ -559,12 +611,12 @@ final class NavPins {
                     }
                     plat = p[i]; plng = p[i + 1];
                     points++;
-                    if (!Pins.screen(proj, p[i], p[i + 1], POINT)) {
+                    if (!proj.screen(p[i], p[i + 1], POINT)) {
                         have = false;
                         continue;
                     }
                     float x = left + POINT[0] * sx, y = top + POINT[1] * sy;
-                    if (Float.isNaN(x) || Float.isNaN(y)) {
+                    if (!Float.isFinite(x) || !Float.isFinite(y)) {
                         have = false;
                         continue;
                     }
@@ -588,16 +640,38 @@ final class NavPins {
             double r2 = radius * radius;
             for (int i = 0, size = list.size(); i < size && n < MAX_PROJECTED; i++) {
                 Cand c = list.get(i);
-                if (at != null && sq(c, lat0, lng0, k) > r2) break;   // nearest first: the rest is farther
-                if (!Pins.screen(proj, c.lat, c.lng, POINT)) continue;
+                // The list was sorted at its previous centre. A pan may bring
+                // the tail into view before the next candidate refresh.
+                if (at != null && sq(c, lat0, lng0, k) > r2) continue;
+                if (!proj.screen(c.lat, c.lng, POINT)) continue;
                 float x = left + POINT[0] * sx, y = top + POINT[1] * sy;
-                if (Float.isNaN(x) || Float.isNaN(y) || x < left - margin || x > left + sw + margin || y < top - margin || y > top + sh + margin) continue;
+                if (!Float.isFinite(x) || !Float.isFinite(y) || x < left - margin || x > left + sw + margin || y < top - margin || y > top + sh + margin) continue;
                 px[n] = x; py[n] = y; pi[n] = i; n++;
+            }
+        }
+        // Native labels also need clearance. Reserve their anchors without
+        // ever painting a second copy, only while a forecast is in range.
+        int reserved=n;
+        if (!pins && zoom>=13 && !forecasts.isEmpty() && !nativeLabels.isEmpty()) {
+            double radius=Math.max(3000,metresPerDp*5000)/111_320.0;
+            for (BlitzerDe.Cam c:nativeLabels) {
+                if (reserved>=MAX_PROJECTED) break;
+                double dy=c.lat-lat0,dx=(c.lng-lng0)*k;
+                if (at!=null && dx*dx+dy*dy>radius*radius) continue;
+                if (!proj.screen(c.lat,c.lng,POINT)) continue;
+                float x=left+POINT[0]*sx, y=top+POINT[1]*sy;
+                if (!(x>=left-margin && x<=left+sw+margin && y>=top-margin && y<=top+sh+margin)) continue;
+                px[reserved]=x;
+                py[reserved++]=y;
             }
         }
         if (n > 0 && lastModels) models.begin(proj, at, sx, sy);
         else models.clear();
-        publish(list, n, top, sh, d, segs, nsegs, proj, left, sw, sx, sy, zoom);
+        if (bounds != area) return -1;
+        publish(list, n, reserved, d, segs, nsegs, proj, bounds, sx, sy, zoom);
+        long now=SystemClock.uptimeMillis();
+        if (!changed && now - statsAt < 1000) return 1;
+        statsAt=now;
         state = String.format(Locale.ROOT, "%s%s (Projektion %.0fx%.0f, Fläche %dx%d)",
                 pins ? "Pins " + frame.n + " von " + list.size() + ", 3D " + models.count : "ohne Pins",
                 lines ? ", Linien " + stretches.size() + " (" + nsegs + " Abschnitte)" : ", Linien aus", pw, ph, sw, sh);
@@ -614,8 +688,9 @@ final class NavPins {
     }
 
     /** Worker thread: the projected pins thinned out where they crowd (cameras first, the nearest first), drawn far to near. */
-    private static void publish(List<Cand> list, int n, float top, int sh, float d, float[] segs, int nsegs,
-                                Object proj, float left, int sw, float sx, float sy, double zoom) {
+    private static void publish(List<Cand> list, int n, int reserved, float d, float[] segs, int nsegs,
+                                Projection proj, Area bounds, float sx, float sy, double zoom) {
+        int left=bounds.left, top=bounds.top, sw=bounds.width, sh=bounds.height;
         Integer[] order = new Integer[n];
         for (int i = 0; i < n; i++) order[i] = i;
         final List<Cand> l = list;
@@ -656,7 +731,7 @@ final class NavPins {
         for (int i = 0; i < m; i++) draw[i] = i;
         final float[] yy = fy;
         java.util.Arrays.sort(draw, (x, y) -> Float.compare(yy[x], yy[y]));
-        Frame f = new Frame(m, segs, nsegs);
+        Frame f = new Frame(m, segs, nsegs, bounds);
         for (int i = 0; i < m; i++) {
             int j = draw[i];
             f.models[i] = images[j];
@@ -670,7 +745,7 @@ final class NavPins {
             f.revision=radarRevision;
             for (RadarFeed.Point point : forecasts) {
                 if (f.dots >= f.radar.length) break;
-                if (!Pins.screen(proj, point.lat, point.lon, POINT)) continue;
+                if (!proj.screen(point.lat, point.lon, POINT)) continue;
                 float x = left + POINT[0]*sx, y = top + POINT[1]*sy;
                 if (!(x > left+11*d && x < left+sw-11*d && y > top+12*d && y < top+sh-12*d)) continue;
                 String label=RadarMarker.label(point,zoom,Messradar.numbers);
@@ -681,7 +756,7 @@ final class NavPins {
                     float offset=k==0?towards:k==1?-towards:0;
                     float a=x+Math.min(0,offset), b=x+Math.max(0,offset);
                     if(a<left+11*d || b>left+sw-11*d) continue;
-                    for (int i=0; i<n; i++) {
+                    for (int i=0; i<reserved; i++) {
                         if(px[i]>a-48*d && px[i]<b+48*d && Math.abs(y-py[i])<76*d) continue attempts;
                     }
                     for(int i=0;i<f.dots;i++) {
@@ -694,12 +769,15 @@ final class NavPins {
             }
         }
         Messradar.visible=f.dots;
+        okAt = SystemClock.uptimeMillis();
         frame = f;
+        if (f.n+f.segs+f.dots>0) watchFrame();
         invalidateHost();
     }
 
     private static final class Frame {
-        static final Frame EMPTY = new Frame(0, new float[0], 0);
+        static final Frame EMPTY = new Frame(0, new float[0], 0, null);
+        final Area area;
         final int n, segs;
         int dots;
         int revision;
@@ -711,7 +789,8 @@ final class NavPins {
         final Object[] what;
         final Bitmap[] models;
 
-        Frame(int n, float[] seg, int segs) {
+        Frame(int n, float[] seg, int segs, Area area) {
+            this.area = area;
             this.n = n;
             x = new float[n]; y = new float[n]; s = new float[n];
             text = new String[n];
@@ -731,10 +810,30 @@ final class NavPins {
 
     private static volatile WeakReference<ViewGroup> host = new WeakReference<>(null);
     private static WeakReference<View> surface = new WeakReference<>(null);
-    private static volatile int surfW, surfH, surfLeft, surfTop;
+    private static WeakReference<View> observedSurface = new WeakReference<>(null);
     private static volatile boolean hostShown;
     private static volatile float density = 2.75f;
     private static final Layer LAYER = new Layer();
+
+    private static final View.OnLayoutChangeListener SURFACE_LAYOUT =
+            (v,l,t,r,b,ol,ot,or,ob) -> {
+                if (surface.get()!=v || !Gps.visible() || !wanted()) return;
+                ViewGroup parent=host.get();
+                if (parent!=null && v.getParent()==parent) align(v,parent,false);
+            };
+
+    /** Main thread only. A replacement surface with identical size still has a
+     * new projection and must never inherit the old surface's tap targets. */
+    private static void align(View s, ViewGroup parent, boolean replaced) {
+        LAYER.setBounds(0,0,parent.getWidth(),parent.getHeight());
+        int x=Math.round(s.getX())-parent.getScrollX(), y=Math.round(s.getY())-parent.getScrollY();
+        int w=s.getWidth(), h=s.getHeight();
+        Area old=area;
+        if(!replaced && old!=null && old.left==x && old.top==y && old.width==w && old.height==h) return;
+        area=new Area(x,y,w,h);
+        parent.postInvalidateOnAnimation();
+        if (hostShown) kick();
+    }
 
     /** Main thread: the map's surface found (the largest SurfaceView or TextureView), the layer in its parent's overlay. */
     private static void ensureHost() {
@@ -745,10 +844,15 @@ final class NavPins {
                 return;
             }
             density = a.getResources().getDisplayMetrics().density;
-            View s = surface.get();
+            View s = surface.get(), previous=observedSurface.get();
             if (s == null || !s.isAttachedToWindow() || !s.isShown() || s.getRootView() != a.getWindow().getDecorView()) {
                 s = largestSurface(a.getWindow().getDecorView(), null);
                 surface = new WeakReference<>(s);
+            }
+            if (s != previous) {
+                observedSurface = new WeakReference<>(s);
+                if (previous != null) previous.removeOnLayoutChangeListener(SURFACE_LAYOUT);
+                if (s != null) s.addOnLayoutChangeListener(SURFACE_LAYOUT);
             }
             if (s == null || !(s.getParent() instanceof ViewGroup)) {
                 hostShown = false;
@@ -764,11 +868,7 @@ final class NavPins {
                 if (Trace.on()) Trace.event("navpins: drawn over " + s.getClass().getName() + " " + s.getWidth() + "x" + s.getHeight()
                         + " in " + parent.getClass().getName());
             }
-            LAYER.setBounds(0, 0, parent.getWidth(), parent.getHeight());
-            surfLeft = s.getLeft();
-            surfTop = s.getTop();
-            surfW = s.getWidth();
-            surfH = s.getHeight();
+            align(s,parent,s!=previous || old!=parent);
             boolean before=hostShown;
             hostShown = parent.isShown() && parent.getWindowVisibility() == View.VISIBLE;
             if(hostShown && !before) kick();
@@ -781,7 +881,7 @@ final class NavPins {
     /** Main thread: the map's surface in [a] (the largest SurfaceView or TextureView), or null when none is shown. */
     static View mapSurface(Activity a) {
         View s = surface.get();
-        if (s == null || !s.isAttachedToWindow() || s.getRootView() != a.getWindow().getDecorView()) {
+        if (s == null || !s.isAttachedToWindow() || !s.isShown() || s.getRootView() != a.getWindow().getDecorView()) {
             s = largestSurface(a.getWindow().getDecorView(), null);
             if (s != null) surface = new WeakReference<>(s);
         }
@@ -835,7 +935,8 @@ final class NavPins {
         @Override
         public void draw(Canvas canvas) {
             Frame f = frame;
-            if (f.segs > 0) {
+            if (!current(f)) return;
+            if (f.segs > 0 && linesDrawing && wantLines()) {
                 // The closed stretch: red with a dark edge, under the pins.
                 edge.setStrokeWidth(7.5f * density);
                 line.setStrokeWidth(5f * density);
@@ -845,7 +946,7 @@ final class NavPins {
             if(f.dots>0 && f.revision==Messradar.revision() && Messradar.wanted()) {
                 for(int i=0;i<f.dots;i++) f.radar[i].draw(canvas,forecast,density);
             }
-            if (f.n == 0 || !wantPins()) return;
+            if (f.n == 0 || !drawing || !wantPins()) return;
             if(!recoveryLogged && !Gps.navigatingNow()) {
                 recoveryLogged=true;
                 BlitzerDe.log("navpins: fallback drew "+f.n+" projected pins");

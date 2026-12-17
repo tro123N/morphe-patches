@@ -250,6 +250,11 @@ final class PinTaps implements Window.Callback {
         }
         if (checking) {
             kept.add(MotionEvent.obtain(e));
+            // No renderer answer is needed once the gesture becomes a drag,
+            // pinch or cancellation. Replay through this event exactly once.
+            if (action == MotionEvent.ACTION_MOVE
+                    ? Math.hypot(e.getRawX()-downX,e.getRawY()-downY) > slop
+                    : action != MotionEvent.ACTION_UP) replay();
             return true;
         }
         if (held == null) return null;
@@ -289,18 +294,12 @@ final class PinTaps implements Window.Callback {
         downY = e.getRawY();
         Object overlay=NavPins.pinAt(x,y);
         if (NavPins.drawing()) {
-            Object what = overlay;
-            if (what == null) {
-                // A traffic layer's symbol is not one of the overlay's pins: take the nearest known point, as on
-                // the map above, instead of leaving the tap to Maps' coordinate sheet.
-                try {
-                    what = projected(surfaceAt[0], surfaceAt[1], surfaceAt[2], surfaceAt[3], 55 * density, x, y);
-                } catch (Throwable ignored) {
-                }
-            }
-            if (what == null) return false;
+            // Only what the overlay actually painted can own this gesture.
+            // Asking the Maps renderer here used to block the UI thread and
+            // select hidden points as far as 137 dp from an empty map tap.
+            if (overlay == null) return false;
             held = MotionEvent.obtain(e);
-            heldWhat = what;
+            heldWhat = overlay;
             BlitzerDe.MAIN.postDelayed(longHeld, longPress);
             return true;
         }
@@ -426,7 +425,10 @@ final class PinTaps implements Window.Callback {
 
     private void open(Object what) {
         Activity a = activity.get();
-        if (a == null || a.isFinishing()) return;
+        if (a == null || a.isFinishing() || BlitzerBanner.mapsNow()!=a
+                || !BlitzerDe.ON || !BlitzerDe.MAP || !BlitzerDe.PIN_DETAILS) return;
+        if (what instanceof RadarFeed.Point && !Messradar.displayed((RadarFeed.Point)what)) return;
+        if (what instanceof BlitzerDe.Cam && !AppData.currentMobile((BlitzerDe.Cam)what)) return;
         try {
             a.getWindow().getDecorView().performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         } catch (Throwable ignored) {
@@ -476,8 +478,9 @@ final class PinTaps implements Window.Callback {
             // A tap on a traffic layer's end (a jam, a closure) is not one of our drawn pins, but Maps' own symbol
             // sits there. Take the nearest known point within a wider radius, so its sheet opens instead of Maps'
             // coordinate sheet. The exact pin still wins above; this only fills the gap.
-            float wide = r * 2.5f, wbest = wide * wide;
+            float wide = r * 1.25f, wbest = wide * wide;
             for (BlitzerDe.Cam c : BlitzerDe.mapCams()) {
+                if (!c.hazard()) continue;
                 if (!Pins.screen(proj, c.lat, c.lng, POINT)) continue;
                 float dx = left + POINT[0] * sx - x, dy = top + POINT[1] * sy - y, dd = dx * dx + dy * dy;
                 if (dd < wbest) {
