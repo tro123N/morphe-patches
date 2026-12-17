@@ -64,11 +64,16 @@ public class PlaceTest {
         DownloadTest.check("not at the edge: put further in, or never moved", !BlitzerBanner.atEdge(0.9f) && !BlitzerBanner.atEdge(-1f));
 
         // No fixes (a tunnel): the metres coast on at the last speed -- not when crawling, not far, not below 15 m.
-        DownloadTest.check("coast: 60 km/h, 6 s on", Math.abs(CardBrain.coastTo(400, 60 / 3.6f) - (400 - 60 / 3.6 * 6)) < 0.01);
-        DownloadTest.check("coast: at most 120 m", CardBrain.coastTo(500, 50f) == 380);
-        DownloadTest.check("coast: never below 15 m", CardBrain.coastTo(60, 30f) == 15);
-        DownloadTest.check("coast: not when crawling or near", Double.isNaN(CardBrain.coastTo(400, 5f)) && Double.isNaN(CardBrain.coastTo(18, 30f))
-                && Double.isNaN(CardBrain.coastTo(400, Float.NaN)));
+        DownloadTest.check("coast: monotonic time only, no infinite speed or distance",
+                CardBrain.coastTo(240, 20f, 1250) == 215 && CardBrain.coastTo(240, 20f, 0) == 240
+                && Double.isNaN(CardBrain.coastTo(240, 20f, -1)) && Double.isNaN(CardBrain.coastTo(240, 20f, 6001))
+                && Double.isNaN(CardBrain.coastTo(240, Float.POSITIVE_INFINITY, 1000))
+                && Double.isNaN(CardBrain.coastTo(Double.POSITIVE_INFINITY, 20f, 1000)));
+        DownloadTest.check("coast: 60 km/h, 6 s on", Math.abs(CardBrain.coastTo(400, 60 / 3.6f, 6000) - (400 - 60 / 3.6 * 6)) < 0.01);
+        DownloadTest.check("coast: at most 120 m", CardBrain.coastTo(500, 50f, 6000) == 380);
+        DownloadTest.check("coast: never below 15 m", CardBrain.coastTo(60, 30f, 6000) == 15);
+        DownloadTest.check("coast: not when crawling or near", Double.isNaN(CardBrain.coastTo(400, 5f, 6000)) && Double.isNaN(CardBrain.coastTo(18, 30f, 6000))
+                && Double.isNaN(CardBrain.coastTo(400, Float.NaN, 6000)));
 
         // The dot's ring for a wait: how much is over, held to 0..1.
         DownloadTest.check("wait: half over", Math.abs(CardBrain.waitOver(15_000, 30_000) - 0.5f) < 1e-6f);

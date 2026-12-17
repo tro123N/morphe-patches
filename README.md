@@ -51,6 +51,8 @@ Unter **Blitzer und Polizei → Auf der Karte** sind **Pins von Blitzer.de auf d
 
 In der Vorschau zeigt das Kästchen die Art der nächsten Meldung mit einem **?** für vier Sekunden. Ein Tipp auf diese Zeile öffnet die Details. Danach bleiben Symbol, Entfernung und geschätzte Zeit stehen. Neue Warnungen und laufende Abschnittskontrollen haben Vorrang. Das gelbe Kamerasymbol bezeichnet die Art der Meldung. Den Datenstand zeigt der kleine Punkt daneben.
 
+Bei einer kurzen GPS-Lücke trägt die geschätzte Entfernung ein **≈**. Das Kästchen rechnet nur mit einer gemessenen, ausreichend genauen Geschwindigkeit weiter. Die Schätzung endet spätestens sechs Sekunden nach dem letzten Standort und reicht höchstens 120 m weit. Sie löst weder Warnungen noch Blitze oder einen Vorbeifahrt-Hinweis aus. Eine neue Messung ersetzt die Schätzung sofort. Bei ausgeschalteten Android-Animationen bleibt der letzte Messwert stehen.
+
 Das Kästchen sucht bei Änderungen am Bildschirm zuerst am gewählten Rand Platz für seine gesamte Höhe. Ist dort kein Platz, wechselt es direkt die Seite. Die Mitte der Navigation bleibt möglichst frei. Erst nach einer stabilen Lücke von 600 ms kehrt das Kästchen zurück. Wo Maps die Tasten gemeinsam zeichnet, hält es typische Tastenbereiche frei. In sehr kleinen Fenstern können sich Bedienelemente trotzdem überschneiden.
 
 **Bildschirmrand blinken** löst zu Beginn der Warnung einen kurzen farbigen Impuls aus. Beim Eintritt in die letzten Meter leuchtet das Kamerasymbol einmal auf. Das gilt nur für aktiv gewarnte Kameras. Ein stummer Hinweis, eine Gefahr oder eine Messradar-Prognose löst keinen Kamerablitz aus. Nachts ist die Helligkeit reduziert. Bei ausgeschalteten Android-Animationen entfallen beide Effekte.
@@ -70,7 +72,7 @@ Unter **Route → Routenhinweise ausblenden** lassen sich 14 Gruppen von Hinweis
 
 Im geöffneten Kästchen steht direkt über **Einstellungen** ein Schalter für eine Fahrt ohne Ziel. Vor dem Sperren im Stand in der Benachrichtigung prüfen, ob der Dienst läuft, GPS verfügbar ist und Warnungen hörbar sind. Mit demselben Schalter oder mit **Beenden** in der Benachrichtigung endet die Fahrt.
 
-Unter **Blitzer.de → Blitzer.de im Hintergrund** lassen sich GPS-Ausfälle auf Wunsch ansagen sowie Warnabstand, Ton und Vibration für die Fahrt sowie das automatische Verhalten bei gesperrtem Bildschirm einstellen. [Modi, Berechtigungen und Funktionsprüfung](docs/blitzer-hintergrund.md)
+Unter **Blitzer.de → Blitzer.de im Hintergrund** lassen sich GPS-Ausfälle auf Wunsch ansagen. Dort stellst du auch Warnabstand, Ton, Vibration und das automatische Verhalten bei gesperrtem Bildschirm ein. [Modi, Berechtigungen und Funktionsprüfung](docs/blitzer-hintergrund.md)
 
 ## Messradar
 
@@ -119,7 +121,7 @@ Blitzer und Gefahren kommen von [Blitzer.de](https://www.blitzer.de). Standardm�
 
 Der kleine Punkt zeigt den Datenstand. Die Farbe des Kamerasymbols steht für die Art der Meldung. Türkis mit „Kameras hier“ zeigt den Abrufstand im Umkreis von etwa einem Kilometer um die Kartenmitte oder während der Fahrt um den Standort. Wenn Zusatzdaten oder andere Bereiche fehlen, bleibt die Route unbestätigt.
 
-Bei unvollständigen Antworten bleiben gespeicherte Daten sichtbar. Der nächste Versuch für dasselbe Gebiet erfolgt frühestens nach einer Minute. Serverpausen bei HTTP 429 und 503 gelten auch bei aktiviertem Website-Ersatz. Unter *Diagnose → Ladevorgänge* sind Datenalter, Warteschlange und Anfragebudget zu sehen. [Technische Details, Tests und lokaler Paketbau](docs/blitzer-laden.md)
+Bei unvollständigen Antworten bleiben geeignete gespeicherte Daten sichtbar. Während der Fahrt verfallen mobile App-Meldungen spätestens nach fünf Minuten ohne gültige Bestätigung. Der nächste Versuch für dasselbe Gebiet erfolgt frühestens nach einer Minute. Serverpausen bei HTTP 429 und 503 gelten auch bei aktiviertem Website-Ersatz. Unter *Diagnose → Ladevorgänge* sind Datenalter, Warteschlange und Anfragebudget zu sehen. [Technische Details, Tests und lokaler Paketbau](docs/blitzer-laden.md)
 
 Die Symbole im Kästchen sind Googles [Material Symbols](https://github.com/google/material-design-icons) (Apache License 2.0, siehe [licenses/material-symbols-LICENSE.txt](licenses/material-symbols-LICENSE.txt)); `tools/gen_icons.py` schreibt sie nach `Icons.java`. Die Schrift Google Sans kommt aus Maps selbst und ist nicht im Patch enthalten.
 

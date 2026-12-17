@@ -160,6 +160,67 @@ public class ForecastTest {
         line.invoke(null,card);
     }
 
+    private static void waitMs(long ms) {
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+                .idleFor(java.time.Duration.ofMillis(ms));
+    }
+
+    private void update(BlitzerBanner.CardView card, float mps) throws Exception {
+        fix.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
+        fix.setSpeed(mps);
+        BlitzerBanner.show(101,"",Icons.CAMERA_MOBILE,"Mobiler Blitzer","Teststraße","44 km/h",
+                false,210,0xfffa7847,true);
+        render(card);
+    }
+
+    @Test public void estimateBoundToOneSample() throws Exception {
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        BlitzerBanner.CardView card=new BlitzerBanner.CardView(a,1f);
+        a.setContentView(card);
+        put(BlitzerBanner.class,"host",new WeakReference<>(a));
+        put(BlitzerBanner.class,"box",new WeakReference<>(card));
+        android.animation.ValueAnimator.setDurationScale(1f);
+        try {
+            update(card,20);
+            waitMs(1000);
+            assertFalse(card.distance.getText().toString().contains("≈"));
+            update(card,20); // exactly the same distance, newer fix
+            waitMs(1250);
+            assertFalse("a second sample cancels pending extrapolation",card.distance.getText().toString().contains("≈"));
+            waitMs(1460);
+            String estimated=card.distance.getText().toString();
+            assertTrue(estimated,estimated.contains("≈") && estimated.contains("190"));
+            render(card);
+            assertEquals("a layout pass preserves the estimate",estimated,card.distance.getText().toString());
+            waitMs(5000);
+            String held=card.distance.getText().toString();
+            assertTrue(held,held.contains("≈") && held.contains("120"));
+            render(card);
+            waitMs(2700);
+            assertEquals("no second countdown on a stale sample",held,card.distance.getText().toString());
+            update(card,0);
+            String actual=card.distance.getText().toString();
+            assertTrue(actual,actual.contains("210") && !actual.contains("≈"));
+            waitMs(2500);
+            assertEquals("stationary",actual,card.distance.getText().toString());
+            fix.setSpeedAccuracyMetersPerSecond(12);
+            update(card,30);
+            waitMs(2700);
+            assertEquals("uncertain speed",actual,card.distance.getText().toString());
+            fix.setSpeedAccuracyMetersPerSecond(1);
+            android.animation.ValueAnimator.setDurationScale(0);
+            update(card,30);
+            waitMs(2700);
+            assertEquals("reduced motion",actual,card.distance.getText().toString());
+        } finally {
+            android.animation.ValueAnimator.setDurationScale(1f);
+            BlitzerBanner.hide();
+            put(BlitzerBanner.class,"box",new WeakReference<>(null));
+            put(BlitzerBanner.class,"host",new WeakReference<>(null));
+            a.finish();
+        }
+    }
+
     @Test public void syntheticCardAndCalendar() throws Exception {
         follow(track);
         assertNotNull(Messradar.ahead());

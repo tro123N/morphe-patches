@@ -93,6 +93,12 @@ final class BlitzerBanner {
     private static long alertId, hId = Long.MIN_VALUE, aheadSeq;
     private static String aEmoji = "", aTitle = "", aSub = "", aSpeed, hEmoji = "";
     private static double aMetres, hMetres;
+    /** Capture the clock of the sample that produced the distance, before the next layout. */
+    private static long aFixNs, hFixNs;
+    private static long sampleNs() {
+        android.location.Location fix = Gps.lastLocation();
+        return fix == null ? 0 : fix.getElapsedRealtimeNanos();
+    }
     private static int aColor, hLimit, hStretch, hColor, hStretchColor;
     /** The warning's and what lies ahead's symbols (Icons; -1: none, their emoji then). */
     private static int aGlyph = -1, hGlyph = -1;
@@ -130,6 +136,7 @@ final class BlitzerBanner {
         aSpeed = speedLine;
         aTooFast = tooFast;
         aMetres = metres;
+        aFixNs = sampleNs();
         aColor = color;
         renderSoon();
     }
@@ -163,6 +170,7 @@ final class BlitzerBanner {
         hGlyph = glyph;
         hEmoji = e;
         hMetres = metres;
+        hFixNs = sampleNs();
         hLimit = vmax;
         hStretch = stretch;
         hLast = last;
@@ -1018,7 +1026,6 @@ final class BlitzerBanner {
                     && isOpen(b.alert) && b.alert.getVisibility() == View.VISIBLE) {
                 passingUntil = now + 750;
                 if (counter != null) counter.cancel();
-                if (coaster != null) coaster.cancel();
                 BlitzerDe.MAIN.removeCallbacks(COAST);
                 put(b.distance, BlitzerDe.t("vorbei", "passed"));
                 metresStep = Long.MIN_VALUE;   // the next metres are written whatever they are
@@ -1048,7 +1055,6 @@ final class BlitzerBanner {
             inkAll(b, p.onSurface, p.onSurfaceVariant);
             shownMetres = -1;
             if (counter != null) counter.cancel();
-            if (coaster != null) coaster.cancel();
             BlitzerDe.MAIN.removeCallbacks(COAST);
             countTarget = -1;
             if (closed) {
@@ -1207,7 +1213,7 @@ final class BlitzerBanner {
             if (BlitzerDe.CARD_BURST && aLoud) setWide(true, true);
             else if (!previewed && !opened) pulse(b);
         }
-        count(metres, item, last ? hStretch : 0);
+        count(metres, item, last ? hStretch : 0, alert ? aFixNs : hFixNs);
         if (opened) line(b);
         b.setContentDescription("Blitzer.de: " + (alert ? aTitle + ", " : "") + BlitzerDe.distance(metres)
                 + (vmax > 0 ? ", " + BlitzerDe.f("Tempolimit %s", "Speed limit %s", vmax) : ""));
@@ -5010,75 +5016,74 @@ final class BlitzerBanner {
      * The metres on the card: from one fix to the next they count down smoothly (about a second each), as does the
      * bar over the last [stretch] metres; another item, or a jump, shows at once.
      */
-    private static void count(double target, long item, int stretch) {
-        long now = SystemClock.uptimeMillis();
-        boolean fresh = item != shownFor || Math.abs(target - countTarget) > 0.5;
-        // Drawn again without news (no new fix): coasting on, it keeps coasting.
-        if (!fresh && coaster != null && coaster.isRunning()) return;
-        if (fresh) {
-            countTarget = target;
-            countTargetAt = now;
-        }
-        countStretch = stretch;
-        if (coaster != null) coaster.cancel();
+    private static void count(double target, long item, int stretch, long fixNs) {
+        CardView b = box.get();
+        if (b == null) return;
+        boolean animate = android.animation.ValueAnimator.areAnimatorsEnabled();
+        boolean same = item == shownFor && shownMetres >= 0 && b.distance.length() > 0;
+        // A redraw is not a new measurement. Equally, a fresh GPS fix at the same
+        // distance (e.g. braking to a stop) must supersede a previous estimate.
+        if (same && fixNs == countFixNs && stretch == countStretch && Math.abs(target - countTarget) <= .5
+                && (animate || (!estimating && shownMetres == target))) return;
         BlitzerDe.MAIN.removeCallbacks(COAST);
         if (counter != null) counter.cancel();
+        boolean correct = estimating;
+        estimating = false;
+        if (!same || correct) metresStep = Long.MIN_VALUE;
+        countFixNs = fixNs;
+        countStretch = stretch;
+        countTarget = target;
+        shownFor = item;
         double from = shownMetres;
-        if (from < 0 || item != shownFor || Math.abs(from - target) > 400 || target > from) {
-            boolean back = from >= 0 && item == shownFor && fresh && target > from && target - from < 80;
-            shownFor = item;
-            if (back) {
-                // Coasted a little too far (the fix came late): back up quickly, not a jump.
-                counter = android.animation.ValueAnimator.ofFloat((float) from, (float) target);
-                counter.setDuration(250);
-                counter.setInterpolator(Look.Motion.CHANGE);
-                counter.addUpdateListener(an -> setMetres((Float) an.getAnimatedValue(), stretch));
-                counter.start();
-            } else {
-                setMetres(target, stretch);
-            }
-            BlitzerDe.MAIN.postDelayed(COAST, COAST_AFTER_MS);
-            return;
+        if (!animate || !same || correct || Math.abs(target - from) < .5 || from - target > 400 || target - from >= 80) {
+            setMetres(target, stretch);
+        } else {
+            counter = android.animation.ValueAnimator.ofFloat((float) from, (float) target);
+            counter.setDuration(target > from ? 250 : 950);
+            counter.setInterpolator(target > from ? Look.Motion.CHANGE : new android.view.animation.LinearInterpolator());
+            counter.addUpdateListener(an -> setMetres((Float) an.getAnimatedValue(), stretch));
+            counter.start();
         }
-        counter = android.animation.ValueAnimator.ofFloat((float) from, (float) target);
-        counter.setDuration(950);
-        counter.setInterpolator(new android.view.animation.LinearInterpolator());
-        counter.addUpdateListener(an -> setMetres((Float) an.getAnimatedValue(), stretch));
-        counter.start();
-        BlitzerDe.MAIN.postDelayed(COAST, COAST_AFTER_MS);
+        if (animate && fixNs > 0 && target >= 20) BlitzerDe.MAIN.postDelayed(COAST, COAST_AFTER_MS);
     }
 
-    /** The last metres BlitzerWarn gave (a fix's), when they changed (uptime), and the stretch they were shown with. */
     private static double countTarget = -1;
-    private static long countTargetAt;
+    private static long countFixNs;
+    private static boolean estimating;
     private static int countStretch;
-    private static android.animation.ValueAnimator coaster;
-    /** No news this long after a fix's metres: they coast on (COAST). */
     private static final long COAST_AFTER_MS = 1700;
     private static final Runnable COAST = BlitzerBanner::coast;
 
     /**
-     * No fix for a while (a tunnel, the GPS lost for a moment, fixes far apart): the metres go on counting down at your
-     * last speed instead of standing still -- from 30 km/h on, for at most 6 s or 120 m, never below 15 m; the next fix
-     * sets them right.
+     * A short gap between fixes. Extrapolate only the display, never the warning
+     * trigger, flash, speech or passage. Use the original distance and real elapsed
+     * time on every frame, independent of Android's animation duration multiplier.
      */
     private static void coast() {
         try {
             CardView b = box.get();
-            if (b == null || shownMetres < 20 || !isOpen(b.alert) || passingUntil != 0) return;
-            if (SystemClock.uptimeMillis() - countTargetAt < COAST_AFTER_MS - 50) return;   // news came meanwhile
-            float mps = BlitzerWarn.speed() / 3.6f;
-            double from = shownMetres, to = CardBrain.coastTo(from, mps);
-            if (Double.isNaN(to) || from - to < 1) return;
-            if (counter != null) counter.cancel();
-            int stretch = countStretch;
-            android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat((float) from, (float) to);
-            an.setDuration(Math.max(1, Math.round((from - to) / mps * 1000)));
-            an.setInterpolator(new android.view.animation.LinearInterpolator());
-            an.addUpdateListener(x -> setMetres((Float) x.getAnimatedValue(), stretch));
-            coaster = an;
-            an.start();
-            Trace.event("card: no fix, the metres coast on at " + Math.round(mps * 3.6f) + " km/h");
+            if (b == null || !b.isShown() || !isOpen(b.alert) || passingUntil != 0 || !Gps.visible()) return;
+            long now = SystemClock.elapsedRealtimeNanos();
+            android.location.Location fix = Gps.lastLocation();
+            if (!FixPolicy.live(fix, now) || fix.getElapsedRealtimeNanos() != countFixNs
+                    || !fix.hasSpeed() || fix.getAccuracy() > 30 || now - countFixNs > FixPolicy.NEW_NS
+                    || (fix.hasSpeedAccuracy() && !(fix.getSpeedAccuracyMetersPerSecond() <= 3f))) return;
+            if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                estimating = false;
+                metresStep = Long.MIN_VALUE;
+                setMetres(countTarget, countStretch);
+                return;
+            }
+            long elapsed = (now - countFixNs) / 1_000_000L - COAST_AFTER_MS;
+            double m = CardBrain.coastTo(countTarget, fix.getSpeed(), elapsed);
+            if (!Double.isFinite(m)) return;
+            if (!estimating) {
+                if (counter != null) counter.cancel();
+                estimating = true;
+                metresStep = Long.MIN_VALUE;
+            }
+            setMetres(m, countStretch);
+            if (m > 15 && countTarget - m < 120) BlitzerDe.MAIN.postDelayed(COAST, 50);
         } catch (Throwable t) {
             BlitzerDe.log("card coast: " + t);
         }
@@ -5107,7 +5112,12 @@ final class BlitzerBanner {
     /** "450 m": the number big, the unit small and a little fainter beside it, as Maps writes its distances. */
     private static CharSequence metresText(double m) {
         String[] parts = CardBrain.distanceParts(BlitzerDe.distance(m));
-        SpannableStringBuilder s = new SpannableStringBuilder(parts[0]);
+        SpannableStringBuilder s = new SpannableStringBuilder();
+        if (estimating) {
+            s.append("≈\u2009");
+            s.setSpan(new android.text.style.RelativeSizeSpan(0.55f), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        s.append(parts[0]);
         if (!parts[1].isEmpty()) {
             int at = s.length();
             s.append('\u2009').append(parts[1]);
@@ -6441,7 +6451,6 @@ final class BlitzerBanner {
         BlitzerDe.MAIN.removeCallbacks(WAIT_TICK);
         BlitzerDe.MAIN.removeCallbacks(COAST);
         BlitzerDe.MAIN.removeCallbacks(PASSED_END);
-        if (coaster != null) coaster.cancel();
         if (stepping != null) stepping.cancel();
         stepping = null;
         if (morphing != null) morphing.cancel();
