@@ -137,6 +137,7 @@ public final class MapsAppearance {
         private final ArrayDeque<View> work=new ArrayDeque<>();
         private final SparseArray<String> ids=new SparseArray<>();
         private final WeakHashMap<View,Integer> styled=new WeakHashMap<>();
+        private final StatusShade shade=new StatusShade();
         private long last;
         private boolean queued,again,stopped;
         Pass(View decor) { root=new WeakReference<>(decor); }
@@ -163,6 +164,7 @@ public final class MapsAppearance {
                     String type=item.getClass().getName();
                     if(type.startsWith("io.github.tro123n.blitzer.") || type.startsWith("android.webkit.")) continue;
                     String key=key(item,type);
+                    if("search_omnibox_container".equals(key)) shade.update(item,dark(item));
                     if(!skip(key)) {
                         int stamp=stamp(item,key);
                         Integer old=styled.get(item);
@@ -224,11 +226,58 @@ public final class MapsAppearance {
         void stop() {
             stopped=true;
             work.clear();
+            shade.clear();
             View v=root.get();
             if(v==null) return;
             v.removeCallbacks(this);
             ViewTreeObserver observer=v.getViewTreeObserver();
             if(observer.isAlive()) observer.removeOnGlobalLayoutListener(this);
+        }
+    }
+
+    /** The home map reaches under the transparent system bar. Its tiles (or the
+     * unloaded-map placeholder) can be bright even in dark mode. Shade the inset
+     * behind the clock only. The strip takes no input and doesn't modify Window flags. */
+    static final class StatusShade {
+        private WeakReference<View> target=new WeakReference<>(null);
+        private final int[] xy=new int[2];
+        private GradientDrawable shade;
+        private boolean night;
+
+        void clear() {
+            View v=target.get();
+            if(v!=null && shade!=null) v.getOverlay().remove(shade);
+            target.clear();
+            shade=null;
+        }
+
+        void update(View v,boolean dark) {
+            Context c=v.getContext();
+            v.getLocationInWindow(xy);
+            int w=v.getWidth(),h=v.getHeight();
+            if(xy[1]>Glass.dp(c,8) || w<Glass.dp(c,220) || h<Glass.dp(c,64)) {
+                if(target.get()==v) clear();
+                return;
+            }
+            android.view.WindowInsets in=v.getRootWindowInsets();
+            int top=in==null?0:in.getSystemWindowInsetTop();
+            if(top==0) top=Glass.dp(c,32);
+            int edge=Math.min(h-Glass.dp(c,42),top+Glass.dp(c,12)-xy[1]);
+            if(edge<=0) {clear();return;}
+            if(target.get()!=v || shade==null || night!=dark) {
+                clear();
+                night=dark;
+                shade=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                        dark?new int[]{0xc0000000,0xb0000000,0x99000000,0x00000000}
+                                :new int[]{0xc0ffffff,0xb0ffffff,0x99ffffff,0x00ffffff});
+                target=new WeakReference<>(v);
+                v.getOverlay().add(shade);
+            }
+            shade.setBounds(0,0,w,edge);
+        }
+
+        android.graphics.Rect bounds() {
+            return shade==null?new android.graphics.Rect():new android.graphics.Rect(shade.getBounds());
         }
     }
 

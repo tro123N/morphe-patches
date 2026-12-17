@@ -55,6 +55,29 @@ public class ThemeTest {
         a.finish();
     }
 
+    @Test public void statusContrastLeavesControlsAlone() {
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        LinearLayout search=new LinearLayout(a);
+        // The real search container starts at the top of an edge-to-edge window.
+        ((android.view.ViewGroup)a.getWindow().getDecorView()).addView(search);
+        search.layout(0,0,1236,350);
+        MapsAppearance.StatusShade shade=new MapsAppearance.StatusShade();
+        Drawable original=search.getBackground();
+        for(boolean dark:new boolean[]{false,true,false}) {
+            shade.update(search,dark);
+            assertSame(original,search.getBackground());
+            assertEquals(1236,shade.bounds().right);
+            assertTrue(shade.bounds().bottom>0 && shade.bounds().bottom<200);
+            assertEquals(0,search.getChildCount());
+        }
+        search.layout(0,180,1236,530);
+        shade.update(search,true);
+        assertTrue("a toolbar below the system area is untouched",shade.bounds().isEmpty());
+        shade.clear();
+        assertTrue(shade.bounds().isEmpty());
+        a.finish();
+    }
+
     @Test public void tabsKeepTheirHostAndSelectedState() {
         Activity a=Robolectric.buildActivity(Activity.class).setup().get();
         LinearLayout row=new LinearLayout(a);

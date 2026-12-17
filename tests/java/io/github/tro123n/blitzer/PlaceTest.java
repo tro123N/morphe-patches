@@ -10,6 +10,12 @@ public class PlaceTest {
         android.util.Log.QUIET = true;
 
         edges();
+        DownloadTest.check("area shortcut is only available while browsing a clear map",
+                BlitzerBanner.areaSearchAllowed(false,false,false,false)
+                && !BlitzerBanner.areaSearchAllowed(false,true,false,false)
+                && !BlitzerBanner.areaSearchAllowed(false,false,true,false)
+                && !BlitzerBanner.areaSearchAllowed(false,false,false,true)
+                && !BlitzerBanner.areaSearchAllowed(true,false,false,false));
         // The navigation screen from the report: green banner down to 395, Maps' column of six round buttons on the
         // right from 1060 down, the card at 35 % (850) -- with the dot's explanation open it is 510 px high.
         List<int[]> column = spans(1060, 1205, 1265, 1420, 1475, 1625, 1685, 1835, 1890, 2045, 2100, 2255);

@@ -154,6 +154,11 @@ if card:
     (info if again else must).append('the card has its refresh button' if again else 'the card has no refresh button')
 if blitzer(r'blitzer\.de: steer: Maps builds its directions requests through the hook'):
     info.append('Maps built a directions request through the directions hook (no error)')
+if 'directions_mode_tabs' in xml('09-navigation'):
+    if any('Blitzer in diesem Gebiet suchen' in t for t in texts('09-navigation')):
+        must.append('camera area search overlaps the directions editor')
+    else:
+        info.append('directions editor clear of the camera area search')
 routes = re.findall(r'blitzer\.de: (route[^\n]*)', log)
 if routes:
     info.append(f'routes seen: {len(routes)}, first: {routes[0][:120]}')

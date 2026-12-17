@@ -1481,19 +1481,28 @@ final class BlitzerBanner {
     }
 
     /** The line and the data's freshness, for what is going on: the map, the route being chosen, the drive. */
+    /** This map-only shortcut is redundant during guidance. A directions request may
+     * still be loading (or may fail) before a route is available to mode(). */
+    static boolean areaSearchAllowed(boolean hidden,boolean directions,boolean drive,boolean panel) {
+        return !hidden && !directions && !drive && !panel;
+    }
+
+    private static void updateAreaSearch() {
+        TextView sb=searchButton.get();
+        if(sb==null || dragging) return;
+        boolean show=areaSearchAllowed(covered,Steer.canAvoid(),Drive.active(),directionsHeader)
+                && BlitzerDe.searchable();
+        if(show==(sb.getVisibility()==View.VISIBLE)) return;
+        sb.setVisibility(show?View.VISIBLE:View.GONE);
+        if(show) sb.post(()->keepOnScreen(sb));
+    }
+
     private static void updateChipNow() {
         TextView db = driveButton.get();
         if (db != null) driveLook(db);
         CardView cb = box.get();
         if (cb != null) drivePill(cb);
-        TextView sb = searchButton.get();
-        if (sb != null) {
-            boolean show = !covered && BlitzerDe.searchable();
-            if (show != (sb.getVisibility() == View.VISIBLE)) {
-                sb.setVisibility(show ? View.VISIBLE : View.GONE);
-                if (show) sb.post(() -> keepOnScreen(sb));
-            }
-        }
+        updateAreaSearch();
         Activity a = host.get();
         CardView b = box.get();
         if (a == null || b == null) return;
@@ -3609,6 +3618,7 @@ final class BlitzerBanner {
         if (pw<=0 || ph<=0 || w<=0 || h<=0) return;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) b.getLayoutParams();
         List<android.graphics.Rect> things = obstacles(a,pw,ph);
+        updateAreaSearch();
         room = measureRoom(a,parent,things);
         fitAt = SystemClock.uptimeMillis();
         noteSlot(a,things,ph,pw,lp);
@@ -3820,6 +3830,7 @@ final class BlitzerBanner {
         walkH = ph;
         visited=0;
         virtualControls=false;
+        directionsHeader=false;
         View s = NavPins.mapSurface(a);
         if (s == null) {
             columnStats(a);
@@ -3863,7 +3874,7 @@ final class BlitzerBanner {
 
     /** Maps' square buttons at the right edge seen in this look (the widest), 0: none. */
     private static int buttonsSeen, visited;
-    private static boolean virtualControls;
+    private static boolean virtualControls, directionsHeader;
 
     /**
      * Maps' buttons at the right edge in this look: {left, top, right, bottom} of what shows (shownPart), then the same
@@ -4123,6 +4134,23 @@ final class BlitzerBanner {
         int w = v.getWidth(), h = v.getHeight();
         if (w <= 0 || h <= 0) return;
         long area = (long) w * h;
+        // The directions editor can be a transparent container holding only Compose
+        // children. Its full bounds are reserved even if Maps has no route to return.
+        if (w >= walkW*.85f && h <= walkH*.55f && h >= dp(v.getContext(),64) && v.getId()>0) {
+            String name=null;
+            try { name=v.getResources().getResourceEntryName(v.getId()); }
+            catch(android.content.res.Resources.NotFoundException unused) {}
+            if ("header_container".equals(name) || "search_omnibox_container".equals(name)) {
+                v.getLocationInWindow(XY);
+                int y=XY[1];
+                if(y<=walkH*.15f && y+h>0 && XY[0]<walkW && XY[0]+w>0) {
+                    if ("header_container".equals(name)) directionsHeader=true;
+                    lastTopBar=Math.max(lastTopBar,y+h);
+                    out.add(new android.graphics.Rect(XY[0],y,XY[0]+w,y+h));
+                    return;
+                }
+            }
+        }
         android.graphics.drawable.Drawable bg = v.getBackground();
         boolean painted = bg != null && bg.getOpacity() != android.graphics.PixelFormat.TRANSPARENT
                 && !(bg instanceof android.graphics.drawable.ColorDrawable && android.graphics.Color.alpha(((android.graphics.drawable.ColorDrawable) bg).getColor()) < 16);
@@ -6464,6 +6492,7 @@ final class BlitzerBanner {
         box = new WeakReference<>(null);
         remove(searchButton.get());
         searchButton = new WeakReference<>(null);
+        directionsHeader=false;
         remove(driveButton.get());
         driveButton = new WeakReference<>(null);
         BlitzerDe.MAIN.removeCallbacks(FOLD_WHEN_QUIET);
