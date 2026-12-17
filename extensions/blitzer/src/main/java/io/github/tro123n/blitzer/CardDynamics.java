@@ -25,6 +25,39 @@ final class CardDynamics {
         }
     }
 
+    /** Latch the entry into the last stretch, including silent entries. GPS jitter, reopening
+     * Maps and alternating neighbours must not start a second pulse. A later approach can. */
+    static final class CameraPulse {
+        private final long[] ids = new long[16], seen = new long[16];
+        private int size;
+
+        boolean enter(long id, int glyph, boolean enabled, long now) {
+            switch (glyph) {
+                case Icons.CAMERA_MOBILE: case Icons.CAMERA_FIXED: case Icons.TRAILER:
+                case Icons.SECTION: case Icons.RED_LIGHT: break;
+                default: return false;
+            }
+            int oldest=0;
+            for (int i=0; i<size; i++) {
+                if (ids[i]==id) {
+                    long previous=seen[i];
+                    seen[i]=now;
+                    return enabled && now-previous>90_000L;
+                }
+                if (seen[i]<seen[oldest]) oldest=i;
+            }
+            int slot=size<ids.length ? size++ : oldest;
+            ids[slot]=id;
+            seen[slot]=now;
+            return enabled;
+        }
+    }
+
+    /** Short rise followed by a much longer fade. No repeat and no instantaneous white frame. */
+    static float pulse(float t) {
+        return t<.16f ? smooth(t/.16f) : 1f-smooth((t-.16f)/.84f);
+    }
+
     private CardDynamics() {}
 
     static float smooth(float t) {

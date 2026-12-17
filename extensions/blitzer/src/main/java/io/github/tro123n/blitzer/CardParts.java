@@ -116,6 +116,10 @@ final class CardParts {
         private ValueAnimator waving;
         /** A camera's flash over the disc (1 fading to 0). */
         private float flash;
+        private final android.graphics.Matrix flareTransform = new android.graphics.Matrix();
+        private final android.graphics.Shader flare = new android.graphics.RadialGradient(0f,0f,1f,
+                new int[]{0xFFFFFFFF,0xF5FFFBE7,0x9EFFE2AF,0x00FFC980},
+                new float[]{0f,.14f,.39f,1f},android.graphics.Shader.TileMode.CLAMP);
         private ValueAnimator flashing;
         /** Coming in: the ring drawn round from the top ([drawn] 0 to 1; 1: whole). */
         private float drawn = 1f;
@@ -248,12 +252,22 @@ final class CardParts {
 
         /**
          * The last metres ([on]): rings of light run over the disc one after the other, a little quicker the faster
-         * you drive ([fast]) -- seen from the corner of an eye. Off: the one running finishes, no new one.
+         * you drive ([fast]) -- seen from the corner of an eye. Stop immediately on mute, withdrawal or passing.
          */
         void setUrgent(boolean on, boolean fast) {
-            if (on == urgent && (!on || waving != null)) return;
-            urgent = on;
-            if (!on) return;   // the wave running ends by itself (onRepeat)
+            if (!on) {
+                urgent=false;
+                stop(waving);
+                stop(flashing);
+                if (wave>=0f || flash!=0f) {
+                    wave=-1f;
+                    flash=0f;
+                    invalidate();
+                }
+                return;
+            }
+            if (urgent && waving!=null) return;
+            urgent=true;
             if (!moving() || !isAttachedToWindow()) return;
             stop(waving);
             ValueAnimator w = ValueAnimator.ofFloat(0f, 1f);
@@ -279,14 +293,14 @@ final class CardParts {
         }
 
         /**
-         * A flash over the disc, bright at once and fading: a Blitzer flashes -- when its last metres begin. [strength]
+         * One pulse over the disc when the last metres begin. [strength]
          * 0 to 1: at night less (a white flash dazzles in a dark car).
          */
         void flash(float strength) {
             if (!moving()) return;
             flashStrength = Math.max(0f, Math.min(1f, strength));
-            flashing = run(flashing, 420, new android.view.animation.DecelerateInterpolator(1.6f), v -> flash = 1f - v, () -> flash = 0f);
-            flash = 1f;
+            flashing = run(flashing, 510, new android.view.animation.LinearInterpolator(),
+                    v -> flash = CardDynamics.pulse(v), () -> flash = 0f);
         }
 
         /** How strong the flash is (flash()). */
@@ -527,12 +541,17 @@ final class CardParts {
                     light.setAlpha(255);
                 }
                 if (flash > 0.01f) {
-                    // The flash: white from the middle out, all over the disc for an instant (softer at night).
-                    float f = flash * flashStrength;
-                    light.setShader(new android.graphics.RadialGradient(cx, cy, inner * 1.2f,
-                            new int[]{Look.alpha(0xFFFFFFFF, 0.9f * f), Look.alpha(0xFFFFFFFF, 0.35f * f)}, null,
-                            android.graphics.Shader.TileMode.CLAMP));
-                    c.drawRect(cx - s / 2f, cy - s / 2f, cx + s / 2f, cy + s / 2f, light);
+                    // A lens-sized warm highlight. Reuse the gradient at every frame.
+                    float f=flash*flashStrength, radius=inner*(.52f+.59f*flash);
+                    float u=cx+inner*.23f, v=cy-inner*.24f;
+                    flareTransform.setScale(radius,radius);
+                    flareTransform.postTranslate(u,v);
+                    flare.setLocalMatrix(flareTransform);
+                    light.setShader(flare);
+                    light.setAlpha(Math.round(255*f));
+                    c.drawCircle(u,v,radius,light);
+                    light.setShader(null);
+                    light.setAlpha(255);
                 }
                 c.restoreToCount(saved);
             }

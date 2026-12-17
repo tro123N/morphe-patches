@@ -446,8 +446,8 @@ final class BlitzerWarn {
         stretchFor = last ? cam.id : Long.MIN_VALUE;
         if (BlitzerDe.BADGE && here && (last || hit.metres <= BlitzerDe.cardHorizon(cruise))) {
             if (Trace.on()) Trace.event(String.format(java.util.Locale.ROOT, "ahead: %s %.0f m, on route %s", cam.code, hit.metres, hit.onRoute));
-            BlitzerBanner.badge(cam.id, icon, CardBrain.glyphOf(cam), hit.metres, BlitzerDe.BADGE_LIMIT && !cam.hazard() ? cam.vmax : 0,
-                    stretch, last, color, stretchColor);
+            BlitzerBanner.badge(cam, icon, CardBrain.glyphOf(cam), hit.metres, BlitzerDe.BADGE_LIMIT && !cam.hazard() ? cam.vmax : 0,
+                    stretch, last, color, stretchColor, loud);
         } else {
             BlitzerBanner.badgeHide();
         }
@@ -485,6 +485,7 @@ final class BlitzerWarn {
         }
         hideCard();
         hideBadge();
+        BlitzerBanner.cancelPulse();
     }
 
     private static void hideCard() {

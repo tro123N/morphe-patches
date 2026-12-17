@@ -5,6 +5,20 @@ public class MotionTest {
     public static void main(String[] args) {
         android.util.Log.QUIET = true;
 
+        CardDynamics.CameraPulse pulse = new CardDynamics.CameraPulse();
+        DownloadTest.check("optical pulse once per approach, no GPS flutter or neighbour retriggers",
+                pulse.enter(8,Icons.CAMERA_FIXED,true,1000)
+                && !pulse.enter(8,Icons.CAMERA_FIXED,true,2000)
+                && pulse.enter(9,Icons.TRAILER,true,5000)
+                && !pulse.enter(8,Icons.CAMERA_FIXED,true,9000)
+                && pulse.enter(8,Icons.CAMERA_FIXED,true,100000));
+        DownloadTest.check("no optical pulse for a hazard, police or silent entry",
+                !pulse.enter(12,Icons.ICE,true,4000) && !pulse.enter(13,Icons.POLICE,true,4000)
+                && !pulse.enter(14,Icons.CAMERA_MOBILE,false,4000)
+                && !pulse.enter(14,Icons.CAMERA_MOBILE,true,6000));
+        DownloadTest.check("single rise and soft decay",CardDynamics.pulse(0)==0 && CardDynamics.pulse(.16f)==1
+                && CardDynamics.pulse(.3f)>CardDynamics.pulse(.7f) && CardDynamics.pulse(1)==0);
+
         // CSS's "ease": 0 to 1, always growing, quick off the mark; its known values (cubic-bezier .25, .1, .25, 1).
         DownloadTest.check("ease: ends", CardBrain.ease(0f) == 0f && CardBrain.ease(1f) == 1f);
         DownloadTest.check("ease: outside and NaN", CardBrain.ease(-1f) == 0f && CardBrain.ease(2f) == 1f && CardBrain.ease(Float.NaN) == 0f);

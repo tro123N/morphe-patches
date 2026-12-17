@@ -1286,7 +1286,8 @@ public final class BlitzerSettings extends Activity {
         blitzerChoice(body, BlitzerDe.KEY_VOLUME, BlitzerDe.t("Lautstärke der Ansage", "Voice volume"), BlitzerDe.volumeLabels(), 0);
         blitzerSwitch(body, BlitzerDe.KEY_VIBRATE, BlitzerDe.t("Vibration", "Vibration"), BlitzerDe.t("Bei Blitzern und Polizei, die gewarnt werden – nie bei Staus, Baustellen oder Sperrungen; auch im Hintergrund", "For cameras and police warned about -- never for jams, roadworks or closures; in the background too"));
         blitzerSwitch(body, BlitzerDe.KEY_FLASH, BlitzerDe.t("Bildschirmrand blinken", "Flash the screen edges"),
-                BlitzerDe.t("Ein farbiger Rahmen blinkt dreimal; die Route in der Mitte bleibt frei", "A coloured frame blinks three times; the route in the middle stays clear"));
+                BlitzerDe.t("Ein kurzer Lichtimpuls am Rand kündigt die Warnung an. Bei Blitzern leuchtet das Symbol auf den letzten Metern einmal auf. Nachts ist beides gedimmt.",
+                        "A short edge pulse starts the warning. Camera icons light up once on final approach. Both effects are dimmer at night."));
         heading(body, "🚦 " + BlitzerDe.t("Tempolimit", "Speed limit"));
         blitzerSwitch(body, SpeedLimit.KEY_MAPS, BlitzerDe.t("Tempolimit von Google Maps", "Google Maps speed limit"),
                 BlitzerDe.f("Aktuelles Limit unten links während der Navigation. Zum Verschieben halten und ziehen. Aktuell %s",

@@ -338,7 +338,6 @@ final class Fr {
         M.put("Eigener Knopf oben in der Mitte, sobald du die Karte in ein Gebiet ohne geladene Blitzer schiebst; verschiebbar", "Un bouton à part en haut au milieu dès que tu déplaces la carte vers une zone sans radars chargés ; déplaçable");
         M.put("Ein Emoji eingeben; leer = Standard", "Saisir un emoji ; vide = par défaut");
         M.put("Ein eigenes Emoji je Symbol", "Un emoji à toi pour chaque symbole");
-        M.put("Ein farbiger Rahmen blinkt dreimal; die Route in der Mitte bleibt frei", "Un cadre coloré clignote trois fois ; l’itinéraire au milieu reste dégagé");
         M.put("Eine neue Warnung zieht das Kästchen 5 Sekunden über die Bildschirmbreite, danach steht es wieder genau wie vorher", "Un nouvel avertissement étire l’encadré sur toute la largeur pendant 5 secondes, puis il revient exactement comme avant");
         M.put("Einfahrtskontrolle", "Radar d’entrée");
         M.put("Eingebaut, seit dem Start von Maps noch nicht benutzt", "Intégré, pas encore utilisé depuis le démarrage de Maps");
@@ -1394,5 +1393,6 @@ final class Fr {
         M.put("Fahrtrichtung %s gemeldet", "Sens de circulation signalé %s");
         M.put("Blickrichtung %s laut OSM", "Objectif orienté à %s selon OSM");
         M.put("Ausrichtung geschätzt", "Orientation estimée");
+        M.put("Ein kurzer Lichtimpuls am Rand kündigt die Warnung an. Bei Blitzern leuchtet das Symbol auf den letzten Metern einmal auf. Nachts ist beides gedimmt.", "Une brève lueur sur le bord annonce l’alerte. L’icône du radar s’éclaire une fois à l’approche. La nuit, les deux effets sont atténués.");
     }
 }

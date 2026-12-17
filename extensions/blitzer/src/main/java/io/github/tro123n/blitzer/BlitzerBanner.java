@@ -85,7 +85,10 @@ final class BlitzerBanner {
     /** The warning (BlitzerWarn's card) and what lies ahead (its badge): kept, and drawn by [render]. */
     private static boolean alertOn, aheadOn, aTooFast;
     /** What lies ahead: within its last metres (BlitzerWarn holds that until it is passed). */
-    private static boolean hLast;
+    private static boolean hLast, hLoud;
+    private static final CardDynamics.CameraPulse cameraPulse = new CardDynamics.CameraPulse();
+    private static BlitzerDe.Cam badgeCamera;
+    private static long pulseUntil;
     /** The warning's camera, what lies ahead's camera (to tell one from another), and a count of new ones ahead. */
     private static long alertId, hId = Long.MIN_VALUE, aheadSeq;
     private static String aEmoji = "", aTitle = "", aSub = "", aSpeed, hEmoji = "";
@@ -143,7 +146,15 @@ final class BlitzerBanner {
      * its symbol, Icons -- -1: its [emoji]; [vmax] above 0: its limit). Within its last [stretch] metres ([last]) the
      * card turns [stretchColor]; before that its symbol says what it is, in its [color].
      */
-    static void badge(long id, String emoji, int glyph, double metres, int vmax, int stretch, boolean last, int color, int stretchColor) {
+    static void badge(BlitzerDe.Cam cam, String emoji, int glyph, double metres, int vmax, int stretch,
+                      boolean last, int color, int stretchColor, boolean loud) {
+        long id = cam.id;
+        long now = SystemClock.elapsedRealtime();
+        if (id!=hId || !last || !loud) pulseUntil = 0;
+        if (last && cameraPulse.enter(id, glyph, loud && BlitzerDe.FLASH && !covered && box.get()!=null, now))
+            pulseUntil = now+650;
+        badgeCamera=cam;
+        hLoud=loud;
         String e = emoji == null ? "" : emoji;
         // Another one than before: shown at once (not counted down to), and the actions make room for it.
         if (!aheadOn || id != hId || metres > hMetres + 150) aheadSeq++;
@@ -164,6 +175,8 @@ final class BlitzerBanner {
     static void badgeHide() {
         if (!aheadOn) return;
         aheadOn = false;
+        badgeCamera=null;
+        pulseUntil=0;
         renderSoon();
     }
 
@@ -1106,14 +1119,23 @@ final class BlitzerBanner {
         if (newItem || !isOpen(b.alert) || bandOn) fillBand(b);
         // The last stretch before it: in its colour (with a bar filling up to it where the strip does not show).
         boolean last = ahead && (!alert || same) && hStretch > 0 && hLast;
-        // Its last metres begin: a flash goes over the symbol (once per camera -- a Blitzer flashes), and light rings
-        // go out from it while they last.
-        if (last && hId != flashedFor) {
-            flashedFor = hId;
-            b.ring.setNight(b.dark);
-            b.ring.flash(b.dark ? 0.5f : 1f);   // at night softer: a white flash dazzles in a dark car
+        boolean light = last && hLoud && BlitzerDe.FLASH && BlitzerDe.MUTED_UNTIL<=System.currentTimeMillis();
+        b.ring.setUrgent(light, highway);
+        if (light && pulseUntil>0) {
+            // The ring may just be unfolding. Wait until it can actually draw. A stale
+            // callback cannot light a new camera, an old report or a muted warning.
+            long deadline=pulseUntil, id=hId;
+            pulseUntil=0;
+            b.ring.postOnAnimation(() -> {
+                if (SystemClock.elapsedRealtime()>deadline || covered || mini || box.get()!=b
+                        || !aheadOn || id!=hId || !hLast || !hLoud || !BlitzerDe.FLASH
+                        || (alertOn && alertId!=id) || BlitzerDe.MUTED_UNTIL>System.currentTimeMillis()
+                        || BlitzerWarn.countryMuted() || badgeCamera==null || !AppData.currentForRide(badgeCamera)
+                        || !FixPolicy.live(Gps.lastLocation(),SystemClock.elapsedRealtimeNanos())) return;
+                b.ring.setNight(b.dark);
+                b.ring.flash(b.dark ? .42f : .84f);
+            });
         }
-        b.ring.setUrgent(last, highway);
         int shade;
         if (last) {
             int ink = Look.on(hStretchColor);
@@ -1232,8 +1254,8 @@ final class BlitzerBanner {
     private static android.animation.ValueAnimator stepping;
     /** The camera whose symbol stepped out (Long.MIN_VALUE: none). */
     private static long steppedOutFor = Long.MIN_VALUE;
-    /** The camera whose last metres flashed (once each), whose too fast shook the speed, and when. */
-    private static long flashedFor = Long.MIN_VALUE, shookFor = Long.MIN_VALUE, shookAt;
+    /** The camera whose excess speed shook the pill, and when. */
+    private static long shookFor = Long.MIN_VALUE, shookAt;
     private static boolean wasTooFast;
     /** Passed: the tick shows until then (uptime; 0: not passing). */
     private static long passingUntil;
@@ -5268,19 +5290,28 @@ final class BlitzerBanner {
 
     // ---- the edges: a blink as a warning starts, a glow over the last metres ----------------------------
 
-    /**
-     * Main thread: the screen's edges blink three times in [color] -- a frame only, so the route in the
-     * middle stays in view, and touches go through to the map.
-     */
+    private static android.animation.ObjectAnimator edgePulse;
+
+    static void cancelPulse() {
+        pulseUntil=0;
+        if (edgePulse!=null) edgePulse.cancel();
+        CardView card=box.get();
+        if (card!=null) card.ring.setUrgent(false,false);
+    }
+
+    /** A single touch-transparent edge pulse at the start of the actual warning. */
     static void flash(int color) {
         Activity a = host.get();
-        if (a == null || a.isFinishing() || covered) return;
+        if (a == null || a.isFinishing() || covered || !BlitzerDe.FLASH
+                || !android.animation.ValueAnimator.areAnimatorsEnabled()
+                || BlitzerDe.MUTED_UNTIL>System.currentTimeMillis() || BlitzerWarn.countryMuted()) return;
         try {
+            if (edgePulse!=null) edgePulse.cancel();
             ViewGroup decor = (ViewGroup) a.getWindow().getDecorView();
             View frame = new View(a);
             GradientDrawable edge = new GradientDrawable();
             edge.setColor(0x00000000);
-            edge.setStroke(dp(a, 12), (color & 0x00FFFFFF) | 0xCC000000);
+            edge.setStroke(dp(a, 7), (color & 0x00FFFFFF) | 0xCC000000);
             edge.setCornerRadius(dp(a, 28));
             frame.setBackground(edge);
             frame.setClickable(false);
@@ -5292,10 +5323,16 @@ final class BlitzerBanner {
             // The card and the button stay above it.
             View card = box.get();
             if (card != null && card.getParent() == decor) card.bringToFront();
-            android.animation.ObjectAnimator blink = android.animation.ObjectAnimator.ofFloat(frame, "alpha", 0f, 1f, 0f, 1f, 0f, 1f, 0f);
-            blink.setDuration(1800);
+            CardView current = box.get();
+            float peak = current!=null && current.dark ? .42f : .82f;
+            android.animation.ObjectAnimator blink = android.animation.ObjectAnimator.ofFloat(frame, View.ALPHA,
+                    0f, peak, peak*.85f, peak*.52f, peak*.2f, 0f);
+            edgePulse=blink;
+            blink.setInterpolator(new android.view.animation.LinearInterpolator());
+            blink.setDuration(Motion.ms(720));
             blink.addListener(new android.animation.AnimatorListenerAdapter() {
                 @Override public void onAnimationEnd(android.animation.Animator animation) {
+                    if (edgePulse==animation) edgePulse=null;
                     remove(frame);
                 }
             });
@@ -6334,6 +6371,7 @@ final class BlitzerBanner {
     // ---- helpers ----------------------------------------------------------------------------
 
     private static void removeAll() {
+        cancelPulse();
         View aw = awakeView.get();
         if (aw != null) remove(aw);
         awakeView = new WeakReference<>(null);
