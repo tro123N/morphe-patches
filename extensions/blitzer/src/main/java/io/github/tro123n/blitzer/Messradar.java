@@ -221,17 +221,24 @@ final class Messradar {
                 if(gen!=epoch || !enabled || !load()) return;
                 List<RadarModel.Hit> hits=new ArrayList<>();
                 double far=0;
+                boolean complete=intact;
+                int usable=0;
                 for(BlitzerDe.Cam c:rows) {
                     if(!BlitzerDe.fromApp(c) || (c.id&(1L<<42))==0 || c.hazard()) continue;
-                    far=Math.max(far,RadarModel.distance2(lat,lon,c.lat,c.lng));
                     if(c.group==BlitzerDe.G_POLICE) continue;
-                    if(c.reported>at+300000 || (c.reported>0 && at-c.reported>12*3600000L && c.group!=BlitzerDe.G_TRAILER)) continue;
+                    if(!RadarModel.valid(c.lat,c.lng) || c.reported>at+300000 ||
+                            (c.reported>0 && at-c.reported>12*3600000L && c.group!=BlitzerDe.G_TRAILER)) {
+                        complete=false;
+                        continue;
+                    }
+                    usable++;
+                    far=Math.max(far,RadarModel.distance2(lat,lon,c.lat,c.lng));
                     double angle=NavigationModels.reported(c);
                     hits.add(new RadarModel.Hit(c.lat,c.lng,c.id,RadarModel.street(c.where),
                             Double.isNaN(angle)?-1:((int)Math.round(angle))%360,c.confirmed));
                 }
                 // Outside the conservative reach keep recurrences, never count a missing row as an absence.
-                double reach=intact && rows.size()>=2 ? .9*Math.sqrt(far) : 0;
+                double reach=complete && usable>=2 ? Math.min(50000,.9*Math.sqrt(far)) : 0;
                 if(model.ingest(at,lat,lon,hits,reach)) {
                     dirty=true;latest=at;
                     if(!scheduled) {

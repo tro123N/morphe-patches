@@ -20,8 +20,9 @@ public final class RadarPublisher {
                 if(at==0) break;
                 double lat=in.readDouble(),lon=in.readDouble(),range=in.readDouble();
                 if(!RadarModel.valid(lat,lon) || at>now+300000 || at<now-RadarModel.DAY*RadarModel.RETAIN
-                        || !(range>0 && range<=50000)) throw new IOException("invalid coverage");
+                        || !(range>=0 && range<=50000)) throw new IOException("invalid coverage");
                 int n=RadarModel.count(in,50000);
+                if(n==0 && range==0) throw new IOException("missing observations");
                 List<RadarModel.Hit> hits=new ArrayList<>(n);
                 for(int i=0;i<n;i++) {
                     double y=in.readDouble(),x=in.readDouble();

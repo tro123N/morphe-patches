@@ -5,6 +5,7 @@ import os
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 import gzip
+import io
 import csv
 import json
 from pathlib import Path
@@ -43,10 +44,68 @@ def fixture(folder, now):
         z.writestr("index.json",json.dumps(index))
 
 
+def validation(root, collect):
+    """Syntactically valid SQLite with broken or contradictory observations."""
+    source=root/"bad-values.db"
+    stamp=int(datetime(2024,4,5,0,15,tzinfo=ZoneInfo("Europe/Berlin")).timestamp()*1000)
+    assert collect.reported_at("23:55",stamp)==stamp-20*60_000
+    for value in ("2024-04-04T22:15:00Z","2024-04-05 00:15:00","05.04.2024 00:15",stamp,stamp//1000):
+        assert collect.reported_at(value,stamp)==stamp
+    for value in ("2024-03-31 02:15","25:90","2024-04-31","0000-00-00",None):
+        assert collect.reported_at(value,stamp)==0
+    db=sqlite3.connect(source)
+    with db:
+        db.execute("CREATE TABLE blitzermob(id, lat, long, type, street, count, traffic_heading, reported)")
+        values=[
+            (5,51.42,6.7,1,"B",1,5,stamp-50_000),
+            (5,51.47,6.7,1,"A",0,6,stamp-10_000),
+            (6,51.44,6.8,1,"B",1,5,None),
+            (6,51.47,6.7,1,"A",0,5,None),
+            (6,51.44,6.8,1,"B",1,5,None),
+            (7,51.45,6.7,1,"Teilst. - Ring",3,350,stamp-15*3600_000),
+            (8,51.46,6.7,1,"Ring",3,350,stamp-15*3600_000),
+            (9,51.47,6.7,2,"Nord",1,75,stamp+300001),
+            ("10","51.48",6.7,2,"Süd","1 junk","22.5",None),
+            (11,51.47,6.7,1,"West",0,0,None),
+            (11,51.47,6.7,1,"West",2,0,None),
+            (12,51.47,6.7,5,"ignored",7,0,None),
+        ]
+        for k,bad in [(0,13.2),(0,None),(0,1<<40),(0,b"13"),(1,None),(1,"NaN"),(1,"Infinity"),
+                      (1,9_999),(2,None),(2,"7junk"),(3,1.9),(3,17),(3,b"1"),(3,None)]:
+            row=[14,51.48,6.8,1,"Bad",1,None,None]
+            row[k]=bad
+            values.append(row)
+        db.executemany("INSERT INTO blitzermob VALUES(?,?,?,?,?,?,?,?)",values)
+    db.close()
+    packed,intact=collect.rows(source,stamp)
+    assert not intact
+    decoded={struct.unpack_from(">q",v,16)[0]:(*struct.unpack_from(">ddqh?H",v),v[29:]) for v in packed}
+    assert sorted(decoded)==[5,7,10,11],decoded
+    assert decoded[5]==(51.47,6.7,5,6,False,1,b"A")
+    assert decoded[7][-1]==b"Ring" and decoded[7][4]
+    assert decoded[10][3:5]==(23,False)
+    assert decoded[11][4]
+    with zipfile.ZipFile(root/"edge.zip","w") as z:
+        z.write(source,"sample")
+        z.writestr("index.json",json.dumps([dict(at=stamp,lat=51.5,lon=6.7,reach_m=18000,
+                                                complete=True,file="sample")]))
+    output=io.BytesIO()
+    collect.convert(root/"edge.zip",root/"scratch.db",output)
+    # A partial answer contains positive evidence but can never count as a negative.
+    assert struct.unpack_from(">qdddi",output.getvalue())==(stamp,51.5,6.7,0.0,4)
+    for value in [float("nan"),float("inf"),b"1",None,"2x",False]:
+        try:
+            collect.number(value)
+        except ValueError:
+            continue
+        raise AssertionError("invalid number accepted")
+
+
 def direct(root):
     sys.path.insert(0,str(Path("tools/messradar").resolve()))
     sys.dont_write_bytecode=True
     import collect
+    validation(root,collect)
     assert [collect.traffic_heading(v) for v in (None, -1, 0, 360, 359.6, " 22.5 ", 361, "90;180")] == [-1,-1,0,0,0,23,-1,-1]
     def provide(name, dest, url, limit):
         assert name=="SOURCE" and url=="https://example.invalid/51.500000/6.700000"
@@ -116,7 +175,7 @@ def main():
         private.write_bytes(b"damaged")
         assert "ZipException" in run(root,False)
         assert private.read_bytes()==b"damaged" and public==(root/"forecast.mr.gz").read_bytes()
-        print("PASS private SQLite import, public binary, replay protection, corrupt checkpoint")
+        print("PASS row integrity, historical times, private SQLite import, public binary, replay protection, corrupt checkpoint")
 
 
 if __name__=="__main__":

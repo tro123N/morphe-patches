@@ -50,7 +50,8 @@ def sample(model, direct, rows, archive, temporary, areas):
                 raise ValueError("invalid mobile data")
             temporary.write_bytes(data)
             distances=[]
-            for row in rows(temporary):
+            reports,intact=rows(temporary,at)
+            for row in reports:
                 y,x=struct.unpack_from(">dd",row)
                 distances.append(111195*math.hypot(y-lat,(x-lon)*math.cos(math.radians(lat))))
             if not distances:
@@ -60,7 +61,8 @@ def sample(model, direct, rows, archive, temporary, areas):
                 continue
             name=f"{i}.db"
             z.writestr(name,data)
-            index.append(dict(at=at,lat=lat,lon=lon,reach_m=reach,complete=True,file=name))
+            index.append(dict(at=at,lat=lat,lon=lon,reach_m=reach,complete=True,file=name,
+                              presence_only=not intact or len(distances)<2))
             if nationwide:
                 index[-1]["cells"]=areas[lat,lon]
         print(f"requests={len(areas)} usable={len(index)}")

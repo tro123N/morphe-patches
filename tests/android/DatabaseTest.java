@@ -107,6 +107,19 @@ public class DatabaseTest {
         assertEquals(51,rows.get(0).lat,0);
     }
 
+    @Test public void malformedCountsCannotConfirmAReport() throws Exception {
+        data("id, lat, long, type, count",
+                "1,51.1,6.7,1,'2x'","2,51.2,6.7,1,1.5","3,51.3,6.7,1,X'33'",
+                "4,51.4,6.7,1,1000001","5,51.5,6.7,1,'2'","6,51.6,6.7,1,NULL");
+        List<BlitzerDe.Cam> rows=parse();
+        assertTrue(intact[0]);
+        assertEquals(6,rows.size());
+        for(BlitzerDe.Cam row:rows) {
+            assertEquals(row.lat==51.5,row.confirmed);
+            assertEquals(row.lat==51.5?2:0,row.confirmations);
+        }
+    }
+
     @Test public void duplicateIdentity() throws Exception {
         data("id, lat, long, type, reported, count",
                 "1,51.1,6.7,1,1765276982,5","1,51.2,6.7,1,1765276992,2",

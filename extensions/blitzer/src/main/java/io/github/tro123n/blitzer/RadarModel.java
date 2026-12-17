@@ -381,6 +381,20 @@ final class RadarModel {
             }
         }
     }
+    /** Both the checkpoint and the public CSV use nested regional totals. A checked
+     * prediction needs a window, and a squared error contributes at most one. A site
+     * at the edge can be reported outside coverage, so sites may exceed windows. */
+    static void validateDay(double[] values) throws IOException {
+        for(int i=0;i<10;i++) {
+            double x=values[i];
+            int column=i%5, start=i-column;
+            double bound=column==0?MAX:column==1?6*MAX:column==2?values[start+1]:values[start+2];
+            if(!(x>=0 && x<=bound) || column<3 && x!=Math.rint(x) ||
+                    i>=5 && x>values[i-5]+(column>=3?1e-8:0))
+                throw new IOException("inconsistent radar daily value");
+        }
+    }
+
     static RadarModel load(InputStream raw) throws IOException {
         return load(raw,MAX);
     }
@@ -411,10 +425,8 @@ final class RadarModel {
                 for(int n=count(in,RETAIN+2);n>0;n--){
                     int date=in.readInt();
                     double[] a=new double[10];
-                    for(int i=0;i<10;i++) {
-                        a[i]=in.readDouble();
-                        if(!(a[i]>=0 && a[i]<=MAX*6)) throw new IOException("radar daily value");
-                    }
+                    for(int i=0;i<10;i++) a[i]=in.readDouble();
+                    validateDay(a);
                     if(m.days.put(date,a)!=null) throw new IOException("duplicate day");
                 }
                 // V1 checkpoints intentionally start with an empty audit. The original

@@ -1,6 +1,8 @@
 """One private job. Read an authorized export, keep aggregate state, write only the public forecast."""
 import argparse
+from datetime import datetime, timedelta
 from email.utils import parsedate_to_datetime
+from zoneinfo import ZoneInfo
 import time
 import fcntl
 import json
@@ -90,32 +92,137 @@ def fresh_export(archive, temporary, areas):
         z.writestr("index.json",json.dumps(index))
 
 
-def rows(dbfile):
+ZONE = ZoneInfo("Europe/Berlin")
+TRAILER = re.compile(r"^\s*(?:teilst\.|teilstation(?:ä|ae)r\w*)\s*(?:[-–—:]\s*)?", re.IGNORECASE)
+NUMERIC = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+IGNORED = {-2,-1,0,4,5,20,21,22,23,24,25,26,99}
+CAMERAS = {1,2,3,6,7,8,9,10,11,12,13,14,15}
+
+
+def number(value):
+    """SQLite will happily cast a blob, '1x' or a null to a plausible number."""
+    if type(value) not in (int,float) and not (isinstance(value,str) and NUMERIC.fullmatch(value.strip())):
+        raise ValueError("invalid numeric field")
+    n = float(value)
+    if not math.isfinite(n):
+        raise ValueError("nonfinite numeric field")
+    return n
+
+
+def integer(value, low, high):
+    n = number(value)
+    if not n.is_integer() or not low<=n<=high:
+        raise ValueError("invalid integer")
+    return int(n)
+
+
+def reported_at(value, at):
+    """Same Berlin-local interpretation as on the phone, relative to the snapshot."""
+    text = str(value).strip()
+    if not text or text.startswith("0000"):
+        return 0
+    try:
+        if re.fullmatch(r"[0-9]{10,13}", text):
+            n=int(text)
+            return n*1000 if n<100_000_000_000 else n
+        if re.fullmatch(r"[0-9]{1,2}:[0-9]{2}", text):
+            h,m=map(int,text.split(":"))
+            d=datetime.fromtimestamp(at/1000,ZONE).replace(hour=h, minute=m, second=0, microsecond=0)
+            if d.timestamp()*1000 > at+12*3600_000:
+                d-=timedelta(days=1)
+        elif re.fullmatch(r"[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{4}(?: [0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)?",text):
+            fmt=["%d.%m.%Y","%d.%m.%Y %H:%M","%d.%m.%Y %H:%M:%S"][text.count(":")]
+            d=datetime.strptime(text,fmt)
+        elif re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[ T].*)?", text):
+            d=datetime.fromisoformat(text.replace("Z","+00:00"))
+        else:
+            return 0
+        if d.tzinfo is None or d.tzinfo==ZONE:
+            local=d.replace(tzinfo=ZONE,fold=1)
+            if datetime.fromtimestamp(local.timestamp(),ZONE).replace(tzinfo=None)!=d.replace(tzinfo=None):
+                return 0  # No such local time on the spring DST transition.
+            d=local
+        return int(d.timestamp()*1000)
+    except (ValueError, OverflowError, OSError):
+        return 0
+
+
+def rows(dbfile, at):
+    """Return unique, current reports plus whether absences may be inferred.
+    Malformed or ambiguous rows invalidate coverage, never unaffected positive evidence.
+    An unknown schema, a truncated table or a corrupt database aborts the import.
+    """
     db = sqlite3.connect(dbfile.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
+    by_id, conflicts, intact = {}, set(), True
     try:
         db.execute("PRAGMA trusted_schema=OFF")
         db.execute("PRAGMA query_only=ON")
         db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 1024*1024)
+        if db.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
+            raise ValueError("database integrity")
         if db.execute("SELECT type FROM sqlite_master WHERE name='blitzermob'").fetchone() != ("table",):
             raise ValueError("missing blitzermob table")
         cols = {r[1] for r in db.execute("PRAGMA table_info(blitzermob)")}
         if not {"id", "lat", "long", "type"} <= cols:
             raise ValueError("unexpected schema")
-        extra = ",".join('"' + c + '"' if c in cols else "NULL" for c in ("street","count","traffic_heading"))
+        extra = ",".join('"' + c + '"' if c in cols else "NULL" for c in
+                         ("street","count","traffic_heading","spd","reported","reported_at","created"))
         query = 'SELECT lat,"long",id,type,' + extra + ' FROM blitzermob ORDER BY id LIMIT 50001'
-        for i,(y,x,ident,kind,street,count,heading) in enumerate(db.execute(query)):
+        for i,(y,x,ident,kind,street,count,heading,speed,*dates) in enumerate(db.execute(query)):
             if i>=50000:
                 raise ValueError("truncated source")
-            if int(kind) in (-2,-1,0,4,5,20,21,22,23,24,25,26,99):
-                continue  # police and alcohol checks are not camera forecasts
-            if int(kind) not in (1,2,3,6,7,8,9,10,11,12,13,14,15):
-                raise ValueError("unknown mobile category")
-            street = re.sub(r"^\s*[A-Za-zÄÖÜäöüß]{2,12}\.\s*[-–—]\s+", "", street or "")
-            road = street.strip().encode("utf-8")[:512]
-            yield struct.pack(">ddqh?H", float(y), float(x), int(ident),
-                              traffic_heading(heading), int(count or 0)>0, len(road)) + road
+            try:
+                kind=integer(kind,-2,255)
+                if kind in IGNORED:
+                    continue
+                if kind not in CAMERAS:
+                    raise ValueError("unknown category")
+                ident=integer(ident,0,(1<<40)-1)
+                if ident in conflicts:
+                    continue
+                y,x=number(y),number(x)
+                if not abs(y)<85 or abs(x)>180 or (y==0 and x==0):
+                    raise ValueError("bad coordinates")
+                if street is not None and not isinstance(street,str):
+                    raise ValueError("bad street")
+            except (ValueError,OverflowError):
+                intact=False
+                continue
+            try:
+                confirmed=integer(count,0,1_000_000)>0
+            except (ValueError,OverflowError):
+                confirmed=False
+            when=next((t for v in dates if v is not None and (t:=reported_at(v,at))>0),0)
+            trailer=bool(kind in (1,7) and TRAILER.match(street or ""))
+            road=TRAILER.sub("",street or "").strip().encode("utf-8")[:512]
+            angle=traffic_heading(heading)
+            match=re.search(r"[0-9]{1,4}",str(speed))
+            limit=int(match[0]) if match and int(match[0])<=300 else 0
+            signature=({7:1,8:3,10:2,11:2}.get(kind,kind),trailer,angle,limit)
+            old=by_id.get(ident)
+            if old:
+                previous,lat,lon,other,was_confirmed,_=old
+                if previous and when and previous!=when:
+                    if previous>when:
+                        continue
+                elif signature!=other or abs(lat-y)>=.00001 or abs(lon-x)>=.00001:
+                    intact=False
+                    conflicts.add(ident)
+                    del by_id[ident]
+                    continue
+                elif was_confirmed or not confirmed:
+                    continue
+            packed=struct.pack(">ddqh?H",y,x,ident,angle,confirmed,len(road))+road
+            by_id[ident]=(when,y,x,signature,confirmed,packed)
     finally:
         db.close()
+    selected=[]
+    for when,_,_,signature,_,packed in by_id.values():
+        if when>at+300_000 or (when and at-when>12*3600_000 and not signature[1]):
+            intact=False
+            continue
+        selected.append(packed)
+    return selected,intact
 
 
 def traffic_heading(value):
@@ -139,29 +246,37 @@ def convert(archive, temporary, output, national=False):
         for entry in sorted(entries,key=lambda r:r["at"]):
             if entry.get("complete") is not True:
                 continue
-            lat,lon = float(entry["lat"]),float(entry["lon"])
+            lat,lon = number(entry["lat"]),number(entry["lon"])
+            at=integer(entry["at"],1,2**53-1)
+            radius=number(entry["reach_m"])
+            if not (abs(lat)<85 and abs(lon)<=180 and 0<radius<=50000):
+                raise ValueError("invalid source geometry")
             # One complete 0.2 degree home cell per timestamp. Never infer absence outside the supplied radius.
             if not national and any(not math.isclose((x*5)%1, .5, abs_tol=1e-6) for x in (lat,lon)):
                 raise ValueError("specify cell centre")
-            if entry["file"] in seen or int(entry["at"])<=0:
+            if entry["file"] in seen:
                 raise ValueError("invalid or reused snapshot")
             seen.add(entry["file"])
             if z.getinfo(entry["file"]).file_size>8*1024*1024:
                 raise ValueError("database limit")
             temporary.write_bytes(z.read(entry["file"]))
-            data = list(rows(temporary))
+            data,intact = rows(temporary,at)
+            if not intact and not data:
+                continue
             for y,x in (entry["cells"] if national else [(lat,lon)]):
-                reach=float(entry["reach_m"])
+                reach=radius if intact and not entry.get("presence_only") else 0
                 selected=data
                 if national:
                     # Only use a radius entirely within the estimated footprint of the parent query.
-                    reach=max(1,reach-111195*math.hypot(y-lat,(x-lon)*math.cos(math.radians(lat)))-100)
+                    reach=max(0,reach-111195*math.hypot(y-lat,(x-lon)*math.cos(math.radians(lat)))-100)
                     selected=[]
                     for row in data:
                         a,b=struct.unpack_from(">dd",row)
                         if math.floor(a*5+1e-8)==int(y*5) and math.floor(b*5+1e-8)==int(x*5):
                             selected.append(row)
-                output.write(struct.pack(">qdddi",int(entry["at"]),y,x,reach,len(selected)))
+                if not selected and not reach:
+                    continue
+                output.write(struct.pack(">qdddi",at,y,x,reach,len(selected)))
                 for row in selected:
                     output.write(row)
             if output.tell()>LIMIT:

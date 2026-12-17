@@ -61,6 +61,8 @@ Methodischer Hintergrund sind [fortlaufende Prüfung vor dem Lernen bei River](h
 
 ## Lokale und gemeinsame Daten
 
+Einzelne fehlerhafte Zeilen, widersprüchliche Meldestellen derselben Nummer und veraltete Meldungen machen die Abdeckung einer Antwort unsicher. Aus ihr lassen sich weiterhin neue Einsatztage an gültigen Fundstellen erkennen. Sie zählt dann für die Schätzung weder als beobachtetes Zeitfenster noch als Beleg für das Ausbleiben einer Meldung. Die Tagesstatistik verwirft widersprüchliche Zählwerte und unmögliche Prüfergebnisse.
+
 Die private Datei im App-Verzeichnis ohne Android-Sicherung enthält Standortanker, einen Hash des Straßennamens, bekannte Richtung, letzte Meldungsnummer und Zeit, Tageswerte, Abrufzeitpunkte der Gebiete und zusammengefasste Prüfergebnisse. Aus den Gebieten können Rückschlüsse auf betrachtete Regionen möglich sein. Messradar lädt weder diese Datei noch GPS-Tracks hoch. Die ohnehin aktivierte App-Quelle erhält weiterhin die für ihre Abfragen erforderlichen Gebiete.
 
 **Gemeinsame Prognosedatei laden** ist ab Version 2.51 standardmäßig aktiv und kann ausgeschaltet werden. Der optionale Download ruft für alle Geräte dieselbe Datei von GitHub ab. GitHub sieht die IP-Adresse. Nur eine Datei des aktuellen Berliner Tages wird ausgewertet. Das Gerät trainiert sein Modell nie mit diesen Vorhersagen. Bei übereinstimmenden lokalen und gemeinsamen Standorten bevorzugt der Patch die Quelle mit Verlauf und mehr Stichproben im Zeitfenster. Er addiert die Beobachtungen beider Quellen nicht, da sie sich überschneiden können. Ohne veröffentlichte Datei funktioniert das lokale Lernen weiter.

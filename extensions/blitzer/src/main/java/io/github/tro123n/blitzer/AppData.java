@@ -1197,7 +1197,7 @@ final class AppData {
                     int type = (int) requiredInteger(cur, 4, -2, 255);
                     BlitzerDe.Cam cam = camera(requiredInteger(cur, 2, 0, (1L << 40) - 1),
                             requiredNumber(cur, 0), requiredNumber(cur, 1), type,
-                            str(cur, 3), str(cur, 5), intAt(cur, 6), false);
+                            str(cur, 3), str(cur, 5), confirmations(cur, 6), false);
                     if (cam == null) {
                         intact[0] = false;
                         unknown("app:mobile:" + type);
@@ -1488,6 +1488,14 @@ final class AppData {
             return c.isNull(i) ? "" : c.getString(i);
         } catch (Throwable t) {
             return "";
+        }
+    }
+
+    private static int confirmations(Cursor c, int i) {
+        try {
+            return c.isNull(i) ? 0 : (int) requiredInteger(c, i, 0, 1_000_000);
+        } catch (RuntimeException invalid) {
+            return 0;
         }
     }
 

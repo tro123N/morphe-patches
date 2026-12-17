@@ -230,11 +230,25 @@ public final class RadarTest {
         check("regional statistics survive restart",Arrays.equals(stats,RadarModel.load(
                 new ByteArrayInputStream(data.toByteArray())).days.firstEntry().getValue()));
         String header="day,sites,windows,checks,loss,base,du_sites,du_windows,du_checks,du_loss,du_base\n";
-        String csv=header+(day-1)+",30,90,120,12,24,7,18,0,0,0\n"+(day-8)+",40,100,150,30,30,0,0,0,0,0\n";
+        String csv=header+(day-1)+",30,190,120,12,24,7,18,0,0,0\n"+(day-8)+",40,200,150,30,30,0,0,0,0,0\n";
         RadarDays[] reports=RadarDays.read(csv.getBytes(java.nio.charset.StandardCharsets.UTF_8),at(365,8));
         check("Duisburg only counts covered days",reports[0].count==1 && reports[0].history.contains("7 / 18"));
         check("distinct current and prior week scores",reports[1].count==2 &&
                 reports[1].comparison.contains("0,1000 / 0,2000") && reports[1].comparison.contains("0,2000 / 0,2000"));
+        for(String row:new String[]{
+                "1,2,3,1,1,0,0,0,0,0","1,0,0,0,0,2,0,0,0,0","1,1,0,.1,0,0,0,0,0,0",
+                "1,2,1,.1,.2,0,2,1,.5,0","1,2,1,0,.2,0,2,1,0,.5","1.5,2,1,.1,.2,0,0,0,0,0",
+                "1,1,1,NaN,0,0,0,0,0,0","1,2,1,0,.2,0,2,1,0,0,"}) {
+            boolean invalid=false;
+            try {RadarDays.read((header+day+","+row).getBytes(java.nio.charset.StandardCharsets.UTF_8),at(365,8));}
+            catch(IOException expected){invalid=true;}
+            check("malformed regional counts rejected "+row,invalid);
+        }
+        byte[] edge=(header+day+",8,2,1,.1,.2,1,1,1,.1,.2\n"+(day-731)+",50,0,0,0,0,0,0,0,0,0\n")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        RadarDays[] validEdge=RadarDays.read(edge,at(365,8));
+        check("reported sites can exceed observed windows, old days cannot distort scale",
+                validEdge[1].count==1 && validEdge[1].history.contains("▮▮▮▮▮▮▮▮▮▮"));
         if(DownloadTest.fails>0) System.exit(1);
         System.out.println("ALL PASSED");
     }
