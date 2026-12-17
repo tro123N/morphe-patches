@@ -18,7 +18,7 @@ public class AppDataTest {
         DownloadTest.check("HTTP Age and malformed timestamps", AppData.responseTime(response," 67 ")==response-67_000L
                 && AppData.responseTime(response,null)==response && AppData.responseTime(response,"")==response
                 && AppData.responseTime(response,"-2")==0 && AppData.responseTime(response,"9999999999999999999999999")==0
-                && AppData.responseTime(response,"incorrect")==0);
+                && AppData.responseTime(response,"+1")==0 && AppData.responseTime(response,"incorrect")==0);
         for (int type : new int[]{-2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 25, 26, 99}) {
             DownloadTest.check("app type " + type + " known", AppData.codeOf(type, false) != null && AppData.codeOf(type, true) != null);
         }

@@ -87,6 +87,11 @@ public final class AppLoadingTest {
         android.content.Context ctx = new android.content.Context();
         field(App.class, "app").set(null, ctx);
         field(BlitzerDe.class, "view").set(null, new View(51.34, 6.34, 15, 0, 0, .02, .02, SystemClock.uptimeMillis() - 3000));
+        // Check the query structure only. Never log the full request.
+        String address = AppData.mobileUrl(ctx, 51.5, 6.7);
+        if (!address.contains("?v=4&lat=51.5000000&lon=6.7000000&")
+                || address.indexOf('?') != address.lastIndexOf('?') || address.contains("&v="))
+            throw new AssertionError("mobile query must have a single version parameter");
         AppData.ensureCacheVersion(ctx);
         field(AppData.class, "staticDb").set(null, new android.database.sqlite.SQLiteDatabase());
         field(AppData.class, "staticAt").setLong(null, System.currentTimeMillis() - age);

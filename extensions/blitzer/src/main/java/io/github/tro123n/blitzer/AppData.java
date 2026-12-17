@@ -50,7 +50,7 @@ final class AppData {
     private AppData() {}
 
     static final String STATIC_URL = "https://data-ssl.atudo.net/output/static.php?v=4";
-    static final String MOBILE_URL = "https://data-ssl.atudo.net/output/mobile.php?v=4";
+    static final String MOBILE_URL = "https://data-ssl.atudo.net/output/mobile.php";
     /** The key in the app's res/raw/blitzerde.properties (de.blitzer 3.9.7); the bracket is sent encoded. */
     static final String APP_KEY = "AP5qnd%5D894FJ";
     /** The same key as the app's properties hold it, for callers that encode query parameters themselves. */
@@ -587,8 +587,12 @@ final class AppData {
     static long responseTime(long receivedAt, String age) {
         if (age == null || age.trim().isEmpty()) return receivedAt;
         try {
-            long seconds = Long.parseLong(age.trim());
-            if (seconds < 0 || seconds >= receivedAt / 1000) return 0;
+            String digits = age.trim();
+            for (int i = 0; i < digits.length(); i++) {
+                if (digits.charAt(i) < '0' || digits.charAt(i) > '9') return 0;
+            }
+            long seconds = Long.parseLong(digits);
+            if (seconds >= receivedAt / 1000) return 0;
             return receivedAt - 1000 * seconds;
         } catch (NumberFormatException ignored) {
             return 0;

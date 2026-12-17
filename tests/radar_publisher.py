@@ -106,11 +106,55 @@ def validation(root, collect):
         raise AssertionError("invalid number accepted")
 
 
+def app_snapshot(root):
+    import app_export
+    from urllib.parse import urlsplit, parse_qs
+
+    clock=1_800_000_000
+    now=clock*1000
+    date=formatdate(clock, usegmt=True)
+    assert app_export.snapshot_time({"Date":date,"Age":"62"},now)==now-62_000
+    assert app_export.snapshot_time({"Date":formatdate(clock-5, usegmt=True),"Age":"3"},now)==now-5000
+    assert app_export.snapshot_time({"Date":formatdate(clock+1, usegmt=True)},now)==now
+    for invalid in [{"Age":"-1"},{"Age":"901"},{"Age":"+11"},{"Age":"test"},
+                    {"Last-Modified":formatdate(clock-910, usegmt=True)},
+                    {"Date":formatdate(clock+310, usegmt=True)}, {"Date":""}]:
+        try:
+            app_export.snapshot_time({"Date":date, **invalid},now)
+        except ValueError:
+            continue
+        raise AssertionError("accepted invalid snapshot timestamp")
+
+    # The test never opens a connection. Override all fields, including the credential.
+    class Reply(io.BytesIO):
+        status=200
+        headers={"Date":formatdate(usegmt=True)}
+    class Local:
+        def open(self, request, timeout):
+            query=urlsplit(request.full_url).query
+            fields=parse_qs(query)
+            assert "?" not in query and fields["v"]==["4"]
+            assert fields["lat"]==["51.500000"] and fields["lon"]==["6.700000"]
+            return Reply((root/"1.db").read_bytes())
+    model=root/"example"
+    model.mkdir()
+    (model/"AppData.java").write_text('String MOBILE_URL = "https://data-ssl.atudo.net/example";\n'
+                                      'String APP_KEY = "fixture";\nString APP_VERSION = "test";')
+    def reader(path, stamp, extent):
+        extent.extend([(51.50,6.70),(51.51,6.71)])
+        return [],True
+    with patch.object(app_export.urllib.request, "build_opener", return_value=Local()):
+        app_export.sample(model,object,reader,root/"mock.zip",root/"db",[(51.5,6.7)])
+        with zipfile.ZipFile(root/"mock.zip") as zipped:
+            assert len(json.loads(zipped.read("index.json")))==1
+
+
 def direct(root):
     sys.path.insert(0,str(Path("tools/messradar").resolve()))
     sys.dont_write_bytecode=True
     import collect
     validation(root,collect)
+    app_snapshot(root)
     assert [collect.traffic_heading(v) for v in (None, -1, 0, 360, 359.6, " 22.5 ", 361, "90;180")] == [-1,-1,0,0,0,23,-1,-1]
     def provide(name, dest, url, limit):
         assert name=="SOURCE" and url=="https://example.invalid/51.500000/6.700000"

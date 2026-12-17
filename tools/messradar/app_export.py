@@ -9,13 +9,31 @@ import zipfile
 from email.utils import parsedate_to_datetime
 
 
+def snapshot_time(headers, received_ms):
+    """Age and server time are separate bounds, not two delays to add together."""
+    stamp = headers.get("Last-Modified") or headers.get("Date")
+    if not stamp:
+        raise ValueError("undated snapshot")
+    parsed = parsedate_to_datetime(stamp)
+    age = headers.get("Age", "0").strip()
+    if parsed.tzinfo is None or not re.fullmatch(r"[0-9]{1,10}", age):
+        raise ValueError("invalid server clock")
+    at = int(parsed.timestamp()*1000)
+    if at > received_ms + 300_000:
+        raise ValueError("future snapshot")
+    at = min(at, received_ms - int(age)*1000)
+    if received_ms - at > 900_000:
+        raise ValueError("outdated snapshot")
+    return at
+
+
 def sample(model, direct, rows, archive, temporary, areas):
     source=(model/"AppData.java").read_text()
     def field(name):
         return re.search(r'String '+name+' = "([^"]+)"',source)[1]
     version=field("APP_VERSION")
     base=field("MOBILE_URL")
-    if not base.startswith("https://data-ssl.atudo.net/"):
+    if not base.startswith("https://data-ssl.atudo.net/") or "?" in base or "#" in base:
         raise ValueError("review app host")
     session=uuid.uuid4().hex
     headers={"User-Agent":"Blitzer.de/"+version+" (Android)", "Accept-Encoding":"identity",
@@ -35,10 +53,7 @@ def sample(model, direct, rows, archive, temporary, areas):
                 with urllib.request.build_opener(direct()).open(req,timeout=20) as response:
                     if response.status!=200:
                         raise ValueError("partial response")
-                    stamp=response.headers.get("Last-Modified") or response.headers["Date"]
-                    at=int(parsedate_to_datetime(stamp).timestamp()*1000)
-                    if abs(time.time()*1000-at)>900000 or int(response.headers.get("Age","0"))>900:
-                        raise ValueError("outdated snapshot")
+                    at=snapshot_time(response.headers, int(time.time()*1000))
                     data=response.read(8388609)
             except Exception as error:
                 if nationwide and getattr(error,"code",None) not in (401,403,429,503) and i-len(index)<6:
