@@ -37,6 +37,30 @@ final class Details {
         showSheet(a, cam == null ? null : BlitzerDe.withTwin(cam));
     }
 
+    static void forecast(Activity a, RadarFeed.Point point) {
+        if(a==null || a.isFinishing() || point==null || !Messradar.wanted()
+                || !point.current(System.currentTimeMillis())) return;
+        try {
+            pal=palette(a);
+            Dialog d=new Dialog(a);
+            d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            LinearLayout panel=new LinearLayout(a);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            GradientDrawable bg=Glass.surface(a,pal,RadarDetails.tint(point.level,pal.dark),252,30);
+            float r=dp(a,30);
+            bg.setCornerRadii(new float[]{r,r,r,r,0,0,0,0});
+            panel.setBackground(bg);
+            panel.addView(grabber(a,d));
+            ScrollView scroll=new ScrollView(a);
+            scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            scroll.addView(RadarDetails.content(a,pal,point,()->closeSheetOf(d)));
+            panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
+            Sheet.show(d,panel,scroll);
+        } catch(RuntimeException e) {
+            BlitzerDe.log("Messradar sheet: "+e);
+        }
+    }
+
     private static void showSheet(Activity a, BlitzerDe.Cam cam) {
         if (a == null || cam == null || a.isFinishing()) return;
         try {
@@ -48,11 +72,10 @@ final class Details {
             LinearLayout panel = new LinearLayout(a);
             panel.setOrientation(LinearLayout.VERTICAL);
             panel.setPadding(0, dp(a, 8), 0, 0);
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(pal.card);
-            float r = dp(a, 24);
+            GradientDrawable bg = Glass.surface(a, pal, 0, 252, 30);
+            float r = dp(a, 30);
             bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-            bg.setStroke(dp(a, 2), accent(cam));
+            bg.setColors(Glass.tones(pal, accent(cam), 252));
             panel.setBackground(bg);
             panel.addView(grabber(a, d));
             LinearLayout sheet = new LinearLayout(a);
@@ -184,7 +207,7 @@ final class Details {
     }
 
     /** The sheet of [d] down and away (as a drag would); the dialog closed at once when it is no Sheet. */
-    private static void closeSheetOf(Dialog d) {
+    static void closeSheetOf(Dialog d) {
         try {
             View content = d.findViewById(android.R.id.content);
             View sheet = content instanceof ViewGroup && ((ViewGroup) content).getChildCount() > 0 ? ((ViewGroup) content).getChildAt(0) : null;
@@ -220,9 +243,8 @@ final class Details {
             LinearLayout sheet = new LinearLayout(a);
             sheet.setOrientation(LinearLayout.VERTICAL);
             sheet.setPadding(dp(a, 18), dp(a, 18), dp(a, 18), dp(a, 18));
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(pal.card);
-            float r = dp(a, 24);
+            GradientDrawable bg = Glass.surface(a, pal, 0, 252, 30);
+            float r = dp(a, 30);
             bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
             sheet.setBackground(bg);
             sheet.addView(grabber(a, d));
@@ -291,58 +313,6 @@ final class Details {
             sheetWindow(d, sheet);
         } catch (Throwable t) {
             BlitzerDe.log("list: " + t);
-        }
-    }
-
-    /** One of Waze's alerts, tapped on the map: what Waze says about it, in the same sheet, blue. */
-    static void showWaze(Activity a, WazeAlerts.Alert w) {
-        if (a == null || w == null || a.isFinishing()) return;
-        try {
-            pal = palette(a);
-            Trace.event("details: waze " + w.kind + " " + w.id);
-            Dialog d = new Dialog(a);
-            d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-            LinearLayout sheet = new LinearLayout(a);
-            sheet.setOrientation(LinearLayout.VERTICAL);
-            sheet.setPadding(dp(a, 22), dp(a, 18), dp(a, 22), dp(a, 22));
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(pal.card);
-            float r = dp(a, 24);
-            bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-            bg.setStroke(dp(a, 2), pal.primary);
-            sheet.setBackground(bg);
-            sheet.addView(grabber(a, d));
-            TextView kind = text(a, 13, true, pal.primary);
-            kind.setText(WazeAlerts.emoji(w) + "  WAZE");
-            sheet.addView(kind);
-            String title = WazeAlerts.name(w);
-            TextView place = text(a, 22, true, pal.onSurface);
-            place.setText(title);
-            place.setPadding(0, dp(a, 4), 0, dp(a, 10));
-            sheet.addView(place);
-            // What Waze itself says (its own words, in English).
-            String own = w.title == null ? "" : w.title.trim(), desc = w.description == null ? "" : w.description.trim();
-            String about = (own.equals(title) ? "" : own) + (desc.isEmpty() || desc.equals(own) ? "" : (own.isEmpty() || own.equals(title) ? "" : "\n") + desc);
-            if (!about.trim().isEmpty()) {
-                TextView body = text(a, 15, false, pal.onSurface);
-                body.setText(about);
-                GradientDrawable bubble = new GradientDrawable();
-                bubble.setColor(pal.cardHigh);
-                bubble.setCornerRadius(dp(a, 16));
-                body.setBackground(bubble);
-                body.setPadding(dp(a, 14), dp(a, 10), dp(a, 14), dp(a, 10));
-                sheet.addView(body);
-            }
-            TextView src = text(a, 12, false, pal.onSurfaceVariant);
-            src.setText(BlitzerDe.t("Quelle: Waze (über die Waze-App auf diesem Handy)", "Source: Waze (through the Waze app on this phone)"));
-            src.setPadding(0, dp(a, 14), 0, dp(a, 12));
-            sheet.addView(src);
-            TextView close = button(a, BlitzerDe.t("Schließen", "Close"), pal.cardHighest, false);
-            close.setOnClickListener(v -> closeSheetOf(d));
-            sheet.addView(close, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(a, 48)));
-            sheetWindow(d, sheet);
-        } catch (Throwable t) {
-            BlitzerDe.log("waze details: " + t);
         }
     }
 
@@ -641,10 +611,8 @@ final class Details {
 
     private static TextView text(Activity a, float sp, boolean bold, int color) {
         TextView t = new TextView(a);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        Glass.typography(t, sp, bold);
         t.setTextColor(color);
-        // Google Sans from Maps, as the card and Maps' own sheets.
-        t.setTypeface(bold ? Look.textMedium(a) : Look.text(a));
         return t;
     }
 

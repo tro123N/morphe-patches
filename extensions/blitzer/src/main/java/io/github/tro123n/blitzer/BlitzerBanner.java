@@ -183,36 +183,6 @@ final class BlitzerBanner {
         BlitzerDe.MAIN.post(RENDER);
     }
 
-    /** A Waze alert ahead, on the card's line instead of what matters (blue, for 20 s). */
-    private static String wazeLine;
-    private static long wazeUntil;
-    private static final Runnable WAZE_END = () -> {
-        wazeUntil = 0;
-        CardView b = box.get();
-        if (b != null) line(b);
-    };
-
-    /**
-     * Main thread, from WazeAlerts: Waze's alert [what] ([emoji]) is [metres] ahead -- on the card's line for 20
-     * seconds, blue. False when no card shows it now (WazeAlerts then shows a note).
-     */
-    static boolean wazeAhead(String emoji, String what, double metres) {
-        CardView b = box.get();
-        if (b == null || covered || !BlitzerDe.CHIP || b.getParent() == null || b.getVisibility() != View.VISIBLE) return false;
-        wazeLine = "🔵 " + emoji + " " + what + " · " + BlitzerDe.distance(metres);
-        // 20 seconds -- or until a little after you get there, driving: its metres would stand there after it is passed.
-        long ms = 20_000;
-        float mps = BlitzerWarn.speed() / 3.6f;
-        if (mps > 3) ms = Math.max(4000, Math.min(ms, Math.round(metres / mps * 1000) + 3000));
-        wazeUntil = SystemClock.uptimeMillis() + ms;
-        BlitzerDe.MAIN.removeCallbacks(WAZE_END);
-        BlitzerDe.MAIN.postDelayed(WAZE_END, ms);
-        Trace.event("card: waze " + what + " in " + Math.round(metres) + " m");
-        line(b);
-        if (!isOpen(b.alert)) pulse(b);
-        return true;
-    }
-
     /** "✓ Passiert: Fester Blitzer" on the card's line, green, until [passUntil] (uptime). */
     private static String passLine;
     private static long passUntil;
@@ -501,6 +471,8 @@ final class BlitzerBanner {
             // one width (tnum): the number does not wobble as it counts.
             distance = text(a, 26 * scale, big);
             distance.setIncludeFontPadding(false);
+            distance.setTypeface(big, Typeface.BOLD);
+            distance.setLetterSpacing(-0.02f);
             distance.setFontFeatureSettings("tnum");
             LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             dl.leftMargin = dp(a, 10);
@@ -521,7 +493,7 @@ final class BlitzerBanner {
             aPip.setVisibility(GONE);
             row.addView(aPip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             alert.addView(row);
-            title = wrap(text(a, 15 * scale, strong));
+            title = wrap(text(a, 16 * scale, strong));
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             tl.topMargin = dp(a, 8);
             title.setVisibility(GONE);
@@ -745,17 +717,26 @@ final class BlitzerBanner {
             report.setTextColor(p.onSecondaryContainer);
             // A soft shadow as under Maps' own buttons; dark, a hairline too (a shadow hardly shows on a dark map).
             shadow(this, 0xFF000000);
-            edge(dark ? Math.max(1, dp(getContext(), 1)) : 0, dark ? hairline() : 0);
+            edge(Glass.stroke(getContext()), hairline());
             if (!mini) shape.setCornerRadius(dpf(getContext(), Look.cornerDp(24)));
         }
 
         /** The dark card's edge: a little brighter on bearinmind's black, as Maps' own buttons have it there. */
         int hairline() {
-            return look == Look.BLACK ? 0x2EFFFFFF : 0x14FFFFFF;
+            return Glass.edge(dark);
         }
 
-        int base() {
-            return look.card & 0xFFFFFF;
+        private int glassAlpha = -1, glassTint;
+        private Look.Palette glassPalette;
+
+        void glass(int opacity) {
+            int tint = alertOn ? aColor : aheadOn ? hColor : 0;
+            if (opacity == glassAlpha && tint == glassTint && look == glassPalette) return;
+            glassAlpha = opacity;
+            glassTint = tint;
+            glassPalette = look;
+            shape.setOrientation(GradientDrawable.Orientation.TL_BR);
+            shape.setColors(Glass.tones(look, tint, opacity));
         }
 
         int ink() {
@@ -790,6 +771,7 @@ final class BlitzerBanner {
         static TextView text(Context a, float sp, Typeface face) {
             TextView t = new TextView(a);
             size(t, sp);
+            t.setLetterSpacing(sp >= 20 ? -0.012f : sp >= 15 ? 0.003f : 0.016f);
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
             if (face != null) t.setTypeface(face);
@@ -928,7 +910,7 @@ final class BlitzerBanner {
     private static void shapeAlpha(CardView b, int to) {
         try {
             if (to == shapeWant && (shaping == null || !shaping.isRunning())) {
-                b.shape.setColor((to << 24) | b.base());   // the colour itself may be new (day, night)
+                b.glass(to);   // the colour itself may be new (day, night)
                 shapeShown = to;
                 return;
             }
@@ -937,7 +919,7 @@ final class BlitzerBanner {
             shapeWant = to;
             if (shaping != null) shaping.cancel();
             if (from == to || !android.animation.ValueAnimator.areAnimatorsEnabled() || b.getVisibility() != View.VISIBLE) {
-                b.shape.setColor((to << 24) | b.base());
+                b.glass(to);
                 shapeShown = to;
                 return;
             }
@@ -947,12 +929,12 @@ final class BlitzerBanner {
             an.addUpdateListener(x -> {
                 int v = (Integer) x.getAnimatedValue();
                 shapeShown = v;
-                b.shape.setColor((v << 24) | b.base());
+                b.glass(v);
             });
             shaping = an;
             an.start();
         } catch (Throwable t) {
-            b.shape.setColor((to << 24) | b.base());
+            b.glass(to);
             shapeShown = shapeWant = to;
         }
     }
@@ -984,7 +966,7 @@ final class BlitzerBanner {
         // A warning is read at a glance: the card then at least 90 % solid, fading there and back (see-through as chosen
         // otherwise).
         shapeAlpha(b, alertOn && BlitzerDe.CARD ? Math.max(alpha(), 230) : alpha());
-        b.edge(b.dark ? Math.max(1, dp(a, 1)) : 0, b.dark ? b.hairline() : 0);
+        b.edge(Glass.stroke(a), b.hairline());
         b.refresh.setColors(p.cardHigh, p.onSurfaceVariant);
         b.rule.setBackgroundColor(p.outlineVariant);
         shadow(b, 0xFF000000);
@@ -1137,7 +1119,12 @@ final class BlitzerBanner {
             int ink = Look.on(hStretchColor);
             if (shaping != null) shaping.cancel();   // no fade of the resting colour over the last metres' one
             shapeWant = -1;
-            b.shape.setColor((hStretchColor & 0x00FFFFFF) | 0xF2000000);
+            if (b.glassAlpha != -2 || b.glassTint != hStretchColor) {
+                b.glassAlpha = -2;
+                b.glassTint = hStretchColor;
+                int stop = Look.mix(hStretchColor, ink == 0xFFFFFFFF ? 0xFF000000 : 0xFFFFFFFF, 0.19f);
+                b.shape.setColors(new int[]{Look.alpha(hStretchColor, 0.98f), Look.alpha(stop, 0.98f)});
+            }
             b.edge(0, 0);
             ((GradientDrawable) b.bar.getBackground()).setColor(Look.alpha(ink, 0.3f));
             ((GradientDrawable) b.fill.getBackground()).setColor(ink);
@@ -1971,12 +1958,33 @@ final class BlitzerBanner {
     /** Between the parts of a line drawn with symbols on discs: room, no dots (the discs part them). */
     private static final String SEP = "\u2003";
 
+    private static RadarFeed.Point forecastShown;
+
+    /** Only the idle line carries history. It cannot sound, flash, hide a report or claim a clear road. */
+    private static CharSequence forecastLine(CardView b) {
+        if(!BlitzerDe.CHIP || alertOn || aheadOn || reportOn || avoidOn || BlitzerWarn.sectionNow()!=null) return null;
+        RadarRoute.Hint hint=Messradar.ahead();
+        if(hint==null) return null;
+        int metres=Messradar.distance(hint);
+        if(metres<0) return null;
+        List<Object[]> live=upcoming(b);
+        if(!live.isEmpty() && (Double)live.get(0)[1]<=RadarRoute.RANGE) return null;
+        RadarFeed.Point point=hint.point;
+        forecastShown=point;
+        String line="Messradar · "+BlitzerDe.distance(metres);
+        SpannableStringBuilder out=new SpannableStringBuilder(colored(line,RadarDetails.tint(point.level,b.dark)));
+        out.append("\n").append(RadarDetails.level(point));
+        if(point.history()) out.append(" · ").append(String.valueOf(point.recent())).append("/60 ").append(BlitzerDe.t("Tage","days"));
+        else out.append(" · ").append(BlitzerDe.f("%d Einsatztage gesamt","%d deployment days total",point.events));
+        return out;
+    }
+
     /** The line of what matters now. */
     private static CharSequence mainLine(CardView b) {
         afterQuiet = false;
+        forecastShown=null;
         if (!BlitzerDe.ON) return "Blitzer.de " + BlitzerDe.t("aus", "off");
         if (passLine != null && SystemClock.uptimeMillis() < passUntil) return colored(passLine, b.ok());
-        if (wazeLine != null && SystemClock.uptimeMillis() < wazeUntil) return wazeLine;
         String sep = BlitzerDe.CHIP_VERTICAL ? "\n" : SEP;
         int m = mode();
         // The pins off: on the map that is what to say; with a route or driving, the card goes on as ever (the pins
@@ -1987,6 +1995,10 @@ final class BlitzerBanner {
         if (!aheadAllowed() && (m == M_NAV || m == M_DRIVE)) {
             return "🔇 " + (BlitzerWarn.countryMuted() ? BlitzerDe.t("Keine Warnungen in diesem Land", "No warnings in this country")
                     : BlitzerDe.t("Warnungen unterwegs aus", "Warnings on the way off"));
+        }
+        if(m==M_NAV || m==M_DRIVE) {
+            CharSequence forecast=forecastLine(b);
+            if(forecast!=null) return forecast;
         }
         if (m == M_DRIVE) return driveLine(b);
         // No route: the cameras in view only when chosen (as before); else the card counts for a route only.
@@ -2095,7 +2107,7 @@ final class BlitzerBanner {
     private static CharSequence nextLine(CardView b, String prefix, List<Object[]> next) {
         boolean showing = isOpen(b.alert) && (alertOn || aheadOn);
         double at = (Double) next.get(0)[1];
-        if (quietNow() && !showing && at > Math.max(5000, BlitzerDe.cardLead(BlitzerWarn.cruise()))) {
+        if (quietNow() && !showing && at > BlitzerDe.cardHorizon(BlitzerWarn.cruise())) {
             // Clear up to the next one -- as far as the route is known, no further.
             double known = Math.min(at, checked());
             if (known >= 1000) return colored(prefix + "✓ " + CardBrain.clearFor(known), b.ok());
@@ -2240,7 +2252,7 @@ final class BlitzerBanner {
             double nearest = all.isEmpty() ? -1 : (Double) all.get(0)[1];
             int span = CardBrain.span(bandSpan, lead, bandOn);
             want = CardBrain.bandShows(bandOn, nearest, span)
-                    && (alertOn || aheadOn || !BlitzerDe.CHIP || nearest > Math.max(5000, lead));
+                    && (alertOn || aheadOn || !BlitzerDe.CHIP || nearest <= BlitzerDe.cardHorizon(BlitzerWarn.cruise()));
             if (want) {
                 int n = Math.min(all.size(), 12);
                 long[] ids = new long[n];
@@ -2328,7 +2340,7 @@ final class BlitzerBanner {
         if (!alertOn && !aheadOn && !mini && !covered && BlitzerDe.ON && BlitzerDe.CHIP
                 && (m == M_NAV || m == M_DRIVE) && BlitzerWarn.sectionNow() == null) {
             List<Object[]> next = upcoming(b);
-            if (!next.isEmpty() && (Double) next.get(0)[1] <= Math.max(5000, BlitzerDe.cardLead(BlitzerWarn.cruise()))) {
+            if (!next.isEmpty() && (Double) next.get(0)[1] <= BlitzerDe.cardHorizon(BlitzerWarn.cruise())) {
                 BlitzerDe.Cam cam = (BlitzerDe.Cam) next.get(0)[0];
                 long left = detailPeek.remaining(cam.id, SystemClock.uptimeMillis());
                 if (left > 0) {
@@ -2407,10 +2419,6 @@ final class BlitzerBanner {
             parts.add(BlitzerDe.EMOJI_MOBILE + " " + (all - fixed));
         }
         if (BlitzerDe.HAZARDS != 0 && n.length > 5 && n[5] > 0) parts.add("⚠️ " + n[5]);
-        if (WazeAlerts.ON && WazeAlerts.MAP) {
-            int w = WazeAlerts.shownCount();
-            if (w > 0) parts.add("🔵 " + w);
-        }
         return TextUtils.join(sep, parts);
     }
 
@@ -2696,7 +2704,7 @@ final class BlitzerBanner {
         if (m == M_MAP) return BlitzerDe.MAP;
         if (m == M_NAV || m == M_DRIVE) {
             // Unknown coverage is a neutral circle, never the green "route clear" check.
-            return BlitzerWarn.sectionNow() == null && !alertOn && !aheadOn && !avoidOn && !reportOn
+            return !(aheadAllowed() && Messradar.ahead()!=null) && BlitzerWarn.sectionNow() == null && !alertOn && !aheadOn && !avoidOn && !reportOn
                     && !hintOn && !wide && outsideHorizon(b);
         }
         if (!BlitzerDe.routeLive()) return false;
@@ -2707,12 +2715,12 @@ final class BlitzerBanner {
         if (alertOn || aheadOn || avoidOn || reportOn || hintOn || wide || BlitzerWarn.sectionNow() != null) return false;
         if (m == M_MAP) return BlitzerDe.MAP;
         if (!aheadAllowed() || (m == M_DRIVE ? Drive.route() == null : !BlitzerDe.routeLive())) return false;
-        double horizon = Math.max(5000, BlitzerDe.cardLead(BlitzerWarn.cruise()));
+        double horizon = BlitzerDe.cardHorizon(BlitzerWarn.cruise());
         return checked() >= horizon && outsideHorizon(b);
     }
 
     private static boolean outsideHorizon(CardView b) {
-        double horizon = Math.max(5000, BlitzerDe.cardLead(BlitzerWarn.cruise()));
+        double horizon = BlitzerDe.cardHorizon(BlitzerWarn.cruise());
         List<Object[]> next = upcoming(b);
         return next.isEmpty() || (Double) next.get(0)[1] > horizon;
     }
@@ -2737,8 +2745,7 @@ final class BlitzerBanner {
         }
         int m = mode();
         boolean busy = alertOn || aheadOn || avoidOn || reportOn || panelOpen || wide || covered || hintOn || dragging
-                || isOpen(b.explain) || (passLine != null && SystemClock.uptimeMillis() < passUntil)
-                || (wazeLine != null && SystemClock.uptimeMillis() < wazeUntil);
+                || isOpen(b.explain) || (passLine != null && SystemClock.uptimeMillis() < passUntil);
         boolean explain = attention.hold((int) freshness()[0], SystemClock.uptimeMillis());
         boolean nothing = !busy && !explain && nothingToTell(b, m);
         // No room above Maps' sheet for the whole card: small at once (the button fits where the card does not), and
@@ -2791,7 +2798,7 @@ final class BlitzerBanner {
         int m = mode();
         int glyph = muted ? Icons.MUTED : Drive.on() && m != M_NAV && m != M_ROUTE ? Icons.CAR : Icons.CAMERA_FIXED;
         boolean clear = !muted && m != M_MAP && aheadAllowed() && routeClear()
-                && ((m != M_NAV && m != M_DRIVE) || checked() >= Math.max(5000, BlitzerDe.cardLead(BlitzerWarn.cruise())))
+                && ((m != M_NAV && m != M_DRIVE) || checked() >= BlitzerDe.cardHorizon(BlitzerWarn.cruise()))
                 && nothingToTell(b, m) && upcoming(b).isEmpty();
         long[] f = freshness();
         String wait = f[0] == BlitzerDe.FRESH_LIMIT || f[0] == BlitzerDe.FRESH_OFFLINE ? CardBrain.waitShort(f[1] - System.currentTimeMillis()) : "";
@@ -4663,6 +4670,7 @@ final class BlitzerBanner {
         trip.setSwitchPadding(dp(a, 8));
         trip.setMinHeight(dp(a, 48));
         trip.setPadding(dp(a, 6), dp(a, 6), dp(a, 6), dp(a, 6));
+        Glass.toggle(trip, b.look);
         trip.setChecked(QuickRide.requested());
         trip.setOnCheckedChangeListener((button, checked) -> {
             if (checked == QuickRide.requested()) return;
@@ -4683,8 +4691,8 @@ final class BlitzerBanner {
 
     /** The quick row: a symbol and a word each, lit while on (as Maps' own filter chips); a tap switches it (the actions stay open). */
     private static void toggles(Activity a, CardView b) {
-        LinearLayout row = new LinearLayout(a);
-        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout row = Glass.bar(a, b.look);
+        row.setElevation(0f);
         boolean muted = BlitzerDe.MUTED_UNTIL > System.currentTimeMillis();
         toggle(a, b, row, "📍", BlitzerDe.t("Pins", "Pins"), BlitzerDe.MAP, on -> BlitzerDe.set(a, BlitzerDe.KEY_MAP, on));
         toggle(a, b, row, "🔕", BlitzerDe.t("Stumm 1 h", "Mute 1 h"), muted, on -> BlitzerWarn.muteAll(a, on ? 60 : 0));
@@ -4701,6 +4709,7 @@ final class BlitzerBanner {
         cell.setGravity(Gravity.CENTER);
         cell.setPadding(dp(a, 2), dp(a, bigTouch ? 9 : 7), dp(a, 2), dp(a, bigTouch ? 9 : 7));
         cell.setClickable(true);
+        cell.setMinimumHeight(dp(a, 48));
         TextView i = CardView.text(a, bigTouch ? 20 : 18, false);
         i.setText(Glyph.decorate(icon, false, b.dark));
         i.setGravity(Gravity.CENTER);
@@ -4716,9 +4725,9 @@ final class BlitzerBanner {
         Look.Palette p = b.look;
         Runnable paint = () -> {
             GradientDrawable g = new GradientDrawable();
-            g.setCornerRadius(dpf(a, Look.cornerDp(12)));
+            g.setCornerRadius(dp(a, 26));
             g.setColor(state[0] ? p.secondaryContainer : 0x00000000);
-            g.setStroke(state[0] ? 0 : Math.max(1, dp(a, 1)), p.outlineVariant);
+            cell.setSelected(state[0]);
             cell.setBackground(g);
             int ink = state[0] ? p.onSecondaryContainer : p.onSurfaceVariant;
             i.setTextColor(ink);
@@ -4728,6 +4737,7 @@ final class BlitzerBanner {
         paint.run();
         cell.setOnClickListener(v -> {
             state[0] = !state[0];
+            Glass.select(cell);
             paint.run();
             tick(v);
             BlitzerDe.MAIN.removeCallbacks(PANEL_CLOSE);
@@ -5679,6 +5689,10 @@ final class BlitzerBanner {
                         setPanel(true);
                         return;
                     }
+                    if(!panelOpen && forecastShown!=null && !alertOn && !aheadOn) {
+                        RadarRoute.Hint h=Messradar.ahead();
+                        if(h!=null && h.point==forecastShown) { Details.forecast(a,h.point); return; }
+                    }
                     if (wide) setWide(false, false);
                     setPanel(!panelOpen);
                 });
@@ -6434,7 +6448,6 @@ final class BlitzerBanner {
         BlitzerDe.MAIN.removeCallbacks(COVER);
         BlitzerDe.MAIN.removeCallbacks(COVER_SOON);
         BlitzerDe.MAIN.removeCallbacks(PANEL_CLOSE);
-        BlitzerDe.MAIN.removeCallbacks(WAZE_END);
         BlitzerDe.MAIN.removeCallbacks(TICK);
         BlitzerDe.MAIN.removeCallbacks(PIN_WATCH);
         BlitzerDe.MAIN.removeCallbacks(EXPLAIN_END);
@@ -6476,7 +6489,6 @@ final class BlitzerBanner {
         Report.dismissChip();
         reportAt = null;
         reportOn = false;
-        wazeUntil = 0;
         coverSoon = false;
         panelOpen = false;
         try {

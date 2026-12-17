@@ -35,7 +35,6 @@ final class LoadDiagnostics {
         if (value == null) return null;
         if (value.startsWith("ABSTURZ")) return "ABSTURZ";
         if (value.startsWith("card: passed")) return "card: passed";
-        if (value.startsWith("card: waze")) return "card: waze";
         if (value.startsWith("drive:")) return "drive";
         if (value.startsWith("warning:")) return "warning";
         if (value.startsWith("ahead:")) return "ahead";

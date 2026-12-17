@@ -308,9 +308,9 @@ public class HorizonTest {
         DownloadTest.check("drive line: red as a jam", BlitzerLines.stretchColour() == 0xFFE53935);
         BlitzerDe.ROUTE_COLOUR = 1;
         BlitzerDe.STRETCH = 2;
-        double waze = Drive.aheadOnWay(lat(3), lng(-1000));
-        DownloadTest.check("a Waze alert on the way: measured along it (" + Math.round(waze) + " m)", Math.abs(waze - 2000) < 40);
-        DownloadTest.check("a Waze alert off the way: not ahead", Drive.aheadOnWay(lat(1000), lng(3)) < 0);
+        double alongWay = Drive.aheadOnWay(lat(3), lng(-1000));
+        DownloadTest.check("a point on the way: measured along it (" + Math.round(alongWay) + " m)", Math.abs(alongWay - 2000) < 40);
+        DownloadTest.check("a point off the way: not ahead", Drive.aheadOnWay(lat(1000), lng(3)) < 0);
         DownloadTest.check("Overpass asked (fake): " + Roads.stats(), Roads.stats().contains("geladen"));
         Drive.testOn(false);
         DownloadTest.check("off: no way any more", Drive.route() == null);

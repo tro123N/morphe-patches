@@ -5,12 +5,11 @@ import android.content.SharedPreferences;
 
 /**
  * The settings a skipped setup starts with: what the patch's author drives with (his settings file of 6 Dec 2026) --
- * Blitzer.de and Waze on, cameras and police everywhere, hazards on the map only, no chime but vibration, the drive
- * mode by itself from 20 km/h as a navigation, the card light or dark as Maps and 60 % opaque at the right edge, no
+ * Blitzer.de on, cameras and police everywhere, hazards on the map only, no chime but vibration, the drive
+ * mode by itself from 20 km/h as a navigation, the card light or dark as Maps and 90 % opaque at the right edge, no
  * speed limit of OpenStreetMap's, the last 300 m before a camera in the fourth colour -- the preview's reach by itself
  * (by the speed, as everyone's since 2.33). Only what was not chosen yet is set: a setup
- * skipped later again changes nothing chosen before. Its own state (crash guards, migrations, the last view, what
- * Waze's other patch had) is not part of it.
+ * skipped later again changes nothing chosen before. Its own state (crash guards, migrations, the last view) is not part of it.
  */
 final class Preset {
     private Preset() {}
@@ -36,7 +35,7 @@ final class Preset {
             {BlitzerDe.KEY_CLOSURE_LINES, "b", "true"},
             {BlitzerDe.KEY_PERF, "b", "true"},
             {BlitzerDe.KEY_CARD_LOOK, "i", "0"},
-            {BlitzerDe.KEY_CARD_ALPHA, "i", "3"},
+            {BlitzerDe.KEY_CARD_ALPHA, "i", "1"},
             {BlitzerDe.KEY_CHIP_X, "f", "1"},
             {BlitzerDe.KEY_CHIP_Y, "f", "0.23520924"},
             {BlitzerDe.KEY_CHIP_NAV_X, "f", "1"},
@@ -47,12 +46,9 @@ final class Preset {
             {SpeedLimit.KEY_TONE, "i", "3"},
             {SpeedLimit.KEY_X, "f", "0.03616352"},
             {SpeedLimit.KEY_Y, "f", "0.75144303"},
-            {WazeAlerts.KEY_ON, "b", "true"},
-            {WazeAlerts.KEY_MAP, "b", "true"},
-            {WazeHost.KEY_ONLY, "b", "true"},
     };
 
-    /** The setup skipped: the settings above wherever nothing was chosen yet; Waze as they say. Returns how many were set. */
+    /** The setup skipped: the settings above wherever nothing was chosen yet. Returns how many were set. */
     static int skipped(Context c) {
         SharedPreferences p = BlitzerDe.prefs(c);
         SharedPreferences.Editor e = p.edit();
@@ -68,11 +64,6 @@ final class Preset {
         }
         e.apply();
         BlitzerDe.log("setup skipped: " + n + " settings from the preset");
-        try {
-            WazeHost.apply(c);   // Waze's alerts by Blitzer.de alone: the other patch's Waze switches off (kept to come back)
-        } catch (Throwable t) {
-            BlitzerDe.log("preset waze: " + t);
-        }
         BlitzerDe.settingsChanged(c);
         // The speed limit sign at the preset's place now (it is put on Maps once and stays where it was).
         BlitzerDe.MAIN.post(SpeedLimit::forget);

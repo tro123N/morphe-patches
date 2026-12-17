@@ -5,11 +5,7 @@ import android.graphics.Typeface;
 import android.view.animation.Interpolator;
 import android.view.animation.PathInterpolator;
 
-/**
- * The card's look as Google Maps' own: Maps' Material 3 colours (light and dark, read from Maps' resources), Google
- * Sans from Maps' own font files, and Material's motion curves. The colours and their arithmetic are plain Java
- * (tested); the fonts and the curves need Android and are made only when first drawn.
- */
+/** BitChord-inspired contrast, neutral surfaces and category accents, using Maps' local fonts. */
 final class Look {
     private Look() {}
 
@@ -52,37 +48,32 @@ final class Look {
         }
     }
 
-    /** Maps' light colours (gm3 sys light, as in Maps' resources). */
+    // BitChord Theme.kt: neutral day/night surfaces. Secondary ink is lifted for contrast on
+    // translucent and selected surfaces. Warning, error and status colours keep separate meanings.
     static final Palette LIGHT = new Palette(false, new int[]{
-            0xFFFFFFFF, 0xFFF0F4F9, 0xFFE9EEF6,
-            0xFF1F1F1F, 0xFF444746, 0xFF747775, 0xFFC4C7C5,
-            0xFF0B57D0, 0xFFFFFFFF, 0xFFD3E3FD, 0xFF041E49,
-            0xFFC2E7FF, 0xFF001D35,
-            0xFF146C2E, 0xFFC4EED0, 0xFF072711,
-            0xFFB3261E, 0xFFFFFFFF, 0xFFF9DEDC, 0xFF410E0B,
-            0xFFB06000});
-    /** Maps' dark colours (gm3 sys dark). */
+            0xFFFFFFFF, 0xFFF2F2F7, 0xFFE5E5EA,
+            0xFF08080A, 0xFF55555D, 0xFF797981, 0xFFD8D8DE,
+            0xFF0D0D0F, 0xFFFFFFFF, 0xFF1C1C1E, 0xFFFFFFFF,
+            0xFF242429, 0xFFFFFFFF,
+            0xFF006C42, 0xFFDAF7E8, 0xFF004D30,
+            0xFFBA1835, 0xFFFFFFFF, 0xFFFFDFE4, 0xFF720A20,
+            0xFF894500});
     static final Palette DARK = new Palette(true, new int[]{
-            0xFF282A2C, 0xFF333537, 0xFF3C3F41,
-            0xFFE3E3E3, 0xFFC4C7C5, 0xFF8E918F, 0xFF444746,
-            0xFFA8C7FA, 0xFF062E6F, 0xFF0842A0, 0xFFD3E3FD,
-            0xFF004A77, 0xFFC2E7FF,
-            0xFF6DD58C, 0xFF0F5223, 0xFFC4EED0,
-            0xFFF2B8B5, 0xFF601410, 0xFF8C1D18, 0xFFF9DEDC,
-            0xFFFDD663});
-
-    /**
-     * Maps' dark colours with bearinmind's "black theme" on (its own patch in the same Maps): what is dark grey there is
-     * black -- the search bar, the buttons -- so the card is black too, its buttons a shade lifted, as Maps' are then.
-     */
+            0xFF0D0D0F, 0xFF1C1C1E, 0xFF303035,
+            0xFFFFFFFF, 0xFFBDBDC6, 0xFF8E8E93, 0xFF414147,
+            0xFFFFFFFF, 0xFF000000, 0xFFF2F2F7, 0xFF101012,
+            0xFFF4F4F7, 0xFF0D0D0F,
+            0xFF6AE3A3, 0xFF163F30, 0xFFADFFCF,
+            0xFFFF899D, 0xFF40000E, 0xFF65192A, 0xFFFFD6DE,
+            0xFFFFCD6B});
     static final Palette BLACK = new Palette(true, new int[]{
-            0xFF000000, 0xFF1C1C1C, 0xFF2A2A2A,
-            0xFFE3E3E3, 0xFFC4C7C5, 0xFF8E918F, 0xFF3A3A3A,
-            0xFFA8C7FA, 0xFF062E6F, 0xFF0842A0, 0xFFD3E3FD,
-            0xFF004A77, 0xFFC2E7FF,
-            0xFF6DD58C, 0xFF0F5223, 0xFFC4EED0,
-            0xFFF2B8B5, 0xFF601410, 0xFF8C1D18, 0xFFF9DEDC,
-            0xFFFDD663});
+            0xFF000000, 0xFF19191B, 0xFF2C2C2E,
+            0xFFFFFFFF, 0xFFBDBDC6, 0xFF8E8E93, 0xFF414147,
+            0xFFFFFFFF, 0xFF000000, 0xFFF2F2F7, 0xFF101012,
+            0xFFF4F4F7, 0xFF0D0D0F,
+            0xFF6AE3A3, 0xFF163F30, 0xFFADFFCF,
+            0xFFFF899D, 0xFF40000E, 0xFF65192A, 0xFFFFD6DE,
+            0xFFFFCD6B});
 
     static Palette of(boolean dark) {
         return dark ? (mapsBlack() ? BLACK : DARK) : LIGHT;
@@ -122,11 +113,11 @@ final class Look {
     /** A kind's colour behind its symbol (as Maps' own incident symbols: filled circles). */
     static int categoryColor(int category, boolean dark) {
         switch (category) {
-            case CAT_RED: return dark ? 0xFFEA4335 : 0xFFD93025;
-            case CAT_AMBER: return dark ? 0xFFFBBC04 : 0xFFF9AB00;
-            case CAT_BLUE: return dark ? 0xFF4285F4 : 0xFF1A73E8;
-            case CAT_ORANGE: return 0xFFE37400;
-            case CAT_GREEN: return dark ? 0xFF34A853 : 0xFF1E8E3E;
+            case CAT_RED: return dark ? 0xFFFF637B : 0xFFC81B3C;
+            case CAT_AMBER: return dark ? 0xFFFFCA54 : 0xFFFFB31C;
+            case CAT_BLUE: return dark ? 0xFF77BEFF : 0xFF1768CB;
+            case CAT_ORANGE: return 0xFFFF932F;
+            case CAT_GREEN: return dark ? 0xFF47DA96 : 0xFF00764B;
             default: return dark ? 0xFF9AA0A6 : 0xFF5F6368;
         }
     }

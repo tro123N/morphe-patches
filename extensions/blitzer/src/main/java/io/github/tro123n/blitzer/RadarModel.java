@@ -222,7 +222,10 @@ final class RadarModel {
     }
     private static double sq(double x) { return x*x; }
     static final class Score {
-        int days,windows,events,confirmed,hitDays;
+        int days, windows, events, confirmed, hitDays, slotHits;
+        // Bit 0 = yesterday in Berlin. A recurrence outside a complete sample is still evidence
+        // of a deployment, but does not expand measured coverage or train a probability.
+        long deployments, coverage;
         double base,context,chance,weight;
         boolean ready() { return days>=8 && events>=3 && (confirmed>=1 || events>=5) && windows>=4 && hitDays>=2 && weight>=3; }
         boolean numeric() { return ready() && windows>=28 && events>=5 && weight>=14; }
@@ -237,6 +240,10 @@ final class RadarModel {
         for(int i=0;i<s.history.size();i++) {
             int d=s.history.day(i), age=day-d, mask=s.history.bits(i);
             if(age<1 || age>RETAIN) continue;
+            if(age<=60) {
+                if((mask&4096)!=0) f.deployments|=1L<<(age-1);
+                if((mask&63)!=0) f.coverage|=1L<<(age-1);
+            }
             if((mask&4096)!=0) f.events++;
             if((mask&8192)!=0) f.confirmed++;
             if(d==s.first) continue;
@@ -250,7 +257,7 @@ final class RadarModel {
             if((mask&(1<<slot))==0) continue;
             f.windows++;f.weight+=w;
             boolean found=(mask&(64<<slot))!=0;
-            if(found) inSlot+=w;
+            if(found) { inSlot+=w; f.slotHits++; }
             int past=weekday(d);
             double cw=w*(wd==past?1:(wd<5)==(past<5)?.35:.08);
             similar+=cw;
@@ -276,7 +283,7 @@ final class RadarModel {
         clocks.values().removeIf(t->t<now-RETAIN*DAY);
     }
 
-    // Private state only. The public file contains forecasts, never this history or report IDs.
+    // Private state only. Published data contains only derived aggregates and no report IDs.
     void save(OutputStream raw) throws IOException {
         try(DataOutputStream out=new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(raw)))) {
             out.writeInt(STATE);

@@ -24,16 +24,14 @@ final class CardBrain {
     private static final String[] EMOJI = {
             "📷", "🚨", "🚓", "🚐", "🚦", "⏱", "👮",
             "🚗", "💥", "🚧", "⚠", "🧊", "🌫", "🔧", "⛔",
-            "🔵", "●", "✓", "🔇", "⏳", "📣", "ℹ", "✕", "🚫", "📋", "🔍", "⚙", "📍", "🔕", "🔊", "🗣", "📳", "🆕",
-            CAR, CAMS, "⟳"};
+            "●", "✓", "🔇", "⏳", "📣", "ℹ", "✕", "🚫", "📋", "🔍", "⚙", "📍", "🔕", "🔊", "🗣", "📳", "🆕",
+            CAR, CAMS, "⟳", "🔄", "🧭", "🔔", "📏", "🗂", "🛣", "🩺"};
     private static final int[] GLYPH = {
             Icons.CAMERA_FIXED, Icons.CAMERA_MOBILE, Icons.CAMERA_MOBILE, Icons.TRAILER, Icons.RED_LIGHT, Icons.SECTION, Icons.POLICE,
             Icons.JAM, Icons.CRASH, Icons.ROADWORKS, Icons.HAZARD, Icons.ICE, Icons.FOG, Icons.BREAKDOWN, Icons.CLOSURE,
-            Icons.DOT, Icons.DOT, Icons.CHECK, Icons.MUTED, Icons.HOURGLASS, Icons.REPORT, Icons.INFO, Icons.CLOSE, Icons.BLOCK,
+            Icons.DOT, Icons.CHECK, Icons.MUTED, Icons.HOURGLASS, Icons.REPORT, Icons.INFO, Icons.CLOSE, Icons.BLOCK,
             Icons.LIST, Icons.SEARCH, Icons.SETTINGS, Icons.PIN, Icons.BELL_OFF, Icons.VOLUME, Icons.VOICE, Icons.VIBRATE, Icons.NEW,
-            Icons.CAR, Icons.CAMERA_FIXED, Icons.REFRESH};
-    /** A symbol's own colour where it has one whatever the text's (Waze's blue dot); 0: the text's colour. */
-    static final int WAZE_BLUE = 0xFF33CCFF;
+            Icons.CAR, Icons.CAMERA_FIXED, Icons.REFRESH, Icons.REFRESH, Icons.SETTINGS, Icons.VOLUME, Icons.SPEED, Icons.LIST, Icons.ROUTE_CLEAR, Icons.INFO};
 
     /** The symbol drawn for [emoji] (a whole emoji, its U+FE0F or not); -1 for one the card has no symbol for. */
     static int glyphOf(String emoji) {
@@ -112,7 +110,7 @@ final class CardBrain {
             int end = i + len;
             if (end < n && text.charAt(end) == '\uFE0F') end++;
             String e = EMOJI[found];
-            out.add(new int[]{i, end, GLYPH[found], "🔵".equals(e) ? WAZE_BLUE : 0, CAMS.equals(e) ? Look.CAT_NONE : category(GLYPH[found])});
+            out.add(new int[]{i, end, GLYPH[found], 0, CAMS.equals(e) ? Look.CAT_NONE : category(GLYPH[found])});
             i = end;
         }
         return out;

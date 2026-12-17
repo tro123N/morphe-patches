@@ -12,8 +12,20 @@ Für einen ersten echten Import einen privaten Ordner außerhalb des Git-Verzeic
 python3 tools/messradar/collect.py /srv/messradar --archive /srv/exports/mobile.zip
 ```
 
-Der Sammler sperrt den Ordner während der Verarbeitung. **private.gz** enthält den Lernstand und muss privat gesichert werden. Nur **forecast.mr.gz** ist für die Ausgabe bestimmt. Sie enthält sechs Zeitfenster mit Koordinaten, Richtung, Anzahl der Einsatztage und Beobachtungen, Stufe und gegebenenfalls einem gerundeten Prozentwert. Diese Werte enthalten weiterhin genaue Standorte. Keine Rohdaten, Tokens oder Testdateien veröffentlichen.
+Der Sammler sperrt den Ordner während der Verarbeitung. **private.gz** enthält den Lernstand und muss privat gesichert werden. Der öffentliche Zweig erhält ausschließlich vier abgeleitete Dateien. Keine Rohdaten, Tokens oder Testdateien veröffentlichen.
 
+| Datei | Inhalt |
+| --- | --- |
+| `forecast.mr.gz` | Tagesprognosen im bisherigen Format für ältere Clients |
+| `forecast-v2.mr.gz` | Sechs Vierstundenfenster je Standort mit Trefferzahlen und 60-Tage-Verlauf |
+| `history.csv.gz` | Monatswerte wiederkehrender Standorte über bis zu 730 abgeschlossene Tage |
+| `days.csv` | Tagesstatistik für alle Gebiete und Duisburg plus 20 km |
+
+Die CSV ist UTF-8-kodiert und mit Kommas getrennt. Jede Zeile fasst einen Standort und einen Berliner Monat zusammen. `lat` und `lon` sind auf fünf Nachkommastellen gerundet, `traffic_heading` ist die Fahrtrichtung in Grad oder −1 bei fehlenden Angaben. `covered_days` zählt Tage mit erfassten Zeitfenstern. `observed_windows` und `positive_windows` geben Stichproben und Treffer an. `deployment_days` zählt Tage mit erkanntem neuem Einsatz und `last_deployment` ist das letzte solche Datum im Monat. Die Paare `samples_0` und `reports_0` bis `samples_20` und `reports_20` unterteilen die Fenster nach ihrer Anfangsstunde. Im Gegensatz zum Training sind hier auch die beobachteten Fenster des Entdeckungstages enthalten. Fehlende Monate sind keine Nullmeldungen. Die Werte enthalten präzise Standortdaten. Vor dem Veröffentlichen muss die Freigabe der Quelle diese Form der Weitergabe abdecken.
+
+In die Tabelle gelangen Standorte mit acht beobachteten Folgetagen, davon zwei mit Fund, sowie drei erkannten Einsatztagen mit mindestens einer Bestätigung oder fünf ohne. Die Tagesprognose erfordert zusätzlich genügend Evidenz im jeweiligen Zeitfenster. V2 speichert pro Standort zwei 60-Bit-Masken für Einsatztage und Beobachtungen. Bit 0 ist gestern, Bit 59 ist der älteste Tag. Gemeinsame und lokale Prognosen entstehen mit demselben Java-Modell.
+
+## GitHub als Speicher
 ## GitHub als Speicher
 
 Ohne externe Quelle verwendet die Action die freigegebene App-Quelle mit eigener Sitzung und prüft das HTTP-Datum. Die Reichweite wird wie auf dem Smartphone näherungsweise aus dem Abstand zur entferntesten geeigneten Meldung abgeleitet. Unbrauchbare Antworten werden ausgelassen. Die Datenbanken werden nur vorübergehend verarbeitet.
@@ -59,7 +71,7 @@ Nur einen schreibenden Prozess pro Lernstand betreiben. Für den ersten Lauf mit
 
 Das Modell prüft und lernt bei jedem Lauf. Der zweite Job stellt nach jedem erfolgreichen Lauf die sechs Vorhersagen auf dem Zweig `messradar-data` unter `forecast.mr.gz` bereit. Die zusätzliche Datei days.csv enthält nur zusammengefasste Tageswerte für das gesamte Raster und Duisburg plus 20 km. Die Ausgabe bleibt während der Lernphase leer. Git bewahrt veröffentlichte Dateiversionen auf. Die Aufbewahrungsfrist von 730 Tagen bezieht sich auf den privaten Tagesverlauf.
 
-Der Lauf meldet Anzahl neuer Stichproben, Standorte, aktuell qualifizierte Punkte, Prüfungen, Brier-Wert und Kalibrierfehler. Bei mehr als 250.000 Standorten, mehr als 30.000 Punkten pro Zeitfenster oder über 4 MiB Dateigröße bricht die Ausgabe ab. Keine bestehende Datenbank durch eine neu erzeugte leere Datei ersetzen.
+Der Lauf meldet Anzahl neuer Stichproben, Standorte, aktuell qualifizierte Punkte, Prüfungen, Brier-Wert und Kalibrierfehler. Bei mehr als 250.000 Standorten, mehr als 30.000 Punkten pro Zeitfenster oder über 4 MiB je Prognose oder über 80 MiB für die komprimierte Monatsdatei bricht die Ausgabe ab. Keine bestehende Datenbank durch eine neu erzeugte leere Datei ersetzen.
 
 
 ## Abfrageplan Deutschland

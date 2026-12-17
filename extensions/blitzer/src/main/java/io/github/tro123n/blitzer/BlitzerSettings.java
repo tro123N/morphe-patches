@@ -23,12 +23,10 @@ import android.widget.TextView;
 
 /**
  * Blitzer.de's settings, a screen of its own in Maps: opened from the card's actions (Einstellungen), a long press
- * on the Quick Settings tile, or "Blitzer.de" on Maps' icon. Laid out like Maps' own Settings: a 22 sp title with
- * a close button, plain rows of 16 sp titles and 14 sp summaries, in Maps' light or dark colours.
+ * on the Quick Settings tile, or "Blitzer.de" on Maps' icon. Native controls keep system scaling and accessibility.
  */
 public final class BlitzerSettings extends Activity {
-    private static final int BG = 0xFFFFFFFF, TEXT = 0xFF1B1B1F, SUMMARY = 0xFF5F6368;
-    private static final int BG_D = 0xFF131314, TEXT_D = 0xFFE3E3E3, SUMMARY_D = 0xFFC4C7C5;
+    private Look.Palette palette;
     static final String EXTRA_PAGE = "io.github.tro123n.blitzer.page";
     static final String PAGE_BLITZER = "blitzer";
 
@@ -42,7 +40,7 @@ public final class BlitzerSettings extends Activity {
         c.startActivity(i);
     }
 
-    private int bg() { return dark ? BG_D : BG; }
+    private int bg() { return dark ? 0xFF000000 : 0xFFFFFFFF; }
     /** This page is in front (its live lines update only then). */
     private boolean front;
     private TextView modeRow, sourceRow, androidRow, overviewRow;
@@ -100,8 +98,8 @@ public final class BlitzerSettings extends Activity {
         BlitzerBanner.settingsChanged();
     }
 
-    private int text() { return dark ? TEXT_D : TEXT; }
-    private int summary() { return dark ? SUMMARY_D : SUMMARY; }
+    private int text() { return palette.onSurface; }
+    private int summary() { return palette.onSurfaceVariant; }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -113,6 +111,7 @@ public final class BlitzerSettings extends Activity {
         boolean systemNight = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
         dark = "ON".equals(darkMode) || (!"OFF".equals(darkMode) && systemNight);
+        palette = Look.of(dark);
         String page = getIntent() == null ? null : getIntent().getStringExtra(EXTRA_PAGE);
         if (page == null) page = PAGE_BLITZER;
         String pageTitle = blitzerTitle(page);
@@ -131,12 +130,16 @@ public final class BlitzerSettings extends Activity {
         root.setFitsSystemWindows(true);
 
         FrameLayout header = new FrameLayout(this);
-        header.setPadding(dp(20), dp(20), dp(20), dp(12));
+        header.setPadding(dp(20), dp(12), dp(16), dp(8));
         TextView title = new TextView(this);
-        title.setText(pageTitle);
+        title.setText(Glyph.decorate(pageTitle, false, dark));
         title.setTextColor(text());
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        title.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        boolean home = PAGE_BLITZER.equals(page);
+        Glass.typography(title, home ? 34 : 24, true);
+        title.setMaxLines(2);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setPaddingRelative(0, 0, dp(54), 0);
+        if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
         headerTitle = title;
         // The setup comes once: shown is enough (skipped or finished); it can be started again on the main page.
         if (PAGE_BLITZER_SETUP.equals(page)) BlitzerDe.prefs(this).edit().putBoolean(KEY_SETUP_DONE, true).apply();
@@ -144,13 +147,11 @@ public final class BlitzerSettings extends Activity {
         // Left open and never closed (Maps ended meanwhile): the next start counts it as skipped (Preset.leftOpen).
         if (onSetup) Preset.opened(this);
         header.addView(title, new FrameLayout.LayoutParams(-2, -2, Gravity.START | Gravity.CENTER_VERTICAL));
-        ImageView close = new ImageView(this);
-        int closeRes = getResources().getIdentifier("gs_close_vd_theme_24", "drawable", getPackageName());
-        close.setImageResource(closeRes != 0 ? closeRes : android.R.drawable.ic_menu_close_clear_cancel);
-        close.setColorFilter(text());
+        View close = Glass.symbol(this, Icons.CLOSE, text(), 23);
+        close.setBackground(Glass.surface(this, palette, 0, 255, 24));
         close.setContentDescription(BlitzerDe.t("Schließen", "Close"));
         close.setOnClickListener(v -> finish());
-        header.addView(close, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.END | Gravity.CENTER_VERTICAL));
+        header.addView(close, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END | Gravity.CENTER_VERTICAL));
         root.addView(header);
 
         LinearLayout body = new LinearLayout(this);
@@ -164,7 +165,26 @@ public final class BlitzerSettings extends Activity {
         }
         ScrollView sv = new ScrollView(this);
         sv.addView(body);
-        root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+        FrameLayout content = new FrameLayout(this);
+        content.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1f));
+        if (home && BlitzerDe.enabled(this)) {
+            // The scroll content runs under the floating controls. Its final row clears them completely.
+            body.setPadding(0, dp(4), 0, dp(100));
+            LinearLayout bar = Glass.bar(this, palette);
+            Glass.tab(bar, palette, Icons.LIST, BlitzerDe.t("Übersicht", "Overview"), true, () -> sv.smoothScrollTo(0, 0));
+            Glass.tab(bar, palette, Icons.SCHEDULE, "Messradar", false, () -> open(this, PAGE_RADAR));
+            Glass.tab(bar, palette, Icons.CAR, BlitzerDe.t("Fahrt", "Drive"), false, () -> open(this, PAGE_BACKGROUND));
+            Glass.tab(bar, palette, Icons.REFRESH, BlitzerDe.t("Quelle", "Source"), false, () -> open(this, PAGE_BLITZER_SOURCE));
+            View fade = new View(this);
+            fade.setBackground(new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{bg() & 0x00FFFFFF, bg()}));
+            content.addView(fade, new FrameLayout.LayoutParams(-1, dp(115), Gravity.BOTTOM));
+            FrameLayout.LayoutParams dock = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+            dock.setMargins(dp(19), 0, dp(19), dp(14));
+            content.addView(bar, dock);
+        }
         setContentView(root);
         BlitzerDe.log("settings: page " + page);
     }
@@ -393,9 +413,9 @@ public final class BlitzerSettings extends Activity {
         TextView h = new TextView(this);
         h.setTag(HEADING);
         h.setText(text);
-        h.setTextColor(dark ? 0xFF8AB4F8 : 0xFF1A73E8);
-        h.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        h.setTypeface(Typeface.DEFAULT_BOLD);
+        h.setTextColor(text());
+        Glass.typography(h, 20, true);
+        if (android.os.Build.VERSION.SDK_INT >= 28) h.setAccessibilityHeading(true);
         h.setPadding(dp(20), dp(22), dp(20), dp(4));
         body.addView(h);
     }
@@ -469,6 +489,13 @@ public final class BlitzerSettings extends Activity {
     private TextView blitzerAction(LinearLayout body, String label, String sub, Runnable action) {
         LinearLayout row = rowBase(label, sub);
         row.setOnClickListener(v -> action.run());
+        TextView chevron = new TextView(this);
+        chevron.setText("›");
+        Glass.typography(chevron, 22, true);
+        chevron.setTextColor(palette.outline);
+        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        chevron.setPaddingRelative(dp(8), 0, 0, 0);
+        row.addView(chevron);
         body.addView(row);
         return sub == null ? null : (TextView) ((LinearLayout) row.getChildAt(0)).getChildAt(1);
     }
@@ -484,7 +511,7 @@ public final class BlitzerSettings extends Activity {
 
     static final String PAGE_BLITZER_CAMS = "blitzer_cams", PAGE_BLITZER_CLOSURES = "blitzer_closures",
             PAGE_BLITZER_HAZARDS = "blitzer_hazards", PAGE_BLITZER_WARN = "blitzer_warn", PAGE_BLITZER_CARD = "blitzer_card",
-            PAGE_BLITZER_ROUTE = "blitzer_route", PAGE_BLITZER_WAZE = "blitzer_waze", PAGE_BLITZER_DATA = "blitzer_data",
+            PAGE_BLITZER_ROUTE = "blitzer_route", PAGE_BLITZER_DATA = "blitzer_data",
             PAGE_BLITZER_DIAG = "blitzer_diag", PAGE_BLITZER_FREE = "blitzer_free", PAGE_BLITZER_DISTANCE = "blitzer_distance",
             PAGE_BLITZER_SOURCE = "blitzer_source", PAGE_BACKGROUND = "blitzer_background_mode", PAGE_RADAR = "messradar",
             // Pages of earlier versions, still opened by old shortcuts and links.
@@ -492,7 +519,7 @@ public final class BlitzerSettings extends Activity {
             PAGE_BLITZER_MORE = "blitzer_more", PAGE_BLITZER_SETUP = "blitzer_setup";
     /** Every page, in the order of the main page (and of a search's results). */
     private static final String[] PAGES = {PAGE_BLITZER_CAMS, PAGE_BLITZER_HAZARDS, PAGE_BLITZER_WARN, PAGE_BACKGROUND, PAGE_RADAR, PAGE_BLITZER_DISTANCE,
-            PAGE_BLITZER_CARD, PAGE_BLITZER_ROUTE, PAGE_BLITZER_FREE, PAGE_BLITZER_WAZE, PAGE_BLITZER_SOURCE, PAGE_BLITZER_DATA,
+            PAGE_BLITZER_CARD, PAGE_BLITZER_ROUTE, PAGE_BLITZER_FREE, PAGE_BLITZER_SOURCE, PAGE_BLITZER_DATA,
             PAGE_BLITZER_DIAG};
 
     /** The titles of Blitzer.de's pages. */
@@ -507,7 +534,6 @@ public final class BlitzerSettings extends Activity {
             case PAGE_BLITZER_CARD: return BlitzerDe.t("🗂️ Kästchen oben rechts", "🗂️ Card at the top right");
             case PAGE_BLITZER_ROUTE: return BlitzerDe.t("🛣️ Route", "🛣️ Route");
             case PAGE_BLITZER_FREE: return BlitzerDe.t("🚗 Fahrmodus (ohne Route)", "🚗 Drive mode (no route)");
-            case PAGE_BLITZER_WAZE: return BlitzerDe.t("🔵 Waze", "🔵 Waze");
             case PAGE_BLITZER_SOURCE: return BlitzerDe.t("🔄 Datenquelle", "🔄 Data source");
             case PAGE_BLITZER_DATA: return BlitzerDe.t("🔄 Offline, Updates und Sprache", "🔄 Offline, updates and language");
             case PAGE_BLITZER_DIAG: return BlitzerDe.t("🩺 Diagnose und Hilfe", "🩺 Diagnostics and help");
@@ -533,7 +559,6 @@ public final class BlitzerSettings extends Activity {
             case PAGE_BLITZER_ROUTE: return BlitzerDe.t("Liste der Route, Alternativrouten, Route einfärben", "The route's list, alternatives, route colour");
             case PAGE_BLITZER_FREE: return BlitzerDe.t("Knopf auf der Karte: warnt auf deinem Weg wie auf einer Route, Linie, Karte folgt, Bildschirm an",
                     "A button on the map: warns on your way as on a route, line, map follows, screen on");
-            case PAGE_BLITZER_WAZE: return BlitzerDe.t("Waze-Meldungen blau dazu, nur hier", "Waze's alerts in blue, only here");
             case PAGE_BLITZER_SOURCE: return BlitzerDe.sourceLabel();
             case PAGE_BLITZER_DATA: return BlitzerDe.t("Offline, Sprache, Updates, Sicherung", "Offline, language, updates, backup");
             case PAGE_BLITZER_DIAG: return BlitzerDe.t("Was in deiner Maps-Version läuft, melden, Statistik, Protokoll",
@@ -567,7 +592,6 @@ public final class BlitzerSettings extends Activity {
             case PAGE_BLITZER_DRIVE: case PAGE_BLITZER_CARD: buildCard(body); return;
             case PAGE_BLITZER_ROUTE: buildRoute(body); return;
             case PAGE_BLITZER_FREE: buildDrive(body); return;
-            case PAGE_BLITZER_WAZE: buildWaze(body); return;
             case PAGE_BLITZER_SOURCE: buildSource(body); return;
             case PAGE_BLITZER_OFFLINE: case PAGE_BLITZER_MORE: case PAGE_BLITZER_DATA: buildData(body); return;
             case PAGE_BLITZER_DIAG: buildDiagnose(body); buildHelp(body); return;
@@ -583,6 +607,33 @@ public final class BlitzerSettings extends Activity {
             recreate();
         });
         if (!BlitzerDe.enabled(this)) return;
+        SignalArtwork liveCard = new SignalArtwork(this, palette);
+        TextView statusTitle = new TextView(this);
+        Glass.typography(statusTitle, 22, true);
+        statusTitle.setText(BlitzerDe.t("Datenstand", "Data status"));
+        statusTitle.setTextColor(text());
+        liveCard.addView(statusTitle);
+        overviewRow = new TextView(this);
+        Glass.typography(overviewRow, 14, false);
+        overviewRow.setTextColor(text());
+        overviewRow.setText(BlitzerDe.overview());
+        overviewRow.setPadding(0, dp(4), 0, dp(14));
+        liveCard.addView(overviewRow);
+        TextView retry = new TextView(this);
+        Glass.typography(retry, 13, true);
+        retry.setText(Glyph.decorate("🔄  " + BlitzerDe.t("Neu laden", "Reload"), false, dark));
+        retry.setTextColor(palette.onPrimary);
+        retry.setPadding(dp(14), dp(8), dp(14), dp(8));
+        retry.setBackground(Glass.solid(this, palette.primary, 20));
+        liveCard.addView(retry, new LinearLayout.LayoutParams(-2, -2));
+        liveCard.setOnClickListener(v -> {
+            Glass.select(retry);
+            BlitzerDe.retryNow();
+            refreshSummary();
+        });
+        LinearLayout.LayoutParams hero = new LinearLayout.LayoutParams(-1, -2);
+        hero.setMargins(dp(16), dp(4), dp(16), dp(10));
+        body.addView(liveCard, 0, hero);
         if (!locationAllowed()) {
             blitzerAction(body, BlitzerDe.t("⚠️ Standort erlauben", "⚠️ Allow location"),
                     BlitzerDe.t("Ohne Standort lädt und warnt Blitzer.de nicht um dich herum. Tippen zum Erlauben",
@@ -590,11 +641,6 @@ public final class BlitzerSettings extends Activity {
                     () -> requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
                             android.Manifest.permission.ACCESS_COARSE_LOCATION}, 1));
         }
-        overviewRow = blitzerAction(body, BlitzerDe.t("Status (tippen: neu laden)", "Status (tap to reload)"),
-                BlitzerDe.overview(), () -> {
-                    BlitzerDe.retryNow();
-                    refreshSummary();
-                });
         String newer = Update.newer(this);
         if (newer != null) {
             blitzerAction(body, "🆕 " + BlitzerDe.f("Neue Version %s", "New version %s", newer),
@@ -612,6 +658,10 @@ public final class BlitzerSettings extends Activity {
         search.setSingleLine(true);
         search.setTextColor(text());
         search.setHintTextColor(summary());
+        Glass.typography(search, 16, false);
+        search.setBackground(Glass.surface(this, palette, 0, 255, 26));
+        search.setMinHeight(dp(50));
+        search.setPadding(dp(18), dp(10), dp(18), dp(10));
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
         sl.setMargins(dp(16), dp(8), dp(16), dp(8));
         body.addView(search, sl);
@@ -825,7 +875,7 @@ public final class BlitzerSettings extends Activity {
         }, 1500);
     }
 
-    private int accent() { return dark ? 0xFF8AB4F8 : 0xFF1A73E8; }
+    private int accent() { return palette.primary; }
 
     /** The setup's current step drawn anew into [body], scrolled to its top. */
     private void setupGo(LinearLayout body, int step) {
@@ -846,15 +896,15 @@ public final class BlitzerSettings extends Activity {
         return t;
     }
 
-    /** A choice as a large card: [selected] outlined in blue. */
+    /** A choice as a large card with a contrasting selection ring. */
     private View setupCard(String title, String sub, boolean selected, Runnable onTap) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(dp(18), dp(14), dp(18), dp(14));
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
         bg.setCornerRadius(dp(16));
-        bg.setStroke(dp(selected ? 2 : 1), selected ? accent() : (dark ? 0xFF444746 : 0xFFDADCE0));
-        bg.setColor(selected ? (dark ? 0x338AB4F8 : 0x141A73E8) : 0);
+        bg.setStroke(dp(selected ? 2 : 1), selected ? accent() : palette.outlineVariant);
+        bg.setColor(selected ? palette.cardHighest : palette.cardHigh);
         c.setBackground(bg);
         TextView t = new TextView(this);
         t.setText((selected ? "✓ " : "") + title);
@@ -903,7 +953,7 @@ public final class BlitzerSettings extends Activity {
             View seg = new View(this);
             android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
             g.setCornerRadius(dp(2));
-            g.setColor(i <= step ? accent() : (dark ? 0xFF444746 : 0xFFDADCE0));
+            g.setColor(i <= step ? accent() : palette.outlineVariant);
             seg.setBackground(g);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(4), 1f);
             lp.setMargins(dp(2), 0, dp(2), 0);
@@ -911,7 +961,7 @@ public final class BlitzerSettings extends Activity {
         }
         body.addView(bar);
         body.addView(setupText(BlitzerDe.f("Schritt %1$s von %2$s", "Step %1$s of %2$s", step + 1, SETUP_STEPS), 13, false, summary()));
-        int pick = dark ? 0xFF8AB4F8 : 0xFF1A73E8;
+        int pick = palette.primary;
         int H = BlitzerDe.H_DEFAULT, C = BlitzerDe.SHOW_ALL, POLICE = 1 << BlitzerDe.G_POLICE;
         switch (step) {
             case 0: {
@@ -1052,7 +1102,7 @@ public final class BlitzerSettings extends Activity {
         TextView next = new TextView(this);
         boolean last = step == SETUP_STEPS - 1;
         next.setText(last ? BlitzerDe.t("Los geht's", "Let's go") : BlitzerDe.t("Weiter", "Next"));
-        next.setTextColor(dark ? 0xFF062E6F : 0xFFFFFFFF);
+        next.setTextColor(palette.onPrimary);
         next.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         next.setTypeface(Typeface.DEFAULT_BOLD);
         next.setPadding(dp(28), dp(12), dp(28), dp(12));
@@ -1138,8 +1188,8 @@ public final class BlitzerSettings extends Activity {
                 BlitzerDe.t("Mobile Blitzer, die noch niemand bestätigt hat, weder auf der Karte noch im Kästchen noch als Warnung",
                         "Mobile traps nobody has confirmed yet: not on the map, in the card or warned about"));
         blitzerSwitch(body, BlitzerDe.KEY_PIN_DETAILS, BlitzerDe.t("Pin antippen zeigt die Infos", "Tapping a pin shows its details"),
-                BlitzerDe.t("Wie bei Blitzer.de: gemeldet, bestätigt, Tempo, Beschreibung – für jeden Blitzer, jede Gefahr und Waze-Meldung auf der Karte, auch in der Navigation",
-                        "As in Blitzer.de: reported, confirmed, limit, description -- for every camera, hazard and Waze alert on the map, also while navigating"));
+                BlitzerDe.t("Wie bei Blitzer.de: gemeldet, bestätigt, Tempo, Beschreibung – für jeden Blitzer und jede Gefahr auf der Karte, auch in der Navigation",
+                        "As in Blitzer.de: reported, confirmed, limit, description -- for every camera and hazard on the map, also while navigating"));
         blitzerSwitch(body, BlitzerDe.KEY_REPORT_HOLD, BlitzerDe.t("Gedrückt halten: „Hier melden“", "Long press: \"Report here\""),
                 BlitzerDe.t("Hältst du irgendwo auf der Karte gedrückt, erscheint dort „📣 Hier melden“: Blitzer, Polizei oder Gefahr wählen, "
                                 + "und ein Blitzer geht mit einem Link zur Stelle an die Verkehrsredaktion von Blitzer.de – per WhatsApp oder Telegram, "
@@ -1360,10 +1410,23 @@ public final class BlitzerSettings extends Activity {
         blitzerChoice(body, Messradar.LEVEL, BlitzerDe.t("Mindeststufe", "Minimum level"),
                 new String[]{BlitzerDe.t("Alle Stufen", "All levels"),BlitzerDe.t("Orange und Rot", "Orange and red"),BlitzerDe.t("Nur Rot", "Red only")},0);
         blitzerSwitch(body, Messradar.NUMBERS, BlitzerDe.t("Meldechance in Prozent", "Report chance in percent"),
-                BlitzerDe.t("Nur bei großem Zoom, genug Beobachtungen und geprüfter Genauigkeit.", "Only at high zoom with enough data and verified calibration."));
+                BlitzerDe.t("Auf der Karte und im Kästchen, sobald die Schätzung ausreichend geprüft ist.",
+                        "On the map and card once the estimate is sufficiently calibrated."));
         blitzerSwitch(body, Messradar.SHARE, BlitzerDe.t("Gemeinsame Prognosedatei laden", "Download shared forecast"),
                 BlitzerDe.t("Optionaler Download von GitHub ohne Koordinaten. GitHub sieht die IP-Adresse. Lokale Daten bleiben auf dem Gerät.",
                         "Optional download from GitHub without coordinates. GitHub sees your IP address. Local data stays on this device."));
+        note(body,BlitzerDe.t("Die Uhr zeigt einen historischen Standort. 10/60 bedeutet zehn Tage mit einem neuen Einsatz in den letzten 60 Tagen. Antippen öffnet den Verlauf.",
+                "The clock marks a historical site. 10/60 means ten days with a new deployment in the past 60 days. Tap for history."));
+        blitzerAction(body,BlitzerDe.t("Monatsdaten herunterladen","Download monthly history"),
+                BlitzerDe.t("Öffentliche Statistik wiederkehrender Standorte als CSV.gz auf GitHub. Enthält keine Daten von deinem Gerät.",
+                        "Public statistics for recurring sites as CSV.gz on GitHub. Does not include your device data."),()->{
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(Messradar.HISTORY)));
+            } catch(android.content.ActivityNotFoundException | SecurityException unavailable) {
+                android.widget.Toast.makeText(this,BlitzerDe.t("Kein Browser verfügbar","No browser available"),
+                        android.widget.Toast.LENGTH_SHORT).show();
+            }
+        });
         heading(body, BlitzerDe.t("Lernstand", "Learning progress"));
         Runnable refreshProgress=radarProgress(body);
         refreshProgress.run();
@@ -1473,8 +1536,8 @@ public final class BlitzerSettings extends Activity {
                 BlitzerDe.t("Zählt Meldungen im sichtbaren Kartenausschnitt.",
                         "Counts reports in the visible area."));
         blitzerSwitch(body, BlitzerDe.KEY_CARD_MINI, BlitzerDe.t("Klein, wenn nichts ansteht", "Small while there is nothing to tell"),
-                BlitzerDe.t("Automatisch klein, wenn in den nächsten 5 km oder der längeren Vorschau nichts ansteht. Ein Wisch nach rechts klappt das Kästchen jederzeit ein.",
-                        "Shrink automatically if nothing is ahead within 5 km or your longer preview. Swipe right to collapse at any time."));
+                BlitzerDe.t("Klappt bei automatischer Vorschau ein, wenn auf dem nächsten Kilometer nichts ansteht. Warnungen und längere selbst gewählte Vorschauen bleiben sichtbar. Wische nach rechts zum Einklappen.",
+                        "With automatic preview, collapse when there is nothing ahead within 1 km. Alerts and longer custom previews stay visible. Swipe right to collapse."));
         note(body, BlitzerDe.t("Was im Kästchen erscheint, wenn es vor dir liegt, stellst du je Art ein: unter 📷 Blitzer und Polizei bzw. ⚠️ Gefahren → „🗂️ Im Kästchen“.",
                 "What shows in the card when it lies ahead is set per kind: under 📷 Cameras and police or ⚠️ Hazards → \"🗂️ In the card\"."));
         blitzerSwitch(body, BlitzerDe.KEY_CARD_BAND, BlitzerDe.t("Streifen bis zum Nächsten", "Strip up to what is next"),
@@ -1504,7 +1567,7 @@ public final class BlitzerSettings extends Activity {
                 BlitzerDe.t("Mit dem Finger an eine andere Stelle ziehen; die Stelle bleibt gespeichert – für die Karte und für die Navigation je eine. Liegen Knöpfe von Maps darunter, weicht es von selbst aus",
                         "Drag it elsewhere with a finger; the place is kept -- one for the map, one for navigation. With Maps' buttons under it, it moves out of their way by itself"));
         blitzerChoice(body, BlitzerDe.KEY_CARD_SIZE, BlitzerDe.t("Größe des Kästchens", "Size of the card"), BlitzerDe.sizeLabels(), 1);
-        blitzerChoice(body, BlitzerDe.KEY_CARD_ALPHA, BlitzerDe.t("Deckkraft des Kästchens", "Card opacity"), BlitzerDe.alphaLabels(), 0);
+        blitzerChoice(body, BlitzerDe.KEY_CARD_ALPHA, BlitzerDe.t("Deckkraft des Kästchens", "Card opacity"), BlitzerDe.alphaLabels(), 1);
         blitzerChoice(body, BlitzerDe.KEY_CARD_LOOK, BlitzerDe.t("Aussehen des Kästchens", "Look of the card"), BlitzerDe.cardLookLabels(), 0);
         blitzerAction(body, BlitzerDe.t("Positionen zurücksetzen", "Reset the positions"),
                 BlitzerDe.t("Kästchen und Knöpfe wieder an ihre Standardstelle", "Card and buttons back where they start"), () -> {
@@ -1831,71 +1894,6 @@ public final class BlitzerSettings extends Activity {
         body.addView(avoid);
     }
 
-    /** Waze's alerts beside Blitzer.de's: on or off, which kinds, the chime, what came from Waze, bearinmind's display. */
-    private void buildWaze(LinearLayout body) {
-        Switch waze = new Switch(this);
-        waze.setChecked(WazeAlerts.enabled(this) && WazeAlerts.onMap(this));
-        body.addView(toggleRow(BlitzerDe.t("Waze-Meldungen dazu, blau markiert 🔵", "Waze's alerts besides, marked blue 🔵"),
-                BlitzerDe.t("Mit 🔵 vor dem Symbol und „Waze ·“ im Namen. Meldet Blitzer.de dasselbe, gibt es nur den Blitzer.de-Pin, mit „+ Waze“, und nur eine Warnung. Braucht Waze mit „Meldungen mit Maps teilen“, offen (auch im Hintergrund)",
-                        "With 🔵 before the symbol and \"Waze ·\" in the name. Where Blitzer.de has the same, only its pin shows, with \"+ Waze\", and one warning. Needs Waze with Share alerts with Maps, open (the background is enough)"), waze));
-        waze.setOnCheckedChangeListener((CompoundButton b, boolean checked) -> {
-            WazeAlerts.setEnabled(this, checked);
-            if (checked) WazeAlerts.setOnMap(this, true);
-            // Without Blitzer.de's Waze, bearinmind's own Waze display comes back.
-            if (!checked && WazeHost.only(this)) WazeHost.setOnly(this, false);
-            recreate();
-        });
-        if (WazeAlerts.enabled(this)) {
-            blitzerMask(body, WazeAlerts.KEY_SHOWN, BlitzerDe.t("Welche Waze-Meldungen", "Which Waze alerts"), WazeAlerts.kindLabels(),
-                    WazeAlerts.ALL_KINDS, WazeAlerts.SHOWN_DEFAULT);
-            Switch chime = new Switch(this);
-            chime.setChecked(WazeAlerts.chime(this));
-            body.addView(toggleRow(BlitzerDe.t("Ton und Hinweis bei Waze-Meldung voraus", "Chime and note for a Waze alert ahead"),
-                    BlitzerDe.t("Einmal je Meldung, wenn sie auf deiner Strecke vor dir liegt; der Hinweis steht 20 Sekunden blau im Kästchen. Wie bei Blitzer.de unter „Was wo erscheint“: nur Arten, die im Kästchen stehen, Ton nur, wo „Warnen“ an ist",
-                            "Once for each, when it lies ahead on your way; the note shows blue on the card for 20 seconds. As Blitzer.de's under \"What shows where\": only kinds in the card, a chime only where \"Warn\" is on"), chime));
-            chime.setOnCheckedChangeListener((CompoundButton b, boolean checked) -> WazeAlerts.setChime(this, checked));
-            Switch start = new Switch(this);
-            start.setChecked(WazeAlerts.startWaze(this));
-            body.addView(toggleRow(BlitzerDe.t("Waze mit Maps starten", "Start Waze with Maps"),
-                    BlitzerDe.t("Startet Waze im Hintergrund, solange Maps offen ist oder navigiert", "Starts Waze in the background while Maps is open or navigating"), start));
-            start.setOnCheckedChangeListener((CompoundButton b, boolean checked) -> WazeAlerts.setStartWaze(this, checked));
-            LinearLayout state = rowBase(BlitzerDe.t("Von Waze", "From Waze"), WazeAlerts.statusText());
-            TextView stateSub = (TextView) ((LinearLayout) state.getChildAt(0)).getChildAt(1);
-            state.setOnClickListener(v -> WazeAlerts.ask());
-            body.addView(state);
-            live(() -> stateSub.setText(WazeAlerts.statusText()));
-        }
-        wazeOnlyRow(body);
-    }
-
-    /**
-     * With bearinmind's Waze in this Maps too: all of its Waze settings off, Blitzer.de showing Waze alone (nothing twice),
-     * or both; and one action turning every Waze thing off.
-     */
-    private void wazeOnlyRow(LinearLayout body) {
-        if (WazeHost.theirsPresent()) {
-            Switch only = new Switch(this);
-            only.setChecked(WazeHost.only(this));
-            body.addView(toggleRow(BlitzerDe.t("bearinminds Waze komplett aus", "bearinmind's Waze completely off"),
-                    BlitzerDe.t("Schaltet alle Waze-Einstellungen unter „Waze & external data source“ aus – Meldungen, Pins, Ton und Waze-Start. "
-                            + "Blitzer.de zeigt Waze dann allein (blau), nichts kommt doppelt. Wieder aus: bearinminds Einstellungen kommen zurück, wie sie waren",
-                            "Turns off every Waze setting under Waze & external data source -- alerts, pins, chime and starting Waze. Blitzer.de then "
-                            + "shows Waze alone (blue), nothing comes twice. Off again: bearinmind's settings come back as they were"), only));
-            only.setOnCheckedChangeListener((CompoundButton b, boolean checked) -> {
-                WazeHost.setOnly(this, checked);
-                recreate();
-            });
-        }
-        blitzerAction(body, BlitzerDe.t("Waze ganz ausschalten", "Turn Waze off completely"),
-                WazeHost.theirsPresent() ? BlitzerDe.t("Blitzer.de und bearinmind: keine Waze-Meldungen, kein Ton, Waze wird nicht gestartet",
-                        "Blitzer.de and bearinmind: no Waze alerts, no chime, Waze is not started")
-                        : BlitzerDe.t("Keine Waze-Meldungen, kein Ton, Waze wird nicht gestartet", "No Waze alerts, no chime, Waze is not started"),
-                () -> confirm(BlitzerDe.t("Waze ganz aus", "Waze off"), BlitzerDe.t("Alle Waze-Funktionen ausschalten?", "Turn off everything Waze?"), () -> {
-                    WazeHost.allOff(this);
-                    recreate();
-                }));
-    }
-
     /** All data-source settings on one page, so the app source, its risk and the fallback are easy to find. */
     private void buildSource(LinearLayout body) {
         TextView actual = blitzerAction(body, BlitzerDe.t("Aktive Quelle", "Active source"), BlitzerDe.sourceLabel(),
@@ -2151,20 +2149,23 @@ public final class BlitzerSettings extends Activity {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(dp(20), dp(10), dp(20), dp(10));
+        Glass.tile(r, palette);
+        r.setPadding(dp(16), dp(13), dp(16), dp(13));
         r.setMinimumHeight(dp(60));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         TextView tv = new TextView(this);
-        tv.setText(label);
+        tv.setText(Glyph.decorate(label, false, dark));
         tv.setTextColor(text());
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        Glass.typography(tv, 16, true);
         col.addView(tv);
         if (sub != null) {
             TextView s = new TextView(this);
             s.setText(sub);
             s.setTextColor(summary());
-            s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            Glass.typography(s, 14, false);
+            s.setPadding(0, dp(3), 0, 0);
+            s.setLineSpacing(0, 1.07f);
             col.addView(s);
         }
         r.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -2177,6 +2178,8 @@ public final class BlitzerSettings extends Activity {
         LinearLayout r = rowBase(label, sub);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMarginStart(dp(12));
+        Glass.toggle(sw, palette);
+        sw.setContentDescription(label);
         r.addView(sw, lp);
         r.setOnClickListener(v -> { if (sw.isEnabled()) sw.toggle(); });
         return r;

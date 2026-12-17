@@ -22,7 +22,7 @@ import java.util.WeakHashMap;
  * through withLocal(), so Local saved is drawn the same way, among the map's own labels, and asks
  * it to draw again whenever Local saved changes. A list set to "Hide on map" is left out.
  *
- * The speed cameras', Flock cameras' and Waze alerts' pins go the same way, in microG Maps too
+ * The speed cameras' and Flock cameras' pins go the same way, in microG Maps too
  * (issue #55) -- where the account's own places are Maps' to draw, so Local saved's copies of them
  * are not added there.
  *
@@ -77,13 +77,6 @@ public final class SavedOnMap {
                 }
                 out.addAll(cameras);
             }
-            if (Shapes.wazeAlertsPatched()) {
-                List<Object> waze = WazeAlerts.mapItems();
-                synchronized (ours) {
-                    ours.addAll(waze);
-                }
-                out.addAll(waze);
-            }
             return immutable(out);
         } catch (Throwable t) {
             android.util.Log.w("UA", "saved places on the map", t);
@@ -123,10 +116,9 @@ public final class SavedOnMap {
         return android.util.Log.isLoggable("UA", android.util.Log.DEBUG);
     }
 
-    /** Whether a warning pin may be drawn: Waze alerts or cameras turned on for the map. */
+    /** Whether a warning pin may be drawn: cameras turned on for the map. */
     private static boolean pinsOnRoute() {
-        return (Shapes.wazeAlertsPatched() && WazeAlerts.MAP)
-                || (Shapes.speedCamerasPatched() && (SpeedCameras.MAP || SpeedCameras.FLOCK_MAP));
+        return (Shapes.speedCamerasPatched() && (SpeedCameras.MAP || SpeedCameras.FLOCK_MAP));
     }
 
     /** From the generator's redraw: the list to draw again -- its own places, not a route's pins only. */

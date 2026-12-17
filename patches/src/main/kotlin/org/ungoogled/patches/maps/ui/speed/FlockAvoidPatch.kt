@@ -425,7 +425,7 @@ val flockAvoidPatch = bytecodePatch(
     description = "Steers driving directions around Flock cameras: when Google's route passes one, a camera-free " +
         "way is worked out with BRouter, an OpenStreetMap router, and Maps asks Google again for a route through " +
         "it, so Google still times and navigates the trip, and keeps it through reroutes. A detour longer than " +
-        "half again the distance is dropped. Off until turned on in Waze & external data source, with Flock " +
+        "half again the distance is dropped. Off until turned on in Driving alerts, with Flock " +
         "cameras; your route's start and end go to brouter.de. Trips with stops are left as they are.",
     default = true,
 ) {

@@ -158,8 +158,8 @@ private val blitzerManifestPatch = resourcePatch(description = "Declares Blitzer
  * Maps' Application runs is the nearest one up its class chain (GoogleMapsApplication inherits it); when none of Maps'
  * classes has one, the Application gets one that calls Android's first.
  */
-private fun BytecodePatchContext.hookStart() {
-    val name = applicationClass ?: throw PatchException("the manifest names no Application class")
+internal fun BytecodePatchContext.hookStart(application: String? = applicationClass, entry: String = "Init;->application") {
+    val name = application ?: throw PatchException("the manifest names no Application class")
     val type = "L" + name.replace('.', '/') + ";"
     var owner: String? = type
     while (owner != null) {
@@ -170,7 +170,7 @@ private fun BytecodePatchContext.hookStart() {
             val onCreate = mutableClassDefBy(owner).methods.single { it.name == "onCreate" && it.parameterTypes.isEmpty() && it.returnType == "V" }
             onCreate.addInstructions(
                 onCreate.afterForeignHooks(),
-                "invoke-static/range { p0 .. p0 }, ${PKG}Init;->application(Landroid/content/Context;)V",
+                "invoke-static/range { p0 .. p0 }, ${PKG}$entry(Landroid/content/Context;)V",
             )
             return
         }
@@ -186,7 +186,7 @@ private fun BytecodePatchContext.hookStart() {
                     0,
                     """
                         invoke-super { p0 }, $parent->onCreate()V
-                        invoke-static { p0 }, ${PKG}Init;->application(Landroid/content/Context;)V
+                        invoke-static { p0 }, ${PKG}$entry(Landroid/content/Context;)V
                         return-void
                     """,
                 )
@@ -218,24 +218,14 @@ private fun BytecodePatchContext.hookScreen() {
 @Suppress("unused")
 val blitzerPatch = bytecodePatch(
     name = "Blitzer.de Morphe patch",
-    description = "Blitzer.de in Google Maps: Live-Blitzer, Kontrollen, feste Blitzer, Staus, Baustellen und Gefahren " +
-        "als Pins auf Maps' eigener Karte, standardmäßig direkt aus den Servern der Blitzer.de-App (deren Schlüssel " +
-        "und SQLite-Datenbanken; Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte), optional von der Website " +
-        "(bei Ausfall der App-Quelle automatisch), " +
-        "Stau mit Zeitverlust und Länge, Gefahren mit dem genauen Namen der App (Pannenfahrzeug statt Hindernis), " +
-        "Kommentare optional direkt aus Maps lesen und schreiben, Kästchen wahlweise dunkel während der Navigation, " +
-        "Detailfenster mit Zieh-Griff (nach unten ziehen, unten schließen, halbwegs zurückfedern), " +
-        "Warnungen auf der Route (Kästchen oben rechts mit Countdown, Ton, Ansage, Vibration), Fahrmodus " +
-        "ohne Route (warnt auf dem Weg, den du wahrscheinlich fährst), Sperrungen umfahren, optional Waze-Meldungen " +
-        "(blau markiert). Alles in den eigenen Einstellungen schaltbar (Deutsch, Englisch, Französisch). Für die " +
-        "Google-Maps-Patches von bearinmind (github.com/bearinmindcat/morphe-patches): zusammen mit ihnen patchen. " +
-        "Ohne feste Versionsliste: was eine Maps-Version nicht hergibt, fällt einzeln weg (Einstellungen > Diagnose). " +
-        "· aus openhands agent",
+    description = "Blitzer.de mit BitChord-Kästchen, Live-Meldungen und Messradar in Google Maps. " +
+        "Kartenpunkte, 3D-Modelle, Gefahren, Sperrungen, akustische und visuelle Hinweise, " +
+        "Navigation, Fahrmodus und optionaler Hintergrunddienst. Deutsch, Englisch und Französisch. " +
+        "Die verfügbaren Funktionen hängen von der Maps-Version ab. Details unter Diagnose.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_MAPS, COMPATIBILITY_UNGOOGLED_MAPS)
-    dependsOn(blitzerManifestPatch)
-    extendWith("extensions/tro123n-blitzer.mpe")
+    dependsOn(blitzerManifestPatch, mapsViews)
 
     execute {
         // Each hook on its own: one that does not find its place in this Maps version is left out, and what it
@@ -309,22 +299,9 @@ val blitzerPatch = bytecodePatch(
         } catch (e: Throwable) {
             logger.info("Blitzer.de: bearinmind's Customization screen: ${reason(e)}")
         }
-        try {
-            hookWazePage()
-            logger.info("Blitzer.de: bearinmind's Waze page: ok")
-        } catch (e: Throwable) {
-            logger.info("Blitzer.de: bearinmind's Waze page: ${reason(e)}")
-        }
     }
 }
 
-private const val WAZE_HOST = "Lio/github/tro123n/blitzer/WazeHost;"
-
-/**
- * Blitzer.de's rows on bearinmind's "Waze & external data source" page (org.ungoogled.ui.CustomizationActivity's
- * buildWazePage): its settings, and Waze's alerts only through Blitzer.de. Nothing when bearinmind's settings are not
- * in this Maps.
- */
 /**
  * A "Blitzer.de" row at the top of bearinmind's Customization screen (buildMainPage): the settings stay reachable
  * there with the card switched off.
@@ -335,16 +312,6 @@ private fun BytecodePatchContext.hookCustomizationMain() {
     val page = screen.methods.firstOrNull {
         it.name == "buildMainPage" && it.returnType == "V" && it.parameterTypes.map { p -> p.toString() } == listOf("Landroid/widget/LinearLayout;")
     } ?: throw PatchException("its main page not found")
-    if (page.implementation?.instructions?.any { it.methodRef()?.definingClass == WAZE_HOST && it.methodRef()?.name == "mainPage" } == true) return
-    page.addInstructions(0, "invoke-static/range {p0 .. p1}, $WAZE_HOST->mainPage(Landroid/app/Activity;Landroid/widget/LinearLayout;)V")
-}
-
-private fun BytecodePatchContext.hookWazePage() {
-    val screen = mutableClassDefByOrNull("Lorg/ungoogled/ui/CustomizationActivity;")
-        ?: throw PatchException("bearinmind's settings are not in this Maps")
-    val page = screen.methods.firstOrNull {
-        it.name == "buildWazePage" && it.returnType == "V" && it.parameterTypes.map { p -> p.toString() } == listOf("Landroid/widget/LinearLayout;")
-    } ?: throw PatchException("its Waze page not found")
-    if (page.implementation?.instructions?.any { it.methodRef()?.definingClass == WAZE_HOST } == true) return
-    page.addInstructions(0, "invoke-static/range {p0 .. p1}, $WAZE_HOST->page(Landroid/app/Activity;Landroid/widget/LinearLayout;)V")
+    if (page.implementation?.instructions?.any { it.methodRef()?.definingClass == MAPS_HOST && it.methodRef()?.name == "mainPage" } == true) return
+    page.addInstructions(0, "invoke-static/range {p0 .. p1}, $MAPS_HOST->mainPage(Landroid/app/Activity;Landroid/widget/LinearLayout;)V")
 }

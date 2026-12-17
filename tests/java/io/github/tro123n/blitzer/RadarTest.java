@@ -85,6 +85,29 @@ public final class RadarTest {
         byte[] bytes=data.toByteArray();
         RadarFeed.Batch result=RadarFeed.parse(new ByteArrayInputStream(bytes),at(365,9));
         check("central feed is usable on device",result.current(at(365,9)).size()==1 && result.current(at(365,9)).get(0).level==3);
+        check("legacy feeds never invent coverage or zero counts",
+                !result.current(at(365,9)).get(0).history() && result.current(at(365,9)).get(0).shared);
+        data.reset();
+        RadarFeed.exportEvidence(restored,at(365,8),data);
+        byte[] detailed=data.toByteArray();
+        RadarFeed.Batch decoded=RadarFeed.parse(new ByteArrayInputStream(detailed),at(365,10));
+        RadarFeed.Point history=decoded.current(at(365,10)).get(0);
+        check("v2 only counts the previous 60 Berlin dates and excludes today",
+                history.history() && history.recent()==42 && history.observed()==60 &&
+                history.slotHits==260 && history.windows==364 && history.lastDeployment()==day-1);
+        check("published and local evidence agree",
+                history.deployments==morning.deployments && history.coverage==morning.coverage &&
+                history.shared && history.current(at(365,11)) && !history.current(at(365,12)));
+        check("no evening forecasts added by v2",decoded.current(at(365,17)).isEmpty());
+        reject(Arrays.copyOf(detailed,detailed.length-4),at(365,8),"truncated v2 rejected");
+        reject(detailed,at(366,8),"stale v2 rejected");
+        for(int pos:new int[]{12,25,33,43}) {
+            byte[] raw=new java.util.zip.GZIPInputStream(new ByteArrayInputStream(detailed)).readAllBytes();
+            raw[pos]=(byte)0xff;
+            data.reset();
+            try(OutputStream gzip=new java.util.zip.GZIPOutputStream(data)){gzip.write(raw);}
+            reject(data.toByteArray(),at(365,9),"invalid v2 slot mask, date or hit count rejected at "+pos);
+        }
         check("day rollover drops old points",result.current(at(366,0)).isEmpty());
         reject(bytes,at(366,9),"stale forecast rejected");
         reject(bytes,at(364,9),"future forecast rejected");

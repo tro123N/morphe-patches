@@ -652,7 +652,7 @@ final class Drive {
     }
 
     /**
-     * For Waze's alerts: metres from you to [lat],[lng] along the way (40 m beside it at most), -1 when it is not on
+     * Metres from you to [lat],[lng] along the way (40 m beside it at most), -1 when it is not on
      * the way ahead, NaN when there is no way (they go by the heading then).
      */
     static double aheadOnWay(double lat, double lng) {

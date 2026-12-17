@@ -27,7 +27,7 @@ import java.util.List;
 
 /**
  * A tap on one of the pins shows what Blitzer.de knows about it, as its own app does (Details): gemeldet, bestätigt,
- * Tempo, Beschreibung -- for every camera and hazard on the map, and Waze's alerts.
+ * Tempo, Beschreibung -- for every camera and hazard on the map.
  *
  * Maps' window hands its touches here first (its callback, wrapped). A press that lands on a pin -- one Maps draws,
  * found by projecting the pins with Maps' own camera, or one drawn over the navigation map (NavPins) -- is held back:
@@ -281,14 +281,15 @@ final class PinTaps implements Window.Callback {
      * the overlay's thread asks Maps' camera, the gesture kept meanwhile. False: Maps gets it at once.
      */
     private boolean start(MotionEvent e) {
-        if (!BlitzerDe.ON || !BlitzerDe.PIN_DETAILS || (!BlitzerDe.MAP && !WazeAlerts.MAP)) return false;
+        if (!BlitzerDe.ON || !BlitzerDe.PIN_DETAILS || !BlitzerDe.MAP) return false;
         if (!onMapNow) return false;   // not on the map itself (mapAt, for this gesture)
         final float x = e.getX(), y = e.getY();
         if (buttonColumn(x, y, surfaceAt[0], surfaceAt[1], surfaceAt[2], surfaceAt[3], density)) return false;
         downX = e.getRawX();
         downY = e.getRawY();
+        Object overlay=NavPins.pinAt(x,y);
         if (NavPins.drawing()) {
-            Object what = NavPins.pinAt(x, y);
+            Object what = overlay;
             if (what == null) {
                 // A traffic layer's symbol is not one of the overlay's pins: take the nearest known point, as on
                 // the map above, instead of leaving the tap to Maps' coordinate sheet.
@@ -315,7 +316,8 @@ final class PinTaps implements Window.Callback {
             } catch (Throwable ignored) {
                 // Maps' camera not there (yet): no pin.
             }
-            final Object found = what;
+            // Maps' projected live pins win a tie with a historical label.
+            final Object found = what != null ? what : overlay;
             BlitzerDe.MAIN.post(() -> checked(id, found));
         });
         return true;
@@ -429,9 +431,9 @@ final class PinTaps implements Window.Callback {
             a.getWindow().getDecorView().performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         } catch (Throwable ignored) {
         }
-        Trace.event("pin tapped: " + (what instanceof BlitzerDe.Cam ? BlitzerDe.title((BlitzerDe.Cam) what) : "waze"));
+        Trace.event("pin tapped: " + (what instanceof BlitzerDe.Cam ? BlitzerDe.title((BlitzerDe.Cam) what) : "forecast"));
         if (what instanceof BlitzerDe.Cam) Details.show(a, (BlitzerDe.Cam) what);
-        else if (what instanceof WazeAlerts.Alert) Details.showWaze(a, (WazeAlerts.Alert) what);
+        else if (what instanceof RadarFeed.Point) Details.forecast(a,(RadarFeed.Point)what);
     }
 
     // ---- what is under the finger -----------------------------------------------------------
@@ -468,21 +470,6 @@ final class PinTaps implements Window.Callback {
                     best = dd;
                     found = c;
                 }
-            }
-        }
-        if (WazeAlerts.MAP) {
-            try {
-                for (WazeAlerts.Alert w : WazeAlerts.current()) {
-                    if (BlitzerDe.ON && BlitzerDe.blitzerFor(w.lat, w.lng, w.kind) != null) continue;
-                    if (!Pins.screen(proj, w.lat, w.lng, POINT)) continue;
-                    float dx = left + POINT[0] * sx - x, dy = top + POINT[1] * sy - y, dd = dx * dx + dy * dy;
-                    if (dd < best) {
-                        best = dd;
-                        found = w;
-                    }
-                }
-            } catch (Throwable ignored) {
-                // Waze's list changed while read: its pins are not tapped this time.
             }
         }
         if (found == null && BlitzerDe.MAP) {

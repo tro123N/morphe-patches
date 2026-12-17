@@ -15,8 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Where the phone is, whether Maps is on the screen, and whether it is navigating -- what Blitzer.de and the
- * Waze alerts work from. Location comes straight from Android (GPS, plus the network and other apps' fixes until
+ * Where the phone is, whether Maps is on the screen, and whether it is navigating.
+ * Location comes straight from Android (GPS, plus the network and other apps' fixes until
  * GPS has one), only while Blitzer.de is on and Maps is open, navigating, or warning in the background.
  * Navigation's start and end come from the navigation hook (Nav); without it Maps still works, the warnings
  * just do not know a guided trip from a free drive.
@@ -98,11 +98,6 @@ final class Gps {
             if (!on) Pocket.navigationEnded();
             BlitzerBanner.dataChanged();   // the card: navigation's line and place
             NavPins.kick();
-            try {
-                WazeAlerts.navigating(on);
-            } catch (Throwable t) {
-                BlitzerDe.log("waze: " + t);
-            }
         });
     }
 

@@ -39,13 +39,13 @@ private object SpeedometerSpeedFingerprint : Fingerprint(
 @Suppress("unused")
 val speedingChimePatch = bytecodePatch(
     name = "Speeding chime",
-    description = "Plays a chime when your speed passes the speed limit during navigation, as Waze does. " +
-        "Maps itself only turns its speedometer red. When it chimes is chosen in Waze & external data source, a row on the " +
+    description = "Plays a chime when your speed passes the speed limit during navigation. " +
+        "Maps itself only turns its speedometer red. When it chimes is chosen in Driving alerts, a row on the " +
         "account sheet.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_MAPS)
-    dependsOn(sharedExtensionPatch, activityContextHookPatch, wazeFeaturesRowPatch, navigationMuteHookPatch)
+    dependsOn(sharedExtensionPatch, activityContextHookPatch, drivingFeaturesRowPatch, navigationMuteHookPatch)
 
     execute {
         fun Instruction.ref() = (this as? ReferenceInstruction)?.reference

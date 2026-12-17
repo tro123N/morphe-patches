@@ -18,7 +18,7 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 
 /**
- * Blitzer.de's sheets (a pin's details, the route's list, a Waze alert) as Claude's app shows its thoughts: up from the
+ * Blitzer.de's sheets (a pin's details, the route's list): up from the
  * bottom to at most three quarters of the screen; pulled up -- by the grabber or anywhere on it -- all the way; pulled
  * down a step or away, a flick counts; scrolled to its top, the content's own drag pulls the sheet down. A tap above it
  * closes it, so does Back. The map dims behind it as far as it is up.

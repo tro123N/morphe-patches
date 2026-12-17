@@ -4,21 +4,28 @@
 [![Release](https://img.shields.io/github/v/release/tro123N/morphe-patches?style=flat-square)](https://github.com/tro123N/morphe-patches/releases/latest)
 [![Enthält bearinmind patches](https://img.shields.io/badge/enth%C3%A4lt-bearinmind%20patches-orange?style=flat-square)](https://github.com/bearinmindcat/morphe-patches)
 
-Ein Patch-Bundle für [Morphe](https://morphe.software), das **Blitzer.de** in Google Maps bringt: Blitzer, Kontrollen, Staus, Baustellen und Sperrungen direkt auf Maps' Karte, mit Warnungen auf der Route oder im Fahrmodus.
+Dieses Bundle für [Morphe](https://morphe.software) enthält zwei getrennt auswählbare Patches für Google Maps.
+
+* **BitChord for Maps** gestaltet die Maps-Oberfläche in Hell und Dunkel. Die Gestaltung betrifft auch Suche, Ortsansichten, Routenplanung, Navigation und Menüs.
+* **Blitzer.de Morphe patch** bringt Meldungen, Warnungen und die historischen Schätzungen von Messradar in Maps. Die Einstellungen und das Kästchen verwenden dasselbe Design.
 
 > [!NOTE]
-> **Enthält die Google-Maps-Patches von bearinmind außer „Rectangle shapes“** ([bearinmindcat/morphe-patches](https://github.com/bearinmindcat/morphe-patches), GPLv3, von bearinmindcat).
-> Sie werden jeden Tag automatisch auf bearinminds neueste Version gebracht (`tools/sync_bearinmind.py`, Stand in `vendor/bearinmind.txt`) und hier ohne „Rectangle shapes“ mitgeliefert – du brauchst für Maps nur diese eine Quelle.
-> Fehler in bearinminds Patches bitte bei bearinmind melden; Fragen zu diesem Bundle hier.
+> Ausgewählte Maps-Patches von [bearinmindcat](https://github.com/bearinmindcat/morphe-patches) sind enthalten (GPLv3). Der tägliche Import verwendet die Auswahl in `tools/maps_vendor.py`. Der Ausgangsstand steht in `vendor/bearinmind.txt`. Beim Patchen genügt diese eine Quelle.
 
 ## Installieren
 
 1. [Morphe Manager](https://morphe.software) installieren.
 2. Quelle hinzufügen: [morphe.software/add-source?github=tro123N/morphe-patches](https://morphe.software/add-source?github=tro123N/morphe-patches)
-3. In Morphe Google Maps (APKM) wählen, die gewünschten Patches anhaken (bearinminds und **Blitzer.de Morphe patch**), patchen, installieren.
+3. In Morphe Google Maps (APKM) wählen. **BitChord for Maps** und **Blitzer.de Morphe patch** sind vorausgewählt. Das Bundle patchen und installieren.
    Ohne Root: „Change package name“ angehakt lassen (Maps kommt dann neben das vorinstallierte Maps).
    Hast du bearinminds Quelle auch hinzugefügt, wähle seine Maps-Patches dort ab – sonst wären sie doppelt.
 4. Maps öffnen und den Standort erlauben.
+
+## Design für Maps
+
+Farben, Konturen, Rundungen, Typografie und die schwebende Startleiste orientieren sich an [BitChord](https://github.com/kushagrasinghx/BitChord/tree/2e7d9d3718bb143187a31696a71728050c5b863e). Das Design folgt dem Maps-Modus. Die eigenständige Option **Black theme** erzwingt dagegen AMOLED-Schwarz und ist standardmäßig abgewählt. Für die Startleiste müssen die Navigationstabs sichtbar sein.
+
+Der Patch verändert Android-Ressourcen, die Farbwahl von Maps zur Laufzeit und passende native Bedienelemente. Die Startleiste verwendet Maps’ eigene Tabs und Klickziele. Bilder, Kartenkacheln und die eingefärbten Routen werden vom Design-Patch ausgespart. Für eingebettete Webseiten, selbst gezeichnete Flächen und je nach Maps-Version abweichende Ansichten kann das ursprüngliche Aussehen bestehen bleiben. Die vorhandenen Schriften von Maps ersetzen die Schriftdateien der Designvorlage. Die Auswahl des Design-Patches allein startet keine Standorterfassung.
 
 ## Kästchen und Navigation
 
@@ -32,7 +39,7 @@ Unter **Blitzer und Polizei → Auf der Karte** sind **Pins von Blitzer.de auf d
 
 In der Vorschau zeigt das Kästchen die Art der nächsten Meldung mit einem **?** für vier Sekunden. Ein Tipp auf diese Zeile öffnet die Details. Danach bleiben Symbol, Entfernung und geschätzte Zeit stehen. Neue Warnungen und laufende Abschnittskontrollen haben Vorrang. Das gelbe Kamerasymbol bezeichnet die Art der Meldung. Den Datenstand zeigt der kleine Punkt daneben.
 
-Ein **Wisch nach rechts** klappt das Kästchen auch während der Navigation zum Kreis zusammen. Ein Tipp öffnet es wieder. Eine neue Vorschau oder Warnung öffnet es automatisch. Mit **Klein, wenn nichts ansteht** schrumpft es nach etwa 1,5 ruhigen Sekunden auch von selbst, wenn in den nächsten fünf Kilometern oder der längeren eingestellten Vorschau keine Meldung bekannt ist. Ein Kreis ohne Häkchen bedeutet, dass die Strecke noch nicht sicher als frei bestätigt ist.
+Ein **Wisch nach rechts** klappt das Kästchen auch während der Navigation zum Kreis zusammen. Ein Tipp öffnet es wieder. Eine neue Vorschau oder Warnung öffnet es automatisch. Mit **Klein, wenn nichts ansteht** schrumpft es nach etwa 1,5 ruhigen Sekunden auch von selbst, wenn in der automatischen Vorschau im nächsten Kilometer keine Meldung oder Prognose ansteht. Aktive Warnungen und längere selbst gewählte Vorschauen bleiben sichtbar. Ein Häkchen bezieht sich nur auf geladene Meldungen. Die tatsächliche Verkehrslage kann abweichen.
 
 Unter **Wie gewarnt wird → Tempolimit** erscheint der aktuelle Maps-Wert unten links. Fehlt der Wert, kann **Gespeicherte Straßen als Ersatz** ein bekanntes Limit aus den bereits geladenen Straßendaten mit der Kennzeichnung „OSM“ anzeigen. Das Laden zusätzlicher Straßen lässt sich getrennt einschalten. Ohne verwertbaren Wert bleibt das Schild ausgeblendet.
 
@@ -51,9 +58,9 @@ Unter **Blitzer.de → Blitzer.me im Hintergrund** lassen sich Warnabstand, Ton 
 
 ## Messradar
 
-**Blitzer.de → Messradar** zeigt, an welchen Stellen zu ähnlichen Zeiten wiederholt mobile Blitzer gemeldet wurden. Der Patch lernt lokal aus frischen Antworten der App-Quelle. Kleine Punkte erscheinen erst nach mehreren beobachteten Tagen. Gelb, Orange und Rot zeigen eine steigende Meldechance an. Ein aktueller Hinweis hat Vorrang. Prognosen lösen keinen Alarm aus.
+**Blitzer.de → Messradar** zeigt, an welchen Stellen zu ähnlichen Zeiten wiederholt mobile Blitzer gemeldet wurden. Der Patch lernt lokal aus frischen Antworten der App-Quelle. Ein Uhrsymbol öffnet die Historie der letzten 60 abgeschlossenen Tage. Auf der Route erscheint ein stiller Hinweis im nächsten Kilometer. Die Zahl **10/60** steht zum Beispiel für zehn Tage mit einem erkannten neuen Einsatz. Eine Prozentzahl erscheint erst nach Prüfung der Schätzgenauigkeit. Sie beschreibt die Meldechance im Zeitfenster. Eine aktuelle Meldung hat Vorrang.
 
-Die lokale Datenbank startet leer. Die gemeinsame Prognose für Deutschland wird standardmäßig von GitHub geladen. Duisburg und Umgebung werden in jedem Lauf aktualisiert. Unter **Messradar → Tagesverlauf** stehen tägliche Standortzahlen, beobachtete Zeitfenster und der Vergleich der letzten beiden Wochen. GitHub sieht die IP-Adresse. Der Download lässt sich unter Messradar abschalten. [Lernphase, Anzeige und Prüfung der Prognosen](docs/messradar.md)
+Die lokale Datenbank startet leer. Nach der ersten Veröffentlichung des erweiterten Sammlers stehen die [Monatsdaten als CSV.gz](https://raw.githubusercontent.com/tro123N/morphe-patches/messradar-data/history.csv.gz) zum Herunterladen bereit. Die gemeinsame Prognose für Deutschland wird standardmäßig von GitHub geladen. Duisburg und Umgebung werden in jedem Lauf aktualisiert. Unter **Messradar → Tagesverlauf** stehen tägliche Standortzahlen, beobachtete Zeitfenster und der Vergleich der letzten beiden Wochen. GitHub sieht die IP-Adresse. Der Download lässt sich unter Messradar abschalten. [Lernphase, Anzeige und Prüfung der Prognosen](docs/messradar.md)
 
 ## Was der Patch kann
 
@@ -70,7 +77,7 @@ Die lokale Datenbank startet leer. Die gemeinsame Prognose für Deutschland wird
 | ↔️ **Gegenrichtung** | Ab 20 km/h, mit und ohne Route: erkennt anhand der Straßen von OpenStreetMap deine Fahrbahn und warnt nicht vor Blitzern auf der Gegenfahrbahn (Autobahn, Straßen mit getrennten Fahrbahnen). Abschaltbar. |
 | 🛣️ **Route** | Was auf der gewählten Route liegt, mit Stau-Verzögerung; Vergleich der Alternativrouten; Route vor Blitzern einfärben; Sperrungen per Knopf umfahren. |
 | 🗂️ **Kästchen oben rechts** | Passt sich an Maps, Routenwahl, Navigation und Fahrmodus an. Der kleine Knopf zeigt Datenstatus, Stummschaltung und bevorstehende Meldungen. Bei Lücken erscheint kurz ein Hinweis. Ein grüner Haken setzt aktuelle Daten für die geprüfte Strecke voraus. |
-| 🪟 **Detailfenster** | Pin, Liste und Waze öffnen dasselbe Fenster von unten, wie die Gedanken in der Claude-App: es kommt höchstens bis ¾ des Bildschirms, hochziehen holt es ganz nach oben, runterziehen (am Griff oder am Inhalt, wenn er oben ist) geht eine Stufe tiefer oder schließt es; Wischen zählt mit, Tippen über dem Fenster oder Zurück schließt es. Kommentare wie in der Blitzer.de-App: Anzahl neben der Überschrift, Monats-Trenner, Datum mit Jahr und „Melden“ (öffnet Blitzer.de an der Stelle). |
+| 🪟 **Details** | Tippe eine Meldung oder eine Messradar-Uhr an. Die Ansicht am unteren Rand lässt sich zum Lesen aufziehen und zum Schließen nach unten wischen. |
 | 🔘 **Kästchen in Maps' Knopf-Spalte** | Klein und nicht verschoben sitzt das Kästchen wie ein weiterer Maps-Knopf in der rechten Spalte: gleiche Größe, Mitte auf ihrer Mitte, gleicher Abstand wie zwischen Maps' Knöpfen. Wo dort kein Platz ist, bleibt es an seinem Platz. |
 | 📏 **Eine Warnzone pro Blitzer** | Drei Stufen, jede einmal: Vorschau → Warnung → letzte Meter. Mit der Warnung beginnt die eingefärbte (lila) Linie vor dem Blitzer und das Kamerasymbol tritt mit einer kleinen Feder und einem Lichtstreif aus dem Kästchen; „Automatisch“ warnt 25 s vorher beim Tempolimit des Blitzers, schneller früher. Die letzten Meter kommen nie vor der Warnung; „Zweite Warnung“ ist jetzt „Am Anfang der letzten Meter noch mal warnen“ (keine zweite Abstands-Einstellung mehr). |
 | ✨ **Bewegung wie ColorOS 17** | Das Symbol tritt hervor, der Licht-Ring folgt der Annäherung. Beim Ziehen gibt die Form in Bewegungsrichtung nach. Die Karte öffnet und schließt fließend, auch beim Richtungswechsel. Das Tempo passt sich an die Fahrt an. Mit deaktivierten Systemanimationen wechselt die Anzeige direkt. |
@@ -78,18 +85,17 @@ Die lokale Datenbank startet leer. Die gemeinsame Prognose für Deutschland wird
 | 🧠 **Kästchen weicht klug aus** | Wird das Kästchen länger (Warnung, Erklärung zum Punkt), wächst es nach oben in den freien Platz – unter dem grünen Banner und dem, was daran hängt („Dann:“) – statt über Maps' Knöpfe oder in die Bildschirmmitte, Bild für Bild mit dem Aufklappen, und beim Kürzerwerden zurück. Eine Warnung schließt die Erklärung sofort; deren Sekunden zählen mit dem Punkt herunter. Am rechten Rand steht es so weit innen wie Maps' Knöpfe und reiht sich klein in ihre Spalte ein – beim Wechsel klein ↔ groß gleitet es sofort an den richtigen Platz; nahe am Rand losgelassen rastet es ein. Kommt nach einer Warnung nichts mehr („Danach frei“), klappt die untere Zeile samt Trennstrich weg und nur der Frische-Punkt rückt in die Warnzeile – das Kästchen wird eine Zeile kleiner. Bei einer Warnung wird es fast deckend; ohne GPS-Fix (Tunnel) zählen die Meter mit dem letzten Tempo kurz weiter; ab 60 km/h schließen Erklärung (7 s) und Aktionen (6 s) früher. |
 | 📣 **Melden** | Auf der Karte gedrückt halten → „Hier melden“: Blitzer und Polizei an die Verkehrsredaktion von Blitzer.de (WhatsApp oder Telegram, wie auf [blitzer.de/melden](https://www.blitzer.de/melden/)) – oder mit dem dritten Knopf „Blitzer.de“ direkt über den Meldeweg der App, ohne eine andere App zu öffnen. Gefahren über denselben direkten Weg, die Blitzer.de-App oder Maps' Melden-Knopf in der Navigation. |
 | 📳 **Bildschirm aus** | Vibrationswarnung vor Blitzern und Kontrollen, auch mit ausgeschaltetem Bildschirm. |
-| 🔵 **Waze** | Waze-Meldungen blau dazu – braucht Waze mit bearinminds Patch „Share alerts with Maps“. |
 | 💾 **Offline** | Feste Blitzer für die Umgebung oder ganz Deutschland aufs Handy speichern – aus der App-Datenbank, in wenigen Minuten. |
 | 🌐 **Sprache** | Alles auf Deutsch (Standard), Englisch oder Französisch: Einstellungen, Kästchen, Warnungen und Sprachansage. |
 | 🩺 **Diagnose** | Zeigt, was in deiner Maps-Version läuft, wie flüssig die Navigation war, und hat eine Aufnahme für die Fehlersuche. |
 
-Alles lässt sich einzeln ein- und ausschalten. **Einstellungen:** in Maps im Konto-Menü unter „Waze & external data source“ → „Blitzer.de“, oder das Kästchen oben rechts antippen → „⚙️ Einstellungen“.
+Die **Einstellungen** erreichst du über das Kästchen, die App-Verknüpfung oder im Konto-Menü unter „Driving alerts“ und „Blitzer.de“.
 
 Der Patch hat keine feste Liste von Maps-Versionen. Was eine Version nicht hergibt, fällt einzeln weg; unter *Diagnose* steht, was aktiv ist.
 
 ## Daten
 
-Blitzer und Gefahren kommen von [Blitzer.de](https://www.blitzer.de). Standardmäßig nimmt der Patch dieselben Daten wie die Blitzer.de-App: die festen Blitzer als SQLite-Datenbank von `data-ssl.atudo.net` und die mobilen Blitzer und Gefahren alle 2 Minuten um deinen Standort, mit dem Schlüssel der App. Gefahren, Sperrungs-Linien und Verkehrsmeldungen holt die App-Quelle aus der App-Karte (dieselbe Karten-API, mit App-Kennung) – dadurch stehen auch in der App-Quelle Zeitverlust, Länge, Meldezeiten und der genaue Gefahrenname wie „Pannenfahrzeug“. Der App-Schlüssel ist im Patch enthalten; die Blitzer.de-App muss nicht installiert sein. Optional lässt sich unter *Einstellungen → 🔄 Datenquelle* auf die Website umschalten; der optionale Website-Ersatz (Standard: aus) springt bei einem Ausfall der App-Quelle für einige Minuten ein, mit sichtbarem Status und automatischer Rückkehr zur App. Kommentare kommen von derselben Blitzer.de-Karte und sind standardmäßig aus; einschalten unter *Einstellungen → Offline, Updates und Sprache → Kommentare*. Waze-Meldungen kommen aus der Waze-App auf dem Handy. Der Fahrmodus nutzt Straßendaten © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende (ODbL) über Overpass; sie werden pro Gebiet einmal geladen und 30 Tage auf dem Handy gespeichert.
+Blitzer und Gefahren kommen von [Blitzer.de](https://www.blitzer.de). Standardmäßig nimmt der Patch dieselben Daten wie die Blitzer.de-App: die festen Blitzer als SQLite-Datenbank von `data-ssl.atudo.net` und die mobilen Blitzer und Gefahren alle 2 Minuten um deinen Standort, mit dem Schlüssel der App. Gefahren, Sperrungs-Linien und Verkehrsmeldungen holt die App-Quelle aus der App-Karte (dieselbe Karten-API, mit App-Kennung) – dadurch stehen auch in der App-Quelle Zeitverlust, Länge, Meldezeiten und der genaue Gefahrenname wie „Pannenfahrzeug“. Der App-Schlüssel ist im Patch enthalten; die Blitzer.de-App muss nicht installiert sein. Optional lässt sich unter *Einstellungen → 🔄 Datenquelle* auf die Website umschalten; der optionale Website-Ersatz (Standard: aus) springt bei einem Ausfall der App-Quelle für einige Minuten ein, mit sichtbarem Status und automatischer Rückkehr zur App. Kommentare kommen von derselben Blitzer.de-Karte und sind standardmäßig aus; einschalten unter *Einstellungen → Offline, Updates und Sprache → Kommentare*. Der Fahrmodus nutzt Straßendaten © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende (ODbL) über Overpass; sie werden pro Gebiet einmal geladen und 30 Tage auf dem Handy gespeichert.
 
 ### Zuverlässigkeit der App-Quelle
 

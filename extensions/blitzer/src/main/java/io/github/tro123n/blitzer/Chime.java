@@ -35,11 +35,6 @@ final class Chime {
         play(new float[]{1568f, 1568f, 2093f}, 110, 50);
     }
 
-    /** A Waze alert ahead: down a note and back up, unlike the other two. */
-    static void alert() {
-        play(new float[]{1319f, 988f, 1319f}, 130, 40);
-    }
-
     /** How long the camera chime plays (ms): the voice starts after it. */
     static final long CAMERA_MS = 3 * (110 + 50) + 80;
 

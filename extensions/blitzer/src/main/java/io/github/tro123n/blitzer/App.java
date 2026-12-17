@@ -52,7 +52,6 @@ final class App {
         }
         try {
             Gps.refresh(a);
-            WazeHost.apply(a);
             Preset.leftOpen(a);
         } catch (Throwable t) {
             android.util.Log.w(TAG, "start", t);
@@ -100,7 +99,7 @@ final class App {
     }
 
     /**
-     * The first start after updating from the bundle this patch came from: its Blitzer.de and Waze settings move
+     * The first start after updating from the bundle this patch came from: its Blitzer.de settings move
      * over, so nothing has to be set again.
      */
     private static void migrate(Context c) {
@@ -111,7 +110,7 @@ final class App {
         if (mine.getAll().isEmpty()) {
             for (Map.Entry<String, ?> entry : c.getSharedPreferences(OLD_PREFS, Context.MODE_PRIVATE).getAll().entrySet()) {
                 String k = entry.getKey();
-                if (!k.startsWith("blitzer_") && !k.startsWith("waze_alerts")) continue;
+                if (!k.startsWith("blitzer_")) continue;
                 Object v = entry.getValue();
                 if (v instanceof Boolean) e.putBoolean(k, (Boolean) v);
                 else if (v instanceof Integer) e.putInt(k, (Integer) v);

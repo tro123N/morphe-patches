@@ -38,7 +38,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Speed and red light cameras from OpenStreetMap, the part of Waze people keep it for: a chime and
+ * Speed and red light cameras from OpenStreetMap: a chime and
  * a note as a camera comes up ahead, and every camera as a pin on Maps' own map. With the Flock cameras
  * patch, the same for Flock and other license plate readers (ALPR), which DeFlock's volunteers map
  * into OpenStreetMap.

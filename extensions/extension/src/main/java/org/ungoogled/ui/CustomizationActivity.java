@@ -33,14 +33,14 @@ public final class CustomizationActivity extends Activity {
     private static final int BG_D = 0xFF131314, TEXT_D = 0xFFE3E3E3, SUMMARY_D = 0xFFC4C7C5;
     /**
      * Which page of this same screen: the main list; one of its sections (UI, Hide Telemetry,
-     * Misc Features); or a page with its own account sheet row (Power Saving Options, Waze & external data source).
+     * Misc Features); or a page with its own account sheet row (Power Saving Options, Driving alerts).
      */
     static final String EXTRA_PAGE = "org.ungoogled.ui.page";
-    static final String PAGE_POWER = "power", PAGE_WAZE = "waze", PAGE_UI = "ui", PAGE_HIDE = "hide", PAGE_MISC = "misc";
+    static final String PAGE_POWER = "power", PAGE_DRIVING = "driving", PAGE_UI = "ui", PAGE_HIDE = "hide", PAGE_MISC = "misc";
 
     private static String title(String page) {
         if (PAGE_POWER.equals(page)) return "Power Saving Options";
-        if (PAGE_WAZE.equals(page)) return "Waze & external data source";
+        if (PAGE_DRIVING.equals(page)) return "Driving alerts";
         if (PAGE_UI.equals(page)) return "UI";
         if (PAGE_HIDE.equals(page)) return "Hide Telemetry";
         if (PAGE_MISC.equals(page)) return "Misc Features";
@@ -119,7 +119,7 @@ public final class CustomizationActivity extends Activity {
         body.setPadding(0, dp(4), 0, dp(24));
 
         if (PAGE_POWER.equals(page)) buildPowerPage(body);
-        else if (PAGE_WAZE.equals(page)) buildWazePage(body);
+        else if (PAGE_DRIVING.equals(page)) buildDrivingPage(body);
         else if (PAGE_UI.equals(page)) buildUiPage(body);
         else if (PAGE_HIDE.equals(page)) buildHidePage(body);
         else if (PAGE_MISC.equals(page)) buildMiscPage(body);
@@ -403,8 +403,8 @@ public final class CustomizationActivity extends Activity {
         return String.join(", ", names.subList(0, 2)) + " & " + (names.size() - 2) + " more";
     }
 
-    /** Waze & external data source, opened from its own account sheet row: the speeding chime, speed cameras and Waze's alerts. */
-    private void buildWazePage(LinearLayout body) {
+    /** Driving alerts, opened from its own account sheet row: the speeding chime, speed cameras. */
+    private void buildDrivingPage(LinearLayout body) {
         if (Shapes.speedingChimePatched()) {
             LinearLayout chimeRow = rowBase("Speeding chime", CHIME_LABELS[Shapes.speedingChime(this)]);
             TextView chimeSub = (TextView) ((LinearLayout) chimeRow.getChildAt(0)).getChildAt(1);
@@ -486,84 +486,6 @@ public final class CustomizationActivity extends Activity {
             camsMap.setOnCheckedChangeListener((CompoundButton b, boolean on) -> SpeedCameras.setOnMap(this, on));
         }
 
-        if (Shapes.wazeAlertsPatched()) {
-            Switch waze = new Switch(this);
-            waze.setChecked(WazeAlerts.enabled(this));
-            body.addView(toggleRow("Alerts from Waze", "Police and other reports from Waze on this phone -- patched with "
-                    + "Share alerts with Maps, signed in and open, in the background is enough", waze));
-            LinearLayout kindsRow = rowBase("Waze alert types", WazeAlerts.kindsSummary(this));
-            TextView kindsSub = (TextView) ((LinearLayout) kindsRow.getChildAt(0)).getChildAt(1);
-            kindsRow.setOnClickListener(v -> chooseMany("Waze alert types", WazeAlerts.KIND_LABELS, WazeAlerts.kinds(this), mask -> {
-                // read live, so no restart
-                WazeAlerts.setKinds(this, mask);
-                kindsSub.setText(WazeAlerts.kindsSummary(this));
-            }));
-            body.addView(kindsRow);
-            Switch wazeMap = new Switch(this);
-            wazeMap.setChecked(WazeAlerts.onMap(this));
-            wazeMap.setEnabled(waze.isChecked());
-            body.addView(toggleRow("Waze alerts on the map", null, wazeMap));
-            Switch wazeChime = new Switch(this);
-            wazeChime.setChecked(WazeAlerts.chime(this));
-            wazeChime.setEnabled(waze.isChecked());
-            body.addView(toggleRow("Chime for a Waze alert ahead", null, wazeChime));
-            LinearLayout startRow = startWazeRow(body);
-            // all read live, so no restart
-            waze.setOnCheckedChangeListener((CompoundButton b, boolean on) -> {
-                WazeAlerts.setEnabled(this, on);
-                wazeMap.setEnabled(on);
-                wazeChime.setEnabled(on);
-                updateStartWaze(startRow);
-            });
-            wazeMap.setOnCheckedChangeListener((CompoundButton b, boolean on) -> WazeAlerts.setOnMap(this, on));
-            wazeChime.setOnCheckedChangeListener((CompoundButton b, boolean on) -> WazeAlerts.setChime(this, on));
-            // The last word from Waze; tap to ask it for its list again.
-            LinearLayout wazeNow = rowBase("Waze now", WazeAlerts.status());
-            TextView wazeNowSub = (TextView) ((LinearLayout) wazeNow.getChildAt(0)).getChildAt(1);
-            wazeNow.setOnClickListener(v -> WazeAlerts.ask());
-            body.addView(wazeNow);
-            live(() -> wazeNowSub.setText(WazeAlerts.status()));
-        } else {
-            // Always on this page, greyed with the reason when it can't be used (issue #207).
-            startWazeRow(body);
-        }
-    }
-
-    /** Start Waze with Maps: a switch, or the reason it can't be used yet (Waze not found, alerts off). */
-    private LinearLayout startWazeRow(LinearLayout body) {
-        Switch sw = new Switch(this);
-        sw.setChecked(Shapes.wazeAlertsPatched() && WazeAlerts.startWaze(this));
-        View row = toggleRow("Start Waze with Maps", "Runs Waze in the background while Maps is open", sw);
-        body.addView(row);
-        LinearLayout holder = new LinearLayout(this);
-        holder.setTag(new Object[] {row, sw});
-        sw.setOnCheckedChangeListener((CompoundButton b, boolean on) -> {
-            if (Shapes.wazeAlertsPatched()) WazeAlerts.setStartWaze(this, on);
-        });
-        updateStartWaze(holder);
-        return holder;
-    }
-
-    private void updateStartWaze(LinearLayout holder) {
-        Object[] parts = (Object[]) holder.getTag();
-        View row = (View) parts[0];
-        Switch sw = (Switch) parts[1];
-        String why = WazeAlerts.startUnusable(this);
-        sw.setEnabled(why == null);
-        row.setAlpha(why == null ? 1f : 0.5f);
-        TextView sub = subtitleOf(row);
-        if (sub != null) sub.setText(why == null ? "Runs Waze in the background while Maps is open" : why);
-    }
-
-    /** The second line of a row made by toggleRow / rowBase, or null. */
-    private static TextView subtitleOf(View row) {
-        if (!(row instanceof ViewGroup)) return null;
-        View first = ((ViewGroup) row).getChildAt(0);
-        if (first instanceof LinearLayout && ((LinearLayout) first).getChildCount() > 1
-                && ((LinearLayout) first).getChildAt(1) instanceof TextView) {
-            return (TextView) ((LinearLayout) first).getChildAt(1);
-        }
-        return null;
     }
 
     /** "Speed cameras: 42 cameras around you", and Flock cameras' line below it when that patch is in. */
@@ -829,16 +751,16 @@ public final class CustomizationActivity extends Activity {
         }
     }
 
-    /** The Waze & external data source row on the account sheet: this screen's Waze page, the sheet left open behind it. */
-    public static final class OpenWaze implements View.OnClickListener {
+    /** The Driving alerts row on the account sheet: this screen's driving page, the sheet left open behind it. */
+    public static final class OpenDriving implements View.OnClickListener {
         private final android.content.Context context;
 
-        public OpenWaze(android.content.Context context) { this.context = context; }
+        public OpenDriving(android.content.Context context) { this.context = context; }
 
         @Override
         public void onClick(View v) {
             Shapes.SKIP_DISMISS = true;
-            context.startActivity(Screens.intent(context, CustomizationActivity.class).putExtra(EXTRA_PAGE, PAGE_WAZE));
+            context.startActivity(Screens.intent(context, CustomizationActivity.class).putExtra(EXTRA_PAGE, PAGE_DRIVING));
         }
     }
 

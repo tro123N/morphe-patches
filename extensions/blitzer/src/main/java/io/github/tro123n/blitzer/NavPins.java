@@ -32,7 +32,7 @@ import java.util.Map;
  * tile source, Pins.camera), so it sits where Maps would draw it:
  *
  * - the closures' red lines, between their two ⛔ -- always (Maps' own line helper is not there in every session);
- * - while navigating, the pins (Blitzer.de's and Waze's): Maps' navigation map stops drawing personal places -- our
+ * - while navigating, the pins: Maps' navigation map stops drawing personal places -- our
  *   pins are Maps' personal places -- once zoomed out past the building outlines. Meanwhile Maps gets none of them
  *   (Pins.withPins), so no pin shows twice; without navigation Maps draws the pins as before.
  *
@@ -72,9 +72,9 @@ final class NavPins {
     private static volatile String state = "aus";
     private static volatile Frame frame = Frame.EMPTY;
 
-    /** Whether the pins should be drawn over the map: navigating, with Blitzer.de's or Waze's pins on the map. */
+    /** Whether the pins should be drawn over the map: navigating, with Blitzer.de's pins on the map. */
     static boolean wantPins() {
-        return BlitzerDe.ON && BlitzerDe.NAV_PINS && (BlitzerDe.MAP || WazeAlerts.MAP) && Gps.navigatingNow();
+        return BlitzerDe.ON && BlitzerDe.NAV_PINS && BlitzerDe.MAP && Gps.navigatingNow();
     }
 
     /**
@@ -119,13 +119,15 @@ final class NavPins {
     static Object pinAt(float wx, float wy) {
         Frame f = frame;
         ViewGroup h = host.get();
-        if (!drawing || !wantPins() || f.n == 0 || h == null || !h.isShown()) return null;
+        boolean live=drawing && wantPins() && f.n>0;
+        boolean radar=f.dots>0 && f.revision==Messradar.revision() && Messradar.wanted();
+        if ((!live && !radar) || h==null || !h.isShown() || SystemClock.uptimeMillis()-okAt>STALE_MS) return null;
         h.getLocationInWindow(HOST_AT);
         float d = density;
         Object best = null;
         float bestD = Float.MAX_VALUE;
         // Drawn far to near: the last drawn lies on top.
-        for (int i = f.n - 1; i >= 0; i--) {
+        for (int i = live ? f.n - 1 : -1; i >= 0; i--) {
             float s = f.s[i];
             boolean model = f.models[i] != null && MODELS;
             float cx = HOST_AT[0] + f.x[i], cy = HOST_AT[1] + f.y[i] - (model ? 10 : 21) * d * s;
@@ -135,6 +137,11 @@ final class NavPins {
                 bestD = dd;
                 best = f.what[i];
             }
+        }
+        if(best==null && radar) for(int i=0;i<f.dots;i++) {
+            RadarMarker marker=f.radar[i];
+            float dist=marker.touch(wx-HOST_AT[0],wy-HOST_AT[1],d);
+            if(dist<bestD) { bestD=dist; best=marker.point; }
         }
         return best;
     }
@@ -237,11 +244,12 @@ final class NavPins {
                     hostAskedAt = now;
                     BlitzerDe.MAIN.post(NavPins::ensureHost);
                 }
-                if (now - candidatesAt > 1000 || candidates.isEmpty() && closures.isEmpty() && !radar && now - candidatesAt > 250) {
+                if (radarRevision!=Messradar.revision() || now - candidatesAt > 1000 || candidates.isEmpty() && closures.isEmpty() && !radar && now - candidatesAt > 250) {
                     candidatesAt = now;
                     candidates = pins ? candidates() : Collections.emptyList();
                     closures = lines ? closures() : Collections.emptyList();
                     try {
+                        radarRevision=Messradar.revision();
                         forecasts = radar ? Messradar.nearby(centre()) : Collections.emptyList();
                     } catch (RuntimeException unavailable) {
                         forecasts = Collections.emptyList();
@@ -310,17 +318,15 @@ final class NavPins {
         boolean away;
         int model = -1;
         double course = Double.NaN;
-        /** What it is: a Blitzer.de camera or hazard, or one of Waze's alerts (a tap shows its details). */
+        /** What it is: a Blitzer.de camera or hazard (a tap shows its details). */
         final Object what;
-        /** A camera or police of any kind (Blitzer.de's or Waze's): drawn larger (CAMERA_SCALE). */
+        /** A camera or police of any kind (Blitzer.de's): drawn larger (CAMERA_SCALE). */
         final boolean camera;
 
         Cand(double lat, double lng, String text, int color, int rank, Object what, int glyph, int disc, int limit) {
             this.lat = lat; this.lng = lng; this.text = text; this.color = color; this.rank = rank; this.what = what;
             this.glyph = glyph; this.disc = disc; this.limit = limit;
-            camera = what instanceof BlitzerDe.Cam ? !((BlitzerDe.Cam) what).hazard()
-                    : what instanceof WazeAlerts.Alert && (((WazeAlerts.Alert) what).kind == WazeAlerts.POLICE
-                    || ((WazeAlerts.Alert) what).kind == WazeAlerts.CAMERA);
+            camera = what instanceof BlitzerDe.Cam && !((BlitzerDe.Cam) what).hazard();
         }
     }
 
@@ -334,13 +340,14 @@ final class NavPins {
     /** Whether the card looks dark now (BlitzerBanner): the discs in the card's shades for it. */
     static volatile boolean dark;
 
+    private static int radarRevision;
     private static List<RadarFeed.Point> forecasts = Collections.emptyList();
     private static volatile List<Cand> candidates = Collections.emptyList();
     /** The closures' stretches near the view: lat, lng, lat, lng ... each. */
     private static volatile List<double[]> closures = Collections.emptyList();
     private static final Map<Long, double[]> DECODED = new HashMap<>();   // worker thread only
 
-    /** The map's cameras and hazards (and Waze's alerts), nearest to the camera first. */
+    /** The map's cameras and hazards, nearest to the camera first. */
     private static List<Cand> candidates() {
         List<Cand> out = new ArrayList<>();
         try {
@@ -370,17 +377,6 @@ final class NavPins {
         } catch (Throwable t) {
             // The lists changed while read: the last ones stay a second longer.
             return candidates;
-        }
-        try {
-            if (WazeAlerts.MAP) {
-                for (WazeAlerts.Alert a : WazeAlerts.current()) {
-                    if (BlitzerDe.ON && BlitzerDe.blitzerFor(a.lat, a.lng, a.kind) != null) continue;
-                    String e = WazeAlerts.emoji(a);
-                    out.add(new Cand(a.lat, a.lng, e, 0xFF1A73E8, 2, a, CardBrain.glyphOf(e), CardBrain.WAZE_BLUE, 0));
-                }
-            }
-        } catch (Throwable ignored) {
-            // Waze's pins wait for the next second.
         }
         double[] at = centre();
         if (at != null) {
@@ -627,23 +623,32 @@ final class NavPins {
         }
         models.finish();
         // Forecasts use the current projection, below actual pins and outside their collision boxes.
-        if (zoom >= 13 && Messradar.wanted() && !forecasts.isEmpty()) {
-            f.radar = new float[4 * 18];
-            boolean labels = Messradar.numbers && zoom >= 16;
-            outer: for (RadarFeed.Point point : forecasts) {
-                if (f.dots >= 18) break;
+        if (zoom >= 13 && radarRevision==Messradar.revision() && Messradar.wanted() && !forecasts.isEmpty()) {
+            f.radar=new RadarMarker[18];
+            f.revision=radarRevision;
+            for (RadarFeed.Point point : forecasts) {
+                if (f.dots >= f.radar.length) break;
                 if (!Pins.screen(proj, point.lat, point.lon, POINT)) continue;
                 float x = left + POINT[0]*sx, y = top + POINT[1]*sy;
-                if (!(x > left+5*d && x < left+sw-5*d && y > top+5*d && y < top+sh-5*d)) continue;
-                boolean label = labels && point.percent > 0 && x < left+sw-45*d;
-                for (int i=0; i<n; i++) {
-                    if (Math.abs(x-px[i]) < 48*d && Math.abs(y-py[i]) < 76*d) continue outer;
+                if (!(x > left+11*d && x < left+sw-11*d && y > top+12*d && y < top+sh-12*d)) continue;
+                String label=RadarMarker.label(point,zoom,Messradar.numbers);
+                float width=RadarMarker.width(label,d);
+                // Face inwards by default, then try the other side, then just the clock.
+                float towards=x<left+sw/2f?width:-width;
+                attempts: for(int k=width==0?2:0;k<3;k++) {
+                    float offset=k==0?towards:k==1?-towards:0;
+                    float a=x+Math.min(0,offset), b=x+Math.max(0,offset);
+                    if(a<left+11*d || b>left+sw-11*d) continue;
+                    for (int i=0; i<n; i++) {
+                        if(px[i]>a-48*d && px[i]<b+48*d && Math.abs(y-py[i])<76*d) continue attempts;
+                    }
+                    for(int i=0;i<f.dots;i++) {
+                        RadarMarker other=f.radar[i];
+                        if(other.right()>a-26*d && other.left()<b+26*d && Math.abs(y-other.y)<26*d) continue attempts;
+                    }
+                    f.radar[f.dots++]=new RadarMarker(point,x,y,k==2?"":label,offset);
+                    break;
                 }
-                for (int i=0; i<f.dots*4; i+=4) {
-                    if (Math.abs(x-f.radar[i]) < (labels?48:18)*d && Math.abs(y-f.radar[i+1]) < 18*d) continue outer;
-                }
-                int j = 4*f.dots++;
-                f.radar[j]=x; f.radar[j+1]=y; f.radar[j+2]=point.level; f.radar[j+3]=label?point.percent:0;
             }
         }
         Messradar.visible=f.dots;
@@ -655,7 +660,8 @@ final class NavPins {
         static final Frame EMPTY = new Frame(0, new float[0], 0);
         final int n, segs;
         int dots;
-        float[] radar;
+        int revision;
+        RadarMarker[] radar;
         final float[] x, y, s, seg;
         final String[] text;
         final int[] color, glyph, disc, limit;
@@ -770,7 +776,6 @@ final class NavPins {
 
         private final Paint sign = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint forecast = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final String[] rates = new String[101];
 
         Layer() {
             sign.setTextAlign(Paint.Align.CENTER);
@@ -793,24 +798,8 @@ final class NavPins {
                 canvas.drawLines(f.seg, 0, f.segs * 4, edge);
                 canvas.drawLines(f.seg, 0, f.segs * 4, line);
             }
-            if (f.dots > 0 && Messradar.wanted()) {
-                float unit = density;
-                forecast.setTextSize(10*unit);
-                for (int i=0; i<f.dots*4; i+=4) {
-                    float x=f.radar[i], y=f.radar[i+1];
-                    int level=(int)f.radar[i+2], percent=(int)f.radar[i+3];
-                    forecast.setColor(0xe628303c);
-                    canvas.drawCircle(x,y,4*unit,forecast);
-                    forecast.setColor(level==3?0xfffa5359:level==2?0xffff922f:0xffffd653);
-                    canvas.drawCircle(x,y,3*unit,forecast);
-                    if (percent>0 && Messradar.numbers) {
-                        if (rates[percent]==null) rates[percent]=percent+"%";
-                        forecast.setColor(0xda202934);
-                        canvas.drawRoundRect(x+5*unit,y-7*unit,x+34*unit,y+7*unit,5*unit,5*unit,forecast);
-                        forecast.setColor(0xffffffff);
-                        canvas.drawText(rates[percent],x+8*unit,y+3.5f*unit,forecast);
-                    }
-                }
+            if(f.dots>0 && f.revision==Messradar.revision() && Messradar.wanted()) {
+                for(int i=0;i<f.dots;i++) f.radar[i].draw(canvas,forecast,density);
             }
             if (f.n == 0 || !wantPins()) return;
             boolean card = LOOK == 0;

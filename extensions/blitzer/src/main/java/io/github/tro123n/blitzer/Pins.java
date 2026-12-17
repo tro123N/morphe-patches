@@ -13,7 +13,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * Blitzer.de's and Waze's pins on Maps' own map. Maps draws the account's personal places -- Home, Work, labels,
+ * Blitzer.de's pins on Maps' own map. Maps draws the account's personal places -- Home, Work, labels,
  * saved places -- through one label generator; the patch routes that generator's place list through withPins(),
  * which adds the pins, made the way Maps makes its own places, so they are drawn by Maps among its own labels.
  *
@@ -62,8 +62,8 @@ public final class Pins {
             }
             List<Object> out = route ? new ArrayList<>() : maps;
             if (route) {
-                // Maps' own places go on a route; another bundle's pins (bearinmind's Waze alerts, cameras) stay.
-                java.util.Set<?> theirs = WazeHost.theirPins();
+                // Maps' own places go on a route; another bundle's pins (bearinmind's cameras) stay.
+                java.util.Set<?> theirs = MapsHost.theirPins();
                 if (theirs != null) {
                     synchronized (theirs) {
                         for (Object o : maps) if (theirs.contains(o)) out.add(o);
@@ -80,11 +80,6 @@ public final class Pins {
                     BlitzerDe.pins(pins);
                 } catch (Throwable t) {
                     BlitzerDe.log("pins: " + t);
-                }
-                try {
-                    pins.addAll(WazeAlerts.mapItems());
-                } catch (Throwable t) {
-                    BlitzerDe.log("waze pins: " + t);
                 }
             }
             synchronized (ours) {
@@ -134,9 +129,9 @@ public final class Pins {
         }
     }
 
-    /** Whether a pin may be drawn on a route: Blitzer.de's or Waze's turned on for the map. */
+    /** Whether a pin may be drawn on a route: Blitzer.de's turned on for the map. */
     private static boolean pinsOnRoute() {
-        return BlitzerDe.MAP || WazeAlerts.MAP;
+        return BlitzerDe.MAP;
     }
 
     /** From the generator's redraw: the list to draw again -- its own places, not a route's pins only. */

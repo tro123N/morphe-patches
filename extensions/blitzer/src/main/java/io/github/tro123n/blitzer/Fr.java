@@ -25,6 +25,44 @@ final class Fr {
         a5();
         a6();
         backgroundAndMotion();
+        mapsAndRadar();
+    }
+
+    private static void mapsAndRadar() {
+        M.put("Tage", "jours");
+        M.put("%d Einsatztage gesamt", "%d jours de déploiement au total");
+        M.put("Übersicht", "Aperçu");
+        M.put("Fahrt", "Trajet");
+        M.put("Quelle", "Source");
+        M.put("Datenstand", "Actualité des données");
+        M.put("Neu laden", "Actualiser");
+        M.put("Auf der Karte und im Kästchen, sobald die Schätzung ausreichend geprüft ist.", "Sur la carte et dans l’encart dès que l’estimation est suffisamment vérifiée.");
+        M.put("Die Uhr zeigt einen historischen Standort. 10/60 bedeutet zehn Tage mit einem neuen Einsatz in den letzten 60 Tagen. Antippen öffnet den Verlauf.", "L’horloge indique un site historique. 10/60 signifie dix jours avec un nouveau déploiement sur les 60 derniers jours. Touchez pour voir l’historique.");
+        M.put("Monatsdaten herunterladen", "Télécharger le bilan mensuel");
+        M.put("Öffentliche Statistik wiederkehrender Standorte als CSV.gz auf GitHub. Enthält keine Daten von deinem Gerät.", "Statistiques publiques des sites récurrents au format CSV.gz sur GitHub. Aucune donnée de votre appareil.");
+        M.put("Kein Browser verfügbar", "Aucun navigateur disponible");
+        M.put("Klappt bei automatischer Vorschau ein, wenn auf dem nächsten Kilometer nichts ansteht. Warnungen und längere selbst gewählte Vorschauen bleiben sichtbar. Wische nach rechts zum Einklappen.", "En aperçu automatique, l’encart se replie si rien n’est signalé sur le prochain kilomètre. Les alertes et les aperçus manuels plus longs restent visibles. Balayez vers la droite pour replier.");
+        M.put("Abruf fehlgeschlagen", "Échec du téléchargement");
+        M.put("%d Punkte · Stand %s Uhr (Berlin)", "%d points · mise à jour %s (Berlin)");
+        M.put("Hoch", "Élevée");
+        M.put("Erhöht", "Accrue");
+        M.put("Gelegentlich", "Occasionnelle");
+        M.put("%d von 60 Tagen", "%d jours sur 60");
+        M.put(" Uhr (Berlin)", " h (Berlin)");
+        M.put("Meldechance", "Probabilité de signalement");
+        M.put("Historische Schätzung. Eine aktuelle Kontrolle ist hierdurch nicht bestätigt.", "Estimation historique. Elle ne confirme pas de contrôle en cours.");
+        M.put("neuer Einsatz", "nouveau déploiement");
+        M.put("Farbe steht für einen neuen Einsatz. Grau zeigt Tage mit Stichprobe. Leere Felder sind Datenlücken.", "Une case colorée marque un nouveau déploiement. Le gris indique les jours observés et les cases vides les jours sans données.");
+        M.put("An %d Tagen beobachtet", "%d jours observés");
+        M.put("Letzter neuer Einsatz am %s", "Dernier nouveau déploiement le %s");
+        M.put("Im Zeitfenster %d Meldungen bei %d Stichproben", "Sur ce créneau, %d signalements pour %d échantillons");
+        M.put("%d Stichproben im Zeitfenster", "%d échantillons sur ce créneau");
+        M.put("%d Einsatztage in der gesamten Historie · bis zu 730 Tage", "%d jours de déploiement sur tout l’historique · jusqu’à 730 jours");
+        M.put("Für eine Prozentangabe fehlen noch Stichproben oder eine ausreichend genaue Prüfung.", "Plus d’échantillons ou une meilleure calibration sont nécessaires pour afficher un pourcentage.");
+        M.put("Zeit und Wochentag fließen in die Schätzung ein. Ein lange stehender Anhänger zählt nur einmal als neuer Einsatz.", "L’estimation tient compte de l’heure et du jour de la semaine. Une remorque qui reste en place ne compte qu’une fois comme nouveau déploiement.");
+        M.put("Gemeinsame Datei", "Fichier partagé");
+        M.put("  ·  Fahrtrichtung %d°", "  ·  Sens de circulation %d°");
+        M.put("Einsatztage", "Jours de déploiement");
     }
 
     private static void a0() {
@@ -124,11 +162,9 @@ final class Fr {
         M.put(" · Energiesparmodus ", " · économiseur de batterie ");
         M.put(" · Stillstand: GPS spart Akku", " · à l’arrêt : le GPS économise la batterie");
         M.put(" · Temperatur ", " · température ");
-        M.put(" · auch bei Waze gemeldet", " · signalé aussi sur Waze");
         M.put(" · erlaubt ", " · autorisé ");
         M.put(" · noch ", " · reste ");
         M.put("%1$s Gebiete im Speicher, %2$s geladen (%3$s kB), %4$s vom Handy", "%1$s zones en mémoire, %2$s téléchargées (%3$s ko), %4$s depuis le téléphone");
-        M.put("%1$s Meldungen von Waze, %2$s · %3$s davon auf der Karte", "%1$s alertes de Waze, %2$s · dont %3$s sur la carte");
         M.put("%1$s von %2$s Verbindungen zu Maps aktiv", "%1$s liaisons à Maps actives sur %2$s");
         M.put("%s Gebiete gelöscht", "%s zones supprimées");
         M.put("%s Kilometern", "%s kilomètres");
@@ -182,7 +218,6 @@ final class Fr {
         M.put("Alle 15 Minuten", "Toutes les 15 minutes");
         M.put("Alle 2 Minuten", "Toutes les 2 minutes");
         M.put("Alle 5 Minuten", "Toutes les 5 minutes");
-        M.put("Alle Waze-Funktionen ausschalten?", "Désactiver toutes les fonctions Waze ?");
         M.put("Alle gespeicherten festen Blitzer löschen?", "Supprimer tous les radars fixes enregistrés ?");
         M.put("Alle wieder warnen lassen?", "Avertir à nouveau pour tous ?");
         M.put("Alle zeigen", "Tout afficher");
@@ -247,7 +282,6 @@ final class Fr {
         M.put("Blitzer melden oder bestätigen", "Signaler ou confirmer un radar");
         M.put("Blitzer pro Alternativroute", "Radars par itinéraire alternatif");
         M.put("Blitzer sichtbar ab", "Radars visibles à partir de");
-        M.put("Blitzer, Kontrollen, Staus, Baustellen, Sperrungen und Waze-Meldungen (blau): alle Einstellungen", "Radars, contrôles, bouchons, travaux, fermetures et alertes Waze (bleu) : tous les paramètres");
         M.put("Teilstationärer Blitzer", "Radar semi-fixe");
         M.put("Lernphase", "Apprentissage");
         M.put("Duisburg · 20 km", "Duisbourg · 20 km");
@@ -265,9 +299,7 @@ final class Fr {
         M.put("Blitzer-Wächter pausiert", "Gardien radars en pause");
         M.put("Blitzer.de bremst – weiter in ", "Blitzer.de freine – reprise dans ");
         M.put("Blitzer.de ist aus", "Blitzer.de est désactivé");
-        M.put("Blitzer.de und bearinmind: keine Waze-Meldungen, kein Ton, Waze wird nicht gestartet", "Blitzer.de et bearinmind : aucune alerte Waze, aucun son, Waze n’est pas démarré");
         M.put("Blitzer.de warnt im Hintergrund", "Blitzer.de avertit en arrière-plan");
-        M.put("Blitzer.de zeigt die Meldungen blau und warnt davor; alle Waze-Einstellungen hier unten (Meldungen, Pins, Ton, Waze-Start) bleiben dann aus, damit nichts doppelt kommt", "Blitzer.de affiche les alertes en bleu et avertit ; tous les réglages Waze ci-dessous (alertes, repères, son, démarrage de Waze) restent alors désactivés, pour que rien n’arrive en double");
         M.put("Blitzer.de-Einstellungen", "Réglages Blitzer.de");
         M.put("Breit", "Large");
         M.put("Breite der Farbe", "Largeur de la couleur");
@@ -401,7 +433,6 @@ final class Fr {
         M.put("Keine", "Aucun");
         M.put("Keine Route bekannt", "Aucun itinéraire connu");
         M.put("Keine Warnungen in", "Pas d’avertissements en");
-        M.put("Keine Waze-Meldungen, kein Ton, Waze wird nicht gestartet", "Aucune alerte Waze, aucun son, Waze n’est pas démarré");
         M.put("Keinem Land", "Aucun pays");
         M.put("Klein", "Petite");
         M.put("Klein, wenn nichts los ist", "Petite quand il ne se passe rien");
@@ -452,7 +483,6 @@ final class Fr {
         M.put("Misst", "Mesure");
         M.put("Mit Zwischenstopps kann die Route nicht neu gestartet werden", "Avec des étapes, l’itinéraire ne peut pas être relancé");
         M.put("Mit dem Finger an eine andere Stelle ziehen; die Stelle bleibt gespeichert – für die Karte und für die Navigation je eine. Liegen Knöpfe von Maps darunter, weicht es von selbst aus", "Glisse-le du doigt ailleurs ; l’endroit est mémorisé – un pour la carte, un pour la navigation. Si des boutons de Maps sont dessous, il s’écarte de lui-même");
-        M.put("Mit 🔵 vor dem Symbol und „Waze ·“ im Namen. Meldet Blitzer.de dasselbe, gibt es nur den Blitzer.de-Pin, mit „+ Waze“, und nur eine Warnung. Braucht Waze mit „Meldungen mit Maps teilen“, offen (auch im Hintergrund)", "Avec 🔵 devant le symbole et « Waze · » dans le nom. Si Blitzer.de signale la même chose, seul le repère Blitzer.de apparaît, avec « + Waze », et un seul avertissement. Nécessite Waze avec « Partager les alertes avec Maps », ouvert (l’arrière-plan suffit)");
         M.put("Mitgelernt", "Mémorisé");
         M.put("Mitgelernt: keine Warnung vor", "Appris : pas d’avertissement pour");
         M.put("Mitte", "Milieu");
@@ -478,7 +508,6 @@ final class Fr {
         M.put("Nichts gespeichert", "Rien d’enregistré");
         M.put("Niederlande", "Pays-Bas");
         M.put("Noch ", "Encore ");
-        M.put("Noch nichts von Waze. Waze muss offen sein (Hintergrund reicht) und „Meldungen mit Maps teilen“ an haben – tippen zum Nachfragen", "Rien de Waze pour l’instant. Waze doit être ouvert (l’arrière-plan suffit) avec le partage des alertes avec Maps activé – toucher pour redemander");
         M.put("Noch nichts – gemessen wird beim Fahren, solange Blitzer über die Navigationskarte gezeichnet werden", "Rien encore – la mesure se fait en roulant, tant que des radars sont dessinés sur la carte de navigation");
         M.put("Normal", "Normale");
         M.put("Nur bei Bildschirm aus oder gesperrt", "Seulement écran éteint ou verrouillé");
@@ -520,7 +549,6 @@ final class Fr {
         M.put("Position des Kästchens", "Position de l’encadré");
         M.put("Positionen zurücksetzen", "Réinitialiser les positions");
         M.put("Protokoll teilen", "Partager le journal");
-        M.put("Quelle: Waze (über die Waze-App auf diesem Handy)", "Source : Waze (via l’app Waze sur ce téléphone)");
         M.put("Quelle: blitzer.de · Kommentare und Bestätigen gibt es in der Blitzer.de-App", "Source : blitzer.de · commentaires et confirmations dans l’app Blitzer.de");
         M.put("Rechts, Mitte", "À droite, au milieu");
         M.put("Rechts, etwas tiefer", "À droite, un peu plus bas");
@@ -541,7 +569,6 @@ final class Fr {
         M.put("Route und Sperrungen umfahren", "l’itinéraire et le contournement des fermetures");
         M.put("Route: ", "Itinéraire : ");
         M.put("Routen (Warnen auf der Route, Umfahren)", "Itinéraires (avertir sur l’itinéraire, contourner)");
-        M.put("Schaltet alle Waze-Einstellungen unter „Waze & external data source“ aus – Meldungen, Pins, Ton und Waze-Start. Blitzer.de zeigt Waze dann allein (blau), nichts kommt doppelt. Wieder aus: bearinminds Einstellungen kommen zurück, wie sie waren", "Désactive tous les réglages Waze sous « Waze & external data source » – alertes, repères, son et démarrage de Waze. Blitzer.de affiche alors Waze seul (bleu), rien n’arrive en double. Désactivé à nouveau : les réglages de bearinmind reviennent comme avant");
         M.put("Schließen", "Fermer");
         M.put("Schmal", "Étroite");
         M.put("Schon vor dem Warnabstand klappt das Kästchen auf: Symbol und Meter bis zum nächsten Blitzer auf der Route. Braucht „Warnen“", "Avant même la distance d’alerte, l’encadré s’ouvre : symbole et mètres jusqu’au prochain radar sur l’itinéraire. Nécessite « Avertir »");
@@ -571,7 +598,6 @@ final class Fr {
 
     private static void a4() {
         M.put("Starten, dann in Maps das Problem nachstellen und dabei ein Bildschirmvideo aufnehmen. Die Aufnahme hält Zoom, Navigation, Pins, das Kästchen und jedes Ruckeln mit Uhrzeit fest. Endet nach 15 Minuten von selbst", "Démarre, puis reproduis le problème dans Maps en filmant l’écran. L’enregistrement note le zoom, la navigation, les repères, l’encadré et chaque saccade avec l’heure. S’arrête tout seul après 15 minutes");
-        M.put("Startet Waze im Hintergrund, solange Maps offen ist oder navigiert", "Démarre Waze en arrière-plan tant que Maps est ouvert ou navigue");
         M.put("Statistik", "Statistiques");
         M.put("Statistik (tippen: zurücksetzen)", "Statistiques (toucher : réinitialiser)");
         M.put("Status (tippen: neu laden)", "État (toucher : recharger)");
@@ -601,7 +627,6 @@ final class Fr {
         M.put("Tippt beim Einschalten Maps' Standort-Knopf; wurde die Karte weggeschoben, beim Fahren nach 20 s wieder", "Touche le bouton de position de Maps à l’activation ; si la carte a été déplacée, de nouveau après 20 s en roulant");
         M.put("Ton", "Son");
         M.put("Ton und Ansage", "Son et annonce");
-        M.put("Ton und Hinweis bei Waze-Meldung voraus", "Son et note pour une alerte Waze devant");
         M.put("Ton, Ansage, Lautstärke, Vibration, Bildschirm aus (Vibrationswarnung), Rand blinken, Hintergrund, stumm, Länder", "Son, annonce, volume, vibration, écran éteint (alerte par vibration), bords clignotants, arrière-plan, muet, pays");
         M.put("Tschechien", "Tchéquie");
         M.put("Tunnel-Blitzer", "Radar de tunnel");
@@ -624,7 +649,6 @@ final class Fr {
         M.put("Vibrationswarnung bei Bildschirm aus", "Alerte par vibration écran éteint");
         M.put("Vibrationswarnung: Akku-Optimierung für Maps ausschalten, sonst kann das Handy sie beenden (antippen)", "Alerte par vibration : désactive l’optimisation de batterie pour Maps, sinon le téléphone peut l’arrêter (toucher)");
         M.put("Vibriert bei Blitzern und Polizeikontrollen vor dir – auch mit ausgeschaltetem Bildschirm.\n", "Vibre pour les radars et contrôles de police devant toi – même écran éteint.\n");
-        M.put("Von Waze", "De Waze");
         M.put("Vor Blitzern und Gefahren auf deiner Route (ohne Route: auf der Straße, auf der du fährst)", "Pour les radars et dangers sur ton itinéraire (sans itinéraire : sur la route où tu roules)");
         M.put("Vor Gefahren warnen", "Avertir des dangers");
         M.put("Vor den gezeigten Gefahren", "Pour les dangers affichés");
@@ -652,26 +676,19 @@ final class Fr {
         M.put("Was es zeigt", "Ce qu’elle affiche");
         M.put("Was in deiner Maps-Version läuft, melden, Statistik, Protokoll", "Ce qui fonctionne dans ta version de Maps, signaler, statistiques, journal");
         M.put("Was ist da?", "Qu’y a-t-il ?");
-        M.put("Waze ganz aus", "Waze désactivé");
-        M.put("Waze ganz ausschalten", "Désactiver complètement Waze");
-        M.put("Waze mit Maps starten", "Démarrer Waze avec Maps");
-        M.put("Waze nur über Blitzer.de (hier alles aus)", "Waze seulement via Blitzer.de (tout désactivé ici)");
-        M.put("Waze-Meldungen blau dazu, nur hier", "Alertes Waze en bleu, seulement ici");
-        M.put("Waze-Meldungen dazu, blau markiert 🔵", "Alertes Waze en plus, marquées en bleu 🔵");
         M.put("Weg ", "trajet ");
         M.put("Weg als blaue Linie", "Trajet en ligne bleue");
         M.put("Weg frei", "Trajet libre");
         M.put("Weiter warnen", "Continuer d’avertir");
         M.put("Welche Gefahren auf der Karte", "Quels dangers sur la carte");
         M.put("Welche Gefahren auf der Karte (Sperrung, Baustelle, …)", "Quels dangers sur la carte (fermeture, travaux, …)");
-        M.put("Welche Waze-Meldungen", "Quelles alertes Waze");
         M.put("Wenn du in der Navigation eine andere App öffnest", "Quand tu ouvres une autre app pendant la navigation");
         M.put("Wer sie bestimmt", "Qui la détermine");
         M.put("Werden beim nächsten Fahren neu geladen", "Rechargées au prochain trajet");
         M.put("WhatsApp", "WhatsApp");
         M.put("Wie Blitzer.de: Tempo im Pin (50, 🚦50, V ohne Angabe)", "Comme Blitzer.de : vitesse dans le repère (50, 🚦50, V sans indication)");
         M.put("Wie Blitzer.de: bis ca. 80 km Ausschnitt", "Comme Blitzer.de : jusqu’à environ 80 km de large");
-        M.put("Wie bei Blitzer.de: gemeldet, bestätigt, Tempo, Beschreibung – für jeden Blitzer, jede Gefahr und Waze-Meldung auf der Karte, auch in der Navigation", "Comme sur Blitzer.de : signalé, confirmé, vitesse, description – pour chaque radar, danger et alerte Waze sur la carte, aussi en navigation");
+        M.put("Wie bei Blitzer.de: gemeldet, bestätigt, Tempo, Beschreibung – für jeden Blitzer und jede Gefahr auf der Karte, auch in der Navigation", "Comme sur Blitzer.de : signalé, confirmé, vitesse, description – pour chaque radar et chaque danger sur la carte, aussi en navigation");
         M.put("Wie bisher: ab 600 m (auf der Route weiter)", "Comme avant : à partir de 600 m (plus loin sur l’itinéraire)");
         M.put("Wie bisher: ab 600 m, Stauende ab 1,5 km", "Comme avant : à partir de 600 m, fin de bouchon à partir de 1,5 km");
         M.put("Wo die Karte hinschaut, ist nicht bekannt", "On ne sait pas où regarde la carte");
@@ -702,7 +719,6 @@ final class Fr {
         M.put("aktuell", "à jour");
         M.put("an", "activé");
         M.put("aus", "désactivé");
-        M.put("bearinminds Waze komplett aus", "Waze de bearinmind complètement désactivé");
         M.put("bestätigt", "confirmé");
         M.put("bestätigt ", "confirmé ");
         M.put("bis ", "jusqu’à ");
@@ -787,7 +803,6 @@ final class Fr {
         M.put("🔍 Einstellung suchen, z. B. Sperrung, Ton, Zoom", "🔍 Chercher un réglage, p. ex. fermeture, son, zoom");
         M.put("🔔 Wie gewarnt wird", "🔔 Comment avertir");
         M.put("🔴 Aufnahme starten", "🔴 Démarrer un enregistrement");
-        M.put("🔵 Waze", "🔵 Waze");
         M.put("🗂️ Kästchen oben rechts", "🗂️ Encadré en haut à droite");
         M.put("🚗 Fahrmodus (ohne Route)", "🚗 Mode conduite (sans itinéraire)");
         M.put("🚗 Fahrmodus an – Blitzer auf deinem Weg, ohne Route", "🚗 Mode conduite activé – radars sur ton trajet, sans itinéraire");

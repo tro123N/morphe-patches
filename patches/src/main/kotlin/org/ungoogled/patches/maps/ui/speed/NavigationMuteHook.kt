@@ -32,7 +32,7 @@ private object MuteControllerDumpFingerprint : Fingerprint(
 )
 
 /**
- * Hands Maps' navigation mute controller to the extension, so the chimes of ours (speeding, cameras, Waze alerts)
+ * Hands Maps' navigation mute controller to the extension, so the chimes of ours (speeding, cameras)
  * keep quiet while navigation is Muted, as Maps' own sounds do (issue #168).
  */
 internal val navigationMuteHookPatch = bytecodePatch(

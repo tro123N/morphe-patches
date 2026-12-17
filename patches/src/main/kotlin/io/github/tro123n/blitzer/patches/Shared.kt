@@ -21,6 +21,7 @@ import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 /** The extension's package, where every class of ours lives (apart from any other bundle's). */
 internal const val PKG = "Lio/github/tro123n/blitzer/"
+internal const val MAPS_HOST = "${PKG}MapsHost;"
 internal const val BLITZER_DE = "${PKG}BlitzerDe;"
 internal const val VIEW = "${PKG}BlitzerView;"
 internal const val ROUTE = "${PKG}BlitzerRoute;"

@@ -96,7 +96,7 @@ final class Direction {
         return g != null && (otherSide(g, cam.lat, cam.lng, travel) || facesAway(g, cam, travel));
     }
 
-    /** For a spot without a camera (Waze's alerts): see otherSide(Cam, double). */
+    /** For a spot without a camera: see otherSide(Cam, double). */
     static boolean otherSide(double lat, double lng, double travel) {
         if (!fast || Double.isNaN(travel)) return false;
         Roads.Graph g = Roads.graph();

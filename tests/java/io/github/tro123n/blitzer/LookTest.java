@@ -111,16 +111,15 @@ public class LookTest {
                         && CardBrain.category(Icons.CHECK) == Look.CAT_NONE);
 
         // ---- symbols in texts ----
-        String line = "📷 2 ⚠️ 3 · " + CardBrain.CAMS + " 5 🔵 1 ● aktuell";
+        String line = "📷 2 ⚠️ 3 · " + CardBrain.CAMS + " 5 ● aktuell";
         List<int[]> tokens = CardBrain.tokens(line);
-        check("tokens: five, in order", tokens.size() == 5);
-        if (tokens.size() == 5) {
+        check("tokens: four, in order", tokens.size() == 4);
+        if (tokens.size() == 4) {
             check("token 📷 at 0..2 (a surrogate pair)", tokens.get(0)[0] == 0 && tokens.get(0)[1] == 2 && tokens.get(0)[2] == Icons.CAMERA_FIXED);
             int[] w = tokens.get(1);
             check("token ⚠️ takes its selector along", line.substring(w[0], w[1]).equals("⚠️") && w[4] == Look.CAT_BLUE);
             check("all cameras: the camera with no kind's disc", tokens.get(2)[2] == Icons.CAMERA_FIXED && tokens.get(2)[4] == Look.CAT_NONE);
-            check("Waze's dot in its own blue", tokens.get(3)[2] == Icons.DOT && tokens.get(3)[3] != 0);
-            check("the freshness dot in the text's colour", tokens.get(4)[2] == Icons.DOT && tokens.get(4)[3] == 0);
+            check("the freshness dot in the text's colour", tokens.get(3)[2] == Icons.DOT && tokens.get(3)[3] == 0);
         }
         check("no symbols, no tokens", CardBrain.tokens("Route frei").isEmpty() && CardBrain.tokens(null).isEmpty());
         check("read aloud: symbols as words, the parts apart",

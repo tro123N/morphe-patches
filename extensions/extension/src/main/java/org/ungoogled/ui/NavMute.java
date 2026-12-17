@@ -4,7 +4,7 @@ import android.content.Context;
 
 /**
  * Navigation's Mute state (Settings > Navigation > Mute state, or the speaker button while navigating): the chimes of
- * ours -- speeding, cameras, Waze alerts -- keep quiet while it says Muted, as Maps' own sounds do (issue #168).
+ * ours -- speeding, cameras -- keep quiet while it says Muted, as Maps' own sounds do (issue #168).
  * "Alerts only" still lets them through: they are alerts.
  */
 public final class NavMute {

@@ -18,7 +18,9 @@ public class TimesTest {
         for (BlitzerDe.Cam c : new BlitzerDe.Cam[]{mob, fix, clo, jam, old}) {
             System.out.println(BlitzerDe.title(c) + "\n   " + BlitzerDe.details(c) + "\n   card: " + BlitzerDe.shortTime(c));
         }
-        String fiveDaysAgo = new java.text.SimpleDateFormat("d.M.", java.util.Locale.ROOT).format(new Date(now - 5L * 24 * 3600_000L));
+        java.text.SimpleDateFormat berlin = new java.text.SimpleDateFormat("d.M.", java.util.Locale.ROOT);
+        berlin.setTimeZone(TimeZone.getTimeZone("Europe/Berlin"));
+        String fiveDaysAgo = berlin.format(new Date(now - 5L * 24 * 3600_000L));
         DownloadTest.check("mobile trap: name and limit", BlitzerDe.title(mob).equals("Mobiler Blitzer · 30 km/h"));
         DownloadTest.check("mobile trap: reported and confirmed, the street", BlitzerDe.details(mob).contains("gemeldet") && BlitzerDe.details(mob).contains("bestätigt")
                 && BlitzerDe.details(mob).contains("Franz-Lenze-Straße"));

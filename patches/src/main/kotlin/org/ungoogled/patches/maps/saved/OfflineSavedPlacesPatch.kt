@@ -167,7 +167,7 @@ private fun BytecodePatchContext.placeGetters(stateClass: ClassDef): Pair<Method
 
 /**
  * Extra pins on Maps' own map, drawn as its personal places (SavedOnMap): Local saved's places, and the
- * speed cameras', Flock cameras' and Waze alerts' pins -- in microG Maps as well, which used to go
+ * speed cameras' and Flock cameras' pins -- in microG Maps as well, which used to go
  * without them because only Local saved set this up and microG Maps leaves most of Local saved out
  * (issue #55).
  */

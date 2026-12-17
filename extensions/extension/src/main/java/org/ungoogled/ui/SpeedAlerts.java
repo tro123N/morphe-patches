@@ -1,7 +1,7 @@
 package org.ungoogled.ui;
 
 /**
- * Speeding chime, as Waze has: a short chime the moment the speed passes the speed limit by the
+ * Speeding chime: a short chime the moment the speed passes the speed limit by the
  * chosen margin. Maps itself only turns its speedometer red, at 5 mph / 10 km/h over. The patch
  * reports every change of the navigation speedometer's speed or speed limit here; after a chime it
  * stays quiet until the speed is back down to the limit, and for 20 seconds at least.

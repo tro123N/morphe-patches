@@ -36,7 +36,7 @@ private fun BytecodePatchContext.latLngType(): String {
 }
 
 /**
- * Blitzer.de's and Waze's pins on Maps' own map, as its personal places (Pins). Signed in, Maps draws the account's
+ * Blitzer.de's pins on Maps' own map, as its personal places (Pins). Signed in, Maps draws the account's
  * personal places through PersonalPlaceLabelGenerator; its place setter now goes through Pins.withPins, which adds the
  * pins, built as Maps builds its own places (the personal place factory and builder, the saved list description).
  * Maps hides the generator whenever a route is drawn; its visibility toggle asks Pins.visible first, which keeps it

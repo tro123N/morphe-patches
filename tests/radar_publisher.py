@@ -5,6 +5,7 @@ import os
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 import gzip
+import csv
 import json
 from pathlib import Path
 import sqlite3
@@ -84,6 +85,20 @@ def main():
                 assert struct.unpack_from(">iihhhbb",data,pos)==(5145000,675000,90,12,11,3,0)
                 pos+=16
         assert pos==len(data)
+        enriched=gzip.decompress((root/"forecast-v2.mr.gz").read_bytes())
+        assert struct.unpack_from(">I",enriched)==(0x4d524602,)
+        assert struct.unpack_from(">BiihhQQhhBBB",enriched,12)==(
+            8,5145000,675000,90,12,4095,4095,11,11,3,0,0)
+        history=gzip.decompress((root/"history.csv.gz").read_bytes()).decode()
+        assert "Teststr." not in history and "Police" not in history
+        monthly=list(csv.DictReader(history.splitlines()))
+        assert all((row["lat"],row["lon"],row["traffic_heading"])==("51.45000","6.75000","90")
+                   for row in monthly)
+        for key in ["covered_days","deployment_days","observed_windows","positive_windows","samples_12","reports_12"]:
+            assert sum(int(row[key]) for row in monthly)==12, history
+        yesterday=datetime.now(ZoneInfo("Europe/Berlin")).date()-timedelta(days=1)
+        assert monthly[-1]["last_deployment"]==str(yesterday)
+        assert all(int(row["samples_0"])==0 for row in monthly)
         private=root/"private.gz"
         saved=gzip.decompress(private.read_bytes())
         assert "snapshots_added=0 " in run(root)

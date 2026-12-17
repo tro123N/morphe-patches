@@ -90,7 +90,6 @@ public final class Shapes {
     public static boolean speedCamerasPatched() { return false; }
     public static boolean flockCamerasPatched() { return false; }
     public static boolean flockAvoidPatched() { return false; }
-    public static boolean wazeAlertsPatched() { return false; }
     public static boolean playingMediaPatched() { return false; }
     public static boolean anyMediaPatched() { return false; }
     public static boolean lightMapPatched() { return false; }
@@ -241,7 +240,7 @@ public final class Shapes {
     public static boolean hideTabsEnabled(Context c) {
         // Shown by default in microG Maps: the You and Contribute tabs hold the account's
         // saved lists and contributions.
-        return hideTabsPatched() && prefs(c).getBoolean(KEY_HIDE_TABS, !microgPatched());
+        return hideTabsPatched() && prefs(c).getBoolean(KEY_HIDE_TABS, false);
     }
 
     public static void setHideTabsEnabled(Context c, boolean on) {
@@ -947,7 +946,6 @@ public final class Shapes {
             HIDE_SCREENSHOT_SHARE = hideScreenshotShareEnabled(base);
             SPEEDING_CHIME = speedingChime(base);
             if (speedCamerasPatched()) SpeedCameras.refresh(base);
-            if (wazeAlertsPatched()) WazeAlerts.refresh(base);
             HIGH_REFRESH = highRefreshEnabled(base);
             PowerSaving.refresh(base);
             if (microgPatched()) MicroG.track(base);
@@ -1149,7 +1147,6 @@ public final class Shapes {
         if (controller == null) return;
         navCamAt = android.os.SystemClock.uptimeMillis();
         if (speedCamerasPatched()) SpeedCameras.navigating(true);
-        if (wazeAlertsPatched()) WazeAlerts.navigating(true);
         if (controller != NAV_CAM) {
             NAV_CAM = controller;
             if (NAV_TRACE) android.util.Log.w("UA", "NAVCAM controller published: " + controller.getClass().getName());
@@ -1301,7 +1298,6 @@ public final class Shapes {
     public static void navEnded() {
         navCamAt = 0L;
         if (speedCamerasPatched()) SpeedCameras.navigating(false);
-        if (wazeAlertsPatched()) WazeAlerts.navigating(false);
         try {
             if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) detachTiles();
             else new android.os.Handler(android.os.Looper.getMainLooper()).post(new Detach());

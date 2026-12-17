@@ -1,0 +1,139 @@
+package io.github.tro123n.blitzer.patches
+
+import java.io.File
+
+/**
+ * BitChord Theme.kt neutrals and MiniPlayer / FloatingBottomBar proportions for decoded Maps
+ * resources. Keep resource ids, themes, qualifiers, aliases, colour state lists and alpha. Never
+ * recolour imagery, the renderer, individual route lines, warning or traffic colours.
+ */
+internal object BitChordResources {
+    private val controls = Regex("search_?(box|bar|field)|toolbar|top_?app_?bar|bottom_?(bar|nav|sheet)|navigation_?bar|nav_sheet|tab_?(bar|strip)|chip|dialog|button|pill|card|panel|snackbar|sheet|floating_action|fab|text_?field|search_?result|account_?(menu|sheet)|place_?(sheet|page)|directions?_?(panel|bar|header|sheet|card)|nav_(search|options|bottom|controls)|route_?(preview|options|planning|summary)|settings|saved_?place|review_?(card|sheet)|profile_?(menu|button)")
+    private val neutral = Regex("(^|_)(m3|gm3|md_sys|md_theme|material|abc|surface|text|background|outline|foreground|neutral|quantum_googgrey|quantum_grey|google_grey|surfacevariant|separator|divider|toolbar|menu|scrim|dialog|list|title|subtitle|header|search|account|settings|profile|places?)(_|$)")
+    private val protected = Regex("(^|_)(route(?!_(?:preview|options|planning|summary))|road|traffic|transit|incident|map_?tile|map_?style|gps|speed|maneuver|lanes?|warning|brand|logo|pin|marker|polyline|navigation_path|error|alert|danger|success|tint_ripple|disabled)(_|$)")
+    private val colorEntry = Regex("""(<color\s+name="([^"]+)"[^>]*>\s*)(#[a-fA-F0-9]{6,8})(\s*</color>)""")
+    private val dimenEntry = Regex("""(<dimen\s+name="([^"]+)"[^>]*>\s*)([0-9.]+)(di?p\s*</dimen>)""")
+    private val corners = Regex("""<corners\b[^>]*>""")
+    private val shapeRadius = Regex("""(android:(?:radius|topLeftRadius|topRightRadius|bottomLeftRadius|bottomRightRadius)=")([\d.]+)(di?p")""")
+    private val shapeColor = Regex("""(android:(?:color|solidColor|startColor|endColor)=")(#[a-fA-F0-9]{6,8})(")""")
+    private val style = Regex("""<style\s+name="([^"]+)"[^>]*?(?:/>|>.*?</style>)""", RegexOption.DOT_MATCHES_ALL)
+    private val corner = Regex("""(<item name="(?:android:)?(?:cornerSize[a-zA-Z]*|cornerRadius|shapeCornerSize[a-zA-Z]*)">)([0-9.]+)(di?p</item>)""")
+    private val selectorColor = Regex("""(android:color=")(#[a-fA-F0-9]{6,8})(")""")
+    private val directColors = Regex("""((?:android:)?(?:textColor|textColorHint|background|backgroundTint|cardBackgroundColor|strokeColor|divider)=")(#[a-fA-F0-9]{6,8})(")""")
+    private val literalStyleColor = Regex("""(<item name="(?:android:)?(?:textColor|textColorPrimary|textColorSecondary|colorSurface\w*|colorOnSurface\w*|windowBackground|background|backgroundTint|statusBarColor|navigationBarColor|cardBackgroundColor)">\s*)(#[a-fA-F0-9]{6,8})(\s*</item>)""")
+    private val layoutCorner = Regex("""((?:app:|android:)?(?:cardCornerRadius|cornerRadius)=")([\d.]+)(di?p")""")
+    private val tracking = Regex("""(<item name="android:letterSpacing">)(-?[0-9.]+)(</item>)""")
+
+    private fun eligible(name: String) = !protected.containsMatchIn(name) &&
+        (neutral.containsMatchIn(name) || controls.containsMatchIn(name))
+
+    private fun tone(name: String, raw: String): String {
+        if (!eligible(name) || raw.length !in listOf(7, 9)) return raw
+        val rgb = raw.takeLast(6).toInt(16)
+        val r = rgb shr 16
+        val g = rgb shr 8 and 255
+        val b = rgb and 255
+        val high = maxOf(r, g, b)
+        // Neutral and blue-grey Material surfaces only. Leave chromatic buttons and corresponding inks intact.
+        if (high - minOf(r, g, b) > 16) return raw
+        val target = when (high) {
+            in 0..6 -> "000000"
+            in 7..27 -> "0D0D0F"
+            in 28..43 -> "1C1C1E"
+            in 44..65 -> "2C2C2E"
+            in 66..83 -> "414147"
+            in 84..105 -> "55555D"
+            in 106..130 -> "6E6E73"
+            in 131..154 -> "8E8E93"
+            in 155..177 -> "A2A2AA"
+            in 178..210 -> "C5C5CE"
+            in 211..232 -> "E5E5EA"
+            in 233..246 -> "F2F2F7"
+            in 247..253 -> "F7F7F9"
+            else -> "FFFFFF"
+        }
+        return raw.dropLast(6) + target
+    }
+
+    private fun radius(name: String, value: String): String {
+        val n = value.toFloatOrNull() ?: return value
+        // Preserve zero (square attachments), dots, progress tracks and already circular shapes.
+        if (n < 5f || n >= 32f || !eligible(name)) return value
+        val target = when {
+            "sheet" in name -> 30
+            "search" in name || "pill" in name || "chip" in name || "button" in name || "bar" in name -> 28
+            "dialog" in name -> 26
+            else -> 20
+        }
+        return if (n < target) target.toString() else value
+    }
+
+    private fun remap(pattern: Regex, key: String, text: String) = pattern.replace(text) {
+        it.groupValues[1] + tone(key, it.groupValues[2]) + it.groupValues[3]
+    }
+
+    internal fun rewrite(file: String, xml: String, kind: String = "values"): String = when (file) {
+        "colors.xml" -> colorEntry.replace(xml) {
+            val (lead, name, value, end) = it.destructured
+            lead + tone(name.lowercase(), value) + end
+        }
+        "dimens.xml" -> dimenEntry.replace(xml) {
+            val (lead, name, value, end) = it.destructured
+            val key = name.lowercase()
+            if ("corner" !in key && "radius" !in key) it.value else lead + radius(key, value) + end
+        }
+        "styles.xml" -> style.replace(xml) { m ->
+            val key = m.groupValues[1].lowercase().replace('.', '_')
+            if (!eligible(key)) return@replace m.value
+            val shaped = corner.replace(remap(literalStyleColor, key, m.value)) { it.groupValues[1] + radius(key, it.groupValues[2]) + it.groupValues[3] }
+            val space = when {
+                "headline" in key || "title" in key || "display" in key -> "-0.012"
+                "body" in key || "label" in key -> "0.015"
+                else -> return@replace shaped
+            }
+            tracking.replace(shaped) { it.groupValues[1] + space + it.groupValues[3] }
+        }
+        else -> {
+            val key = file.substringBefore('.').lowercase()
+            when {
+                !eligible(key) || "<vector" in xml -> xml
+                kind == "color" -> remap(selectorColor, key, xml)
+                kind == "layout" -> layoutCorner.replace(remap(directColors, key, xml)) {
+                    it.groupValues[1] + radius(key, it.groupValues[2]) + it.groupValues[3]
+                }
+                "<shape" in xml -> {
+                    // A radial gradient or ripple radius is not a corner.
+                    val shaped = corners.replace(xml) { tag ->
+                        shapeRadius.replace(tag.value) {
+                            it.groupValues[1] + radius(key, it.groupValues[2]) + it.groupValues[3]
+                        }
+                    }
+                    remap(shapeColor, key, shaped)
+                }
+                else -> xml
+            }
+        }
+    }
+
+    fun apply(root: File): Int {
+        var changed = 0
+        val values = setOf("colors.xml", "dimens.xml", "styles.xml")
+        for (dir in root.listFiles().orEmpty()) {
+            if (!dir.isDirectory || "-mcc9999" in dir.name || "-mnc9999" in dir.name) continue
+            val kind = dir.name.substringBefore('-')
+            if (kind !in setOf("values", "drawable", "color", "layout")) continue
+            for (file in dir.listFiles().orEmpty()) {
+                if (!file.isFile || file.extension != "xml") continue
+                if (kind == "values" && file.name !in values) continue
+                if (kind != "values" && !eligible(file.nameWithoutExtension.lowercase())) continue
+                val raw = file.readText()
+                val out = rewrite(file.name, raw, kind)
+                if (raw != out) {
+                    file.writeText(out)
+                    changed++
+                }
+            }
+        }
+        return changed
+    }
+}

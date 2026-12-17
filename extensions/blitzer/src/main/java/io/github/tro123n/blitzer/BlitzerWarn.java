@@ -435,7 +435,7 @@ final class BlitzerWarn {
         // The last metres: from their start until passed -- 60 m of GPS wobble back over their start change nothing.
         boolean last = stretch > 0 && (hit.metres <= stretch || (cam.id == stretchFor && hit.metres <= stretch + 60));
         stretchFor = last ? cam.id : Long.MIN_VALUE;
-        if (BlitzerDe.BADGE && here) {
+        if (BlitzerDe.BADGE && here && (last || hit.metres <= BlitzerDe.cardHorizon(cruise))) {
             if (Trace.on()) Trace.event(String.format(java.util.Locale.ROOT, "ahead: %s %.0f m, on route %s", cam.code, hit.metres, hit.onRoute));
             BlitzerBanner.badge(cam.id, icon, CardBrain.glyphOf(cam), hit.metres, BlitzerDe.BADGE_LIMIT && !cam.hazard() ? cam.vmax : 0,
                     stretch, last, color, stretchColor);
@@ -534,7 +534,7 @@ final class BlitzerWarn {
     }
 
     /**
-     * For Waze's alerts: metres along Maps' route you are on to [lat],[lng] (40 m beside it at most), -1 when it is not
+     * Metres along Maps' route you are on to [lat],[lng] (40 m beside it at most), -1 when it is not
      * on the route ahead, NaN without a route you are on (they go by the drive mode's way or the heading then).
      */
     static double aheadOnRoute(double lat, double lng) {

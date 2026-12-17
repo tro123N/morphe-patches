@@ -1,0 +1,148 @@
+package io.github.tro123n.blitzer.patches
+
+import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.methodCall
+import app.morphe.patcher.opcode
+import app.morphe.patcher.string
+import app.morphe.patcher.patch.BytecodePatchContext
+import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.patch.resourcePatch
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
+import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
+import org.ungoogled.patches.maps.home.HomeFragmentIdFingerprint
+import java.util.logging.Logger
+import org.ungoogled.patches.shared.addInstructionsAtLabel
+import org.w3c.dom.Element
+
+private val log = Logger.getLogger("BitChord")
+
+// Shared bytecode only. Selecting just the theme does not install a location service or start Blitzer.de.
+internal val mapsViews = bytecodePatch(description = "Platform views for the Maps theme and card.") {
+    extendWith("extensions/tro123n-blitzer.mpe")
+}
+
+private var themeApplication: String? = null
+
+private val bitChordSurfaces = resourcePatch(description = "BitChord surfaces, shapes and typography.") {
+    execute {
+        document("AndroidManifest.xml").use { manifest ->
+            val app = manifest.getElementsByTagName("application").item(0) as Element
+            val pkg = manifest.documentElement.getAttribute("package")
+            themeApplication = app.getAttribute("android:name").takeIf(String::isNotEmpty)
+                ?.let { if (it.startsWith(".")) pkg + it else it }
+        }
+        decode("res/values*/colors.xml", "res/values*/dimens.xml", "res/values*/styles.xml",
+            "res/drawable*", "res/color*", "res/layout*")
+        val changed = BitChordResources.apply(this["res"])
+        if (changed > 0) log.info("BitChord: updated $changed Maps resource files")
+        else log.warning("BitChord: no matching resources in this Maps build")
+    }
+}
+
+@Suppress("unused")
+val bitChordPatch = bytecodePatch(
+    name = "BitChord for Maps",
+    description = "BitChord für Google Maps in Hell und Dunkel. Gestaltet Suche, Orte, Routenplanung, " +
+        "Navigation, Menüs und Dialoge mit abgestuften Flächen, Typografie und schwebender Startleiste. " +
+        "Die verfügbaren Elemente hängen von der Maps-Version ab. Kartendaten und Verkehrsfarben bleiben erhalten.",
+    default = true,
+) {
+    compatibleWith(COMPATIBILITY_MAPS, COMPATIBILITY_UNGOOGLED_MAPS)
+    dependsOn(mapsViews, bitChordSurfaces)
+    execute {
+        runCatching { hookStart(themeApplication, "MapsAppearance;->install") }
+            .onFailure { log.warning("BitChord: application styling unavailable: $it") }
+        // Treat the home bar independently. Its absence on tablets or a new Maps release must
+        // never break patching or prevent the day and night resource passes.
+        runCatching { homeBar() }.onFailure { log.warning("BitChord: home bar unavailable: ${it.message}") }
+    }
+    finalize {
+        // After optional AMOLED hooks have matched their own unmodified fingerprints.
+        runCatching { colourTokens() }.onFailure { log.warning("BitChord: dynamic colours unavailable: $it") }
+    }
+}
+
+/** As in bearinmind's HideNavigationTabsPatch, identify the root by its binder, never by position. */
+private fun BytecodePatchContext.homeBar() {
+    val home = HomeFragmentIdFingerprint.classDef.type
+    val binding = Fingerprint(
+        filters = listOf(
+            methodCall(opcode = Opcode.INVOKE_INTERFACE, parameters = listOf("Landroid/view/ViewGroup;")),
+            opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
+            fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = "this", location = MatchAfterImmediately()),
+        ),
+        custom = { _, cls -> cls.type == home },
+    ).matchAll().single()
+    val ix = binding.instructionMatches
+    val code = binding.method.implementation!!.instructions
+    val holder = requireNotNull(code[ix[0].index].methodRef()).returnType
+    val register = (code[ix[1].index] as OneRegisterInstruction).registerA
+    val cls = mutableClassDefBy(holder)
+    val root = cls.methods.single { !isStatic(it.accessFlags) && !AccessFlags.PRIVATE.isSet(it.accessFlags) &&
+        it.parameterTypes.isEmpty() && it.returnType == "Landroid/view/View;" }
+    if (cls.methods.any { it.name == "bitChordTabs" }) return
+    val bridge = ImmutableMethod(
+        holder, "bitChordTabs", listOf(ImmutableMethodParameter(holder, null, null)), "V",
+        AccessFlags.PUBLIC.value or AccessFlags.STATIC.value, null, null, MutableMethodImplementation(2),
+    ).toMutable()
+    bridge.addInstructions(
+        0,
+        """
+            if-eqz p0, :done
+            invoke-virtual { p0 }, $holder->${root.name}()Landroid/view/View;
+            move-result-object v0
+            invoke-static { v0 }, ${PKG}MapsAppearance;->homeTabs(Landroid/view/View;)V
+            :done
+            return-void
+        """,
+    )
+    cls.methods.add(bridge)
+    binding.method.addInstructions(ix.last().index + 1, "invoke-static/range { v$register .. v$register }, $holder->bitChordTabs($holder)V")
+}
+
+/**
+ * Maps resolves literal, theme and resource tokens through the same (Context)int family.
+ * As in bearinmind's BlackThemePatch, use the attribute resolver to identify the base. Match
+ * its direct children with the same method signature. No generic Canvas or map renderer hooks.
+ */
+private fun BytecodePatchContext.colourTokens() {
+    val attribute = Fingerprint(
+        returnType = "I",
+        parameters = listOf("Landroid/content/Context;"),
+        filters = listOf(string("%s holds an unexpected type: %s (TypedValue.type = %d)")),
+    )
+    val root = requireNotNull(attribute.classDef.superclass)
+    require(root != "Ljava/lang/Object;")
+    val name = attribute.method.name
+    val owners = mutableListOf<String>()
+    classDefForEach { cls ->
+        if (cls.superclass == root && cls.methods.any { it.name == name && it.returnType == "I" &&
+                it.params() == listOf("Landroid/content/Context;") && it.implementation != null && !isStatic(it.accessFlags)
+            }) owners += cls.type
+    }
+    require(owners.size in 1..36 && attribute.classDef.type in owners)
+    var sites = 0
+    for (owner in owners) {
+        val method = mutableClassDefBy(owner).methods.single { it.name == name && it.returnType == "I" &&
+            it.params() == listOf("Landroid/content/Context;") }
+        val code = method.implementation?.instructions ?: continue
+        val target = "${PKG}MapsTone;"
+        if (code.any { it.methodRef()?.definingClass == target }) continue
+        for (i in code.indices.reversed()) {
+            if (code[i].opcode != Opcode.RETURN) continue
+            val reg = (code[i] as OneRegisterInstruction).registerA
+            method.addInstructionsAtLabel(i,
+                "invoke-static/range { v$reg .. v$reg }, $target->color(I)I\nmove-result v$reg")
+            sites++
+        }
+    }
+    log.info("BitChord: $sites dynamic palette hooks in ${owners.size} Maps resolvers")
+}

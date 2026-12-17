@@ -3,7 +3,7 @@
 
 Usage: tools/sync_bearinmind.py <bearinmind checkout> <tag>
 
-What is taken, each time anew (the copies here are replaced whole, never edited by hand):
+What is taken, each time anew (filtered by maps_vendor.py before replacing either tree):
   - patches/src/main/kotlin/org/ungoogled/patches/maps and .../shared, whole;
   - from other packages, what those import: the file declaring each imported name, and in turn the files of its
     package declaring the names it uses without an import;
@@ -16,6 +16,9 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+
+import maps_vendor
 
 SRC = pathlib.Path(sys.argv[1]).resolve()
 TAG = sys.argv[2]
@@ -110,11 +113,16 @@ def copy_set(src_base, dst_base, files):
 
 # This bundle keeps Maps' round controls, including after daily sync.
 chosen.discard(src_pkg / 'maps/ui/rectangle/RectangleShapesPatch.kt')
-changed = copy_set(src_pkg, DST / PKG, chosen)
 ext_src = SRC / 'extensions/extension'
 ext_files = [p for p in ext_src.rglob('*') if p.is_file() and 'build' not in p.relative_to(ext_src).parts
              and '.gradle' not in p.relative_to(ext_src).parts]
-changed |= copy_set(ext_src, DST / 'extensions/extension', ext_files)
+with tempfile.TemporaryDirectory() as work:
+    patches = pathlib.Path(work) / 'patches'
+    extensions = pathlib.Path(work) / 'extensions'
+    maps_vendor.stage(src_pkg, chosen, patches)
+    maps_vendor.stage(ext_src, ext_files, extensions)
+    changed = copy_set(patches, DST / PKG, [p for p in patches.rglob('*') if p.is_file()])
+    changed |= copy_set(extensions, DST / 'extensions/extension', [p for p in extensions.rglob('*') if p.is_file()])
 
 commit = subprocess.run(['git', '-C', str(SRC), 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
 info = DST / 'vendor/bearinmind.txt'
@@ -122,9 +130,9 @@ info.parent.mkdir(exist_ok=True)
 text = (f'bearinmind patches {TAG} ({commit})\n'
         'Source: https://github.com/bearinmindcat/morphe-patches -- GPLv3, by bearinmindcat.\n'
         'Copied by tools/sync_bearinmind.py: patches/src/main/kotlin/org/ungoogled/patches/{maps,shared} (and what they '
-        'import), extensions/extension. Not edited here.\n')
+        'import), extensions/extension. Adapted by tools/maps_vendor.py for Maps only.\n')
 old = info.read_text() if info.exists() else ''
-if old.splitlines()[:1] != text.splitlines()[:1]:
+if old != text:
     info.write_text(text)
     changed = True
 print(f'{len(chosen)} patch files, {len(ext_files)} extension files')

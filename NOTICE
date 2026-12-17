@@ -19,3 +19,16 @@ provided that such references:
 - Are accurate, factual, and non-misleading;
 - Do not suggest authorship by the Morphe project; and
 - Appear only in a secondary or descriptive context, not as part of the product or project name.
+
+Design and Maps integration
+---------------------------
+
+The Google Maps theme and card are a native Android Views implementation
+inspired by BitChord by kushagrasinghx (GPLv3), especially Theme.kt,
+FloatingBottomBar.kt, FrostedTopBar.kt and MiniPlayer.kt at
+https://github.com/kushagrasinghx/BitChord/tree/2e7d9d3718bb143187a31696a71728050c5b863e
+No BitChord font files, logos, music or artwork are redistributed.
+
+The home and palette hooks adapt the identification techniques from
+bearinmindcat/morphe-patches (GPLv3). The imported Maps code is filtered
+by tools/maps_vendor.py. See vendor/bearinmind.txt for its revision.

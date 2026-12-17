@@ -420,33 +420,14 @@ echo "---- card lines ($(basename "$OUT")) ----"
 grep -E "blitzer\.de: card" "$OUT/logcat.txt" 2>/dev/null | cut -c1-220 | tail -40
 grep -E "FATAL EXCEPTION|AndroidRuntime" -A8 "$OUT/crash.txt" "$OUT/logcat.txt" 2>/dev/null | cut -c1-220 | head -40
 
-# With bearinmind's settings in this Maps: Blitzer.de's rows on its "Waze & external data source" page, and the switch
-# that leaves Waze's alerts to Blitzer.de (bearinmind's Waze pins and chime off). The page is not exported: as root.
+# Blitzer.de must remain reachable through Customization even with the card disabled.
 adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
-adb logcat -c
-adb shell am start -W -n "$PKG/org.ungoogled.ui.CustomizationActivity" --es org.ungoogled.ui.page waze > /tmp/waze-page-start.txt 2>&1
-cat /tmp/waze-page-start.txt
-if ! grep -qiE "Error|does not exist|Exception" /tmp/waze-page-start.txt; then
-    step "bearinmind's waze page"
-    mv /tmp/waze-page-start.txt "$OUT/waze-page-start.txt"
-    sleep 8
-    shot 12-waze-page
-    dump 12-waze-page
-    # On already (a skipped setup turns it on): left as it is -- a tap would turn it off.
-    if ! python3 - "$OUT/12-waze-page.xml" <<'EOF3'
-import re, sys
-xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
-switches = re.findall(r'<node [^>]*class="android.widget.Switch"[^>]*>', xml)
-sys.exit(0 if switches and 'checked="true"' in switches[0] else 1)
-EOF3
-    then
-        tap_text "Waze nur über Blitzer.de" && sleep 8
-    fi
-    shot 13-waze-page-only
-    dump 13-waze-page-only
-    adb shell cat "/data/data/$PKG/shared_prefs/ungoogled_ui.xml" > "$OUT/their-prefs.xml" 2>&1
-    adb shell cat "/data/data/$PKG/shared_prefs/blitzer_de.xml" > "$OUT/our-prefs.xml" 2>&1
-    adb logcat -d -v threadtime > "$OUT/waze-page-logcat.txt" 2>&1
+adb shell am start -W -n "$PKG/org.ungoogled.ui.CustomizationActivity" > "$OUT/customization.txt" 2>&1
+if ! grep -qiE "Error|does not exist|Exception" "$OUT/customization.txt"; then
+    step "Maps customization"
+    sleep 4
+    shot 12-customization
+    dump 12-customization
     adb shell am force-stop "$PKG"
 fi
 echo "done: $(ls "$OUT" | wc -l) files"

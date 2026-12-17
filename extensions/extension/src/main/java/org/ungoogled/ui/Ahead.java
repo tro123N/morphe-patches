@@ -13,20 +13,20 @@ import android.widget.TextView;
 import java.lang.ref.WeakReference;
 
 /**
- * The nearest Waze alert or camera ahead, as a line on the power saving screen (issue #207). That screen's map is
+ * The nearest camera ahead, as a line on the power saving screen (issue #207). That screen's map is
  * roads only, so no pin can show there; the alerts' own location checks report what is ahead at every fix, and the
  * screen shows it with its distance, e.g. "👮 Police reported · 450 m", until it is passed.
  */
 final class Ahead {
     private Ahead() {}
 
-    static final int WAZE = 0, CAMERAS = 1;
+    static final int CAMERAS = 0;
     /** A report older than this is not shown: the alerts stopped looking, or the car stopped. */
     private static final long FRESH_MS = 10_000L;
 
-    private static final String[] emoji = new String[2], label = new String[2];
-    private static final double[] meters = new double[2];
-    private static final long[] at = new long[2];
+    private static final String[] emoji = new String[1], label = new String[1];
+    private static final double[] meters = new double[1];
+    private static final long[] at = new long[1];
 
     /** [source] sees [what] ahead at [distance] metres. */
     static synchronized void report(int source, String icon, String what, double distance) {
@@ -48,7 +48,7 @@ final class Ahead {
     static synchronized String text() {
         long now = SystemClock.elapsedRealtime();
         int pick = -1;
-        for (int s = 0; s < 2; s++) {
+        for (int s = 0; s < at.length; s++) {
             if (at[s] == 0 || now - at[s] > FRESH_MS) continue;
             if (pick < 0 || meters[s] < meters[pick]) pick = s;
         }

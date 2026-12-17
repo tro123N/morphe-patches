@@ -2,6 +2,10 @@ package io.github.tro123n.blitzer;
 
 /** Visual timing only. Never smooth the measured distance, GPS speed or warning thresholds here. */
 final class CardDynamics {
+    static int horizon(boolean fold, boolean explicit, int lead) {
+        return fold && !explicit ? 1000 : Math.max(1000,lead);
+    }
+
     // A warning supersedes a preview, even for the same object. Distance changes do not.
     static boolean stayFolded(boolean alert, long id, long foldedAlert, boolean ahead, long next, long foldedAhead) {
         return alert ? id == foldedAlert : !ahead || next == foldedAhead;
@@ -27,6 +31,14 @@ final class CardDynamics {
         if (!(t > 0)) return 0f;
         if (t >= 1) return 1f;
         return t * t * (3f - 2f * t);
+    }
+
+    /** Step response of BitChord's 320 N/m, 0.72 damping-ratio spring over 360 ms. */
+    static float glassSpring(float t) {
+        if (!(t > 0)) return 0f;
+        if (t >= 1) return 1f;
+        double w = Math.sqrt(320.0) * t * 0.36, d = Math.sqrt(1 - 0.72 * 0.72);
+        return (float) (1 - Math.exp(-0.72 * w) * (Math.cos(d * w) + 0.72 / d * Math.sin(d * w)));
     }
 
     static float pace(float kmh) {
