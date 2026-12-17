@@ -62,22 +62,9 @@ Beim durchgängigen 404 meldete der Kartenstatus im Ausgangsstand in 535 von 746
 
 Der lokale Lauf bestand alle 634 Einzelprüfungen in 20 Testprogrammen. Der Abgleich von 94 Bindungen und Aufrufen meldete keine Probleme. Morphe Desktop 2.7.0 listete für das Original und den lokalen Build dieselben 35 Einträge für Google Maps auf. Die beiden lokalen D8-Builds hatten dieselbe SHA-256-Prüfsumme `ddc1507feefbddd8a71e3fb58255fc5a53c5ede593688204ce8e111015073920`.
 
-## Morphe-Paket 2.45.1
+## Aktueller Build
 
-Für Morphe das Archiv `bundle` aus dem [GitHub-Actions-Lauf des Pull Requests](https://github.com/tro123N/morphe-patches/pull/2/checks) entpacken und `patches-2.45.1.mpp` als lokale Patchquelle importieren. Für Google Maps nur diese Quelle auswählen. Die Versionsnummer gilt für das Patchpaket. Gradle übernimmt sie auch für die Versionsprüfung in Maps.
-
-## Lokaler Vergleichsbuild auf Basis von 2.45.0
-
-Der vollständige Gradle-Aufruf benötigt das Plugin `app.morphe.patches` in Version 2.0.0. Wenn es in der lokalen Umgebung nicht verfügbar ist, kann der reine Java-Teil gegen das [offizielle Paket](https://github.com/tro123N/morphe-patches/releases/download/v2.45.0/patches-2.45.0.mpp) gebaut werden.
-
-```bash
-python3 tools/build_local_blitzer.py patches-2.45.0.mpp "$ANDROID_JAR" "$ANDROID_HOME/build-tools/35.0.0"
-(cd build/local && sha256sum -c patches-2.45.0-blitzer-local.mpp.sha256)
-```
-
-Das Skript akzeptiert ausschließlich die geprüfte Originaldatei mit SHA-256 `0437a3aacf94edb9c26accbe9c9c339048540d546a5393ded4abe09b9f07aed6`. Es kompiliert die Java-Quellen für Android ab API 26, prüft die Bindungen zum Patcher und erzeugt mit D8 eine DEX-Datei. Geändert werden der Eintrag `extensions/tro123n-blitzer.mpe` und der angezeigte Paketname im Manifest. Die 276 übrigen ZIP-Einträge bleiben inhaltlich identisch. Dieser Vergleichsbuild übernimmt die Kotlin-Hooks aus 2.45.0 und behält deshalb deren Versionsnummer. Für 2.45.1 ist der vollständige Gradle-Build erforderlich. Zum Unterscheiden dienen die Kennzeichnung „local build“ und die Prüfsumme.
-
-Das Ergebnis ist ein lokales Morphe-Patchpaket. Zum Einsatz wird eine kompatible Maps-APK separat mit Morphe gepatcht. Für einen Gerätetest nur das lokale Paket als Quelle auswählen, damit die enthaltenen Maps-Patches nicht doppelt vorliegen. Das offizielle Paket für die Rückkehr zum Ausgangsstand aufbewahren. Die lokale Änderung kann bei einem Quellenupdate durch den offiziellen Stand ersetzt werden.
+Die Vergleichswerte oben dokumentieren den damaligen Stand von 2.45.x. Das [aktuelle Build-Verfahren](build.md) kompiliert auch die Kotlin-Patches und die zweite Erweiterung neu. Für den Gerätetest im Entwicklungszweig die zum Commit gehörende lokale Patchquelle auswählen.
 
 ## Noch auf Android zu prüfen
 

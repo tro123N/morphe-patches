@@ -14,6 +14,9 @@ Dieses Bundle für [Morphe](https://morphe.software) enthält zwei getrennt ausw
 
 ## Installieren
 
+> [!IMPORTANT]
+> Die öffentliche Morphe-Quelle liefert das letzte Release. Für die Änderungen in diesem Entwicklungszweig das **bundle** des passenden Testlaufs oder ein lokal gebautes `.mpp` verwenden. [Anleitung für Import, Build und Tests](docs/build.md)
+
 1. [Morphe Manager](https://morphe.software) installieren.
 2. Quelle hinzufügen: [morphe.software/add-source?github=tro123N/morphe-patches](https://morphe.software/add-source?github=tro123N/morphe-patches)
 3. In Morphe Google Maps (APKM) wählen. **BitChord for Maps** und **Blitzer.de Morphe patch** sind vorausgewählt. Das Bundle patchen und installieren.
