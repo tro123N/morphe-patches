@@ -1413,5 +1413,10 @@ final class Fr {
         M.put("Kein Dateidialog verfügbar", "Sélecteur de fichiers indisponible");
         M.put("Standortdaten speichern?", "Enregistrer les données de localisation ?");
         M.put("Die Datei enthält genaue Koordinaten der Meldestellen und Kalendertage. Daraus lassen sich betrachtete Regionen ableiten. Es werden keine Fahrten oder Meldungsnummern exportiert.", "Le fichier comprend les coordonnées exactes des sites signalés et les dates. Ces données peuvent révéler les régions consultées. Les trajets et les identifiants des signalements sont exclus.");
+        M.put("GPS-Ausfälle ansagen", "Annoncer les pertes de signal GPS");
+        M.put("Bei aktiver Sprachansage meldet der Hintergrunddienst während der Fahrt einen GPS-Ausfall und die stabile Rückkehr des Signals.", "Si les annonces vocales sont activées, le service en arrière-plan signale la perte du GPS en trajet et son retour une fois le signal stable.");
+        M.put("GPS wieder verfügbar.", "Signal GPS rétabli.");
+        M.put("GPS-Signal verloren. Warnungen pausieren.", "Signal GPS perdu. Alertes en pause.");
+        M.put("GPS unterbrochen · Warnungen pausieren", "GPS interrompu · alertes en pause");
     }
 }

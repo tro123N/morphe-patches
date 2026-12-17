@@ -70,7 +70,7 @@ Unter **Route → Routenhinweise ausblenden** lassen sich 14 Gruppen von Hinweis
 
 Im geöffneten Kästchen steht direkt über **Einstellungen** ein Schalter für eine Fahrt ohne Ziel. Vor dem Sperren im Stand in der Benachrichtigung prüfen, ob der Dienst läuft, GPS verfügbar ist und Warnungen hörbar sind. Mit demselben Schalter oder mit **Beenden** in der Benachrichtigung endet die Fahrt.
 
-Unter **Blitzer.de → Blitzer.de im Hintergrund** lassen sich Warnabstand, Ton und Vibration für die Fahrt sowie das automatische Verhalten bei gesperrtem Bildschirm einstellen. [Modi, Berechtigungen und Funktionsprüfung](docs/blitzer-hintergrund.md)
+Unter **Blitzer.de → Blitzer.de im Hintergrund** lassen sich GPS-Ausfälle auf Wunsch ansagen sowie Warnabstand, Ton und Vibration für die Fahrt sowie das automatische Verhalten bei gesperrtem Bildschirm einstellen. [Modi, Berechtigungen und Funktionsprüfung](docs/blitzer-hintergrund.md)
 
 ## Messradar
 

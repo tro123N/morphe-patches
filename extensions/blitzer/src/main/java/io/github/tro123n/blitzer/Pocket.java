@@ -258,7 +258,9 @@ final class Pocket {
     static String statusLine() {
         android.location.Location l = Gps.lastLocation();
         boolean gps = FixPolicy.live(l, SystemClock.elapsedRealtimeNanos());
-        StringBuilder s = new StringBuilder(gps ? "GPS ✓" : BlitzerDe.t("⚠ noch kein GPS", "⚠ no GPS yet"));
+        StringBuilder s = new StringBuilder(gps ? "GPS ✓"
+                : Gps.interrupted ? BlitzerDe.t("GPS unterbrochen · Warnungen pausieren", "GPS lost · alerts paused")
+                : BlitzerDe.t("⚠ noch kein GPS", "⚠ no GPS yet"));
         try {
             int[] n = BlitzerDe.counts();
             s.append(" · ").append(Math.max(0, n[1])).append(BlitzerDe.t(" Blitzer in der Nähe geladen", " cameras loaded nearby"));

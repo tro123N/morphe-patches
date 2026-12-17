@@ -706,6 +706,7 @@ public final class BlitzerDe {
         FLASH = pref(c, KEY_FLASH);
         HAZARD_WARN = pref(c, KEY_HAZARD_WARN);
         VOICE = pref(c, KEY_VOICE);
+        Gps.notices = pref(c, Gps.NOTICES);
         QuickRide.read(c);
         Messradar.read(c);
         CHIME = pref(c, KEY_CHIME);

@@ -29,6 +29,18 @@ final class Gps {
     private static long lastGpsNs, retryAt;
     private static int retries;
     private static boolean hadGps, permittedFine;
+    static final String NOTICES="blitzer_gps_notices";
+    static volatile boolean notices, interrupted;
+    private static final FixPolicy.Outage OUTAGE=new FixPolicy.Outage();
+
+    static void outageSpoken() { OUTAGE.spoken(SystemClock.elapsedRealtime()); }
+    static void resetNotices() { OUTAGE.clear(); }
+    private static boolean announce() {
+        if(!notices || !BlitzerDe.VOICE || !BlitzerService.running || BlitzerService.stopped || slow) return false;
+        long moved=BlitzerWarn.movedAt();
+        return navigating || QuickRide.running() || Drive.active()
+                || moved>0 && SystemClock.elapsedRealtime()-moved<120_000L;
+    }
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static volatile Location last;
@@ -110,7 +122,7 @@ final class Gps {
     private static final LocationListener GPS = new LocationListener() {
         @Override public void onLocationChanged(Location l) { if (listeningGps && wanted()) located(l); }
         @Override public void onStatusChanged(String p, int s, Bundle b) {}
-        @Override public void onProviderEnabled(String p) { retries = 0; relisten(); }
+        @Override public void onProviderEnabled(String p) { retries = 0; retryAt = 0; relisten(); }
         @Override public void onProviderDisabled(String p) { lost(); }
     };
 
@@ -157,12 +169,16 @@ final class Gps {
         BlitzerDe.forgetPosition();
     }
 
-    private static void lost() {
+    private static void lost() { lost(true); }
+
+    private static void lost(boolean report) {
         if (!hadGps) return;
         hadGps = false;
         forget();
+        interrupted=listeningGps && wanted();
         BlitzerWarn.lostFix();
         BlitzerService.refreshNotification(App.context());
+        if(report && interrupted && announce() && OUTAGE.lost(SystemClock.elapsedRealtime())) BlitzerVoice.position(false);
     }
 
     private static void unlisten(LocationManager lm) {
@@ -204,6 +220,8 @@ final class Gps {
             retries = 0;
             retryAt = 0;
             lastGpsNs = 0;
+            resetNotices();
+            interrupted=false;
             lost();
             if (last != null) forget();
             return;
@@ -257,10 +275,13 @@ final class Gps {
     static void located(Location l) {
         long now = SystemClock.elapsedRealtimeNanos();
         if (!FixPolicy.accept(l, now, lastGpsNs)) return;
-        if (hadGps && l.getElapsedRealtimeNanos() - lastGpsNs > FixPolicy.LIVE_NS) lost();
+        // If the first fix after a gap arrives before the timer, reset the old trip data
+        // without announcing an outage that has already ended.
+        if (hadGps && l.getElapsedRealtimeNanos() - lastGpsNs > FixPolicy.LIVE_NS) lost(false);
         lastGpsNs = l.getElapsedRealtimeNanos();
         boolean recovered = !hadGps;
         hadGps = true;
+        interrupted=false;
         retries = 0;
         retryAt = SystemClock.elapsedRealtime() + FixPolicy.retryMs(0);
         // Moving again after a long stand: GPS at its full pace at once.
@@ -283,6 +304,8 @@ final class Gps {
         }
         try {
             BlitzerDe.gps(l);
+            if(!announce()) resetNotices();
+            else if(OUTAGE.restored(SystemClock.elapsedRealtime())) BlitzerVoice.position(true);
         } catch (Throwable t) {
             BlitzerDe.log("warn: " + t);
         }

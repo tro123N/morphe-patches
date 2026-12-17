@@ -298,6 +298,7 @@ final class BlitzerWarn {
             sectionOrHideCard();
             return;
         }
+        if (alertFor != cam.id) BlitzerVoice.quiet();
         alertFor = cam.id;
         StringBuilder more = new StringBuilder(hit.onWay ? BlitzerDe.t("Auf deinem Weg", "On your way")
                 : hit.onRoute ? BlitzerDe.t("Auf deiner Route", "On your route") : BlitzerDe.t("Voraus", "Ahead"));
@@ -323,6 +324,7 @@ final class BlitzerWarn {
         BlitzerBanner.show(cam.id, icon, CardBrain.glyphOf(cam), what, more.toString(), speedLine, tooFast, hit.metres, color, loud);
         // The card only -- or slowed under its limit since its warning came: nothing more to say (no second warning).
         if (!loud || underLimit) {
+            BlitzerVoice.warningEnded();
             BlitzerVoice.cancel();
             return;
         }
@@ -340,7 +342,7 @@ final class BlitzerWarn {
             BlitzerDe.log("ahead: " + what + ", " + Math.round(hit.metres) + " m" + (hit.onRoute ? " on the route" : ""));
             if (QuickRide.chime()) Chime.camera();
             // The voice after the chime, not over it.
-            if (BlitzerDe.VOICE) BlitzerVoice.sayAfter(announcement(cam, hit.metres), QuickRide.chime() && !Mute.muted() ? Chime.CAMERA_MS : 0);
+            if (BlitzerDe.VOICE) BlitzerVoice.warning(cam,announcement(cam, hit.metres), QuickRide.chime() && !Mute.muted() ? Chime.CAMERA_MS : 0);
             // The screen-off guard's own pattern (cameras and police checks only); else the plain buzz, as chosen.
             boolean guard = Pocket.warn(cam, false);
             if (!guard && QuickRide.vibrate() && !cam.hazard()) BlitzerVoice.vibrate(false);   // cameras only, never jams or roadworks
@@ -352,7 +354,7 @@ final class BlitzerWarn {
             int lastStretch = BlitzerDe.LAST_AGAIN ? BlitzerDe.lastMetres(cam) : 0;
             boolean second = lastStretch > 0 && hit.metres <= lastStretch;
             if (second && QuickRide.chime()) Chime.camera();
-            if (second && BlitzerDe.VOICE) BlitzerVoice.sayAfter(BlitzerDe.t("Noch ", "") + spoken(hit.metres, true) + BlitzerDe.t("", " to go"),
+            if (second && BlitzerDe.VOICE) BlitzerVoice.warning(cam,BlitzerDe.t("Noch ", "") + spoken(hit.metres, true) + BlitzerDe.t("", " to go"),
                     QuickRide.chime() && !Mute.muted() ? Chime.CAMERA_MS : 0);
             boolean guard = Pocket.warn(cam, true);
             if (second && !guard && QuickRide.vibrate()) BlitzerVoice.vibrate(true);
@@ -384,8 +386,7 @@ final class BlitzerWarn {
             // The test speaks also while the warnings are muted for a while (that holds back only real warnings' voice).
             String said = announcement(cam, 500);
             long after = BlitzerDe.CHIME && !Mute.muted() ? Chime.CAMERA_MS : 0;
-            if (after > 0) BlitzerDe.MAIN.postDelayed(() -> BlitzerVoice.say(said), after);
-            else BlitzerVoice.say(said);
+            BlitzerVoice.sample(said, after);
             did.add(BlitzerDe.t("Ansage", "voice"));
         }
         if (BlitzerDe.VIBRATE) {
@@ -499,6 +500,7 @@ final class BlitzerWarn {
 
     private static void hideCard() {
         alertFor = Long.MIN_VALUE;
+        BlitzerVoice.warningEnded();
         BlitzerBanner.hide();
         BlitzerVoice.cancel();
     }
@@ -1170,6 +1172,15 @@ final class BlitzerWarn {
         }
         // The guard's notification says it (muted until, or vibrating again).
         BlitzerService.refreshNotification(c);
+    }
+
+    /** Recheck a delayed spoken warning against the active card, current fix and source. */
+    static boolean audible(BlitzerDe.Cam cam) {
+        if (cam == null || cam.id != alertFor || lastCam == null || lastCam.id != cam.id
+                || !FixPolicy.live(Gps.lastLocation(), SystemClock.elapsedRealtimeNanos())
+                || !AppData.currentForRide(cam) || !BlitzerDe.warnable(cam)) return false;
+        int tolerance = BlitzerDe.SPEEDING_TOLERANCE[BlitzerDe.SPEEDING];
+        return tolerance < 0 || cam.hazard() || cam.vmax <= 0 || speedKmh > cam.vmax + tolerance;
     }
 
     static boolean warningActive() {

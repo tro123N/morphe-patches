@@ -1562,6 +1562,9 @@ public final class BlitzerSettings extends Activity {
             note(body, BlitzerDe.t("Zum Neustart auf den Dienststatus tippen. Ohne Navigation spart GPS nach 10 Minuten Stillstand Akku und pausiert nach 3 Stunden. Wegwischen von Maps beendet die Sitzung.",
                     "Tap service status to restart. Without guidance, GPS slows after 10 minutes at rest and pauses after 3 hours. Swiping Maps away ends the session."));
         }
+        blitzerSwitch(body, Gps.NOTICES, BlitzerDe.t("GPS-Ausfälle ansagen", "Announce GPS interruptions"),
+                BlitzerDe.t("Bei aktiver Sprachansage meldet der Hintergrunddienst während der Fahrt einen GPS-Ausfall und die stabile Rückkehr des Signals.",
+                        "When voice alerts are on, the background service announces GPS loss during a trip and stable recovery."));
         if (mode == BackgroundMode.ALWAYS || mode == BackgroundMode.LOCK) {
             blitzerSwitch(body, BlitzerDe.KEY_BACKGROUND, BlitzerDe.t("Warnung als Benachrichtigung", "Show warning notification"),
                     BlitzerDe.t("Zusätzlich zum laufenden GPS-Dienst", "In addition to the GPS service"));

@@ -30,8 +30,11 @@ final class BlitzerVoice {
 
     private static TextToSpeech tts;
     private static boolean ready;
-    private static String pending;
-    private static volatile AudioFocusRequest focus;
+    private static Cue pending, later, playing;
+    private static AudioFocusRequest focus;
+    private static int engineGeneration;
+    private static long sequence;
+    private static String utterance;
     /** "No French voice" said once per start. */
     private static boolean frenchMissingTold;
 
@@ -40,83 +43,148 @@ final class BlitzerVoice {
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build();
 
-    /** Main thread: says [text], replacing anything still being said. */
-    /** [text] spoken after [delayMs] (the chime before it plays out first: they would talk over each other). */
-    static void sayAfter(String text, long delayMs) {
-        if (delayMs <= 0) {
-            say(text);
-            return;
+    private static final int ALERT=0, SAMPLE=1, TEST=2, LOST=3, BACK=4;
+    private static final long EXPIRY_MS=5000;
+
+    /** Keep the reason for the utterance through both the chime and TTS startup.
+     * Check it immediately before playback. All queue/engine state lives on main. */
+    private static final class Cue {
+        final String text;
+        final BlitzerDe.Cam cam;
+        final int kind;
+        final long at=android.os.SystemClock.elapsedRealtime();
+        Cue(int kind,String text,BlitzerDe.Cam cam) {
+            this.kind=kind;this.text=text;this.cam=cam;
         }
-        BlitzerDe.MAIN.removeCallbacks(LATER);
-        later = text;
-        BlitzerDe.MAIN.postDelayed(LATER, delayMs);
+        boolean valid() {
+            long age=android.os.SystemClock.elapsedRealtime()-at;
+            if(age<0 || age>EXPIRY_MS || !BlitzerDe.VOICE || Mute.muted()) return false;
+            // A deliberate in-settings sample still tests the voice during a temporary mute.
+            if(kind==SAMPLE) return !BlitzerWarn.warningActive();
+            if(!BlitzerDe.ON || !BlitzerDe.ALERT || !BackgroundMode.allowWarnings() ||
+                    BlitzerWarn.countryMuted() || BlitzerDe.MUTED_UNTIL>System.currentTimeMillis()) return false;
+            if(kind==ALERT) return BlitzerWarn.audible(cam);
+            if(!BlitzerService.running || BlitzerService.stopped || BlitzerWarn.warningActive()) return false;
+            if(kind==TEST) return true;
+            return Gps.notices && (kind==BACK)==FixPolicy.live(Gps.lastLocation(),android.os.SystemClock.elapsedRealtimeNanos());
+        }
     }
 
-    private static volatile String later;
-    private static final Runnable LATER = () -> {
-        String t = later;
-        later = null;
-        // Muted meanwhile (the long press, the quick switch): not said after all.
-        if (t != null && BlitzerDe.ON && BlitzerDe.ALERT && BackgroundMode.allowWarnings()
-                && !BlitzerWarn.countryMuted() && BlitzerDe.MUTED_UNTIL <= System.currentTimeMillis()) say(t);
+    static void warning(BlitzerDe.Cam cam,String text,long delay) {
+        queue(new Cue(ALERT,text,cam),delay);
+    }
+
+    static void sample(String text,long delay) {
+        queue(new Cue(SAMPLE,text,null),delay);
+    }
+
+    static void test(String text,long delay) {
+        queue(new Cue(TEST,text,null),delay);
+    }
+
+    static void position(boolean recovered) {
+        if(later!=null || pending!=null || playing!=null) return;
+        String text=recovered ? BlitzerDe.t("GPS wieder verfügbar.","GPS restored.")
+                : BlitzerDe.t("GPS-Signal verloren. Warnungen pausieren.","GPS signal lost. Alerts paused.");
+        queue(new Cue(recovered?BACK:LOST,text,null),0);
+    }
+
+    private static void queue(Cue cue,long delay) {
+        if(!cue.valid()) return;
+        BlitzerDe.MAIN.removeCallbacks(LATER);
+        later=null;
+        pending=null;
+        if(delay<=0) say(cue);
+        else {
+            later=cue;
+            BlitzerDe.MAIN.postDelayed(LATER,delay);
+        }
+    }
+
+    private static final Runnable LATER=()->{
+        Cue cue=later;
+        later=null;
+        if(cue!=null && cue.valid()) say(cue);
+    };
+    private static final Runnable START_TIMEOUT=()->{
+        if(!ready && tts!=null) resetEngine();
+    };
+    private static final Runnable SPEECH_TIMEOUT=()->{
+        if(utterance!=null) resetEngine();
     };
 
-    /** Nothing more said: what is being said stops, what was to be said after the chime is dropped. Main thread. */
+    /** A passing, withdrawn or now silent warning must not replay over another trip. */
+    static void warningEnded() {
+        if(later!=null && later.kind==ALERT || pending!=null && pending.kind==ALERT ||
+                playing!=null && playing.kind==ALERT) quiet();
+    }
+
+    /** Nothing more said. The current announcement stops and any queued one is dropped. */
     static void quiet() {
         BlitzerDe.MAIN.removeCallbacks(LATER);
-        later = null;
-        pending = null;
+        later=null;
+        pending=null;
         try {
-            if (tts != null && ready) tts.stop();
-        } catch (Throwable ignored) {
-        }
+            if(tts!=null && ready) tts.stop();
+        } catch(RuntimeException ignored) {}
         release();
     }
 
-    static void say(String text) {
-        if (Mute.muted()) return;
-        Context c = App.context();
-        if (c == null) return;
+    private static void resetEngine() {
+        BlitzerDe.MAIN.removeCallbacks(START_TIMEOUT);
+        engineGeneration++;
+        ready=false;
+        pending=null;
+        TextToSpeech old=tts;
+        tts=null;
+        release();
+        if(old!=null) try { old.shutdown(); } catch(RuntimeException ignored) {}
+    }
+
+    private static void say(Cue cue) {
+        Context c=App.context();
+        if(c==null) return;
         try {
-            if (tts == null) {
-                pending = text;
-                tts = new TextToSpeech(c.getApplicationContext(), status -> {
-                    ready = status == TextToSpeech.SUCCESS;
-                    if (!ready) {
-                        BlitzerDe.log("voice: text-to-speech not available (" + status + ")");
-                        // Tried again at the next warning (the engine may be updating, or installed meanwhile).
-                        BlitzerDe.MAIN.post(() -> {
-                            try {
-                                if (tts != null) tts.shutdown();
-                            } catch (Throwable ignored) {
-                            }
-                            tts = null;
-                        });
-                        return;
-                    }
-                    language();
-                    tts.setAudioAttributes(GUIDANCE);
-                    tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                        @Override public void onStart(String id) {}
-                        @Override public void onDone(String id) { release(); }
-                        @Override public void onError(String id) { release(); }
-                        // Cut off by the next one (QUEUE_FLUSH): its focus goes too, or music would stay low.
-                        @Override public void onStop(String id, boolean interrupted) { release(); }
-                    });
-                    String p = pending;
-                    pending = null;
-                    if (p != null) speak(p);
-                });
+            if(ready && tts!=null) {
+                speak(cue);
                 return;
             }
-            if (!ready) {
-                pending = text;
-                return;
-            }
-            language();
-            speak(text);
-        } catch (Throwable t) {
-            BlitzerDe.log("voice: " + t);
+            pending=cue;
+            if(tts!=null) return;
+            int generation=++engineGeneration;
+            // Some engines report failure from inside their constructor, or from a binder thread.
+            tts=new TextToSpeech(c.getApplicationContext(),status->
+                    BlitzerDe.MAIN.post(()->initialized(generation,status)));
+            BlitzerDe.MAIN.postDelayed(START_TIMEOUT,8000L);
+        } catch(RuntimeException e) {
+            resetEngine();
+            BlitzerDe.log("voice: "+e.getClass().getSimpleName());
+        }
+    }
+
+    private static void initialized(int generation,int status) {
+        if(generation!=engineGeneration || tts==null || ready) return;
+        BlitzerDe.MAIN.removeCallbacks(START_TIMEOUT);
+        if(status!=TextToSpeech.SUCCESS) {
+            BlitzerDe.log("voice: text-to-speech not available ("+status+")");
+            resetEngine();
+            return;
+        }
+        try {
+            tts.setAudioAttributes(GUIDANCE);
+            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String id) {}
+                @Override public void onDone(String id) { finished(id); }
+                @Override public void onError(String id) { finished(id); }
+                @Override public void onStop(String id,boolean interrupted) { finished(id); }
+            });
+            ready=true;
+            Cue cue=pending;
+            pending=null;
+            if(cue!=null) speak(cue);
+        } catch(RuntimeException e) {
+            resetEngine();
+            BlitzerDe.log("voice init: "+e.getClass().getSimpleName());
         }
     }
 
@@ -140,28 +208,48 @@ final class BlitzerVoice {
         tts.setLanguage(BlitzerDe.GERMAN ? Locale.GERMANY : Locale.UK);
     }
 
-    private static void speak(String text) {
-        Context c = App.context();
-        if (c == null || tts == null) return;
-        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        if (am != null) {
-            AudioFocusRequest old = focus;
-            if (old != null) am.abandonAudioFocusRequest(old);   // one request at a time: the last one is let go
-            focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(GUIDANCE).build();
-            am.requestAudioFocus(focus);
+    private static void speak(Cue cue) {
+        Context c=App.context();
+        if(c==null || tts==null || !cue.valid()) return;
+        language();
+        release();
+        AudioManager am=(AudioManager)c.getSystemService(Context.AUDIO_SERVICE);
+        if(am!=null) {
+            AudioFocusRequest request=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                    .setAudioAttributes(GUIDANCE).build();
+            if(am.requestAudioFocus(request)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return;
+            focus=request;
         }
-        Bundle params = new Bundle();
-        params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, BlitzerDe.VOLUME_PERCENT[BlitzerDe.VOLUME] / 100f);
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "blitzer");
+        Bundle params=new Bundle();
+        params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME,BlitzerDe.VOLUME_PERCENT[BlitzerDe.VOLUME]/100f);
+        playing=cue;
+        utterance="blitzer-"+(++sequence);
+        if(tts.speak(cue.text,TextToSpeech.QUEUE_FLUSH,params,utterance)!=TextToSpeech.SUCCESS) {
+            resetEngine();
+            return;
+        }
+        if(cue.kind==LOST) Gps.outageSpoken();
+        // A broken TTS provider must not leave the player's audio ducked indefinitely.
+        BlitzerDe.MAIN.postDelayed(SPEECH_TIMEOUT,25_000L);
+    }
+
+    /** An old onStop from QUEUE_FLUSH must not abandon the next announcement's focus. */
+    private static void finished(String id) {
+        BlitzerDe.MAIN.post(()->{ if(id!=null && id.equals(utterance)) release(); });
     }
 
     private static void release() {
-        Context c = App.context();
-        AudioFocusRequest f = focus;
-        focus = null;
-        if (c == null || f == null) return;
-        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        if (am != null) am.abandonAudioFocusRequest(f);
+        BlitzerDe.MAIN.removeCallbacks(SPEECH_TIMEOUT);
+        utterance=null;
+        playing=null;
+        AudioFocusRequest f=focus;
+        focus=null;
+        Context c=App.context();
+        if(c==null || f==null) return;
+        try {
+            AudioManager am=(AudioManager)c.getSystemService(Context.AUDIO_SERVICE);
+            if(am!=null) am.abandonAudioFocusRequest(f);
+        } catch(RuntimeException ignored) {}
     }
 
     /** A buzz: two long ones for a warning, one short one for the second warning. */

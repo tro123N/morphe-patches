@@ -190,6 +190,16 @@ public final class AdaptiveTest {
         check("impossible coordinates",!FixPolicy.usable(coarse,now));
         coarse.lng=6;coarse.lat=Double.NaN;
         check("coordinates must be finite", !FixPolicy.usable(coarse,now));
+        FixPolicy.Outage gap=new FixPolicy.Outage();
+        check("no restoration without a delivered notice",!gap.restored(10_000) && gap.lost(11_000)
+                && !gap.restored(20_000));
+        gap.spoken(21_000);
+        check("one transient fix does not end a GPS gap",!gap.restored(23_000) && !gap.lost(26_000)
+                && !gap.restored(31_000) && !gap.restored(34_999) && gap.restored(35_000));
+        check("no flapping announcements",!gap.restored(39_000) && !gap.lost(140_999) && gap.lost(141_000));
+        gap.spoken(142_000);
+        gap.clear();
+        check("new trip never replays old outage",!gap.restored(146_000) && gap.lost(149_000));
         check("bounded resubscription delay",FixPolicy.retryMs(0)==45_000L && FixPolicy.retryMs(1)==90_000L
                 && FixPolicy.retryMs(700)==360_000L);
         CardDynamics.Speed speed = new CardDynamics.Speed();

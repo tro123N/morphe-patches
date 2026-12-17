@@ -38,6 +38,31 @@ final class FixPolicy {
                 && (!usable(previous, now) || fix.getElapsedRealtimeNanos() > previous.getElapsedRealtimeNanos());
     }
 
+    /** Optional voice notices. One pair per outage, no "restored" after just one
+     * stray fix. A restoration is only paired with an accepted loss utterance. */
+    static final class Outage {
+        private long next,stable=-1;
+        private boolean spoken;
+
+        boolean lost(long now) {
+            stable=-1;
+            return !spoken && now>=next;
+        }
+        void spoken(long now) {
+            spoken=true;
+            next=now+120_000L;
+        }
+        boolean restored(long now) {
+            if(!spoken) return false;
+            if(stable<0 || now<stable) stable=now;
+            if(now-stable<4000) return false;
+            spoken=false;
+            stable=-1;
+            return true;
+        }
+        void clear() { spoken=false;stable=-1;next=0; }
+    }
+
     /** Do not repeatedly reset an acquiring GPS receiver in a tunnel. */
     static long retryMs(int failures) {
         return 45_000L << Math.min(3, Math.max(0, failures));

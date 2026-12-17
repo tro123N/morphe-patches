@@ -35,6 +35,10 @@ Bei erkannter Navigation startet Maps im zweiten Modus einen sichtbaren Android-
 
 GPS-Meldungen älter als sechs Sekunden, ungültige Koordinaten und verspätete Doppelmeldungen erzeugen keine neue Warnung. Nach 15 Sekunden ohne verwertbares GPS entfernt die nächste Prüfung die alte Distanz, die letzte Warnung und die aus der Bewegung abgeleitete Geschwindigkeit. Die Prüfung läuft alle fünf Sekunden, bei längerem Stillstand alle zehn Sekunden. Netzwerkpositionen dienen nur dem Vorladen der Karte. Bei einem Ausfall wird die Standortabfrage nach 45 Sekunden erneut angefordert. Das Intervall verdoppelt sich bis auf sechs Minuten. Ein frischer GPS-Empfang setzt es zurück.
 
+**GPS-Ausfälle ansagen** ist zunächst ausgeschaltet. Dafür muss auch **Wie gewarnt wird → Sprachansage** aktiv sein. Meldet der laufende Hintergrunddienst auf der Fahrt einen Ausfall, wird die Rückkehr erst nach mindestens vier Sekunden mit weiteren gültigen Messungen angesagt. Ohne vorangegangene Ausfallansage gibt es keine Rückkehransage. Bei erneuten Ausfällen innerhalb von zwei Minuten bleibt die Stimme aus. Laufende Warnungen haben Vorrang vor Statusansagen. Die Benachrichtigung zeigt bei einer Unterbrechung an, dass die Warnungen pausieren.
+
+Die App prüft unmittelbar vor einer Ansage, ob die Meldung noch aktuell ist, die Geschwindigkeitsbedingung noch gilt und die Stimme nicht zwischenzeitlich stummgeschaltet wurde. Beim Start einer langsamen Android-Sprachausgabe verfällt eine wartende Ansage nach fünf Sekunden. Antwortet die Sprachengine acht Sekunden lang nicht, kann die nächste Warnung sie neu starten. Eine ältere Meldung kann die Lautstärke der nächsten Ansage nicht mehr durch einen verspäteten Abschluss beeinflussen.
+
 Ohne Navigation im Hintergrund sinkt die GPS-Abfragerate nach zehn Minuten Stillstand auf eine Abfrage alle zehn Sekunden. Bewegung aktiviert wieder die normale Rate. Nach drei Stunden Stillstand pausiert der Dienst. Android und herstellerspezifische Energiesparfunktionen können die Ausführung früher beenden. Dauerhaftes GPS verbraucht Akku.
 
 ## Daten und Anzeige

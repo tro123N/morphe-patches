@@ -238,7 +238,7 @@ public final class BlitzerService extends Service {
             }
             if (BlitzerWarn.warningActive()) return; // A live warning takes audio and haptic priority.
             if (QuickRide.chime()) Chime.camera();
-            if (BlitzerDe.VOICE) BlitzerVoice.sayAfter(title, QuickRide.chime() ? Chime.CAMERA_MS : 0);
+            if (BlitzerDe.VOICE) BlitzerVoice.test(title, QuickRide.chime() ? Chime.CAMERA_MS : 0);
             boolean pattern = (QuickRide.running() ? QuickRide.buzz : Pocket.on() && (BlitzerDe.POCKET_WHEN != 0 || Pocket.screenAway(s)))
                     && Pocket.vibrate(s, BlitzerDe.POCKET_PATTERN, false);
             if (!pattern && QuickRide.vibrate()) BlitzerVoice.vibrate(false);
@@ -375,6 +375,7 @@ public final class BlitzerService extends Service {
     public void onDestroy() {
         clearStart();
         running = false;
+        Gps.resetNotices();
         QuickRide.end();
         guard = false;
         self.clear();
