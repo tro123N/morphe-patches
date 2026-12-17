@@ -225,7 +225,6 @@ final class Messradar {
                 int usable=0;
                 for(BlitzerDe.Cam c:rows) {
                     if(!BlitzerDe.fromApp(c) || (c.id&(1L<<42))==0 || c.hazard()) continue;
-                    if(c.group==BlitzerDe.G_POLICE) continue;
                     if(!RadarModel.valid(c.lat,c.lng) || c.reported>at+300000 ||
                             (c.reported>0 && at-c.reported>12*3600000L && c.group!=BlitzerDe.G_TRAILER)) {
                         complete=false;
@@ -233,6 +232,9 @@ final class Messradar {
                     }
                     usable++;
                     far=Math.max(far,RadarModel.distance2(lat,lon,c.lat,c.lng));
+                    // Controls establish the extent of the same mobile response only.
+                    // Never store them as camera sites or use them as camera hits.
+                    if(c.group==BlitzerDe.G_POLICE) continue;
                     double angle=NavigationModels.reported(c);
                     hits.add(new RadarModel.Hit(c.lat,c.lng,c.id,RadarModel.street(c.where),
                             Double.isNaN(angle)?-1:((int)Math.round(angle))%360,c.confirmed));

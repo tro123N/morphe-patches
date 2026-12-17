@@ -77,8 +77,13 @@ def validation(root, collect):
             values.append(row)
         db.executemany("INSERT INTO blitzermob VALUES(?,?,?,?,?,?,?,?)",values)
     db.close()
-    packed,intact=collect.rows(source,stamp)
-    assert not intact
+    extent=[]
+    packed,intact=collect.rows(source,stamp,extent)
+    assert not intact and len(extent)==5 and len(packed)==4
+    # Valid controls can establish the footprint of a database, never camera hits.
+    area=[]
+    hits,complete=collect.rows(root/"1.db",stamp,area)
+    assert complete and len(hits)==1 and area==[(51.45,6.75),(51.48,6.72)]
     decoded={struct.unpack_from(">q",v,16)[0]:(*struct.unpack_from(">ddqh?H",v),v[29:]) for v in packed}
     assert sorted(decoded)==[5,7,10,11],decoded
     assert decoded[5]==(51.47,6.7,5,6,False,1,b"A")

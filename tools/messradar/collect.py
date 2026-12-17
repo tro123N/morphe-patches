@@ -95,7 +95,8 @@ def fresh_export(archive, temporary, areas):
 ZONE = ZoneInfo("Europe/Berlin")
 TRAILER = re.compile(r"^\s*(?:teilst\.|teilstation(?:ä|ae)r\w*)\s*(?:[-–—:]\s*)?", re.IGNORECASE)
 NUMERIC = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
-IGNORED = {-2,-1,0,4,5,20,21,22,23,24,25,26,99}
+IGNORED = {-2,-1,0,20,21,22,23,24,25,26}
+CONTROLS = {4,5,99}
 CAMERAS = {1,2,3,6,7,8,9,10,11,12,13,14,15}
 
 
@@ -147,7 +148,7 @@ def reported_at(value, at):
         return 0
 
 
-def rows(dbfile, at):
+def rows(dbfile, at, extent=None):
     """Return unique, current reports plus whether absences may be inferred.
     Malformed or ambiguous rows invalidate coverage, never unaffected positive evidence.
     An unknown schema, a truncated table or a corrupt database aborts the import.
@@ -175,7 +176,7 @@ def rows(dbfile, at):
                 kind=integer(kind,-2,255)
                 if kind in IGNORED:
                     continue
-                if kind not in CAMERAS:
+                if kind not in CAMERAS and kind not in CONTROLS:
                     raise ValueError("unknown category")
                 ident=integer(ident,0,(1<<40)-1)
                 if ident in conflicts:
@@ -217,11 +218,15 @@ def rows(dbfile, at):
     finally:
         db.close()
     selected=[]
-    for when,_,_,signature,_,packed in by_id.values():
+    for when,y,x,signature,_,packed in by_id.values():
         if when>at+300_000 or (when and at-when>12*3600_000 and not signature[1]):
             intact=False
             continue
-        selected.append(packed)
+        # Temporary input to the radius estimate only. No controls enter the model.
+        if extent is not None:
+            extent.append((y,x))
+        if signature[0] not in CONTROLS:
+            selected.append(packed)
     return selected,intact
 
 

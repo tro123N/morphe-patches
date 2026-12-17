@@ -2,7 +2,6 @@
 import json
 import math
 import re
-import struct
 import time
 import urllib.request
 import uuid
@@ -50,9 +49,9 @@ def sample(model, direct, rows, archive, temporary, areas):
                 raise ValueError("invalid mobile data")
             temporary.write_bytes(data)
             distances=[]
-            reports,intact=rows(temporary,at)
-            for row in reports:
-                y,x=struct.unpack_from(">dd",row)
+            extent=[]
+            _,intact=rows(temporary,at,extent)
+            for y,x in extent:
                 distances.append(111195*math.hypot(y-lat,(x-lon)*math.cos(math.radians(lat))))
             if not distances:
                 continue
