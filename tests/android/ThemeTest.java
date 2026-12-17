@@ -104,6 +104,7 @@ public class ThemeTest {
                 View.MeasureSpec.makeMeasureSpec(156,View.MeasureSpec.EXACTLY));
         row.layout(0,0,960,156);
         float size=modes[0].getTextSize();
+        row.setBackgroundColor(0xFFFFFFFF);
         MapsTabs.modes(scroll,Look.LIGHT);
         MapsTabs tabs=(MapsTabs)row.getBackground();
         assertNotNull(tabs);
@@ -169,6 +170,21 @@ public class ThemeTest {
         assertEquals(9,pair.getPaddingLeft());
         assertEquals(0xFF0077DB,labels[0].getCurrentTextColor());
         assertEquals(0xFFEFEFEF,labels[1].getCurrentTextColor());
+        // The full-screen route picker keeps a back button and a second branch
+        // for its mode selector. Its swap column contains only one visible button.
+        View hidden=new View(a);
+        hidden.setVisibility(View.GONE);
+        stops.addView(hidden,0);
+        header.addView(new HorizontalScrollView(a));
+        FrameLayout back=new FrameLayout(a);
+        back.setClickable(true);
+        pair.addView(back,0);
+        buttons.getChildAt(0).setVisibility(View.GONE);
+        labels[1].setTextColor(0xFFA2A2AA);
+        pair.setBackgroundColor(Color.BLACK);
+        assertTrue(DirectionsCard.style(header));
+        assertTrue(Color.red(((GradientDrawable)pair.getBackground()).getColors()[1])<40);
+        assertTrue(back.isClickable());
         Drawable custom=new ColorDrawable(0xFF234567);
         pair.setBackground(custom);
         assertFalse(DirectionsCard.style(header));

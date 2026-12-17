@@ -28,32 +28,55 @@ final class DirectionsCard extends GradientDrawable {
         Context c=header.getContext();
         if(header.getWidth()<Glass.dp(c,220) || header.getHeight()<Glass.dp(c,84)
                 || header.getHeight()>Glass.dp(c,260)) return false;
-        View row=header;
-        for(int i=0;i<9 && row instanceof ViewGroup;i++) {
-            ViewGroup group=(ViewGroup)row;
-            if(group.getChildCount()!=1) break;
-            row=group.getChildAt(0);
+        return panel(header,c,0);
+    }
+
+    /** The full-screen picker has a back button, divider and mode strip next to
+     * the route card. The compact one contains invisible placeholders instead.
+     * Only descend through short container chains inside header_container. */
+    private static boolean panel(View v, Context c, int depth) {
+        if(depth>10 || v.getVisibility()!=View.VISIBLE || !(v instanceof ViewGroup)) return false;
+        ViewGroup group=(ViewGroup)v;
+        if(group.getChildCount()>12) return false;
+        if(v instanceof LinearLayout && v.getParent() instanceof FrameLayout && stylePair(group,c)) return true;
+        for(int i=0;i<group.getChildCount();i++) {
+            View child=group.getChildAt(i);
+            if(child instanceof android.widget.HorizontalScrollView) continue;
+            if(panel(child,c,depth+1)) return true;
         }
-        if(!(row instanceof LinearLayout) || !(row.getParent() instanceof FrameLayout)) return false;
-        ViewGroup pair=(ViewGroup)row;
-        if(pair.getChildCount()!=2 || !(pair.getChildAt(0) instanceof LinearLayout)
-                || !(pair.getChildAt(1) instanceof FrameLayout)) return false;
-        ViewGroup stops=(ViewGroup)pair.getChildAt(0);
-        ViewGroup controls=(ViewGroup)pair.getChildAt(1);
-        if(stops.getChildCount()!=3 || stops.getWidth()<Glass.dp(c,155)
+        return false;
+    }
+
+    private static View visible(ViewGroup group,int index) {
+        for(int i=0;i<group.getChildCount();i++) {
+            View child=group.getChildAt(i);
+            if(child.getVisibility()==View.VISIBLE && index--==0) return child;
+        }
+        return null;
+    }
+
+    private static boolean stylePair(ViewGroup row,Context c) {
+        View first=visible(row,0);
+        int startColumn=first instanceof FrameLayout && first.isClickable()?1:0;
+        View middle=visible(row,startColumn), right=visible(row,startColumn+1);
+        if(!(middle instanceof LinearLayout) || !(right instanceof FrameLayout)
+                || visible(row,startColumn+2)!=null) return false;
+        ViewGroup stops=(ViewGroup)middle;
+        ViewGroup controls=(ViewGroup)right;
+        View buttons=visible(controls,0);
+        if(stops.getWidth()<Glass.dp(c,155) || visible(stops,3)!=null
                 || controls.getWidth()<Glass.dp(c,40) || controls.getWidth()>Glass.dp(c,80)
-                || controls.getChildCount()!=1 || !(controls.getChildAt(0) instanceof ViewGroup)
-                || ((ViewGroup)controls.getChildAt(0)).getChildCount()!=2) return false;
-        TextView start=endpoint(stops.getChildAt(0)), end=endpoint(stops.getChildAt(2));
+                || !(buttons instanceof ViewGroup) || visible(controls,1)!=null
+                || visible((ViewGroup)buttons,0)==null || visible((ViewGroup)buttons,2)!=null) return false;
+        TextView start=endpoint(visible(stops,0)), end=endpoint(visible(stops,2));
         if(start==null || end==null) return false;
         Drawable old=row.getBackground();
-        if(old!=null && !(old instanceof DirectionsCard) &&
-                (!(old instanceof ColorDrawable) || ((ColorDrawable)old).getColor()!=0)) return false;
+        if(old!=null && !(old instanceof DirectionsCard) && !plain(old)) return false;
         // The directions sheet can use a different mode from the system. Take the
         // contrast cue from the existing destination label. Unknown ink is left alone.
         int ink=end.getCurrentTextColor();
-        if((ink>>>24)<180 || !MapsTone.neutral(ink) || (ink&255)>105 && (ink&255)<165) return false;
-        boolean night=(ink&255)>=165;
+        if((ink>>>24)<180 || !MapsTone.neutral(ink) || (ink&255)>105 && (ink&255)<154) return false;
+        boolean night=(ink&255)>=154;
         if(!(old instanceof DirectionsCard) || ((DirectionsCard)old).night!=night) {
             int l=row.getPaddingLeft(),t=row.getPaddingTop(),r=row.getPaddingRight(),b=row.getPaddingBottom();
             row.setBackground(new DirectionsCard(c,Look.of(night)));
@@ -62,11 +85,20 @@ final class DirectionsCard extends GradientDrawable {
         return true;
     }
 
+    /** Allow the solid neutral canvas of the native picker. Keep coloured
+     * controls, custom images and interactive drawables supplied by Maps. */
+    static boolean plain(Drawable d) {
+        if(!(d instanceof ColorDrawable) || d.isStateful()) return false;
+        int color=((ColorDrawable)d).getColor();
+        int brightness=color&255;
+        return (color>>>24)==0 || (MapsTone.neutral(color) && (brightness<56 || brightness>219));
+    }
+
     private static TextView endpoint(View v) {
         if(!(v instanceof LinearLayout) || !v.isClickable() || v.getVisibility()!=View.VISIBLE) return null;
         ViewGroup group=(ViewGroup)v;
-        if(group.getChildCount()!=2 || !(group.getChildAt(0) instanceof FrameLayout)) return null;
-        View label=group.getChildAt(1);
+        if(visible(group,2)!=null || !(visible(group,0) instanceof FrameLayout)) return null;
+        View label=visible(group,1);
         return label instanceof TextView && !(label instanceof EditText) ? (TextView)label:null;
     }
 }

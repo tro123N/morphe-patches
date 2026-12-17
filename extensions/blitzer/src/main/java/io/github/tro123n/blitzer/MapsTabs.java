@@ -77,14 +77,13 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
             ((MapsTabs)background).theme(p);
             return;
         }
-        if(background!=null && (!(background instanceof android.graphics.drawable.ColorDrawable) ||
-                ((android.graphics.drawable.ColorDrawable)background).getColor()!=0)) return;
+        if(background!=null && !DirectionsCard.plain(background)) return;
         int n=row.getChildCount(), slots=0;
         int min=Glass.dp(strip.getContext(),42);
         if(n<2 || n>10 || row.getHeight()<min || row.getHeight()>Glass.dp(strip.getContext(),100)) return;
         for(int i=0;i<n;i++) {
             View tab=row.getChildAt(i);
-            if(tab.getVisibility()!=View.VISIBLE) continue;
+            if(tab.getVisibility()!=View.VISIBLE || tab.getWidth()==0) continue;
             if(tab.getWidth()<min || tab.getHeight()<min ||
                     !(tab.isSelected() || tab.isClickable() || tab.isActivated() || tab instanceof Checkable)) return;
             slots++;
