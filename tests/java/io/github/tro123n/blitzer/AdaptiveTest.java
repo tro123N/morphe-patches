@@ -35,6 +35,15 @@ public final class AdaptiveTest {
         return true;
     }
 
+    private static int redDiodes(int[] view) {
+        int count = 0;
+        for (int c : view) {
+            if ((c >>> 24) > 245 && ((c >>> 16) & 255) > 125
+                    && ((c >>> 8) & 255) < 70 && (c & 255) < 75) count++;
+        }
+        return count;
+    }
+
     private static boolean models() {
         StreetModels m = new StreetModels();
         int n = StreetModels.SIZE;
@@ -59,6 +68,10 @@ public final class AdaptiveTest {
         // Repeat after rendering other views: depth and colour must not bleed between models.
         int[] first = m.render(Icons.CAMERA_MOBILE,0,52);
         int[] back = m.render(Icons.CAMERA_MOBILE,180,52);
+        // The visible red emitter is on the physical front (-Y), never pasted onto the back.
+        if (redDiodes(first) <= 10 || redDiodes(back) != 0
+                || redDiodes(m.render(Icons.CAMERA_FIXED,0,52)) <= 10
+                || redDiodes(m.render(Icons.CAMERA_FIXED,180,52)) != 0) return false;
         return silhouettes.size()==12 && !java.util.Arrays.equals(first,back)
                 && java.util.Arrays.equals(first,m.render(Icons.CAMERA_MOBILE,0,52))
                 && StreetModels.kind(Icons.HAZARD,"22")==-1 && StreetModels.kind(Icons.HAZARD,"26")==-1

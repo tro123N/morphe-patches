@@ -17,6 +17,9 @@ final class StreetModels {
     private final Scene[] scenes = new Scene[Icons.CLOSURE];
     private final int[] pixels = new int[W * W];
     private final float[] depth = new float[W * W];
+    // A shadow plane at sprite resolution. Reused for all camera angles.
+    private final byte[] mask = new byte[SIZE * SIZE];
+    private final short[] soft = new short[SIZE * SIZE];
     private final int[] horizontal = new int[SIZE * SIZE];
 
     static int kind(int glyph, String code) {
@@ -27,30 +30,55 @@ final class StreetModels {
 
     private static final class Point {
         final double x, y, z;
-        float u, v, d;
+        float u, v, d, sx, sy;
         Point(double x, double y, double z) { this.x = x; this.y = y; this.z = z; }
     }
 
     private static final class Face {
         final Point a, b, c;
-        final int color;
+        final int rgb;
+        final float nx, ny, nz;
+        final int reflect;
 
         Face(Point a, Point b, Point c, int rgb) {
             this.a = a; this.b = b; this.c = c;
+            this.rgb = rgb;
             double x = b.x - a.x, y = b.y - a.y, z = b.z - a.z;
             double X = c.x - a.x, Y = c.y - a.y, Z = c.z - a.z;
-            double nx = y*Z - z*Y, ny = z*X - x*Z, nz = x*Y - y*X;
-            double len = Math.sqrt(nx*nx + ny*ny + nz*nz);
-            double light = len < 1e-8 ? 0 : (-.49*nx - .42*ny + .76*nz) / len;
-            double gain = .81 + .30 * light;
-            if (rgb == METAL || rgb == GLASS || rgb == DARK || rgb == 0x536675) {
-                double shine = len < 1e-8 ? 0 : Math.max(0, (-.41*nx-.91*ny+.08*nz) / len);
-                gain += .36 * Math.pow(shine, 18);
-            }
-            color = 0xff000000 | shade(rgb >> 16, gain) << 16 | shade(rgb >> 8, gain) << 8 | shade(rgb, gain);
+            double i = y*Z - z*Y, j = z*X - x*Z, k = x*Y - y*X;
+            double len = Math.sqrt(i*i + j*j + k*k);
+            double inv = len < 1e-8 ? 0 : 1 / len;
+            nx = (float) (i*inv); ny = (float) (j*inv); nz = (float) (k*inv);
+            reflect = rgb == GLASS ? 86 : rgb == METAL || rgb == 0x536675 ? 65
+                    : rgb == DARK || rgb == INK ? 31 : rgb == RUBBER ? 4 : 15;
         }
 
-        private static int shade(int c, double gain) { return Math.min(255, (int) ((c & 255) * gain)); }
+        /** Fixed key light in the viewer's frame. Gloss follows the half-vector between
+         * that light and the eye, instead of being painted onto one side of the object. */
+        int lit(Light light) {
+            float diffuse = nx*light.x + ny*light.y + nz*.80f;
+            float gain = .78f + .35f*diffuse + .07f*nz;
+            float spec = Math.max(0, nx*light.hx + ny*light.hy + nz*light.hz);
+            spec *= spec; spec *= spec; spec *= spec; spec *= spec;
+            int shine = (int) (reflect * spec * spec);
+            return 0xff000000 | shade(rgb >> 16, gain, shine) << 16 | shade(rgb >> 8, gain, shine) << 8
+                    | shade(rgb, gain, shine);
+        }
+
+        private static int shade(int c, float gain, int shine) {
+            return Math.min(255, (int) ((c & 255) * gain) + shine);
+        }
+    }
+
+    private static final class Light {
+        final float x, y, hx, hy, hz;
+        Light(double cs, double sn, double ct, double st) {
+            x = (float) (-.48*cs + .36*sn);
+            y = (float) (-.48*sn - .36*cs);
+            double u = x + sn*st, v = y - cs*st, w = .80 + ct;
+            double inv = 1 / Math.sqrt(u*u + v*v + w*w);
+            hx = (float) (u*inv); hy = (float) (v*inv); hz = (float) (w*inv);
+        }
     }
 
     private static final class Scene {
@@ -138,14 +166,38 @@ final class StreetModels {
             rod(x,y,z,x,y,z+h,r,color);
         }
 
+        /** A recessed glass element with a metal rim. Only the exposed edges are rings.
+         * The optical coating and reflection are continuous at a 40–60 dp display size. */
         void lens(double x, double y, double z, double r, boolean flash) {
-            rod(x,y,z,x,y-.055,z,r,METAL);
-            rod(x,y-.05,z,x,y-.09,z,r*.84,INK);
-            rod(x,y-.09,z,x,y-.104,z,r*.66,flash ? 0xff183c : 0x299ada);
-            rod(x,y-.104,z,x,y-.115,z,r*.42,flash ? 0x9d051e : 0x07132d);
-            rod(x,y-.115,z,x,y-.119,z,r*.26,flash ? 0xef2440 : 0x0c244e);
-            rod(x-r*.22,y-.119,z+r*.23,x-r*.22,y-.123,z+r*.23,r*.15,WHITE);
-            rod(x+r*.31,y-.119,z-r*.27,x+r*.31,y-.125,z-r*.27,r*.085,flash ? 0xffcb92 : 0x63d7ff);
+            rod(x,y,z,x,y-.043,z,r,0x697684);
+            rod(x,y-.04,z,x,y-.058,z,r*.95,METAL);
+            rod(x,y-.058,z,x,y-.085,z,r*.87,0x0B1119);
+            rod(x,y-.085,z,x,y-.097,z,r*.71,flash ? 0xD51A25 : 0x367B96);
+            rod(x,y-.097,z,x,y-.102,z,r*.62,flash ? 0x940B18 : 0x112540);
+            if (flash) {
+                // Dark red filter with a honeycomb of individual emitters behind it.
+                for (int i=0; i<6; i++) {
+                    double a = i*Math.PI/3, u = x+r*.403*Math.sin(a), v = z+r*.403*Math.cos(a);
+                    rod(u,y-.102,v,u,y-.108,v,r*.162,0xF32C32);
+                }
+                rod(x,y-.102,z,x,y-.109,z,r*.17,0xFF805E);
+                rod(x-r*.21,y-.109,z+r*.345,x-r*.21,y-.111,z+r*.345,r*.081,0xFFC5A8);
+            } else {
+                // Multi-coated inner glass, a deep pupil and two reflected highlights.
+                rod(x,y-.102,z,x,y-.105,z,r*.48,0x185282);
+                rod(x,y-.105,z,x,y-.108,z,r*.37,0x060B1A);
+                rod(x,y-.108,z,x,y-.109,z,r*.22,0x091527);
+                rod(x-r*.25,y-.109,z+r*.28,x-r*.25,y-.113,z+r*.28,r*.142,WHITE);
+                rod(x+r*.26,y-.109,z-r*.26,x+r*.26,y-.112,z-r*.26,r*.075,0x71DAEF);
+                for (int i=0; i<9; i++) {
+                    double a = .45+i*.213, b = a+.214;
+                    double inner = .5+.07*Math.abs(i-4)/4;
+                    quad(p(x+r*.60*Math.cos(a),y-.107,z+r*.60*Math.sin(a)),
+                            p(x+r*inner*Math.cos(a),y-.107,z+r*inner*Math.sin(a)),
+                            p(x+r*inner*Math.cos(b),y-.107,z+r*inner*Math.sin(b)),
+                            p(x+r*.60*Math.cos(b),y-.107,z+r*.60*Math.sin(b)),0x91CBE5);
+                }
+            }
         }
 
         void mobile() {
@@ -177,7 +229,16 @@ final class StreetModels {
                 for (int j=0;j<4;j++) box(.453*s,.15-j*.093,1.38,.025,.048,.22,INK);
             }
             box(0,.317,1.28,.6,.04,.34,INK);
-            box(0,.34,1.34,.42,.02,.22,0x4699bd);
+            box(0,.34,1.34,.42,.02,.22,0x215B72);
+            box(0,.353,1.463,.325,.01,.025,0x87CBCC);
+            box(.084,.353,1.401,.156,.01,.02,0x528D9C);
+            box(-.13,.353,1.36,.091,.01,.054,0x63D082);
+            for (int j=-1; j<=1; j++) rod(j*.082,.34,1.302,j*.082,.35,1.302,.023,METAL);
+            // Locking knobs and strain relief on the swivel head.
+            rod(.154,0,.94,.376,0,.94,.033,METAL);
+            rod(.334,0,.94,.413,0,.94,.075,DARK);
+            rod(-.155,0,.94,-.294,.211,.76,.032,INK);
+            rod(-.294,.211,.76,-.38,.435,.62,.047,RUBBER);
             shell(0,-.086,1.75,.97,.84,.065,.062,INK);
             shell(0,-.05,1.815,.928,.726,.061,.061,0x7f948a);
             box(0,-.494,1.765,.85,.027,.029,METAL);
@@ -195,6 +256,15 @@ final class StreetModels {
             post(0,0,.12,1.68,.339,0x536675);
             post(0,0,.132,.029,.347,METAL);
             post(0,0,.17,.026,.345,INK);
+            // Hinged service panel on the rear, with powder-coated seams and cylinder lock.
+            box(0,.334,.222,.237,.026,.319,INK);
+            box(0,.349,.233,.216,.013,.297,0x536675);
+            rod(-.062,.353,.406,-.062,.373,.406,.029,METAL);
+            for (int i=0; i<3; i++) box(0,.357,.26+i*.026,.157,.01,.011,DARK);
+            for (int s : new int[]{-1,1}) {
+                post(.332*s,.056,.235,.35,.013,DARK);
+                post(.337*s,0,1.107,.11,.015,DARK);
+            }
             for (int i=0;i<6;i++) {
                 double angle = Math.PI*i/3;
                 post(.384*Math.sin(angle),.384*Math.cos(angle),.115,.04,.024,METAL);
@@ -205,10 +275,21 @@ final class StreetModels {
                 post(0,0,z+.018,.057,.352,INK);
                 post(0,0,z-.045,.06,.36,METAL);
                 post(0,0,z+.41,.06,.36,METAL);
-                lens(0,-.32,z+.21,.174,z < 1);
+                // Reinforced window edges give the column a readable front and back.
+                for (int s : new int[]{-1,1}) {
+                    post(.334*s,.092,z+.073,.28,.016,INK);
+                    post(.283*s,-.203,z+.074,.271,.012,0x546A79);
+                }
+                lens(0,-.318,z+.21,.174,z < 1);
             }
             post(0,0,1.79,.084,.365,METAL);
-            post(0,0,1.874,.054,.308,DARK);
+            post(0,0,1.874,.044,.329,DARK);
+            post(0,0,1.918,.016,.298,0x536675);
+            post(0,0,1.934,.006,.258,DARK);
+            for (int i=0; i<4; i++) {
+                double angle = .785+Math.PI*i/2;
+                post(.274*Math.sin(angle),.274*Math.cos(angle),1.932,.008,.013,WHITE);
+            }
         }
 
         void wheel(double x, double y, double z, double r) {
@@ -216,6 +297,12 @@ final class StreetModels {
             rod(x-side*.15,y,z,x,y,z,r,RUBBER);
             rod(x,y,z,x+side*.025,y,z,.61*r,METAL);
             rod(x+side*.025,y,z,x+side*.032,y,z,.27*r,DARK);
+            if (r > .20) {
+                for (int i=0; i<5; i++) {
+                    double a = 2*Math.PI*i/5, u = y+.44*r*Math.sin(a), v = z+.44*r*Math.cos(a);
+                    rod(x+side*.025,u,v,x+side*.03,u,v,.021,INK);
+                }
+            }
         }
 
         void trailer() {
@@ -226,7 +313,18 @@ final class StreetModels {
             box(0,-.665,.81,.96,.086,.37,INK);
             lens(-.21,-.71,1,.161,false); lens(.2,-.71,1,.147,true);
             shell(0,0,1.23,.99,1.16,.073,.068,0xe5eae9);
-            shell(0,.034,1.302,.74,.85,.036,.034,0xb7c5c6);
+            // The solar panel, rain visor and recessed vents are visible at high map pitch.
+            shell(0,.034,1.302,.82,.955,.029,.028,METAL);
+            box(0,.034,1.331,.77,.89,.009,0x203446);
+            for (int row=0; row<5; row++)
+                for (int col=0; col<4; col++)
+                    box((col-1.5)*.182,.034+(row-2)*.171,1.34,.168,.155,.007,
+                            row+col<3 ? 0x3D5978 : 0x2A405B);
+            shell(0,-.633,1.184,1.02,.198,.05,.024,0xEBEEEB);
+            box(0,-.713,1.172,.934,.03,.021,INK);
+            box(0,.648,.835,.676,.113,.291,0x586673);
+            for (int i=0; i<4; i++) box(0,.71,.863+i*.06,.623,.035,.021,DARK);
+            box(0,.776,.396,.44,.037,.089,WHITE);
             box(0,-.785,.354,.72,.041,.046,DARK);
             for (int i=0;i<4;i++) box(0,-.737-i*.007,.627-i*.045,.56,.052,.019,DARK);
             box(0,.72,.44,.74,.1,.18,INK);
@@ -237,19 +335,42 @@ final class StreetModels {
                 box(s*.52,-.789,.36,.19,.042,.28,RED);
                 rod(s*.52-.092,-.817,.4,s*.52+.092,-.817,.57,.047,WHITE);
                 box(s*.572,0,.77,.075,.94,.085,YELLOW);
+                for (int i=0; i<3; i++) box(s*.612,-.283+i*.279,.79,.016,.136,.045,0xFFF3BA);
+                box(s*.68,.105,.436,.091,.761,.097,DARK);
+                for (int end : new int[]{-1,1}) {
+                    post(s*.657,end*.617,.038,.244,.045,METAL);
+                    post(s*.657,end*.617,.175,.136,.068,DARK);
+                    post(s*.657,end*.617,0,.058,.103,RUBBER);
+                    box(s*.715,end*.514,.399,.025,.134,.047,0xFF9B13);
+                }
             }
         }
 
         void light() {
             post(0,0,0,.11,.31,INK); post(0,0,0,1.32,.094,METAL);
-            box(0,0,.68,.67,.39,1.21,DARK);
+            shell(0,0,.68,.67,.39,1.21,.059,DARK);
+            shell(0,0,1.89,.595,.344,.033,.031,0x536675);
+            for (int j=0; j<3; j++) {
+                box(0,.207,.799+j*.351,.38,.032,.221,INK);
+                box(0,.228,.821+j*.351,.342,.023,.18,DARK);
+            }
             box(0,-.204,.72,.58,.04,1.13,INK);
             for (int i=0;i<3;i++) {
                 double z = 1.63 - .35*i;
                 rod(0,-.21,z,0,-.26,z,.148,i==0 ? 0xff1834 : i==1 ? 0xaa6c23 : 0x287a61);
-                box(0,-.271,z+.146,.4,.21,.04,0x35434e);
+                // Rounded visors, lit red with the two inactive lenses much darker.
+                for (int k=0; k<12; k++) {
+                    double a=k*Math.PI/12, b=(k+1)*Math.PI/12;
+                    double x=.176*Math.cos(a), h=z+.176*Math.sin(a);
+                    double u=.176*Math.cos(b), v=z+.176*Math.sin(b);
+                    quad(p(x,-.211,h),p(u,-.211,v),p(u,-.255-.128*Math.sin(b),v),
+                            p(x,-.255-.128*Math.sin(a),h),0x29323C);
+                }
+                if (i==0) rod(-.04,-.26,z+.062,-.04,-.268,z+.062,.032,0xFFA393);
             }
-            box(.436,0,.96,.385,.44,.445,WHITE);
+            shell(.436,0,.96,.385,.44,.445,.038,WHITE);
+            box(.436,-.113,1.398,.4,.417,.023,METAL);
+            box(.436,-.225,1.004,.326,.021,.34,INK);
             lens(.436,-.22,1.18,.167,false);
         }
 
@@ -261,6 +382,15 @@ final class StreetModels {
                 lens(.56*s,-.338,1.415,.19,false);
             }
             box(0,0,1.64,2.31,.26,.15,DARK);
+            for (int s : new int[]{-1,1}) {
+                rod(1.05*s,0,1.295,.826*s,0,1.643,.039,0x7E96A3);
+                box(.56*s,-.349,1.242,.417,.033,.349,DARK);
+                box(.56*s,-.237,1.643,.502,.394,.049,METAL);
+                post(1.05*s,0,.168,.078,.09,YELLOW);
+                box(1.05*s,-.138,1.647,.163,.026,.121,WHITE);
+                for (int j=0; j<3; j++) box(.56*s,.193,1.277+j*.103,.327,.023,.037,DARK);
+            }
+            box(0,0,1.786,2.327,.269,.032,METAL);
         }
 
         void car(int paint, boolean police, boolean open) {
@@ -384,16 +514,29 @@ final class StreetModels {
             double x = p.x*cs + p.y*sn, y = p.y*cs - p.x*sn;
             double up = y*ct + p.z*st, t = 8/(8 - p.z*ct + y*st);
             p.u = (float) (x*t); p.v = (float) (-up*t); p.d = (float) t;
+            // Project the mesh onto the ground. A shorter shadow leaves the adjacent
+            // route visible even for poles and gantries. The foot stays on its GPS point.
+            double gy = y + p.z*.225;
+            double ratio = 4/(8+gy*st);
+            p.sx = (float) ((x + p.z*.3)*ratio);
+            p.sy = (float) (-gy*ct*ratio);
             scale = Math.min(scale, W*.465/Math.abs(p.u));
             scale = Math.min(scale, W*(p.v > 0 ? .297 : .637)/Math.abs(p.v));
         }
         for (int i=0;i<n;i++) {
             Point p = scene.points.get(i);
             p.u = (float) (W*.5 + p.u*scale); p.v = (float) (W*FOOT + p.v*scale);
+            p.sx = (float) (SIZE*.5 + p.sx*scale); p.sy = (float) (SIZE*FOOT + p.sy*scale);
         }
-        for (int i=0;i<scene.faces.size();i++) raster(scene.faces.get(i));
+        Arrays.fill(mask, (byte) 0);
+        Light light = new Light(cs, sn, ct, st);
+        for (int i=0; i<scene.faces.size(); i++) {
+            Face face = scene.faces.get(i);
+            raster(face, light);
+            cast(face);
+        }
+        soften();
         int[] out = new int[SIZE*SIZE];
-        double w = scale * (kind == Icons.SECTION ? 1.16 : .85), h = scale*(.18+.59*ct);
         // Separable tent filter of subpixel coverage. A continuous halo replaces the eight hard samples
         // that left steps on diagonals. The colour and the silhouette are both resolved at 2x per axis.
         for (int y=0;y<SIZE;y++) {
@@ -407,16 +550,14 @@ final class StreetModels {
                     +2*(out[row+x-3]+out[row+x+3])+out[row+x-4]+out[row+x+4];
         }
         for (int y=0;y<SIZE;y++) {
-            double dy = (y*2-W*FOOT)/h;
             for (int x=0;x<SIZE;x++) {
                 int pos = 2*(x+y*W);
                 int a = pixels[pos], b = pixels[pos+1], c = pixels[pos+W], d = pixels[pos+W+1];
                 int count = (a>>>31)+(b>>>31)+(c>>>31)+(d>>>31);
                 int ink = 0;
                 if (count < 4) {
-                    double dx = (x*2-W*.52)/w;
-                    double shade = 1 - dx*dx - dy*dy;
-                    if (shade>0) ink = ((int)(112*shade*shade)<<24) | 0x122135;
+                    int shadowAlpha = mask[y*SIZE+x]&255;
+                    if (shadowAlpha>0) ink = (shadowAlpha<<24) | 0x0B1018;
                     if (y>=4 && y<SIZE-4) {
                         int i = y*SIZE+x;
                         int blur = 5*horizontal[i]+4*(horizontal[i-SIZE]+horizontal[i+SIZE])
@@ -449,11 +590,52 @@ final class StreetModels {
         return out;
     }
 
-    private void raster(Face f) {
+    /** Scan the projected silhouette at half the colour-buffer resolution. */
+    private void cast(Face f) {
+        Point a = f.a, b = f.b, c = f.c;
+        if (a.sy>b.sy) { Point p=a; a=b; b=p; }
+        if (b.sy>c.sy) { Point p=b; b=c; c=p; }
+        if (a.sy>b.sy) { Point p=a; a=b; b=p; }
+        int first = Math.max(4, (int) Math.ceil(a.sy-.5f));
+        int last = Math.min(SIZE-4, (int) Math.ceil(c.sy-.5f));
+        if (first>=last) return;
+        float slope=(c.sx-a.sx)/(c.sy-a.sy);
+        float ab = a.sy == b.sy ? 0 : (b.sx-a.sx)/(b.sy-a.sy);
+        float bc = b.sy == c.sy ? 0 : (c.sx-b.sx)/(c.sy-b.sy);
+        for (int y=first; y<last; y++) {
+            float at = y+.5f;
+            float u = a.sx + (at-a.sy)*slope;
+            float v = at<b.sy ? a.sx+(at-a.sy)*ab : b.sx+(at-b.sy)*bc;
+            int lo = Math.max(4, (int) (Math.min(u,v)+.5f));
+            int hi = Math.min(SIZE-4, (int) (Math.max(u,v)+.5f));
+            if (lo < hi) Arrays.fill(mask,y*SIZE+lo,y*SIZE+hi,(byte) 1);
+        }
+    }
+
+    private void soften() {
+        for (int y=4; y<SIZE-4; y++) {
+            int end = (y+1)*SIZE-4;
+            for (int i=y*SIZE+4; i<end; i++) {
+                soft[i] = (short) (5*mask[i] + 4*(mask[i-1]+mask[i+1]) + 3*(mask[i-2]+mask[i+2])
+                        + 2*(mask[i-3]+mask[i+3]) + mask[i-4]+mask[i+4]);
+            }
+        }
+        for (int y=4; y<SIZE-4; y++) {
+            int end = (y+1)*SIZE-4;
+            for (int i=y*SIZE+4; i<end; i++) {
+                int weight = 5*soft[i] + 4*(soft[i-SIZE]+soft[i+SIZE]) + 3*(soft[i-2*SIZE]+soft[i+2*SIZE])
+                        + 2*(soft[i-3*SIZE]+soft[i+3*SIZE]) + soft[i-4*SIZE]+soft[i+4*SIZE];
+                mask[i] = (byte) (weight*90/625);
+            }
+        }
+    }
+
+    private void raster(Face f, Light light) {
         Point a = f.a, b = f.b, c = f.c;
         float bx = b.u-a.u, by = b.v-a.v, cx = c.u-a.u, cy = c.v-a.v;
         float det = bx*cy - by*cx;
         if (Math.abs(det)<.001f) return;
+        int color = f.lit(light);
         int x0 = (int)Math.min(a.u,Math.min(b.u,c.u)), x1 = (int)Math.max(a.u,Math.max(b.u,c.u));
         int y0 = (int)Math.min(a.v,Math.min(b.v,c.v)), y1 = (int)Math.max(a.v,Math.max(b.v,c.v));
         for (int y=y0;y<=y1;y++) {
@@ -466,7 +648,7 @@ final class StreetModels {
                 int index = y*W+x;
                 if (z>depth[index]) {
                     depth[index] = z;
-                    pixels[index] = f.color;
+                    pixels[index] = color;
                 }
             }
         }
