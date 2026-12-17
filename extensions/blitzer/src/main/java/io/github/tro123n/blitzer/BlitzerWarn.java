@@ -33,8 +33,9 @@ final class BlitzerWarn {
     private static Location prevFix;
     private static volatile boolean moving;
     private static volatile long movedAt;
-    private static double progress = -1;
-    private static BlitzerDe.Route progressOn;
+    private static volatile double progress = -1;
+    private static volatile BlitzerDe.Route progressOn;
+    private static RadarRoute.Track forecastTrack;
     private static final Map<Long, Long> warned = new HashMap<>();
     private static final Set<Long> secondDone = new HashSet<>();
     /** How far ahead each camera was when its first warning came (the guard's near pattern only when it was farther). */
@@ -140,10 +141,16 @@ final class BlitzerWarn {
 
     static void gps(Location l) {
         long t0 = System.nanoTime();
+        forecastTrack = null;
         try {
             warn(l);
         } catch (Throwable t) {
             BlitzerDe.log("warning: " + t);
+        }
+        try {
+            Messradar.follow(forecastTrack);
+        } catch (RuntimeException unavailable) {
+            BlitzerDe.log("messradar: route unavailable");
         }
         Trace.slow("warning: the fix", t0);
     }
@@ -466,8 +473,10 @@ final class BlitzerWarn {
         missed = 0;
         lastCam = null;
         lastMetres = Double.MAX_VALUE;
-        progressOn = null;
+        current = progressOn = null;
         progress = -1;
+        forecastTrack = null;
+        Messradar.follow(null);
         driveOn = null;
         driveAt = -1;
         synchronized (BlitzerWarn.class) { speedCount = speedNext = 0; }
@@ -614,7 +623,8 @@ final class BlitzerWarn {
     private static Hit routeHit(Location l, double reach) {
         List<BlitzerDe.Route> routes = BlitzerDe.ROUTES;
         if (routes.isEmpty() || !BlitzerDe.routeLive()) {
-            current = null;
+            current = progressOn = null;
+            progress = -1;
             return null;
         }
         int n = routes.size();
@@ -655,7 +665,11 @@ final class BlitzerWarn {
                 offFixes[i] = 0;
                 on++;
             }
-            if (on == 0) return null;   // off every route: the heading decides
+            if (on == 0) {
+                current = progressOn = null;
+                progress = -1;
+                return null;   // off every route: the heading decides
+            }
             if (Trace.on()) Trace.event("route: on another of the routes offered, counted as yours");
         }
         // A route you are off three fixes in a row, while on another, is not yours.
@@ -663,9 +677,11 @@ final class BlitzerWarn {
         List<Integer> mine = new java.util.ArrayList<>();
         for (int i = 0; i < n; i++) if (here[i] >= 0) mine.add(i);
         BlitzerDe.Route first = routes.get(mine.get(0));
-        current = first;
-        progressOn = first;
         progress = here[mine.get(0)];
+        progressOn = first;
+        current = first;
+        if (Gps.navigatingNow() && Messradar.cardRequested())
+            forecastTrack = new RadarRoute.Track(routes, here, mine.get(0));
         Map<Long, Double> ahead = aheadOn(first, here[mine.get(0)], reach, 0);
         for (int k = 1; k < mine.size() && !ahead.isEmpty(); k++) {
             ahead.keySet().retainAll(aheadOn(routes.get(mine.get(k)), here[mine.get(k)], reach, 200).keySet());
@@ -755,9 +771,10 @@ final class BlitzerWarn {
         if (here < 0) return null;
         driveOn = r;
         driveAt = here;
-        current = r;
-        progressOn = r;
         progress = here;
+        progressOn = r;
+        current = r;
+        if (!Gps.navigatingNow() && Messradar.cardRequested()) forecastTrack = new RadarRoute.Track(r, here);
         BlitzerDe.Cam best = null;
         double bestAhead = Double.MAX_VALUE;
         for (Map.Entry<Long, Double> e : aheadOn(r, here, reach, 0).entrySet()) {

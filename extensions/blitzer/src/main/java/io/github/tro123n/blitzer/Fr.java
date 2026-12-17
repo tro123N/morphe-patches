@@ -1200,7 +1200,6 @@ final class Fr {
         M.put("Lernt aus neu geladenen mobilen App-Meldungen. Lokale Statistik für bis zu 730 Tage. Keine Fahrt wird hochgeladen.", "Apprentissage sur les nouveaux signalements mobiles de l’appli. Statistiques locales pendant 730 jours maximum. Aucun trajet envoyé.");
         M.put("Gelb ab 8 %, Orange ab 20 %, Rot ab 40 % geschätzter Meldechance. Keine aktuelle Messung bestätigt. Keine Warntöne für Prognosen.", "Jaune dès 8 %, orange dès 20 %, rouge dès 40 % de probabilité de signalement. Aucun contrôle confirmé. Prévisions silencieuses.");
         M.put("Punkte auf der Karte", "Points sur la carte");
-        M.put("Punkte beim Navigieren", "Points pendant la navigation");
         M.put("Genug wiederkehrende Meldungen", "Signalements répétés suffisants");
         M.put("Genug Beobachtungszeit", "Durée suffisante");
         M.put("Prognose möglich", "Prévision disponible");
@@ -1394,5 +1393,7 @@ final class Fr {
         M.put("Blickrichtung %s laut OSM", "Objectif orienté à %s selon OSM");
         M.put("Ausrichtung geschätzt", "Orientation estimée");
         M.put("Ein kurzer Lichtimpuls am Rand kündigt die Warnung an. Bei Blitzern leuchtet das Symbol auf den letzten Metern einmal auf. Nachts ist beides gedimmt.", "Une brève lueur sur le bord annonce l’alerte. L’icône du radar s’éclaire une fois à l’approche. La nuit, les deux effets sont atténués.");
+        M.put("Messradar in der Navigation", "Messradar pendant la navigation");
+        M.put("Stiller Hinweis im Kästchen bis 1 km voraus. Bei aktiven Kartenpins erscheinen auch die Punkte.", "Indication silencieuse dans l’encart jusqu’à 1 km. Les points apparaissent quand les repères sur la carte sont activés.");
     }
 }

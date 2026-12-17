@@ -6,12 +6,16 @@ Messradar beantwortet eine konkrete Frage. Wie häufig taucht an dieser Stelle z
 
 1. In den Blitzer.de-Einstellungen die App-Quelle wählen. **Messradar** lernt standardmäßig auf dem Gerät, wenn der Patch frische mobile Daten lädt. Der Patch fordert dafür keine zusätzlichen Blitzer.de-Abfragen an.
 2. Unter **Blitzer.de → Messradar** nachsehen, ob **Abrufe** und **Standorte** steigen. Die lokale Datenbank startet leer. Ohne neue Antworten, etwa bei einer Umschaltung auf die Website, pausiert das Lernen. Bereits berechnete Punkte können sichtbar bleiben.
-3. **Punkte auf der Karte** und **Punkte beim Navigieren** getrennt einstellen. Über **Mindeststufe** lassen sich nur orange und rote oder nur rote Punkte einblenden. Bei bekannter Messrichtung kann der Patch die Gegenrichtung ausblenden. Er vergleicht die Richtung mit dem Routenverlauf am Punkt. Ohne erkannte Route hilft die Fahrtrichtung höchstens im Umkreis von 150 Metern.
+3. **Punkte auf der Karte** und **Messradar in der Navigation** getrennt einstellen. Über **Mindeststufe** lassen sich nur orange und rote oder nur rote Punkte einblenden. Bei bekannter Messrichtung kann der Patch die Gegenrichtung ausblenden. Er vergleicht die Richtung mit dem Routenverlauf am Punkt. Ohne erkannte Route hilft die Fahrtrichtung höchstens im Umkreis von 150 Metern.
 4. Zum Entfernen der örtlichen Daten **Messradar zurücksetzen** wählen. Um weiteres Lernen zu verhindern, zusätzlich **Messradar** ausschalten.
 
 Fahrende dürfen in Deutschland die Warnfunktion für Verkehrsüberwachungsmaßnahmen gemäß [§ 23 Absatz 1c StVO](https://www.gesetze-im-internet.de/stvo_2013/__23.html) nicht verwenden. Die jeweiligen örtlichen Regeln beachten.
 
 ## Was ein Punkt bedeutet
+
+Die folgende Android-Ansicht verwendet **synthetische Beispieldaten**. Die zehn farbigen Felder stehen für zehn Tage mit einem erkannten Einsatzbeginn. Die Schätzung von 25 Prozent bezieht sich auf das Zeitfenster von 8 bis 12 Uhr. Sie ergibt sich aus der längerfristigen Meldehistorie. Die Zahl der Einsatztage allein reicht für diese Schätzung nicht aus.
+
+<img src="vorschau/radar-history-dark.png" width="360" alt="Beispiel mit 60 Kalendertagen, 52 beobachteten Tagen und zehn Einsatzbeginnen">
 
 Ein Punkt bezieht sich auf die erste verwertbare Stichprobe des jeweiligen Vierstundenfensters ab 0, 4, 8, 12, 16 oder 20 Uhr in der Zeitzone Europe/Berlin. Die Zeit bezieht sich auf das aktuelle Fenster auf der Karte. Die Ankunftszeit an einem weit entfernten Ziel kann in ein anderes Fenster fallen.
 
@@ -23,7 +27,7 @@ Ein Punkt bezieht sich auf die erste verwertbare Stichprobe des jeweiligen Viers
 
 Ab Zoomstufe 13 erscheinen höchstens 18 Uhrsymbole. Ab Zoom 15 zeigt ein Etikett bei ausreichendem Platz die Meldechance oder die Bilanz der jüngsten 60 abgeschlossenen Berliner Kalendertage. Ab Zoom 16 können beide Werte zusammen erscheinen. **10/60** steht für zehn Tage mit einem erkannten neuen Einsatz. Die Zahl allein sagt nichts darüber, wie oft eine Kontrolle tatsächlich stattgefunden hat. Ein Tipp auf die Uhr zeigt das Datum des letzten erkannten Einsatzbeginns, die Zahl der Stichproben im Zeitfenster und den Verlauf. Farbige Felder markieren einen neuen Einsatz, graue einen beobachteten Tag. Bei leeren Feldern fehlen Daten. Die erste Dateiversion liefert nur Gesamtzahlen.
 
-Ein stiller Messradar-Hinweis erscheint im Kästchen bis 1.000 Meter voraus, wenn der Routenverlauf bekannt und die Position aktuell ist. Auch im Fahrmodus kann der berechnete Weg dafür verwendet werden. Die Position auf der Route darf höchstens 18 Meter seitlich vom Standort abweichen. Bei eingeschaltetem Richtungsfilter sind maximal 60 Grad Differenz erlaubt. Bei einem Routenwechsel oder nach dem Passieren entfällt der Hinweis. Er löst weder Ton noch Vibration aus. Ein Tipp auf das Kästchen öffnet die Historie.
+Ein stiller Messradar-Hinweis erscheint im Kästchen bis 1.000 Meter voraus, wenn der Routenverlauf bekannt und die Position aktuell ist. Dieser Hinweis funktioniert auch bei ausgeblendeten Kartenpins. Solange mehrere Routen infrage kommen, muss der Punkt auf allen verbleibenden Wegen liegen und die Entfernungen dürfen sich um höchstens 80 Meter unterscheiden. Der GPS-Fix muss innerhalb von 30 Metern zur zugeordneten Strecke liegen und eine Genauigkeit von höchstens 35 Metern melden. Auch im Fahrmodus kann der berechnete Weg dafür verwendet werden. Die Position auf der Route darf höchstens 18 Meter seitlich vom Standort abweichen. Bei eingeschaltetem Richtungsfilter sind maximal 60 Grad Differenz erlaubt. Bei einem Routenwechsel oder nach dem Passieren entfällt der Hinweis. Er löst weder Ton noch Vibration aus. Ein Tipp auf das Kästchen öffnet die Historie.
 
 Eine geladene Kamera im Umkreis von 60 Metern hat Vorrang. Auf der Route gehen Warnungen und anstehende Meldungen der Prognose vor. Die Uhr weicht den Navigationspins und 3D-Modellen aus. Ohne hinreichende Daten oder in einem stummgeschalteten Land können alle Hinweise entfallen.
 

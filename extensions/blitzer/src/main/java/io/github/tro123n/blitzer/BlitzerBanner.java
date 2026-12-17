@@ -1998,10 +1998,15 @@ final class BlitzerBanner {
         if(!live.isEmpty() && (Double)live.get(0)[1]<=RadarRoute.RANGE) return null;
         RadarFeed.Point point=hint.point;
         forecastShown=point;
-        String line="Messradar · "+BlitzerDe.distance(metres);
+        // The number and its unit stay together at the narrowest regular card size.
+        String line="Messradar · "+BlitzerDe.distance(metres).replace(' ', '\u202f');
         SpannableStringBuilder out=new SpannableStringBuilder(colored(line,RadarDetails.tint(point.level,b.dark)));
-        out.append("\n").append(RadarDetails.level(point));
-        if(point.history()) out.append(" · ").append(String.valueOf(point.recent())).append("/60 ").append(BlitzerDe.t("Tage","days"));
+        out.setSpan(new android.text.style.RelativeSizeSpan(.86f),0,line.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        out.append("\n").append(RadarDetails.level(point).replace(' ', '\u00a0'));
+        if(point.history()) {
+            out.append(" · ").append(String.valueOf(point.recent())).append("/60");
+            if(Messradar.numbers && point.percent>0) out.append("\u00a0").append(BlitzerDe.t("Tage","days"));
+        }
         else out.append(" · ").append(BlitzerDe.f("%d Einsatztage gesamt","%d deployment days total",point.events));
         return out;
     }
@@ -4312,6 +4317,14 @@ final class BlitzerBanner {
         android.animation.ValueAnimator running = FOLDS.remove(part);
         if (running != null) running.cancel();
         ViewGroup.LayoutParams lp = part.getLayoutParams();
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            part.setLayoutParams(lp);
+            part.setVisibility(open ? View.VISIBLE : View.GONE);
+            part.setAlpha(1f);
+            part.setTranslationY(0f);
+            return;
+        }
         int from = part.getVisibility() != View.VISIBLE ? 0 : lp.height >= 0 ? lp.height : part.getHeight();
         int to = 0;
         if (open) {

@@ -32,6 +32,13 @@ Der Patch verändert Android-Ressourcen, die Farbwahl von Maps zur Laufzeit und 
 
 ## Kästchen und Navigation
 
+Diese Android-Ansichten verwenden **erfundene Testwerte** auf einer simulierten Strecke. Die erste Zeile zeigt die stille historische Schätzung. In der zweiten Zeile hat eine aktuelle Meldung Vorrang.
+
+| Hell | Dunkel |
+| --- | --- |
+| <img src="docs/vorschau/radar-card-light.png" width="210" alt="Messradar, Beispiel im hellen Modus"> | <img src="docs/vorschau/radar-card-dark.png" width="210" alt="Messradar, Beispiel im dunklen Modus"> |
+| <img src="docs/vorschau/live-card-light.png" width="245" alt="Simulierte Warnung im hellen Modus"> | <img src="docs/vorschau/live-card-dark.png" width="245" alt="Simulierte Warnung im dunklen Modus"> |
+
 Während der Zielführung zeigt der Patch mobile Blitzer als Kamera auf einem Dreibein. Messanhänger, feste Säulen, Ampelblitzer, Abschnittskontrollen, Polizei und Gefahren haben eigene Modelle. Baustellen und Sperrungen bleiben in 2D. Die Vorschau zeigt die zwölf Modelle aus jeweils zwei Blickwinkeln. Sie entsteht direkt mit dem Renderer des Patches. [ModelGallery.java](tools/ModelGallery.java) enthält die beiden Befehle dafür.
 
 ![Die zwölf 3D-Modelle der Navigation](docs/blitzer-3d.png)

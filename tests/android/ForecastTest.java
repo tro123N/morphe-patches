@@ -1,0 +1,192 @@
+package io.github.tro123n.blitzer;
+
+import android.app.Activity;
+import android.app.Application;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.location.Location;
+import android.location.LocationManager;
+import android.os.SystemClock;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.annotation.LooperMode;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.lang.ref.WeakReference;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.time.LocalDate;
+import java.util.Collections;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
+
+import static io.github.tro123n.blitzer.ServiceTest.put;
+import static org.junit.Assert.*;
+
+/** Exercise the production card and history sheet with a fictional route and historical evidence.
+ * No map projection, map network request, geocoder, location service or camera feed. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk=35,manifest=Config.NONE,qualifiers="de-rDE-w412dp-h892dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@LooperMode(LooperMode.Mode.PAUSED)
+public class ForecastTest {
+    private Location fix;
+    private BlitzerDe.Route north;
+    private RadarFeed.Point point;
+    private RadarRoute.Track track;
+
+    @Before public void setup() throws Exception {
+        Application app=RuntimeEnvironment.getApplication();
+        put(App.class,"started",true);
+        put(App.class,"app",app);
+        put(Gps.class,"resumed",1);
+        put(Gps.class,"navigating",true);
+        BlitzerDe.ON=BlitzerDe.ALERT=BlitzerDe.CHIP=BlitzerDe.CARD=true;
+        BlitzerDe.MAP=BlitzerDe.CARD_MINI=BlitzerDe.CARD_QUIET=false;
+        north=BlitzerDe.lineRoute(new double[]{51.5,6.7,51.505,6.7,51.52,6.7});
+        BlitzerDe.ROUTES=Collections.singletonList(north);
+        put(BlitzerDe.class,"routeAt",System.currentTimeMillis());
+        put(BlitzerWarn.class,"current",north);
+        put(BlitzerWarn.class,"progressOn",north);
+        put(BlitzerWarn.class,"progress",100d);
+        fix=new Location(LocationManager.GPS_PROVIDER);
+        fix.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
+        fix.setLatitude(51.5+100.0/110540);
+        fix.setLongitude(6.7);
+        fix.setAccuracy(8);
+        fix.setBearing(0);
+        fix.setSpeed(16);
+        put(Gps.class,"last",fix);
+        long reports=0;
+        for(int i=1;i<60;i+=6) reports|=1L<<i;
+        point=new RadarFeed.Point(51.5+650.0/110540,6.7,0,18,45,2,25,
+                (int)LocalDate.of(2026,6,1).toEpochDay(),2,11,reports,0x0ff7ff7bfefeff75L,true);
+        put(Messradar.class,"enabled",true);
+        put(Messradar.class,"nav",true);
+        put(Messradar.class,"direction",true);
+        put(Messradar.class,"min",1);
+        put(Messradar.class,"validFrom",System.currentTimeMillis()-10000);
+        put(Messradar.class,"validUntil",System.currentTimeMillis()+3600000);
+        put(Messradar.class,"dots",Collections.singletonList(point));
+        Messradar.numbers=true;
+        track=new RadarRoute.Track(north,100);
+    }
+
+    private static void follow(RadarRoute.Track track) throws Exception {
+        Messradar.follow(track);
+        Field field=Messradar.class.getDeclaredField("WORK");
+        field.setAccessible(true);
+        ((ExecutorService)field.get(null)).submit(()->{}).get(5,TimeUnit.SECONDS);
+    }
+
+    @Test public void navigationWithoutMapPins() throws Exception {
+        assertFalse(Messradar.wanted());
+        assertTrue(Messradar.cardRequested());
+        follow(track);
+        RadarRoute.Hint hint=Messradar.ahead();
+        assertNotNull(hint);
+        assertEquals(550,Messradar.distance(hint),1);
+        fix.setAccuracy(60);
+        assertNull("position too rough",Messradar.ahead());
+        fix.setAccuracy(8);
+        fix.setBearing(180);
+        follow(track);
+        assertNull("driving in reverse",Messradar.ahead());
+        fix.setBearing(0);
+        follow(track);
+        assertNotNull(Messradar.ahead());
+        BlitzerDe.ROUTES=Collections.emptyList();
+        assertNull("route ended before repaint",Messradar.ahead());
+        BlitzerDe.ROUTES=Collections.singletonList(north);
+        follow(null);
+        assertNull("GPS lost",Messradar.ahead());
+        put(Messradar.class,"nav",false);
+        follow(track);
+        assertNull("opt out",Messradar.ahead());
+        put(Messradar.class,"nav",true);
+        put(Messradar.class,"validUntil",System.currentTimeMillis()-1);
+        follow(track);
+        assertNull("expired time window",Messradar.ahead());
+    }
+
+    private static void png(View view,int width,String file) throws Exception {
+        view.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+        int height=view.getMeasuredHeight();
+        assertTrue("non-empty "+file,height>80);
+        view.layout(0,0,width,height);
+        Bitmap pixels=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+        view.draw(new Canvas(pixels));
+        try(FileOutputStream s = new FileOutputStream(new File(System.getProperty("output"),file+".png"))) {
+            assertTrue(pixels.compress(Bitmap.CompressFormat.PNG,100,s));
+        }
+    }
+
+    private static void render(BlitzerBanner.CardView card) throws Exception {
+        Method draw=BlitzerBanner.class.getDeclaredMethod("renderNow");
+        draw.setAccessible(true);
+        draw.invoke(null);
+        Method line=BlitzerBanner.class.getDeclaredMethod("line",BlitzerBanner.CardView.class);
+        line.setAccessible(true);
+        line.invoke(null,card);
+    }
+
+    @Test public void syntheticCardAndCalendar() throws Exception {
+        follow(track);
+        assertNotNull(Messradar.ahead());
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout root=new FrameLayout(a);
+        a.setContentView(root);
+        put(BlitzerBanner.class,"host",new WeakReference<>(a));
+        for(boolean dark:new boolean[]{false,true}) {
+            android.animation.ValueAnimator.setDurationScale(dark?0:1f);
+            String name=dark?"dark":"light";
+            BlitzerDe.CARD_LOOK=dark?1:2;
+            BlitzerBanner.CardView card=new BlitzerBanner.CardView(a,1f);
+            root.addView(card,new FrameLayout.LayoutParams(630,-2));
+            put(BlitzerBanner.class,"box",new WeakReference<>(card));
+            render(card);
+            String text=card.main.getText().toString().replace('\u00a0',' ');
+            assertTrue(text,text.contains("Messradar") && text.contains("25 %") && text.contains("10/60"));
+            png(card,630,"radar-card-"+name);
+            assertEquals("compact distance and evidence",2,card.main.getLineCount());
+            Messradar.numbers=false;
+            render(card);
+            assertFalse(card.main.getText().toString().contains("%"));
+            Messradar.numbers=true;
+            Look.Palette pal=Look.of(dark);
+            LinearLayout body=RadarDetails.content(a,pal,point,()->{});
+            body.setBackgroundColor(pal.card);
+            png(body,1080,"radar-history-"+name);
+            assertTrue(((TextView)body.getChildAt(1)).getText().toString().contains("25 %"));
+            BlitzerBanner.show(101,"",Icons.CAMERA_MOBILE,"Mobiler Blitzer","Teststraße","44 km/h",
+                    false,210,0xfffa7847,true);
+            render(card);
+            assertFalse("a live warning takes priority",card.main.getText().toString().contains("Messradar"));
+            if(!dark) org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+                    .idleFor(java.time.Duration.ofMillis(750));
+            png(card,735,"live-card-"+name);
+            assertTrue("warning visible",card.alert.getHeight()>80 && card.alert.getAlpha()>.95f);
+            assertTrue("distance visible",card.distance.getText().toString().contains("210"));
+            BlitzerBanner.hide();
+            root.removeView(card);
+        }
+        android.animation.ValueAnimator.setDurationScale(1f);
+        follow(null);
+        put(BlitzerBanner.class,"box",new WeakReference<>(null));
+        put(BlitzerBanner.class,"host",new WeakReference<>(null));
+        a.finish();
+    }
+}

@@ -25,6 +25,18 @@ public final class RadarRouteTest {
                 RadarRoute.match(north,100,point(1104,0,-1,50,25),true)<0 &&
                 RadarRoute.match(north,100,point(1097,0,-1,50,25),true)>0);
         check("no forecast on unobserved route",RadarRoute.match(north,-1,p,true)<0);
+        RadarRoute.Track tracked=new RadarRoute.Track(north,100);
+        check("accurate northbound GPS fix on route",
+                tracked.follows(51.5+100.0/110540,6.7,359) && tracked.follows(51.5+100.0/110540,6.7,Double.NaN));
+        check("no history while driving away, beside the route or at an outdated progress",
+                !tracked.follows(51.5+100.0/110540,6.7,180) && !tracked.follows(51.5+100.0/110540,6.7006,0)
+                && !tracked.follows(51.5+200.0/110540,6.7,0) && !tracked.follows(Double.NaN,6.7,0));
+        BlitzerDe.Route fork=BlitzerDe.lineRoute(new double[]{51.5,6.7,51.503,6.7,51.503,6.71});
+        java.util.List<BlitzerDe.Route> possibilities=java.util.Arrays.asList(north,fork);
+        RadarRoute.Track unclear=new RadarRoute.Track(possibilities,new double[]{100,100},0);
+        check("no hint for one branch until we know the chosen route", unclear.common(p,true)<0 &&
+                unclear.common(point(260,0,0,50,25),true)>0 &&
+                new RadarRoute.Track(possibilities,new double[]{100,-1},0).common(p,true)>0);
         RadarRoute.Hint hint=new RadarRoute.Hint(north,p,along,5000);
         check("distance follows progress",hint.distance(north,300,5500)==350);
         check("hint expires after passing, reroute, stale or future fix",hint.distance(north,650,5500)<0 &&

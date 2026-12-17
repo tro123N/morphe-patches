@@ -1419,7 +1419,9 @@ public final class BlitzerSettings extends Activity {
         note(body, BlitzerDe.t("Gelb ab 8 %, Orange ab 20 %, Rot ab 40 % geschätzter Meldechance. Keine aktuelle Messung bestätigt. Keine Warntöne für Prognosen.",
                 "Yellow from 8%, orange from 20%, red from 40% estimated report chance. No confirmed live camera. No forecast sounds."));
         blitzerSwitch(body, Messradar.MAP, BlitzerDe.t("Punkte auf der Karte", "Dots on the map"), null);
-        blitzerSwitch(body, Messradar.NAV, BlitzerDe.t("Punkte beim Navigieren", "Dots during navigation"), null);
+        blitzerSwitch(body, Messradar.NAV, BlitzerDe.t("Messradar in der Navigation", "Messradar in navigation"),
+                BlitzerDe.t("Stiller Hinweis im Kästchen bis 1 km voraus. Bei aktiven Kartenpins erscheinen auch die Punkte.",
+                        "Silent card hint up to 1 km ahead. Dots appear when map pins are enabled."));
         blitzerSwitch(body, Messradar.DIRECTION, BlitzerDe.t("Bekannte Gegenrichtung ausblenden", "Hide known opposite directions"), null);
         blitzerChoice(body, Messradar.LEVEL, BlitzerDe.t("Mindeststufe", "Minimum level"),
                 new String[]{BlitzerDe.t("Alle Stufen", "All levels"),BlitzerDe.t("Orange und Rot", "Orange and red"),BlitzerDe.t("Nur Rot", "Red only")},0);

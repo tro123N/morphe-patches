@@ -38,10 +38,12 @@ final class Messradar {
     private static volatile List<RadarFeed.Point> dots=Collections.emptyList();
     private static volatile RadarFeed.Batch shared;
     private static volatile RadarRoute.Hint next;
+    private static volatile RadarRoute.Track track;
+    private static final AtomicBoolean scanning=new AtomicBoolean();
     private static final AtomicInteger revision=new AtomicInteger();
     static int revision() { return revision.get(); }
     private static void invalidate() {
-        next=null; dots=Collections.emptyList(); visible=suppressed=0;
+        track=null; next=null; dots=Collections.emptyList(); visible=suppressed=0;
         revision.incrementAndGet();
     }
     private static RadarModel model;
@@ -97,7 +99,7 @@ final class Messradar {
             download=share;
             if(!changed) {
                 if(priorMap!=map || priorNav!=nav || priorDirection!=direction || priorMin!=min || priorNumbers!=numbers) {
-                    revision.incrementAndGet(); next=null; NavPins.kick();
+                    revision.incrementAndGet(); track=null; next=null; NavPins.kick();
                 }
                 return;
             }
@@ -245,6 +247,7 @@ final class Messradar {
             validFrom=start.atZone(RadarModel.ZONE).toInstant().toEpochMilli();
             validUntil=start.plusHours(4).atZone(RadarModel.ZONE).toInstant().toEpochMilli();
             dots=Collections.unmodifiableList(all);
+            next=null;
             currentBucket=bucket(now);
             revision.incrementAndGet();
         }
@@ -315,10 +318,16 @@ final class Messradar {
         } finally {if(conn!=null)conn.disconnect();}
     }
 
-    static boolean wanted() {
-        if(!enabled || dots.isEmpty() || !BlitzerDe.ON || !BlitzerDe.MAP || BlitzerWarn.countryMuted()) return false;
+    private static boolean current() {
+        if(!enabled || dots.isEmpty() || !BlitzerDe.ON || BlitzerWarn.countryMuted()) return false;
         long at=System.currentTimeMillis();
-        return at>=validFrom && at<validUntil && (Gps.navigatingNow() || Drive.active()?nav:map);
+        return at>=validFrom && at<validUntil;
+    }
+    static boolean wanted() {
+        return BlitzerDe.MAP && current() && (Gps.navigatingNow() || Drive.active()?nav:map);
+    }
+    static boolean cardRequested() {
+        return nav && BlitzerDe.ALERT && BlitzerDe.CHIP && current() && (Gps.navigatingNow() || Drive.active());
     }
 
     private static BlitzerDe.Route route() {
@@ -334,13 +343,14 @@ final class Messradar {
 
     static RadarRoute.Hint ahead() {
         RadarRoute.Hint h=next;
-        return h!=null && wanted() && nav && distance(h)>0 ? h : null;
+        return h!=null && distance(h)>0 ? h : null;
     }
 
     static int distance(RadarRoute.Hint hint) {
-        if(hint==null || hint!=next || !wanted()) return -1;
-        BlitzerDe.Route r=route();
-        return hint.distance(r,progress(r),android.os.SystemClock.elapsedRealtime());
+        if(hint==null || hint!=next || !cardRequested()) return -1;
+        RadarRoute.Track t=track;
+        if(t==null || t.route!=hint.route || route()!=t.route || !goodFix(Gps.lastLocation())) return -1;
+        return hint.distance(t.route,t.here,android.os.SystemClock.elapsedRealtime());
     }
 
     private static boolean reported(RadarFeed.Point p,Map<Long,List<BlitzerDe.Cam>> live) {
@@ -350,43 +360,75 @@ final class Messradar {
         return false;
     }
 
-    /** The card follows the route even if the user pans or zooms out of the map. */
-    private static RadarRoute.Hint upcoming(List<RadarFeed.Point> all, BlitzerDe.Route r, double here,
-                                             Map<Long,List<BlitzerDe.Cam>> live) {
-        if(!nav || r==null || here<0) return null;
+    private static boolean goodFix(android.location.Location fix) {
+        return FixPolicy.live(fix,android.os.SystemClock.elapsedRealtimeNanos()) && fix.getAccuracy()<=35f;
+    }
+
+    /** Location-driven, independent of the map renderer. Coalesce fixes while learning or
+     * saving the model. A slow query must never replay positions from a previous route. */
+    static void follow(RadarRoute.Track update) {
+        track=update;
+        RadarRoute.Hint old=next;
+        if(old!=null && (update==null || old.route!=update.route)) {
+            next=null;
+            BlitzerBanner.dataChanged();
+        }
+        if(update!=null) scan();
+    }
+    private static void scan() {
+        if(!scanning.compareAndSet(false,true)) return;
+        WORK.execute(()->{
+            RadarRoute.Track t=track;
+            int gen=revision();
+            try {
+                if(t==null || !cardRequested()) return;
+                RadarRoute.Hint hint=upcoming(dots,t);
+                if(track!=t || gen!=revision() || !cardRequested()) return;
+                RadarRoute.Hint old=next;
+                next=hint;
+                if(old!=null || hint!=null) BlitzerBanner.dataChanged();
+            } catch(RuntimeException e) {
+                next=null;
+                dropped.incrementAndGet();
+            } finally {
+                scanning.set(false);
+                if(track!=null && track!=t) scan();
+            }
+        });
+    }
+
+    private static RadarRoute.Hint upcoming(List<RadarFeed.Point> all,RadarRoute.Track t) {
         android.location.Location fix=Gps.lastLocation();
-        if(!FixPolicy.live(fix,android.os.SystemClock.elapsedRealtimeNanos()) || fix.getAccuracy()>35f) return null;
+        if(!goodFix(fix) || t.route!=route()) return null;
         double lat=fix.getLatitude(),lon=fix.getLongitude();
+        double bearing=fix.hasBearing() && fix.hasSpeed() && fix.getSpeed()>=5 &&
+                (!fix.hasBearingAccuracy() || fix.getBearingAccuracyDegrees()<=25)?fix.getBearing():Double.NaN;
+        if(!t.follows(lat,lon,bearing)) return null;
+        Map<Long,List<BlitzerDe.Cam>> live=new HashMap<>();
         RadarFeed.Point closest=null;
         double best=Double.MAX_VALUE;
         for(RadarFeed.Point p:all) {
             if(p.level<min || Math.abs(lat-p.lat)>.012 ||
                     RadarModel.distance2(lat,lon,p.lat,p.lon)>1200*1200) continue;
-            double along=RadarRoute.match(r,here,p,direction);
+            double along=t.common(p,direction);
             if(along<0) continue;
             boolean same=closest!=null && RadarModel.distance2(closest.lat,closest.lon,p.lat,p.lon)<400;
             if((same ? RadarRoute.prefer(p,closest) : along<best) && !reported(p,live)) {
                 best=along; closest=p;
             }
         }
-        return closest==null?null:new RadarRoute.Hint(r,closest,best,android.os.SystemClock.elapsedRealtime());
+        return closest==null?null:new RadarRoute.Hint(t.route,closest,best,android.os.SystemClock.elapsedRealtime());
     }
 
     /** Worker, at most once a second. Individual reports take precedence over forecasts. */
     static List<RadarFeed.Point> nearby(double[] centre) {
         int gen=revision();
-        if(!wanted()) { next=null; return Collections.emptyList(); }
+        if(!wanted()) return Collections.emptyList();
         List<RadarFeed.Point> all=dots;
         Map<Long,List<BlitzerDe.Cam>> live=new HashMap<>();
         boolean driving=Gps.navigatingNow() || Drive.active();
         BlitzerDe.Route route=driving?route():null;
         double here=progress(route);
-        RadarRoute.Hint hint=upcoming(all,route,here,live);
-        if(gen!=revision()) return Collections.emptyList();
-        RadarRoute.Hint old=next;
-        next=hint;
-        if(old!=null || hint!=null) BlitzerBanner.dataChanged();
-
         if(centre==null || centre[2]<13) return Collections.emptyList();
         double radius=centre[2]>=16?3000:10000;
         List<RadarFeed.Point> candidates=new ArrayList<>();
