@@ -165,6 +165,10 @@ public final class MapsAppearance {
                     if(type.startsWith("io.github.tro123n.blitzer.") || type.startsWith("android.webkit.")) continue;
                     String key=key(item,type);
                     if("search_omnibox_container".equals(key)) shade.update(item,dark(item));
+                    // Child trees are populated asynchronously and change even if the outer
+                    // container and its own background are reused.
+                    if("directions_mode_tabs".equals(key)) MapsTabs.modes(item,Look.of(dark(item)));
+                    if("header_container".equals(key) && DirectionsCard.style(item)) shade.update(item,dark(item));
                     if(!skip(key)) {
                         int stamp=stamp(item,key);
                         Integer old=styled.get(item);
@@ -213,12 +217,19 @@ public final class MapsAppearance {
                 s=31*s+(dark(item)?1:0);
             if(d instanceof ColorDrawable) s=s*31+((ColorDrawable)d).getColor();
             if(d instanceof GradientDrawable) s=31*s+System.identityHashCode(((GradientDrawable)d).getColor());
-            if(item.getWidth()>0 && item.getHeight()>0) s=31*s+1;
+            if(item.getWidth()>0 && item.getHeight()>0) {
+                s=31*s+1;
+                if("mod_search_omnibox_layout".equals(key) || corners(key)>0) {
+                    s=31*s+item.getWidth();
+                    s=31*s+item.getHeight();
+                }
+            }
             s=31*s+System.identityHashCode(item.getBackgroundTintList());
             if(item instanceof TextView) {
                 TextView text=(TextView)item;
                 s=31*s+System.identityHashCode(text.getTextColors());
                 s=31*s+System.identityHashCode(text.getTypeface());
+                s=31*s+Float.floatToIntBits(text.getTextSize());
             }
             return s;
         }
@@ -350,8 +361,8 @@ public final class MapsAppearance {
                 if(sp>=10 && sp<=42) {
                     float ls=sp>=28?-.014f:sp>=20?-.011f:sp>=16?.003f:.021f;
                     if(Math.abs(label.getLetterSpacing()-ls)>.001) label.setLetterSpacing(ls);
-                    if(sp>=20 && !key.contains("subtitle")) {
-                        Typeface face=Typeface.create(Look.medium(c),Typeface.BOLD);
+                    if((sp>=20 || sp>=14 && key.equals("title")) && !key.contains("subtitle")) {
+                        Typeface face=sp>=20 ? Typeface.create(Look.medium(c),Typeface.BOLD) : Look.medium(c);
                         if(!face.equals(label.getTypeface())) label.setTypeface(face);
                     }
                 }

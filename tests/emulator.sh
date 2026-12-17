@@ -435,6 +435,26 @@ if [ "$(basename "$OUT")" = ours ] && [ -z "${MOUNT_APKM:-}" ]; then
         sleep 4
         shot 12-night-saved
         dump 12-night-saved
+        tap_text "Explore" && sleep 3
+    fi
+    # Keep these read-only UI checks independent of a route server, GPS updates
+    # and account state. The map can still open layers and the mode picker offline.
+    if tap_text "Layers"; then
+        sleep 3
+        shot 12-night-layers
+        dump 12-night-layers
+        adb shell input keyevent KEYCODE_BACK
+        sleep 2
+    fi
+    if tap_text "Directions"; then
+        sleep 4
+        shot 12-night-directions
+        dump 12-night-directions
+        if grep -q 'directions_mode_tabs' "$OUT/12-night-directions.xml" && tap_text "Walking mode"; then
+            sleep 3
+            shot 12-night-walking
+            dump 12-night-walking
+        fi
     fi
     settings
     sleep 3

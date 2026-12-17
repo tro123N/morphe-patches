@@ -23,6 +23,7 @@ import java.util.WeakHashMap;
 final class MapsTabs extends Drawable implements View.OnAttachStateChangeListener,
         ViewTreeObserver.OnPreDrawListener, View.OnLayoutChangeListener {
     private final View root;
+    private final boolean directions;
     private Drawable glass;
     private boolean night, solidPage;
     private final Paint page = new Paint();
@@ -41,8 +42,9 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
     private int tabCount;
     private ViewGroup owner;
 
-    private MapsTabs(View root, Look.Palette p, int gutter, int lift, int bottom) {
+    private MapsTabs(View root, Look.Palette p, int gutter, int lift, int bottom, boolean directions) {
         this.root=root; this.gutter=gutter; this.lift=lift; this.bottom=bottom;
+        this.directions=directions;
         inset=Glass.dp(root.getContext(),4);
         theme(p);
     }
@@ -60,8 +62,42 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
     }
 
     static void install(View strip, Look.Palette p, int x, int y, int bottom) {
-        MapsTabs bar=new MapsTabs(strip,p,x,y,bottom);
+        install(strip,new MapsTabs(strip,p,x,y,bottom,false));
+    }
+
+    /** Put the capsule on the scroll content so the indicator moves with the actual tabs.
+     * Preserve the host views, ETA labels, scroll container, ripples and focus order. */
+    static void modes(View strip, Look.Palette p) {
+        if(!(strip instanceof android.widget.HorizontalScrollView)) return;
+        ViewGroup scroll=(ViewGroup)strip;
+        if(scroll.getChildCount()!=1 || !(scroll.getChildAt(0) instanceof ViewGroup)) return;
+        ViewGroup row=(ViewGroup)scroll.getChildAt(0);
+        Drawable background=row.getBackground();
+        if(background instanceof MapsTabs) {
+            ((MapsTabs)background).theme(p);
+            return;
+        }
+        if(background!=null && (!(background instanceof android.graphics.drawable.ColorDrawable) ||
+                ((android.graphics.drawable.ColorDrawable)background).getColor()!=0)) return;
+        int n=row.getChildCount(), slots=0;
+        int min=Glass.dp(strip.getContext(),42);
+        if(n<2 || n>10 || row.getHeight()<min || row.getHeight()>Glass.dp(strip.getContext(),100)) return;
+        for(int i=0;i<n;i++) {
+            View tab=row.getChildAt(i);
+            if(tab.getVisibility()!=View.VISIBLE) continue;
+            if(tab.getWidth()<min || tab.getHeight()<min ||
+                    !(tab.isSelected() || tab.isClickable() || tab.isActivated() || tab instanceof Checkable)) return;
+            slots++;
+        }
+        if(slots<2) return;
+        int padding=Glass.dp(row.getContext(),4);
+        install(row,new MapsTabs(row,p,0,padding,0,true));
+    }
+
+    private static void install(View strip, MapsTabs bar) {
+        int l=strip.getPaddingLeft(),t=strip.getPaddingTop(),r=strip.getPaddingRight(),b=strip.getPaddingBottom();
         strip.setBackground(bar);
+        strip.setPadding(l,t,r,b);
         strip.addOnAttachStateChangeListener(bar);
         if(strip.isAttachedToWindow()) bar.onViewAttachedToWindow(strip);
     }
@@ -89,6 +125,7 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         if(rebuilding) return;
         rebuilding=true;
         try {
+            if(spring!=null) spring.cancel();
             tabs.clear();
             icons.clear();
             owner=null;
@@ -125,7 +162,7 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
                     && (tab.isClickable() || tab.isSelected() || tab.isActivated() || tab instanceof Checkable
                     || name(tab).endsWith("_tab_strip_button"))) tabs.add(tab);
         }
-        if(tabs.size()>=2 && tabs.size()<=6) {
+        if(tabs.size()>=2 && tabs.size()<=(directions?10:6)) {
             owner=group;
             return true;
         }
@@ -150,9 +187,11 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         }
         if(v instanceof ImageView && (id.isEmpty() || id.endsWith("_item_icon_view"))) {
             ImageView image=(ImageView)v;
-            if(image.getImageTintList()!=ink) image.setImageTintList(ink);
+            // Route icons can carry a traffic colour or a branded transport mark.
+            if(!directions && image.getImageTintList()!=ink) image.setImageTintList(ink);
             icons.add(image);
         } else if(v instanceof TextView) {
+            if(directions) return;
             TextView label=(TextView)v;
             if(!decorated.containsKey(v) && label.getTextSize()<=Glass.dp(v.getContext(),18)) {
                 label.setTypeface(Look.textMedium(v.getContext()));
@@ -174,7 +213,12 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
             return true;
         }
         if(!root.isShown()) return true;
-        if(owner!=null && (owner.getChildCount()!=tabCount || !owner.isAttachedToWindow())) rebuild();
+        // New search results can replace all mode views without changing the count.
+        if(owner!=null) {
+            boolean changed=owner.getChildCount()!=tabCount || !owner.isAttachedToWindow();
+            for(int i=0;i<tabs.size() && !changed;i++) changed=tabs.get(i).getParent()!=owner;
+            if(changed) rebuild();
+        }
         for(int i=0;i<tabs.size();i++) {
             View tab=tabs.get(i);
             if(tab.getVisibility()!=View.VISIBLE || !(tab.isSelected() || tab.isActivated()
@@ -200,7 +244,7 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         boolean animate=selected!=null && ValueAnimator.areAnimatorsEnabled();
         for(int i=0;i<icons.size();i++) {
             ImageView icon=icons.get(i);
-            float scale=icon.isSelected()?1.08f:1f;
+            float scale=icon.isSelected()?(directions?1.14f:1.08f):1f;
             if(animate) icon.animate().scaleX(scale).scaleY(scale).setDuration(320)
                     .setInterpolator(CardDynamics::glassSpring).start();
             else { icon.setScaleX(scale); icon.setScaleY(scale); }
@@ -232,7 +276,7 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         int w=getBounds().width(), h=getBounds().height();
         // On the 64dp compact Material strip its children already fill the height.
         // Leave the full 6dp lift for roomier strips and keep the labels inside the glass.
-        int offset=Math.max(0,Math.min(lift,(h-bottom-Glass.dp(root.getContext(),62))/2));
+        int offset=Math.max(0,Math.min(lift,(h-bottom-Glass.dp(root.getContext(),directions?42:62))/2));
         int y1=offset, y2=h-bottom-offset;
         if(w<=2*gutter || y2<=y1) return;
         if (solidPage && selected!=null) canvas.drawRect(0,0,w,h,page);
