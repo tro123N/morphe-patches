@@ -16,6 +16,21 @@ XML
 cat > res/values/colors.xml <<'XML'
 <resources>
 <color name="gm3_surface">#FFFAFAFA</color>
+<color name="geo_sys_color_primary">#FF0B57D0</color>
+<color name="geo_sys_color_info">#FF0B57D0</color>
+<color name="geo_sys_color_aqua_selected_container">#BBA9DDE9</color>
+<color name="geo_sys_color_aqua_on_primary_container">#FFFFFFFF</color>
+<color name="geo_sys_color_aqua_negative_container">#FFFFF0EF</color>
+<attr name="geoColorLightPrimary" format="color"/>
+<attr name="geoColorDarkPrimary" format="color"/>
+<attr name="geoColorDarkOnPrimaryContainer" format="color"/>
+<attr name="geoColorLightPositive" format="color"/>
+<style name="Geo" parent="">
+    <item name="geoColorLightPrimary">#FF007B8B</item>
+    <item name="geoColorDarkPrimary">#FF58B9CA</item>
+    <item name="geoColorDarkOnPrimaryContainer">#FF002025</item>
+    <item name="geoColorLightPositive">#FF2B7F3F</item>
+</style>
 <color name="traffic_surface">#FF222222</color>
 <color name="route_polyline">#FF1759D8</color>
 <color name="neutral_alias">@color/gm3_surface</color>
@@ -29,7 +44,7 @@ cat > res/values/colors.xml <<'XML'
 <style name="TextAppearance.Title" parent=""><item name="android:letterSpacing">0.02</item><item name="android:textColor">#FFE5E6E7</item></style>
 </resources>
 XML
-echo '<resources><color name="gm3_surface">#FF111113</color></resources>' > res/values-night/colors.xml
+echo '<resources><color name="gm3_surface">#FF111113</color><color name="geo_sys_color_aqua_on_primary_container">#FF002025</color><color name="geo_sys_color_primary">#FF58B9CA</color></resources>' > res/values-night/colors.xml
 cat > res/drawable/searchbox_panel.xml <<'XML'
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="#E5232425"/><corners android:radius="12dp"/></shape>
 XML
@@ -77,6 +92,16 @@ if ! java -Xmx2g -jar "$CLI_JAR" patch -p "$OURS_MPP" --exclusive -e "BitChord f
 fi
 grep -F '3 dynamic palette hooks in 3 Maps resolvers' patch.log
 aapt2 dump resources patched-fixture.apk > table
+grep -A2 'color/geo_sys_color_primary$' table | grep -q '() #ff0d0d0f'
+grep -A2 'color/geo_sys_color_primary$' table | grep -q '(night) #ffffffff'
+grep -A2 'color/geo_sys_color_aqua_on_primary_container$' table | grep -q '(night) #ff0d0d0f'
+grep -A1 'color/geo_sys_color_aqua_selected_container$' table | grep -q '#bbe5e5ea'
+grep -A1 'color/geo_sys_color_aqua_negative_container$' table | grep -q '#fffff0ef'
+grep -A1 'color/geo_sys_color_info$' table | grep -q '#ff0b57d0'
+grep -Eq 'geoColorLightPrimary\(.*\)=#ff0d0d0f' table
+grep -Eq 'geoColorDarkPrimary\(.*\)=#ffffffff' table
+grep -Eq 'geoColorDarkOnPrimaryContainer\(.*\)=#ff0d0d0f' table
+grep -Eq 'geoColorLightPositive\(.*\)=#ff2b7f3f' table
 for val in '#fff7f7f9' '#ff0d0d0f' '#aa0d0d0f' '#ff2c2c2e' '#ff1c1c1e' '#ffe5e5ea' \
         '#ff222222' '#ff1759d8' '@color/gm3_surface' '30.000000dp' '28.000000dp' '10.000000dp' '-0.012'; do
     grep -qF -- "$val" table || { echo "Missing $val"; cat table; exit 1; }

@@ -319,6 +319,10 @@ adb shell input keyevent KEYCODE_BACK
 sleep 1
 shot 06-settings-search
 dump 06-settings-search
+# Search results and diagnostic hook rows can extend below the fold on small screens.
+adb shell input swipe 500 1440 500 520 450
+sleep 1
+dump 06-settings-search-2
 
 step "messradar"
 settings messradar
@@ -347,6 +351,9 @@ dump 07-diagnose
 adb shell input swipe 500 1600 500 600 400
 sleep 2
 dump 07-diagnose-2
+adb shell input swipe 500 1500 500 550 450
+sleep 1
+dump 07-diagnose-3
 
 step "settings toggle"
 settings blitzer_map
@@ -408,6 +415,30 @@ if [ "$(basename "$OUT")" = ours ] && [ -z "${MOUNT_APKM:-}" ]; then
     dump 11-map-only
     adb shell dumpsys activity services "$PKG/io.github.tro123n.blitzer.BlitzerService" \
         | grep -E 'ServiceRecord|isForeground=|foregroundId=' | cut -c1-200 > "$OUT/11-stopped.txt"
+fi
+
+# Inspect Maps' own day/night controls and a tab change, not only the extension.
+# Uses only the disposable emulator, never an account, and restores the day setting.
+if [ "$(basename "$OUT")" = ours ] && [ -z "${MOUNT_APKM:-}" ]; then
+    step "Maps dark theme"
+    adb shell cmd uimode night yes > /dev/null
+    adb shell am start -W -a android.intent.action.VIEW -d "geo:51.48,6.78?z=14" -n "$MAPS" > /dev/null
+    sleep 7
+    shot 12-night-map
+    dump 12-night-map
+    if grep -q 'saved_tab_strip_button' "$OUT/12-night-map.xml" && tap_text "You"; then
+        sleep 4
+        shot 12-night-saved
+        dump 12-night-saved
+    fi
+    settings
+    sleep 3
+    shot 12-night-home
+    settings messradar
+    sleep 3
+    shot 12-night-messradar
+    adb shell cmd uimode night no > /dev/null
+    sleep 2
 fi
 
 step "end"

@@ -20,6 +20,11 @@ import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.CompoundButton;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import java.lang.ref.WeakReference;
 import java.util.ArrayDeque;
@@ -49,6 +54,10 @@ public final class MapsAppearance {
             if(a.getClass().getName().startsWith("io.github.tro123n.blitzer.")) return;
             try {
                 detach(a);
+                if("org.ungoogled.ui.CustomizationActivity".equals(a.getClass().getName())) {
+                    customize(a);
+                    return;
+                }
                 View root=a.getWindow().getDecorView();
                 Pass pass=new Pass(root);
                 active.put(a,pass);
@@ -66,6 +75,59 @@ public final class MapsAppearance {
         @Override public void onActivityCreated(Activity a, Bundle b) {}
         @Override public void onActivityStopped(Activity a) { detach(a); }
         @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
+    }
+
+    /** The optional customization activity lives in a separate extension. Follow its semantic
+     * header/scroll/body structure without a dependency or replacing any listeners or row views. */
+    static void customize(Activity a) {
+        ViewGroup content=a.findViewById(android.R.id.content);
+        if(content==null || content.getChildCount()!=1 || !(content.getChildAt(0) instanceof LinearLayout)) return;
+        LinearLayout body=(LinearLayout)content.getChildAt(0);
+        if(body.getChildCount()!=2 || !(body.getChildAt(0) instanceof FrameLayout)
+                || !(body.getChildAt(1) instanceof ScrollView)) return;
+        ScrollView scroll=(ScrollView)body.getChildAt(1);
+        FrameLayout head=(FrameLayout)body.getChildAt(0);
+        if(head.getChildCount()!=2 || !(head.getChildAt(0) instanceof TextView)
+                || !(head.getChildAt(1) instanceof ImageView) || !(scroll.getChildAt(0) instanceof LinearLayout)) return;
+        TextView title=(TextView)head.getChildAt(0);
+        ImageView close=(ImageView)head.getChildAt(1);
+        if(close.getBackground() instanceof RippleDrawable) return;
+        boolean night=body.getBackground() instanceof ColorDrawable ?
+                (((ColorDrawable)body.getBackground()).getColor()&255)<128 : dark(body);
+        Look.Palette p=Look.of(night);
+        body.setBackgroundColor(night?0xFF000000:p.card);
+        head.setPadding(Glass.dp(a,20),Glass.dp(a,12),Glass.dp(a,16),Glass.dp(a,8));
+        Glass.typography(title,30,true);
+        title.setPaddingRelative(0,0,Glass.dp(a,54),0);
+        title.setTextColor(p.onSurface);
+        title.setMaxLines(2);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if(android.os.Build.VERSION.SDK_INT>=28) title.setAccessibilityHeading(true);
+        close.setColorFilter(p.onSurface);
+        close.setBackground(new RippleDrawable(ColorStateList.valueOf(Look.alpha(p.onSurface,.10f)),
+                Glass.surface(a,p,0,255,24),null));
+        close.setLayoutParams(new FrameLayout.LayoutParams(Glass.dp(a,48),Glass.dp(a,48),
+                android.view.Gravity.END|android.view.Gravity.CENTER_VERTICAL));
+        int pad=Glass.dp(a,12);
+        close.setPadding(pad,pad,pad,pad);
+        LinearLayout rows=(LinearLayout)scroll.getChildAt(0);
+        for(int i=0;i<rows.getChildCount();i++) {
+            View element=rows.getChildAt(i);
+            if(!(element instanceof LinearLayout)) continue;
+            LinearLayout row=(LinearLayout)element;
+            if(!(row.getChildAt(0) instanceof LinearLayout)) continue;
+            LinearLayout col=(LinearLayout)row.getChildAt(0);
+            Glass.tile(row,p);
+            row.setPadding(Glass.dp(a,16),pad,Glass.dp(a,16),pad);
+            for(int j=0;j<col.getChildCount();j++) {
+                if(!(col.getChildAt(j) instanceof TextView)) continue;
+                TextView text=(TextView)col.getChildAt(j);
+                Glass.typography(text,j==0?16:14,j==0);
+                text.setTextColor(j==0?p.onSurface:p.onSurfaceVariant);
+                if(j>0) text.setPadding(0,Glass.dp(a,3),0,0);
+            }
+            if(row.getChildAt(1) instanceof Switch) Glass.toggle((Switch)row.getChildAt(1),p);
+        }
     }
 
     /** Coalesce list changes. Visit at most 96 views or ~1.5 ms per frame, only after layout.
@@ -144,6 +206,9 @@ public final class MapsAppearance {
             Drawable d=item.getBackground();
             int s=31*item.getId()+System.identityHashCode(d);
             if(d instanceof ColorDrawable) s=s*31+((ColorDrawable)d).getColor();
+            if(d instanceof GradientDrawable) s=31*s+System.identityHashCode(((GradientDrawable)d).getColor());
+            if(item.getWidth()>0 && item.getHeight()>0) s=31*s+1;
+            s=31*s+System.identityHashCode(item.getBackgroundTintList());
             if(item instanceof TextView) {
                 TextView text=(TextView)item;
                 s=31*s+System.identityHashCode(text.getTextColors());
@@ -172,9 +237,10 @@ public final class MapsAppearance {
     }
 
     static int corners(String key) {
-        if(key.contains("sheet") || key.contains("placepage") || key.contains("place_page")) return 30;
+        if(key.contains("sheet") || key.contains("placepage") || key.contains("place_page")
+                || key.equals("card_stack_peeking_header_container")) return 30;
         if(key.contains("search_box") || key.contains("searchbox") || key.contains("search_bar")
-                || key.contains("toolbar") || key.contains("top_app_bar") || key.contains("chip")
+                || key.contains("omnibox_layout") || key.contains("toolbar") || key.contains("top_app_bar") || key.contains("chip")
                 || key.contains("pill") || key.contains("button") || key.endsWith("_fab")) return 28;
         if(key.contains("dialog") || key.contains("account_menu") || key.contains("bottom_bar")) return 26;
         if(key.contains("card") || key.contains("snackbar") || key.contains("panel")
@@ -185,6 +251,17 @@ public final class MapsAppearance {
 
     static void decorate(View view,String key) {
         if(view instanceof CompoundButton || view instanceof EditText || skip(key)) return;
+        // The omnibox is a transparent layout inside a shadow/click host, not a SearchView.
+        // Match it by stable resource name and dimensions, never by its query or screen position.
+        if("mod_search_omnibox_layout".equals(key) && view instanceof LinearLayout
+                && view.getWidth()>=Glass.dp(view.getContext(),220)
+                && view.getHeight()>=Glass.dp(view.getContext(),40)
+                && view.getHeight()<=Glass.dp(view.getContext(),88)
+                && view.getBackground()==null) {
+            Look.Palette p=Look.of(dark(view));
+            view.setBackground(Glass.surface(view.getContext(),p,0,246,32));
+            return;
+        }
         Context c=view.getContext();
         if(view instanceof TextView) {
             TextView label=(TextView)view;
@@ -283,29 +360,11 @@ public final class MapsAppearance {
                     int y = Math.max(0, Math.min(lift, (h - bottom - Glass.dp(strip.getContext(), 52)) / 2));
                     MapsTabs.install(strip, p, x, y, bottom);
                     strip.setPadding(Math.max(left, x), top, Math.max(right, x), bottom);
-                    styleTabs(strip, p, 0);
                 } catch (RuntimeException ignored) {
                     // A differently built home screen still has all its own controls.
                 }
             });
         } catch (RuntimeException ignored) {
-        }
-    }
-
-    private static void styleTabs(View view, Look.Palette p, int depth) {
-        if (view instanceof TextView) {
-            TextView label = (TextView) view;
-            if (label.getTextSize() <= Glass.dp(view.getContext(), 18)) {
-                label.setTypeface(Look.textMedium(view.getContext()));
-                label.setLetterSpacing(0.025f);
-                if (view.getResources().getConfiguration().fontScale <= 1.15f) label.setTextSize(11);
-                if (!label.getTextColors().isStateful()) label.setTextColor(new ColorStateList(
-                        new int[][]{{android.R.attr.state_selected},{android.R.attr.state_activated},{}},
-                        new int[]{p.onSurface,p.onSurface,p.onSurfaceVariant}));
-            }
-        } else if (view instanceof ViewGroup && depth < 5) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) styleTabs(group.getChildAt(i), p, depth + 1);
         }
     }
 }

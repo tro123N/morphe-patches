@@ -8,10 +8,11 @@ import java.io.File
  * recolour imagery, the renderer, individual route lines, warning or traffic colours.
  */
 internal object BitChordResources {
-    private val controls = Regex("search_?(box|bar|field)|toolbar|top_?app_?bar|bottom_?(bar|nav|sheet)|navigation_?bar|nav_sheet|tab_?(bar|strip)|chip|dialog|button|pill|card|panel|snackbar|sheet|floating_action|fab|text_?field|search_?result|account_?(menu|sheet)|place_?(sheet|page)|directions?_?(panel|bar|header|sheet|card)|nav_(search|options|bottom|controls)|route_?(preview|options|planning|summary)|settings|saved_?place|review_?(card|sheet)|profile_?(menu|button)")
+    private val controls = Regex("search_?(box|bar|field|omnibox)|toolbar|top_?app_?bar|bottom_?(bar|nav|sheet)|navigation_?bar|nav_sheet|tab_?(bar|strip)|chip|dialog|button|pill|card|panel|snackbar|sheet|floating_action|fab|text_?field|search_?result|account_?(menu|sheet)|place_?(sheet|page)|directions?_?(panel|bar|header|sheet|card)|nav_(search|options|bottom|controls)|route_?(preview|options|planning|summary)|settings|saved_?place|review_?(card|sheet)|profile_?(menu|button)")
     private val neutral = Regex("(^|_)(m3|gm3|md_sys|md_theme|material|abc|surface|text|background|outline|foreground|neutral|quantum_googgrey|quantum_grey|google_grey|surfacevariant|separator|divider|toolbar|menu|scrim|dialog|list|title|subtitle|header|search|account|settings|profile|places?)(_|$)")
     private val protected = Regex("(^|_)(route(?!_(?:preview|options|planning|summary))|road|traffic|transit|incident|map_?tile|map_?style|gps|speed|maneuver|lanes?|warning|brand|logo|pin|marker|polyline|navigation_path|error|alert|danger|success|tint_ripple|disabled)(_|$)")
     private val colorEntry = Regex("""(<color\s+name="([^"]+)"[^>]*>\s*)(#[a-fA-F0-9]{6,8})(\s*</color>)""")
+    private val geoItem = Regex("""(<item name="geoColor(Light|Dark)(\w+)">\s*)(#[a-fA-F0-9]{6,8})(\s*</item>)""")
     private val dimenEntry = Regex("""(<dimen\s+name="([^"]+)"[^>]*>\s*)([0-9.]+)(di?p\s*</dimen>)""")
     private val corners = Regex("""<corners\b[^>]*>""")
     private val shapeRadius = Regex("""(android:(?:radius|topLeftRadius|topRightRadius|bottomLeftRadius|bottomRightRadius)=")([\d.]+)(di?p")""")
@@ -27,6 +28,35 @@ internal object BitChordResources {
     private fun eligible(name: String) = !protected.containsMatchIn(name) &&
         (neutral.containsMatchIn(name) || controls.containsMatchIn(name))
 
+    // Both the legacy and the Aqua themes have a day/night resource pair AND explicit
+    // Light/Dark attributes. The latter can serve night guidance inside a day activity.
+    // Key by semantic role: e.g. the same blue can be an action, an info notice or a route.
+    // Only the first should change. Unlisted roles and resource aliases are preserved.
+    private fun geo(role: String, raw: String, night: Boolean): String {
+        if (raw.length !in listOf(7, 9)) return raw
+        val rgb = when (role.lowercase().replace("_", "")) {
+            "surface", "surfacecontainerlowest" -> if (night) "000000" else "FFFFFF"
+            "surface1", "surfacecontainerlow", "surfacecontainer", "tonalsurface" -> if (night) "0D0D0F" else "F7F7F9"
+            "surface2", "surface3", "surfacecontainerhigh", "neutralcontainer" -> if (night) "1C1C1E" else "F2F2F7"
+            "surface4", "surface5", "surfacebright", "surfacecontainerhighest", "surfacecontainerbold",
+            "neutralcontainervariant", "surfacedim" -> if (night) "2C2C2E" else "E5E5EA"
+            "onsurface", "ontonalsurface", "onsurfacetonal", "onneutralcontainer",
+            "onsecondarycontainer", "onselectedcontainer" -> if (night) "FFFFFF" else "0D0D0F"
+            "onsurfacevariant", "onneutralcontainervariant" -> if (night) "BDBDC6" else "55555D"
+            "primary", "primarycontainer", "inversesurface" -> if (night) "FFFFFF" else "0D0D0F"
+            "onprimarycontainer", "inverseprimary", "oninversesurface" -> if (night) "0D0D0F" else "FFFFFF"
+            "secondarycontainer", "secondarycontainervariant" -> if (night) "1C1C1E" else "F2F2F7"
+            "selectedcontainer" -> if (night) "2C2C2E" else "E5E5EA"
+            "outlinedecorative" -> if (night) "2C2C2E" else "E5E5EA"
+            "outlineinteractive" -> if (night) "55555D" else "C5C5CE"
+            "constantdarkprimary", "onconstantdark" -> "FFFFFF"
+            "constantdarksurface1" -> "0D0D0F"
+            "constantdarkselectedcontainer" -> "2C2C2E"
+            else -> return raw
+        }
+        return raw.dropLast(6) + rgb
+    }
+
     private fun tone(name: String, raw: String): String {
         if (!eligible(name) || raw.length !in listOf(7, 9)) return raw
         val rgb = raw.takeLast(6).toInt(16)
@@ -34,7 +64,15 @@ internal object BitChordResources {
         val g = rgb shr 8 and 255
         val b = rgb and 255
         val high = maxOf(r, g, b)
-        // Neutral and blue-grey Material surfaces only. Leave chromatic buttons and corresponding inks intact.
+        // The small set of Maps control accents is shared with MapsTone. No general desaturation.
+        val accent = when (rgb) {
+            0x007B8B -> "0D0D0F"
+            0xC0EAF4 -> "E5E5EA"
+            0xA9DDE9 -> "F2F2F7"
+            0x014F5A -> "2C2C2E"
+            else -> null
+        }
+        if (accent != null) return raw.dropLast(6) + accent
         if (high - minOf(r, g, b) > 16) return raw
         val target = when (high) {
             in 0..6 -> "000000"
@@ -47,9 +85,9 @@ internal object BitChordResources {
             in 131..154 -> "8E8E93"
             in 155..177 -> "A2A2AA"
             in 178..210 -> "C5C5CE"
-            in 211..232 -> "E5E5EA"
-            in 233..246 -> "F2F2F7"
-            in 247..253 -> "F7F7F9"
+            in 211..234 -> "E5E5EA"
+            in 235..247 -> "F2F2F7"
+            in 248..253 -> "F7F7F9"
             else -> "FFFFFF"
         }
         return raw.dropLast(6) + target
@@ -72,17 +110,24 @@ internal object BitChordResources {
         it.groupValues[1] + tone(key, it.groupValues[2]) + it.groupValues[3]
     }
 
-    internal fun rewrite(file: String, xml: String, kind: String = "values"): String = when (file) {
+    internal fun rewrite(file: String, xml: String, kind: String = "values", night: Boolean = false): String = when (file) {
         "colors.xml" -> colorEntry.replace(xml) {
             val (lead, name, value, end) = it.destructured
-            lead + tone(name.lowercase(), value) + end
+            val key = name.lowercase()
+            val out = if (key.startsWith("geo_sys_color_")) {
+                geo(key.removePrefix("geo_sys_color_").removePrefix("aqua_"), value, night)
+            } else tone(key, value)
+            lead + out + end
         }
         "dimens.xml" -> dimenEntry.replace(xml) {
             val (lead, name, value, end) = it.destructured
             val key = name.lowercase()
             if ("corner" !in key && "radius" !in key) it.value else lead + radius(key, value) + end
         }
-        "styles.xml" -> style.replace(xml) { m ->
+        "styles.xml" -> style.replace(geoItem.replace(xml) {
+            val (lead, mode, role, raw, end) = it.destructured
+            lead + geo(role, raw, mode == "Dark") + end
+        }) { m ->
             val key = m.groupValues[1].lowercase().replace('.', '_')
             if (!eligible(key)) return@replace m.value
             val shaped = corner.replace(remap(literalStyleColor, key, m.value)) { it.groupValues[1] + radius(key, it.groupValues[2]) + it.groupValues[3] }
@@ -127,7 +172,7 @@ internal object BitChordResources {
                 if (kind == "values" && file.name !in values) continue
                 if (kind != "values" && !eligible(file.nameWithoutExtension.lowercase())) continue
                 val raw = file.readText()
-                val out = rewrite(file.name, raw, kind)
+                val out = rewrite(file.name, raw, kind, "night" in dir.name.split('-'))
                 if (raw != out) {
                     file.writeText(out)
                     changed++

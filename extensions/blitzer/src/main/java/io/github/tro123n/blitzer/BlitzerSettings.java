@@ -664,6 +664,7 @@ public final class BlitzerSettings extends Activity {
         search.setPadding(dp(18), dp(10), dp(18), dp(10));
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
         sl.setMargins(dp(16), dp(8), dp(16), dp(8));
+        int introCount = body.getChildCount();
         body.addView(search, sl);
         LinearLayout pages = new LinearLayout(this);
         pages.setOrientation(LinearLayout.VERTICAL);
@@ -688,20 +689,32 @@ public final class BlitzerSettings extends Activity {
         };
         list.run();
         search.addTextChangedListener(new android.text.TextWatcher() {
+            // Building the settings pages on every IME edit made the keyboard lag. Only do it
+            // once the query settles. Leave the focused field in place and reclaim the intro space.
+            private String query = "";
+            private final Runnable results = () -> {
+                if (isFinishing() || isDestroyed() || query.isEmpty()) return;
+                int found = 0;
+                for (String pg : PAGES) found += searchPage(pages, pg, query);
+                if (found == 0) pages.addView(rowBase(BlitzerDe.t("Nichts gefunden", "Nothing found"), null));
+            };
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void afterTextChanged(android.text.Editable s) {
                 String q = s.toString().trim().toLowerCase(java.util.Locale.GERMAN);
-                if (q.isEmpty()) {
-                    list.run();
-                    return;
+                if (q.equals(query)) return;
+                search.removeCallbacks(results);
+                boolean intro = q.isEmpty();
+                if (intro != query.isEmpty()) {
+                    for (int i = 0; i < introCount; i++) body.getChildAt(i).setVisibility(intro ? View.VISIBLE : View.GONE);
                 }
+                query = q;
                 pages.removeAllViews();
                 sourceRow = modeRow = null;
                 syncers.clear();
-                int found = 0;
-                for (String pg : PAGES) found += searchPage(pages, pg, q);
-                if (found == 0) pages.addView(rowBase(BlitzerDe.t("Nichts gefunden", "Nothing found"), null));
+                if (intro) list.run();
+                else search.postDelayed(results, 160);
+                if (body.getParent() instanceof ScrollView) ((ScrollView) body.getParent()).scrollTo(0, 0);
             }
         });
     }

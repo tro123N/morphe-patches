@@ -1,17 +1,22 @@
 package io.github.tro123n.blitzer;
 
 import android.animation.ValueAnimator;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.RippleDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.Checkable;
+import android.widget.ImageView;
+import android.widget.TextView;
 import java.util.ArrayList;
+import java.util.WeakHashMap;
 
 /** BitChord FloatingBottomBar proportions and selected-tab spring on Maps' existing tab strip.
  * A background, not a second touch layer. Maps owns tab order (including RTL), padding, taps and state. */
@@ -27,9 +32,16 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
     private ValueAnimator spring;
     private View selected;
     private float centre, target, half, lag;
-    private boolean listening;
+    private boolean listening, rebuilding;
+    private final ColorStateList ink;
+    private final WeakHashMap<View,Boolean> decorated = new WeakHashMap<>();
+    private final ArrayList<ImageView> icons = new ArrayList<>();
+    private int tabCount;
+    private ViewGroup owner;
 
     private MapsTabs(View root, Look.Palette p, int gutter, int lift, int bottom) {
+        ink=new ColorStateList(new int[][]{{android.R.attr.state_selected},{android.R.attr.state_activated},
+                {android.R.attr.state_checked},{}},new int[]{p.onSurface,p.onSurface,p.onSurface,p.onSurfaceVariant});
         this.root=root; this.gutter=gutter; this.lift=lift; this.bottom=bottom;
         inset=Glass.dp(root.getContext(),4);
         glass=Glass.surface(root.getContext(),p,0,246,64);
@@ -48,35 +60,100 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         listening=true;
         v.getViewTreeObserver().addOnPreDrawListener(this);
         v.addOnLayoutChangeListener(this);
-        slots(v,0);
+        rebuild();
     }
 
     @Override public void onViewDetachedFromWindow(View v) {
         if(v.getViewTreeObserver().isAlive()) v.getViewTreeObserver().removeOnPreDrawListener(this);
         v.removeOnLayoutChangeListener(this);
         if(spring!=null) spring.cancel();
-        listening=false; tabs.clear(); selected=null;
+        listening=false; tabs.clear(); icons.clear(); owner=null; selected=null;
     }
 
     @Override public void onLayoutChange(View v,int l,int t,int r,int b,int ol,int ot,int or,int ob) {
-        tabs.clear();
-        slots(v,0);
-        selected=null;
+        rebuild();
+    }
+
+    private void rebuild() {
+        if(rebuilding) return;
+        rebuilding=true;
+        try {
+            tabs.clear();
+            icons.clear();
+            owner=null;
+            selected=null;
+            if(!slots(root,0)) return;
+            tabCount=owner.getChildCount();
+            // The binder hands us a wrapper. Material puts a second rectangular surface inside it.
+            // Keep the host, ripple, hit boxes and semantics. Our drawable paints the outer capsule.
+            View v=owner;
+            while(v!=root) {
+                if(v.getBackground()!=null && !(v.getBackground() instanceof RippleDrawable)) {
+                    v.setBackgroundTintList(null);
+                    v.setBackground(null);
+                    if(v.getElevation()>0) v.setElevation(0f);
+                }
+                if(!(v.getParent() instanceof View)) break;
+                v=(View)v.getParent();
+            }
+            for(View tab:tabs) style(tab,0);
+        } catch(RuntimeException ignored) {
+            tabs.clear(); icons.clear(); owner=null;
+        } finally { rebuilding=false; }
     }
 
     private boolean slots(View v,int depth) {
-        if(!(v instanceof ViewGroup) || depth>4) return false;
+        if(!(v instanceof ViewGroup) || depth>5) return false;
         ViewGroup group=(ViewGroup)v;
         int n=group.getChildCount();
+        int size=Glass.dp(v.getContext(),42);
         for(int i=0;i<n;i++) {
             View tab=group.getChildAt(i);
-            if(tab.getVisibility()==View.VISIBLE && tab.getWidth()>0 && tab.getHeight()>0
-                    && tab.isClickable() && tab.getWidth()>=Glass.dp(v.getContext(),42)) tabs.add(tab);
+            // The CURRENT tab is selected but specifically *not clickable* in Maps 26.44.
+            if(tab.getVisibility()==View.VISIBLE && tab.getWidth()>=size && tab.getHeight()>=size
+                    && (tab.isClickable() || tab.isSelected() || tab.isActivated() || tab instanceof Checkable
+                    || name(tab).endsWith("_tab_strip_button"))) tabs.add(tab);
         }
-        if(tabs.size()>=2 && tabs.size()<=6) return true;
+        if(tabs.size()>=2 && tabs.size()<=6) {
+            owner=group;
+            return true;
+        }
         tabs.clear();
         for(int i=0;i<n;i++) if(slots(group.getChildAt(i),depth+1)) return true;
         return false;
+    }
+
+    private static String name(View v) {
+        if(v.getId()<=0) return "";
+        try { return v.getResources().getResourceEntryName(v.getId()); }
+        catch(RuntimeException ignored) { return ""; }
+    }
+
+    private void style(View v,int depth) {
+        if(depth>8) return;
+        String id=name(v);
+        if("navigation_bar_item_active_indicator_view".equals(id)) {
+            // The host drives its alpha and scale. Remove only the coloured fill to avoid a double pill.
+            if(v.getBackground()!=null) v.setBackground(null);
+            return;
+        }
+        if(v instanceof ImageView && (id.isEmpty() || id.endsWith("_item_icon_view"))) {
+            ImageView image=(ImageView)v;
+            if(image.getImageTintList()!=ink) image.setImageTintList(ink);
+            icons.add(image);
+        } else if(v instanceof TextView) {
+            TextView label=(TextView)v;
+            if(!decorated.containsKey(v) && label.getTextSize()<=Glass.dp(v.getContext(),18)) {
+                label.setTypeface(Look.textMedium(v.getContext()));
+                label.setLetterSpacing(0.018f);
+                if(v.getResources().getConfiguration().fontScale<=1.15f) label.setTextSize(10);
+                decorated.put(v,true);
+            }
+            if(label.getTextColors()!=ink) label.setTextColor(ink);
+        } else if(v instanceof ViewGroup) {
+            ViewGroup group=(ViewGroup)v;
+            for(int i=0;i<group.getChildCount();i++) style(group.getChildAt(i),depth+1);
+        }
     }
 
     @Override public boolean onPreDraw() {
@@ -86,6 +163,7 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
             return true;
         }
         if(!root.isShown()) return true;
+        if(owner!=null && (owner.getChildCount()!=tabCount || !owner.isAttachedToWindow())) rebuild();
         for(int i=0;i<tabs.size();i++) {
             View tab=tabs.get(i);
             if(tab.getVisibility()!=View.VISIBLE || !(tab.isSelected() || tab.isActivated()
@@ -108,7 +186,15 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         half=Math.max(0,tab.getWidth()/2f-Glass.dp(root.getContext(),3));
         if(spring!=null) spring.cancel();
         lag=0;
-        if(selected==null || !ValueAnimator.areAnimatorsEnabled()) {
+        boolean animate=selected!=null && ValueAnimator.areAnimatorsEnabled();
+        for(int i=0;i<icons.size();i++) {
+            ImageView icon=icons.get(i);
+            float scale=icon.isSelected()?1.08f:1f;
+            if(animate) icon.animate().scaleX(scale).scaleY(scale).setDuration(320)
+                    .setInterpolator(CardDynamics::glassSpring).start();
+            else { icon.setScaleX(scale); icon.setScaleY(scale); }
+        }
+        if(!animate) {
             centre=target;
             invalidateSelf();
         } else {
@@ -129,7 +215,10 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
 
     @Override public void draw(Canvas canvas) {
         int w=getBounds().width(), h=getBounds().height();
-        int y1=lift, y2=h-bottom-lift;
+        // On the 64dp compact Material strip its children already fill the height.
+        // Leave the full 6dp lift for roomier strips and keep the labels inside the glass.
+        int offset=Math.max(0,Math.min(lift,(h-bottom-Glass.dp(root.getContext(),62))/2));
+        int y1=offset, y2=h-bottom-offset;
         if(w<=2*gutter || y2<=y1) return;
         glass.setBounds(gutter,y1,w-gutter,y2);
         glass.draw(canvas);

@@ -76,7 +76,7 @@ elif not any('Blitzer' in t and '📷' in t for t in settings) or not any('Sperr
     must.append('the settings opened without their feature pages ("📷 Blitzer", "⛔ Sperrungen …")')
 else:
     info.append(f'settings: {len(settings)} texts on screen')
-diag = texts('07-diagnose') + texts('07-diagnose-2')   # its rows go on below the screen: scrolled once
+diag = texts('07-diagnose') + texts('07-diagnose-2') + texts('07-diagnose-3')
 (info if any('Aufnahme starten' in t for t in diag) else must).append(
     'Diagnose offers the troubleshooting recording' if any('Aufnahme starten' in t for t in diag) else 'Diagnose has no recording button')
 if not any('Pins auf der Karte' in t for t in diag):
@@ -112,7 +112,7 @@ if any('Blitzer.de starten' in text or 'Blitzer.de im Hintergrund' in text for t
     must.append('obsolete duplicate background controls')
 (info if sum('Blitzer.me im Hintergrund' in text for text in card)==1 else may).append(
     'number of Blitzer.me controls in the open card: ' + str(sum('Blitzer.me im Hintergrund' in text for text in card)))
-found = texts('06-settings-search')
+found = texts('06-settings-search') + texts('06-settings-search-2')
 # The closure settings as they are named now (the red line, the avoid button, avoiding by itself).
 closure_rows = ('Sperrungen als rote Linie', 'Knopf „Sperrung umfahren“ im Kästchen', 'Sperrungen von selbst umfahren')
 if sum(1 for row in closure_rows if any(t.startswith(row) for t in found)) < 2:
