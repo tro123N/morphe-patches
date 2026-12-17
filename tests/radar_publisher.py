@@ -47,6 +47,7 @@ def direct(root):
     sys.path.insert(0,str(Path("tools/messradar").resolve()))
     sys.dont_write_bytecode=True
     import collect
+    assert [collect.traffic_heading(v) for v in (None, -1, 0, 360, 359.6, " 22.5 ", 361, "90;180")] == [-1,-1,0,0,0,23,-1,-1]
     def provide(name, dest, url, limit):
         assert name=="SOURCE" and url=="https://example.invalid/51.500000/6.700000"
         dest.write_bytes((root/"1.db").read_bytes())

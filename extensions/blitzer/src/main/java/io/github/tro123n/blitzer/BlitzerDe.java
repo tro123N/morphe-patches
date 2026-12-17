@@ -989,6 +989,8 @@ public final class BlitzerDe {
         long confirmedAt;
         int confirmations;
         String desc = "";
+        /** Explicit direction of the traffic being monitored, clockwise from north. Never the phone heading. */
+        int trafficHeading = -1;
         /** A traffic message's symbol, worked out once from its words. */
         String symbol;
         /** The website POI's key, backend and content, for its comments; "" when not known yet. */
@@ -1024,6 +1026,7 @@ public final class BlitzerDe {
             this.confirmedAt = c.confirmedAt;
             this.confirmations = c.confirmations;
             this.desc = c.desc;
+            this.trafficHeading = c.trafficHeading;
             this.symbol = c.symbol;
             this.key = c.key;
             this.backend = c.backend;
@@ -2632,7 +2635,7 @@ public final class BlitzerDe {
         return a.lat == b.lat && a.lng == b.lng && a.code.equals(b.code) && a.vmax == b.vmax && a.confirmed == b.confirmed
                 && Math.abs(a.reported - b.reported) < 3 * 60_000L && a.note.equals(b.note) && a.line.equals(b.line)
                 && a.where.equals(b.where) && a.delay == b.delay && a.km == b.km && a.from == b.from && a.until == b.until
-                && a.confirmedAt == b.confirmedAt && a.confirmations == b.confirmations && a.desc.equals(b.desc)
+                && a.confirmedAt == b.confirmedAt && a.confirmations == b.confirmations && a.desc.equals(b.desc) && a.trafficHeading == b.trafficHeading
                 && a.estimated == b.estimated && a.key.equals(b.key);
     }
 
@@ -2931,6 +2934,7 @@ public final class BlitzerDe {
         out.dayFrom = web.dayFrom >= 0 ? web.dayFrom : cam.dayFrom;
         out.dayUntil = web.dayUntil >= 0 ? web.dayUntil : cam.dayUntil;
         out.desc = web.desc.isEmpty() ? cam.desc : web.desc;
+        out.trafficHeading = cam.trafficHeading >= 0 ? cam.trafficHeading : web.trafficHeading;
         out.symbol = web.symbol != null ? web.symbol : cam.symbol;
         out.key = cam.key.isEmpty() ? web.key : cam.key;
         out.backend = cam.backend.isEmpty() ? web.backend : cam.backend;
@@ -3019,6 +3023,9 @@ public final class BlitzerDe {
                 cam.desc = info.optString("desc", "").trim();
                 if (cam.desc.length() > 200) cam.desc = cam.desc.substring(0, 197).trim() + "…";
             }
+            cam.trafficHeading = NavigationModels.heading(p.optString("traffic_heading", ""));
+            if (cam.trafficHeading < 0 && info != null)
+                cam.trafficHeading = NavigationModels.heading(info.optString("traffic_heading", ""));
             if(cam.reported>0 && when(p.optString("create_date",""),now)==0) cam.estimated |= EST_REPORTED;
             cam.confirmedAt = when(p.optString("confirm_date", ""), now);
             cam.confirmations = Math.max(0, p.optInt("counter", 0));
@@ -3135,7 +3142,7 @@ public final class BlitzerDe {
                         .put(cam.reported).put(cam.confirmed ? 1 : 0).put(cam.where).put(cam.note).put(cam.line)
                         .put(cam.delay).put(cam.km).put(cam.from).put(cam.until).put(cam.dayFrom).put(cam.dayUntil)
                         .put(cam.confirmedAt).put(cam.confirmations).put(cam.desc)
-                        .put(cam.key).put(cam.backend).put(cam.content).put(cam.estimated).put(cam.seen));
+                        .put(cam.key).put(cam.backend).put(cam.content).put(cam.estimated).put(cam.seen).put(cam.trafficHeading));
             }
             // Written aside and then put in place: killed half way, the old file stays whole.
             File target = file(dir, key), tmp = new File(dir, target.getName() + ".tmp");
@@ -3178,6 +3185,8 @@ public final class BlitzerDe {
             cam.content = x.optString(21, "");
             cam.estimated = x.optInt(22, 0);
             cam.seen = x.optLong(23, 0);
+            int heading = x.optInt(24, -1);
+            if (heading >= 0 && heading < 360) cam.trafficHeading = heading;
             if ("vwd".equals(code) && x.length() <= 12) times(cam, BlitzerText.validity(cam.note));   // kept before 1.13
             cams.add(cam);
         }

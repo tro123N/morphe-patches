@@ -962,7 +962,6 @@ final class Fr {
         M.put(" · in dieser Maps-Version nicht gefunden", " · introuvable dans cette version de Maps");
         M.put("Zusätzliches Schild aus OpenStreetMap", "Panneau supplémentaire d'OpenStreetMap");
         M.put("Blickrichtung fester Blitzer aus OpenStreetMap", "Orientation des radars fixes d'OpenStreetMap");
-        M.put("Auch auf normalen Straßen: wo ein fester Blitzer in OpenStreetMap mit seiner Blickrichtung eingetragen ist, wird nur in der Richtung gewarnt, die er misst (er blitzt den entgegenkommenden Verkehr von vorn). Selten falsch eingetragen – dann hier ausschalten", "Aussi sur les routes ordinaires : là où un radar fixe est saisi dans OpenStreetMap avec son orientation, l'avertissement ne vient que dans le sens qu'il contrôle (il flashe le trafic venant en face). Rarement mal saisi – alors désactivez ceci");
         M.put("Ton, Ansage und Vibration sind alle aus", "Son, annonce vocale et vibration sont tous désactivés");
         M.put("Probe: ", "Essai : ");
         M.put(" – stumm geschaltet!", " – en sourdine !");
@@ -1163,8 +1162,6 @@ final class Fr {
         M.put("Fahrmodus aus – bis zur nächsten Fahrt", "Mode conduite désactivé – jusqu’au prochain trajet");
         M.put("🚗 Fahrmodus an (ab 20 km/h)", "🚗 Mode conduite activé (dès 20 km/h)");
         M.put("Blitzer der Gegenrichtung weglassen", "Ignorer les radars du sens opposé");
-        M.put("Ab 20 km/h, mit und ohne Route: Blitzer.de erkennt anhand der Straßen von OpenStreetMap, auf welcher Fahrbahn du fährst, und warnt nicht vor Blitzern und Gefahren auf der Gegenfahrbahn (Autobahn, Straßen mit getrennten Fahrbahnen). Auf normalen Straßen bleibt jeder Blitzer – Blitzer.de sagt nicht, in welche Richtung er misst. Beim ersten Mal in einer Gegend braucht es kurz Internet",
-                "À partir de 20 km/h, avec ou sans itinéraire : Blitzer.de reconnaît grâce aux routes d’OpenStreetMap la chaussée sur laquelle tu roules et n’avertit pas des radars et dangers sur la chaussée opposée (autoroute, routes à chaussées séparées). Sur les routes ordinaires, chaque radar reste – Blitzer.de n’indique pas dans quel sens il mesure. La première fois dans une zone, une connexion Internet est brièvement nécessaire");
         M.put("Seit dem Start %s Mal eine Warnung der Gegenrichtung weggelassen", "Depuis le démarrage, %s avertissements du sens opposé ignorés");
         M.put("Datenquelle: Blitzer.de-App", "Source des données : application Blitzer.de");
         M.put("Kommentare anzeigen und schreiben", "Afficher et écrire des commentaires");
@@ -1390,5 +1387,12 @@ final class Fr {
         M.put("Öffentliche Statistik herunterladen", "Télécharger les statistiques publiques");
         M.put("Tagesstatistik für Deutschland und Duisburg als CSV", "Statistiques quotidiennes de l’Allemagne et de Duisbourg au format CSV");
         M.put("Monatsdaten je Standort als CSV.gz", "Données mensuelles par site au format CSV.gz");
+        M.put("Ab 20 km/h filtert der Patch feste Blitzer und Gefahren auf der erkannten Gegenfahrbahn. Vor mobilen Blitzern und Anhängern warnt er in beiden Richtungen. Die Straßen stammen von OpenStreetMap.", "Dès 20 km/h, le patch filtre les radars fixes et dangers de la chaussée opposée. Les radars mobiles et remorques sont signalés dans les deux sens. Les routes proviennent d’OpenStreetMap.");
+        M.put("Bei einem eindeutigen Eintrag im Umkreis von 22 m nimmt der Patch eine Aufnahme von vorn an. Bei Heckaufnahmen oder Fehlern in OpenStreetMap können Warnungen fehlen.", "Pour une orientation unique dans un rayon de 22 m, le patch suppose une prise de face. Une prise par l’arrière ou une erreur d’OpenStreetMap peut empêcher une alerte.");
+        M.put("Richtung %s", "Direction %s");
+        M.put("3D-Modell", "Modèle 3D");
+        M.put("Fahrtrichtung %s gemeldet", "Sens de circulation signalé %s");
+        M.put("Blickrichtung %s laut OSM", "Objectif orienté à %s selon OSM");
+        M.put("Ausrichtung geschätzt", "Orientation estimée");
     }
 }

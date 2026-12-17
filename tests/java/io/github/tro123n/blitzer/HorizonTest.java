@@ -229,6 +229,9 @@ public class HorizonTest {
         DownloadTest.check("direction: a two-way road (B 27): every camera kept", !Direction.otherSide(g, lat(-1000), lng(3), 0)
                 && !Direction.otherSide(g, lat(-1000), lng(3), 180));
         DownloadTest.check("direction: no carriageway of yours beside it: kept", !Direction.otherSide(g, lat(500), lng(10023), 90));
+        BlitzerDe.Cam trailer = new BlitzerDe.Cam(111, lat(500), lng(10023), "ts", 80, 0, true, "", BlitzerDe.G_TRAILER);
+        DownloadTest.check("a parallel one-way street cannot flip the route or silence a trailer",
+                NavigationModels.course(trailer, g, 0, 180) == 0 && !Direction.exclude(g, trailer, 0));
         // A route's direction at a spot: along its line.
         BlitzerDe.Route northRoute = BlitzerDe.lineRoute(new double[]{lat(-3000), lng(10000), lat(-1000), lng(10000), lat(3000), lng(10000)});
         DownloadTest.check("direction: the route runs north at 2 km", Roads.turn(BlitzerWarn.bearingAt(northRoute, 2000), 0) < 1);

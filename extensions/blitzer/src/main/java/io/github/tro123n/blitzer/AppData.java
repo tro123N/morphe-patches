@@ -154,7 +154,8 @@ final class AppData {
                 || !withinAge(snap.at, System.currentTimeMillis(), BlitzerDe.GREEN_MS)) return false;
         BlitzerDe.Cam row = snap.reports.get(cam.id);
         return row != null && Math.abs(row.lat - cam.lat) < .00001 && Math.abs(row.lng - cam.lng) < .00001
-                && (row.vmax == 0 || row.vmax == cam.vmax) && row.code.equals(cam.code);
+                && (row.vmax == 0 || row.vmax == cam.vmax) && row.code.equals(cam.code)
+                && (row.trafficHeading < 0 || row.trafficHeading == cam.trafficHeading);
     }
 
     /** Fixed offline cameras keep their separate policy. A manual app-source trip requires
@@ -336,6 +337,9 @@ final class AppData {
             throw wait;
         } catch (RequestBudget.Deferred held) {
             throw held;
+        } catch (InterruptedException cancelled) {
+            // Moving the map cancels old boxes. It says nothing about the health of the source.
+            throw cancelled;
         } catch (Exception x) {
             extraError = LoadDiagnostics.reason(x);
             logLimited("app extras: " + extraError);
@@ -874,7 +878,7 @@ final class AppData {
                 q.append(cols.contains("street") ? ", street" : ", NULL AS street");
                 q.append(", NULL AS count");   // keeps the optional columns at index 7, as in the mobile query
                 List<String> optional = new ArrayList<>();
-                for (String name : new String[]{"desc", "description", "info", "note", "created", "reported", "reported_at",
+                for (String name : new String[]{"desc", "description", "info", "note", "traffic_heading", "created", "reported", "reported_at",
                         "confirm_date", "confirmed_at", "count"}) {
                     if (cols.contains(name)) {
                         optional.add(name);
@@ -895,6 +899,7 @@ final class AppData {
                             unknown("app:fixed:" + type);
                             continue;
                         }
+                        cam.trafficHeading = NavigationModels.heading(strOptional(cur, optional, "traffic_heading"));
                         cam.desc = first(strOptional(cur, optional, "desc"), strOptional(cur, optional, "description"),
                                 strOptional(cur, optional, "info"));
                         cam.reported = firstTime(now, curOptional(cur, optional, "reported"),
@@ -1168,7 +1173,7 @@ final class AppData {
             q.append(cols.contains("street") ? ", street" : ", NULL AS street");
             q.append(cols.contains("count") ? ", count" : ", NULL AS count");
             List<String> optional = new ArrayList<>();
-            for (String name : new String[]{"desc", "description", "info", "note", "created", "reported", "reported_at",
+            for (String name : new String[]{"desc", "description", "info", "note", "traffic_heading", "created", "reported", "reported_at",
                     "confirm_date", "confirmed_at"}) {
                 if (cols.contains(name)) {
                     optional.add(name);
@@ -1190,6 +1195,7 @@ final class AppData {
                         unknown("app:mobile:" + type);
                         continue;
                     }
+                    cam.trafficHeading = NavigationModels.heading(strOptional(cur, optional, "traffic_heading"));
                     cam.desc = first(strOptional(cur, optional, "desc"), strOptional(cur, optional, "description"),
                             strOptional(cur, optional, "info"));
                     cam.reported = firstTime(now, curOptional(cur, optional, "reported"),

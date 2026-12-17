@@ -424,6 +424,11 @@ if [ "$(basename "$OUT")" = ours ] && [ -z "${MOUNT_APKM:-}" ]; then
     adb shell cmd uimode night yes > /dev/null
     adb shell am start -W -a android.intent.action.VIEW -d "geo:51.48,6.78?z=14" -n "$MAPS" > /dev/null
     sleep 7
+    dump 12-night-choice
+    if grep -Fq 'Always in dark theme' "$OUT/12-night-choice.xml"; then
+        tap_text "Always in dark theme" && tap_text "Save"
+        sleep 6
+    fi
     shot 12-night-map
     dump 12-night-map
     if grep -q 'saved_tab_strip_button' "$OUT/12-night-map.xml" && tap_text "You"; then

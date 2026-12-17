@@ -113,9 +113,18 @@ def rows(dbfile):
             street = re.sub(r"^\s*[A-Za-zÄÖÜäöüß]{2,12}\.\s*[-–—]\s+", "", street or "")
             road = street.strip().encode("utf-8")[:512]
             yield struct.pack(">ddqh?H", float(y), float(x), int(ident),
-                              int(heading) if heading is not None else -1, int(count or 0)>0, len(road)) + road
+                              traffic_heading(heading), int(count or 0)>0, len(road)) + road
     finally:
         db.close()
+
+
+def traffic_heading(value):
+    """Match the phone's bounded, clockwise traffic bearing. Keep unknown directions unknown."""
+    text = str(value).strip()
+    if not re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]+)?", text):
+        return -1
+    angle = float(text)
+    return int(angle + 0.5) % 360 if angle <= 360 else -1
 
 
 def convert(archive, temporary, output, national=False):

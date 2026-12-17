@@ -49,8 +49,23 @@ final class NavigationModels {
 
     static double travel() {
         Location fix = Gps.lastLocation();
-        return fix != null && fix.hasBearing() ? fix.getBearing() : Double.NaN;
+        return FixPolicy.live(fix, android.os.SystemClock.elapsedRealtimeNanos())
+                && fix.hasBearing() && fix.hasSpeed() && fix.getSpeed() >= 2.5f ? fix.getBearing() : Double.NaN;
     }
+
+    /** Only an explicitly named traffic_heading field has this convention. A generic bearing
+     * could just as well describe the lens, the person reporting it or a road segment. */
+    static int heading(String value) {
+        if (value == null || value.isEmpty()) return -1;
+        String s = value.trim();
+        if (!s.matches("[0-9]{1,3}(?:\\.[0-9]+)?")) return -1;
+        double degrees = Double.parseDouble(s);
+        return degrees <= 360 ? (int) Math.round(degrees) % 360 : -1;
+    }
+
+    private static final java.util.regex.Pattern BOTH = java.util.regex.Pattern.compile(
+            "\\b(?:beide[nr]?\\s+(?:fahrt)?richtungen|beidseitig|both\\s+(?:ways|directions)|two-way|bidirectional)\\b",
+            java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
 
     // Interpret only explicit directions of traffic, never a town, a street number or a speed.
     private static final java.util.regex.Pattern HEADING = java.util.regex.Pattern.compile(
@@ -58,7 +73,7 @@ final class NavigationModels {
             + "|(north|south|east|west)bound\\b)(?!\\s*(?:/|und\\b|and\\b))",
             java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
     static double reportedCourse(String words) {
-        if (words == null || words.isEmpty()) return Double.NaN;
+        if (words == null || words.isEmpty() || BOTH.matcher(words).find()) return Double.NaN;
         java.util.regex.Matcher m = HEADING.matcher(words);
         if (!m.find()) return Double.NaN;
         String token = m.group(1) == null ? m.group(2) : m.group(1);
@@ -76,33 +91,62 @@ final class NavigationModels {
         }
     }
 
-    /** The front of the model looks against traffic. Only an optical axis needs inversion. */
-    static double course(BlitzerDe.Cam c, Roads.Graph g, double route, double travel) {
-        double heading = reportedCourse(c.desc);
-        if (Double.isNaN(heading)) heading = reportedCourse(c.note);
-        if (Double.isNaN(heading)) heading = reportedCourse(c.where);
-        if (!Double.isNaN(heading)) return heading;
-        double fallback = Double.isNaN(route) ? travel : route;
-        if (g == null) return fallback;
-        if (Direction.OSM_FACING && (c.group == BlitzerDe.G_FIXED || c.group == BlitzerDe.G_RED)) {
-            double axis = g.cameraFacing(c.lat,c.lng,22);
-            if (!Double.isNaN(axis)) return (axis + 180) % 360;
+    /** Resolve explicit reports only. Never feed an inferred route or phone heading into Messradar. */
+    static double reported(BlitzerDe.Cam c) {
+        if (c.trafficHeading >= 0 && c.trafficHeading < 360) return c.trafficHeading;
+        double found = Double.NaN;
+        for (String words : new String[]{c.desc, c.note, c.where}) {
+            if (words == null || words.isEmpty()) continue;
+            if (BOTH.matcher(words).find()) return Double.NaN;
+            double angle = reportedCourse(words);
+            if (Double.isNaN(angle)) continue;
+            if (Double.isFinite(found) && Roads.turn(found, angle) > 22.5) return Double.NaN;
+            if (!Double.isFinite(found)) found = angle;
         }
-        double best = 35, course = fallback;
-        for (int s : g.near(c.lat,c.lng,35)) {
-            double distance = g.project(s,c.lat,c.lng)[0];
-            if (distance >= best) continue;
-            boolean forward = Direction.ok(g,s,true), reverse = Direction.ok(g,s,false);
+        return found;
+    }
+
+    /** The front of the model faces -Y. Traffic travels in +Y, so only a lens axis needs inversion. */
+    static double course(BlitzerDe.Cam c, Roads.Graph g, double route, double travel) {
+        double heading = reported(c);
+        if (Double.isFinite(heading)) return heading;
+        double axis = Direction.axis(g, c);
+        if (Double.isFinite(axis)) return (axis + 180) % 360;
+        // A matched route describes the local road ahead, even at a bend. Do not silently
+        // flip 180 degrees to a slightly nearer one-way street on the opposite carriageway.
+        if (Double.isFinite(route)) return (route % 360 + 360) % 360;
+        if (!Double.isFinite(travel)) travel = Double.NaN;
+        if (g == null) return travel;
+        double best = 35, course = travel;
+        for (int s : g.near(c.lat, c.lng, 35)) {
+            double distance = g.project(s, c.lat, c.lng)[0];
+            if (distance >= 35) continue;
+            boolean forward = Direction.ok(g, s, true), reverse = Direction.ok(g, s, false);
             if (!forward && !reverse) continue;
-            double angle = g.bearing(g.segA[s],g.segB[s]);
-            if (reverse && (!forward || (!Double.isNaN(fallback) && Roads.turn(fallback,angle)>90)))
-                angle = (angle+180)%360;
-            // Trust the route at crossings. A close parallel one-way street can be the opposite carriageway.
-            boolean parallel = Roads.turn(route, angle) > 140 || Roads.turn(route, angle) < 40;
-            course = Double.isNaN(route) || (forward != reverse && parallel && distance <= 18) ? angle : route;
-            best = distance;
+            double angle = g.bearing(g.segA[s], g.segB[s]);
+            if (reverse && (!forward || (Double.isFinite(travel) && Roads.turn(travel, angle) > 90)))
+                angle = (angle + 180) % 360;
+            // Where roads cross, favour an aligned road only when it is similarly close.
+            double score = distance + (Double.isFinite(travel) ? 10 * Roads.turn(travel, angle) / 180 : 0);
+            if (score >= best) continue;
+            course = angle;
+            best = score;
         }
         return course;
+    }
+
+    static String degrees(double bearing) {
+        return ((int) Math.round(bearing) % 360) + "°";
+    }
+
+    static String orientation(BlitzerDe.Cam c) {
+        double heading = reported(c);
+        if (Double.isFinite(heading))
+            return BlitzerDe.f("Fahrtrichtung %s gemeldet", "Reported travel direction %s", degrees(heading));
+        double axis = Direction.axis(Roads.graph(), c);
+        if (Double.isFinite(axis))
+            return BlitzerDe.f("Blickrichtung %s laut OSM", "Lens faces %s per OSM", degrees(axis));
+        return BlitzerDe.t("Ausrichtung geschätzt", "Estimated orientation");
     }
 
     // Orthogonal component of the local map projection (screen Y increases downwards).
@@ -146,7 +190,7 @@ final class NavigationModels {
     }
 
     static int yaw(double course, double bearing) {
-        if (Double.isNaN(course)) return 15;
+        if (!Double.isFinite(course) || !Double.isFinite(bearing)) return 15;
         double relative = Math.IEEEremainder(course-bearing,360);
         if (Math.abs(relative) <= 2) return 0; // keep the front steady across GPS jitter at north
         return (360 + STEP*(int)Math.round(relative/STEP))%360;

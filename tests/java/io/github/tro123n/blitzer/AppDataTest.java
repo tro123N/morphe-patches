@@ -93,6 +93,12 @@ public class AppDataTest {
             DownloadTest.check("website IDs never claim mobile or fixed app rows", got.size() == 2
                     && !BlitzerDe.fromApp(got.get(0)) && !BlitzerDe.fromApp(got.get(1)) && got.get(0).id != got.get(1).id);
             got.clear();
+            BlitzerDe.parse(new org.json.JSONArray("[{\"id\":\"7\",\"lat\":52,\"lng\":8,\"type\":\"101\","
+                    + "\"info\":{\"traffic_heading\":\"315\"}},{\"id\":9,\"lat\":52,\"lng\":9,\"type\":\"1\","
+                    + "\"heading\":90,\"direction\":270}]"),BlitzerDe.F_ALL,got);
+            DownloadTest.check("explicit traffic headings only", got.size()==2
+                    && got.get(0).trafficHeading==315 && got.get(1).trafficHeading==-1);
+            got.clear();
             org.json.JSONArray hazards = new org.json.JSONArray("["
                     + "{\"id\":\"159471871\",\"lat\":51.44979,\"lng\":6.778794,\"type\":20,"
                     + "\"counter\":3,\"create_date\":\"2026-12-09 11:43:02\",\"confirm_date\":\"2026-12-09 12:07:02\","

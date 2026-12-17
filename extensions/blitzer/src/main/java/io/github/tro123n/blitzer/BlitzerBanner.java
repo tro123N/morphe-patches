@@ -4716,6 +4716,7 @@ final class BlitzerBanner {
         i.setIncludeFontPadding(false);
         TextView l = CardView.text(a, 10.5f, true);
         l.setText(label);
+        l.setAutoSizeTextTypeUniformWithConfiguration(9, 11, 1, TypedValue.COMPLEX_UNIT_SP);
         l.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         ll.topMargin = dp(a, 2);

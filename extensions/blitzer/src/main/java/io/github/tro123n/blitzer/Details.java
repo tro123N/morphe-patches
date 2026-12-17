@@ -173,7 +173,9 @@ final class Details {
         if (sure.isEmpty() && BlitzerDe.fromApp(cam) && !BlitzerDe.fixed(cam) && !cam.hazard()) sure = BlitzerDe.t("unbekannt", "unknown");
         if (!sure.isEmpty()) facts.add(new String[]{BlitzerDe.t("Verlässlichkeit", "Reliability"), sure});
         String way = cam.hazard() ? "" : BlitzerText.local(BlitzerText.direction(cam.desc + " " + cam.note));
-        if (!way.isEmpty()) facts.add(new String[]{BlitzerDe.t("Misst", "Measures"), way});
+        if (!way.isEmpty() && cam.trafficHeading < 0) facts.add(new String[]{BlitzerDe.t("Misst", "Measures"), way});
+        if (!cam.hazard() && cam.group != BlitzerDe.G_POLICE && NavPins.MODELS)
+            facts.add(new String[]{BlitzerDe.t("3D-Modell", "3D model"), NavigationModels.orientation(cam)});
         if (cam.delay >= 60) facts.add(new String[]{BlitzerDe.t("Zeitverlust", "Delay"), BlitzerText.delay(cam.delay, BlitzerDe.GERMAN)});
         if (cam.km > 0) facts.add(new String[]{BlitzerDe.t("Länge", "Length"), BlitzerDe.distance(cam.km * 1000)});
         if ("closure".equals(cam.code) && cam.from > 0) facts.add(new String[]{BlitzerDe.t("Gesperrt seit", "Closed since"), BlitzerDe.calendarDate("d.M.yyyy", cam.from)});

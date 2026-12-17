@@ -440,6 +440,10 @@ final class Roads {
             for (int i = 0; i < camLat.length; i++) {
                 if (Math.abs(camLat[i] - lat) > 0.001) continue;
                 double d = BlitzerDe.metres(lat, lng, camLat[i], camLng[i]);
+                if (d > metres) continue;
+                // Two competing axes within one small intersection may denote different
+                // cameras or a double-sided unit. Never pick one based on tile order.
+                if (Double.isFinite(dir) && turn(dir, camDir[i]) > 25) return Double.NaN;
                 if (d <= best) {
                     best = d;
                     dir = camDir[i];

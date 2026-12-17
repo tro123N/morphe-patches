@@ -162,10 +162,9 @@ final class Messradar {
                     far=Math.max(far,RadarModel.distance2(lat,lon,c.lat,c.lng));
                     if(c.group==BlitzerDe.G_POLICE) continue;
                     if(c.reported>at+300000 || (c.reported>0 && at-c.reported>12*3600000L && c.group!=BlitzerDe.G_TRAILER)) continue;
-                    double angle=NavigationModels.reportedCourse(c.desc);
-                    if(Double.isNaN(angle)) angle=NavigationModels.reportedCourse(c.where);
+                    double angle=NavigationModels.reported(c);
                     hits.add(new RadarModel.Hit(c.lat,c.lng,c.id,RadarModel.street(c.where),
-                            Double.isNaN(angle)?-1:(int)angle,c.confirmed));
+                            Double.isNaN(angle)?-1:((int)Math.round(angle))%360,c.confirmed));
                 }
                 // Outside the conservative reach keep recurrences, never count a missing row as an absence.
                 double reach=intact && rows.size()>=2 ? .9*Math.sqrt(far) : 0;

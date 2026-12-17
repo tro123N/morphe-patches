@@ -1301,11 +1301,11 @@ public final class BlitzerSettings extends Activity {
         blitzerChoice(body, SpeedLimit.KEY_TONE, BlitzerDe.t("Ton bei zu schnell", "Chime when too fast"), SpeedLimit.toneLabels(), 2);
         heading(body, BlitzerDe.t("Fahrtrichtung", "Direction of travel"));
         blitzerSwitch(body, BlitzerDe.KEY_DIRECTION, BlitzerDe.t("Blitzer der Gegenrichtung weglassen", "Leave out cameras for the other direction"),
-                BlitzerDe.t("Ab 20 km/h, mit und ohne Route: Blitzer.de erkennt anhand der Straßen von OpenStreetMap, auf welcher Fahrbahn du fährst, und warnt nicht vor Blitzern und Gefahren auf der Gegenfahrbahn (Autobahn, Straßen mit getrennten Fahrbahnen). Auf normalen Straßen bleibt jeder Blitzer – Blitzer.de sagt nicht, in welche Richtung er misst. Beim ersten Mal in einer Gegend braucht es kurz Internet",
-                        "From 20 km/h, with or without a route: Blitzer.de tells from OpenStreetMap's roads which carriageway you are on and does not warn about cameras and hazards on the other one (motorways, dual carriageways). On ordinary roads every camera stays -- Blitzer.de does not say which way it measures. The first time in an area it briefly needs internet"));
+                BlitzerDe.t("Ab 20 km/h filtert der Patch feste Blitzer und Gefahren auf der erkannten Gegenfahrbahn. Vor mobilen Blitzern und Anhängern warnt er in beiden Richtungen. Die Straßen stammen von OpenStreetMap.",
+                        "From 20 km/h, filter fixed cameras and hazards on the opposite carriageway. Mobile cameras and trailers warn in both directions. Roads come from OpenStreetMap."));
         blitzerSwitch(body, BlitzerDe.KEY_DIRECTION_OSM, BlitzerDe.t("Blickrichtung fester Blitzer aus OpenStreetMap", "Direction of fixed cameras from OpenStreetMap"),
-                BlitzerDe.t("Auch auf normalen Straßen: wo ein fester Blitzer in OpenStreetMap mit seiner Blickrichtung eingetragen ist, wird nur in der Richtung gewarnt, die er misst (er blitzt den entgegenkommenden Verkehr von vorn). Selten falsch eingetragen – dann hier ausschalten",
-                        "On ordinary roads too: where a fixed camera is mapped in OpenStreetMap with the direction it faces, you are warned only in the direction it measures (it takes oncoming traffic from the front). Rarely mapped wrong -- then switch this off"));
+                BlitzerDe.t("Bei einem eindeutigen Eintrag im Umkreis von 22 m nimmt der Patch eine Aufnahme von vorn an. Bei Heckaufnahmen oder Fehlern in OpenStreetMap können Warnungen fehlen.",
+                        "A single lens direction within 22 m is assumed to indicate front photography. Rear-facing cameras or OpenStreetMap errors may lead to missed alerts."));
         if (Direction.dropped() > 0) {
             TextView seen = new TextView(this);
             seen.setText(BlitzerDe.f("Seit dem Start %s Mal eine Warnung der Gegenrichtung weggelassen", "Left out a warning for the other direction %s times since the start", Direction.dropped()));

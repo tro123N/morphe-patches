@@ -55,13 +55,13 @@ public class SpeedTest {
         check("eastwards across: no road that way", SpeedLimit.match(g, 50.005, 7.0001, 90) == 0);
         check("far from any road: none", SpeedLimit.match(g, 50.005, 7.005, 0) == 0);
 
-        BlitzerDe.Cam cam = new BlitzerDe.Cam(1, 50.0051, 7.0001, "6", 50, 0, true, "", BlitzerDe.G_FIXED);
+        BlitzerDe.Cam cam = new BlitzerDe.Cam(1, 50.0051, 7.0001, "101", 50, 0, true, "", BlitzerDe.G_FIXED);
         check("the camera's direction found", g.cameraFacing(cam.lat, cam.lng, 35) == 0);
         check("driving north: the camera faces away, it measures the other way", Direction.facesAway(g, cam, 5));
         check("driving south: it measures you", !Direction.facesAway(g, cam, 180));
         BlitzerDe.Cam mobile = new BlitzerDe.Cam(2, 50.0051, 7.0001, "1", 50, 0, true, "", BlitzerDe.G_MOBILE);
         check("a mobile camera: OpenStreetMap's direction not used", !Direction.facesAway(g, mobile, 5));
-        BlitzerDe.Cam far = new BlitzerDe.Cam(3, 50.0080, 7.0001, "6", 50, 0, true, "", BlitzerDe.G_FIXED);
+        BlitzerDe.Cam far = new BlitzerDe.Cam(3, 50.0080, 7.0001, "101", 50, 0, true, "", BlitzerDe.G_FIXED);
         check("a fixed camera with none mapped beside it stays", !Direction.facesAway(g, far, 5));
         check("navigation orientation: fixed optical axis wins over route", NavigationModels.course(cam,g,0,0)==180);
         mobile.desc = "Fahrtrichtung: Süd-Osten";
@@ -76,7 +76,31 @@ public class SpeedTest {
                 && Double.isNaN(NavigationModels.reportedCourse("Richtung Ost/West"))
                 && Double.isNaN(NavigationModels.reportedCourse("Richtung Ost und West")));
         check("red light camera also uses the mapped optical axis", NavigationModels.course(
-                new BlitzerDe.Cam(4, cam.lat, cam.lng, "2", 0, 0, true, "", BlitzerDe.G_RED), g, 0, 0) == 180);
+                new BlitzerDe.Cam(4, cam.lat, cam.lng, "110", 0, 0, true, "", BlitzerDe.G_RED), g, 0, 0) == 180);
+        check("mobile red light camera does not inherit the fixed lens beside it", NavigationModels.course(
+                new BlitzerDe.Cam(5, cam.lat, cam.lng, "2", 0, 0, true, "", BlitzerDe.G_RED), g, 30, 0) == 30);
+        String crossing = json.replace("{\"type\":\"node\",\"id\":1,", "{\"type\":\"node\",\"id\":10,"
+                + "\"lat\":50.0051,\"lon\":7.0002,\"tags\":{\"highway\":\"speed_camera\",\"direction\":\"S\"}},"
+                + "{\"type\":\"node\",\"id\":1,");
+        Roads.Graph conflict = Roads.build(java.util.Collections.singletonList(Roads.parse(key, new StringReader(crossing))));
+        check("opposing lenses within 22 m suppress neither direction",
+                !Direction.facesAway(conflict, cam, 5) && !Direction.facesAway(conflict, cam, 180)
+                && NavigationModels.course(cam,conflict,26,3) == 26);
+        check("headings are bounded and wrap to north", NavigationModels.heading("360.0") == 0
+                && NavigationModels.heading("359.6") == 0 && NavigationModels.heading(" 22.5 ") == 23
+                && NavigationModels.heading("-1") == -1 && NavigationModels.heading("361") == -1
+                && NavigationModels.heading("NaN") == -1 && NavigationModels.heading("90;180") == -1);
+        cam.trafficHeading = 12;
+        check("explicit traffic heading wins over mapped optics, never reversed", NavigationModels.course(cam,g,0,0) == 12
+                && !Direction.exclude(g,cam,5) && Direction.exclude(null,cam,180));
+        cam.trafficHeading = -1;
+        mobile.trafficHeading = 275;
+        check("reported mobile orientation and copy retain both warnings", NavigationModels.course(new BlitzerDe.Cam(mobile),g,5,0) == 275
+                && !Direction.exclude(g,mobile,90) && !Direction.exclude(g,mobile,270));
+        mobile.trafficHeading = -1;
+        mobile.desc = "Richtung Ost, beide Richtungen";
+        check("both directions overrides an isolated cardinal word", Double.isNaN(NavigationModels.reported(mobile)));
+        mobile.desc = "";
         check("mobile tripod follows route before matching nearest road", NavigationModels.course(mobile,g,42,90)==42);
         check("without route use road direction nearest to travel",
                 Roads.turn(NavigationModels.course(mobile,g,Double.NaN,178),180)<1);

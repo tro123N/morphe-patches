@@ -394,6 +394,7 @@ final class BlitzerWarn {
 
     private static String way(BlitzerDe.Cam cam) {
         if (cam.hazard()) return "";
+        if (cam.trafficHeading >= 0) return BlitzerDe.f("Richtung %s", "Direction %s", NavigationModels.degrees(cam.trafficHeading));
         String text = cam.desc + " " + cam.note;
         String[] kept = WAYS.get(cam.id);
         // Kept with the text it came from: a description changed in a new download is read again.
