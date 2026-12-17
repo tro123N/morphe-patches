@@ -223,7 +223,21 @@ public final class AppLoadingTest {
         GAP_MS = 1;
         pumpOnce();
         Field draining = field(BlitzerDe.class, "draining");
-        await(() -> boxes.size() >= 2 && queued() == 0 && !loadingNear());
+        Object queue = field(BlitzerDe.class, "QUEUE").get(null);
+        // A request leaves the queue before it receives a status. In particular
+        // loadingNear() excludes K_TILES, which still has to write BLOCK_RETRY.
+        // Observe the worker's completion under its own lock before advancing
+        // the fake server or its retry clocks.
+        BooleanSupplier finished = () -> {
+            synchronized (queue) {
+                try {
+                    return !draining.getBoolean(null) && queued() == 0 && !tilesPending() && !loadingNear();
+                } catch (IllegalAccessException failure) {
+                    throw new AssertionError(failure);
+                }
+            }
+        };
+        await(() -> boxes.size() >= 2 && finished.getAsBoolean());
         for (int i = 0; i < 30; i++) pumpOnce();
         check("30 scheduling events keep 404s at one near and one block attempt",
                 boxes.size() == 2 && queued() == 0 && cardFreshness(false, false)[0] == FRESH_PARTLY);
@@ -239,12 +253,9 @@ public final class AppLoadingTest {
             waits.replaceAll((id, at) -> at - 61_000L);
         }
         pumpOnce();
-        await(() -> boxes.size() == 4 && queued() == 0 && !loadingNear() && cardFreshness(false, false)[0] == FRESH_NOW);
+        await(() -> boxes.size() == 4 && finished.getAsBoolean() && cardFreshness(false, false)[0] == FRESH_NOW);
         check("recover after cooldown without resetting the cached data age",
                 System.currentTimeMillis() - cardFreshness(false, false)[1] >= 44_000);
-        await(() -> {
-            try { return !draining.getBoolean(null); } catch (Exception e) { throw new AssertionError(e); }
-        });
 
         boxes.clear();
         // One root plus four quarters and four subquarters. Only eight requests fit the first slice.
