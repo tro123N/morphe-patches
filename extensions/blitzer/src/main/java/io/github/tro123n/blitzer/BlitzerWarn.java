@@ -256,16 +256,30 @@ final class BlitzerWarn {
         // A camera's own zone may reach further than the warning at your speed (its limit is higher): looked for so far.
         ahead = Math.max(ahead, BlitzerDe.zoneMax());
         if (lastCam != null && lastMetres < 50_000) ahead = Math.max(ahead, lastMetres + 150);
-        Hit hit = QuickRide.predicting() ? null : routeHit(l, ahead);
-        // No route of Maps': the drive mode's way ahead is one (Drive); else the line you are driving along.
-        if (hit == null) hit = driveHit(l, ahead);
-        if (hit == null && !Float.isNaN(heading)) hit = headingHit(l, heading, reach);
+        boolean freeDrive = QuickRide.predicting();
+        Hit hit = freeDrive ? null : routeHit(l, ahead);
+        // A matched route with no report is a real result. A straight-ahead
+        // search would bring back reports past a turn or on a rejected branch.
+        // Fall back when there is no guidance line or the fix has left it.
+        boolean guided = !freeDrive && Gps.navigatingNow() && current != null
+                && current == progressOn && progress >= 0;
+        if (hit == null && !guided) {
+            hit = driveHit(l, ahead);
+            if (hit == null && !Float.isNaN(heading)) hit = headingHit(l, heading, reach);
+        }
         // The camera warned about last is behind you now -- also when the last fix had it 80 m or more ahead (fast, or
         // fixes far apart): then by where it lies from you now.
         boolean lastBehind = lastCam != null && lastMetres >= 80 && behind(l, lastCam, heading);
         // One fix off the route or without a heading (the GPS wanders): what is shown stays, unless it was just passed.
-        if (hit == null && lastCam != null && lastMetres >= 80 && !lastBehind && ++missed < 3) return;
+        boolean rerouted = guided && lastCam != null && !current.cams.containsKey(lastCam.id) && !lastBehind;
+        if (!rerouted && hit == null && lastCam != null && lastMetres >= 80 && !lastBehind && ++missed < 3) return;
         missed = 0;
+        if (rerouted) {
+            lastCam = null;
+            lastMetres = Double.MAX_VALUE;
+            BlitzerVoice.quiet();
+            clear();
+        }
         if (lastCam != null && (hit == null || hit.cam.id != lastCam.id) && (lastMetres < 80 || lastBehind)) passed(lastCam);
         if (hit == null) {
             lastCam = null;

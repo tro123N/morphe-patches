@@ -100,6 +100,63 @@ public class ForecastTest {
         ((ExecutorService)field.get(null)).submit(()->{}).get(5,TimeUnit.SECONDS);
     }
 
+    private static Object lastCamera() throws Exception {
+        Field last=BlitzerWarn.class.getDeclaredField("lastCam");
+        last.setAccessible(true);
+        return last.get(null);
+    }
+
+    /** Exercise the entire decision, including the straight-ahead fallback after route selection. */
+    @Test @SuppressWarnings("unchecked")
+    public void liveWarningFollowsChosenTurn() throws Exception {
+        boolean oldApp=BlitzerDe.APP, oldBadge=BlitzerDe.BADGE;
+        int oldWarn=BlitzerDe.WARN;
+        long oldMute=BlitzerDe.MUTED_UNTIL;
+        BlitzerDe.Cam row=new BlitzerDe.Cam(87,51.5034,6.7,"1",50,
+                0,true,"Testweg",BlitzerDe.G_MOBILE,"");
+        Field tiles=BlitzerDe.class.getDeclaredField("TILES");
+        tiles.setAccessible(true);
+        java.util.Map<Long,java.util.List<BlitzerDe.Cam>> data=
+                (java.util.Map<Long,java.util.List<BlitzerDe.Cam>>)tiles.get(null);
+        try {
+            BlitzerDe.APP=false;
+            BlitzerDe.WARN=3;
+            BlitzerDe.MUTED_UNTIL=System.currentTimeMillis()+60000;
+            BlitzerDe.BADGE=true;
+            data.put(BlitzerDe.tile(row.lat,row.lng),Collections.singletonList(row));
+            BlitzerDe.Route turn=BlitzerDe.lineRoute(new double[]{51.5,6.7,51.502,6.7,51.502,6.712});
+            BlitzerDe.Route straight=BlitzerDe.lineRoute(new double[]{51.5,6.7,51.51,6.7});
+            assertFalse(turn.cams.containsKey(row.id));
+            assertTrue(straight.cams.containsKey(row.id));
+            assertTrue(BlitzerDe.carded(row));
+            BlitzerDe.ROUTES=Collections.singletonList(turn);
+            BlitzerWarn.gps(fix);
+            assertSame(turn,BlitzerWarn.currentRoute());
+            assertNull("straight ahead is beyond the turn",lastCamera());
+            BlitzerDe.ROUTES=java.util.Arrays.asList(turn,straight);
+            BlitzerWarn.gps(fix);
+            assertNull("the report belongs to only one possible branch",lastCamera());
+            BlitzerDe.ROUTES=Collections.singletonList(straight);
+            BlitzerWarn.gps(fix);
+            assertSame("current route ahead",row,lastCamera());
+            BlitzerDe.ROUTES=Collections.singletonList(turn);
+            BlitzerWarn.gps(fix);
+            assertNull("an actual reroute drops a warning without waiting for GPS wobble grace",lastCamera());
+            BlitzerWarn.lostFix();
+            BlitzerDe.ROUTES=Collections.emptyList();
+            BlitzerWarn.gps(fix);
+            assertSame("without a route, the heading still works",row,lastCamera());
+        } finally {
+            data.remove(BlitzerDe.tile(row.lat,row.lng));
+            BlitzerDe.APP=oldApp;
+            BlitzerDe.BADGE=oldBadge;
+            BlitzerDe.WARN=oldWarn;
+            BlitzerDe.MUTED_UNTIL=oldMute;
+            BlitzerWarn.lostFix();
+            follow(null);
+        }
+    }
+
     @Test public void navigationWithoutMapPins() throws Exception {
         String state=Messradar.source();
         assertTrue(state,state.contains("86") && state.contains("vier Stunden"));

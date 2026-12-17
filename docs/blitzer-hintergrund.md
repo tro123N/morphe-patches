@@ -45,6 +45,8 @@ Ohne Navigation im Hintergrund sinkt die GPS-Abfragerate nach zehn Minuten Still
 
 **Datenquelle → App-Quelle verwenden** wählt die App-Datenbanken mit ergänzenden Kartendaten. **Website als Ersatz** ist optional und standardmäßig aus. Bei einem Ausfall zeigt **Aktive Quelle** den Ersatz und die verbleibende Zeit bis zum nächsten App-Versuch. Serverpausen bleiben wirksam. Die Quelle gibt den Weg für neue Anfragen an. Bereits geladene Meldungen können weiterhin sichtbar sein.
 
+Sobald Maps die Zielführung gestartet hat und der Standort auf der Route liegt, zählt der Verlauf der Strecke. Biegst du zum Beispiel vor einer gemeldeten Stelle ab, erscheint dafür kein Hinweis allein aufgrund der bisherigen Fahrtrichtung. Bei mehreren noch möglichen Abzweigen berücksichtigt die Warnung zunächst nur gemeinsame Meldungen. Fehlt die Route oder hat das Gerät die Strecke verlassen, nutzt der Patch wieder den Fahrmodus oder die Fahrtrichtung. Bei parallel verlaufenden Straßen kann die räumliche Zuordnung ungenau sein.
+
 Beim Routenvergleich setzt der Haken aktuelle Daten für die ganze gewählte Route voraus. Während der Fahrt bezieht sich eine Kilometerangabe nur auf den geprüften Abschnitt. Auch vollständige Daten können Meldungen vermissen. Verbindungsfehler werden kurz erklärt, ohne das Kästchen bei jedem Standortwechsel neu zu öffnen.
 
 Die fünf Bewegungen wirken zusammen. **Heraustreten** betont das Symbol, **Licht-Ring** zeigt die Annäherung, **Federnd** reagiert auf Druck und Ziehen, **Fließend** verbindet Knopf und Kästchen, **Tempo** passt die Zeit an die geglättete Geschwindigkeit an. Die Filterung gilt nur für die Animation. Die Warnentfernung bleibt unabhängig davon.
