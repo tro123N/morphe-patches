@@ -30,6 +30,14 @@ Farben, Konturen, Rundungen, Typografie und die schwebende Startleiste orientier
 
 Der Patch verändert Android-Ressourcen, die Farbwahl von Maps zur Laufzeit und passende native Bedienelemente. Die Startleiste und die Auswahl der Verkehrsmittel verwenden Maps’ eigene Tasten und Klickziele. In der Routenplanung folgt die Auswahl dem aktiven Verkehrsmittel. Das Feld für Start und Ziel orientiert sich am Kontrast der Beschriftung. Bilder, Kartenkacheln und die eingefärbten Routen werden vom Design-Patch ausgespart. Für eingebettete Webseiten, selbst gezeichnete Flächen und je nach Maps-Version abweichende Ansichten kann das ursprüngliche Aussehen bestehen bleiben. Die vorhandenen Schriften von Maps ersetzen die Schriftdateien der Designvorlage. Die Auswahl des Design-Patches allein startet keine Standorterfassung.
 
+### So sieht der Patch in Maps aus
+
+Die [Aufnahmen vom Android-14-Emulator](https://github.com/tro123N/morphe-patches/actions/runs/50116596872) zeigen die gepatchte Maps-App mit einem Teststandort. Der Emulator erhielt in diesem Lauf keine Kartenkacheln und keine Route. Die helle Fläche in der Kartenansicht entsteht durch die fehlenden Kacheln.
+
+| Maps am Tag | Geöffnetes Kästchen | Gespeichert bei Nacht | Einstellungen bei Nacht |
+| --- | --- | --- | --- |
+| <img src="docs/vorschau/maps-tag.png" width="202" alt="Suchfeld und Startleiste auf der Karte"> | <img src="docs/vorschau/maps-menue.png" width="202" alt="Kästchen am linken Rand"> | <img src="docs/vorschau/maps-gespeichert.png" width="202" alt="Dunkle Maps-Ansicht mit aktiver Du-Registerkarte"> | <img src="docs/vorschau/maps-einstellungen.png" width="202" alt="Datenstand und Einstellungen"> |
+
 ## Kästchen und Navigation
 
 Diese Android-Ansichten verwenden **erfundene Testwerte** auf einer simulierten Strecke. Die erste Zeile zeigt die stille historische Schätzung. In der zweiten Zeile hat eine aktuelle Meldung Vorrang.
@@ -44,6 +52,19 @@ Wenn Maps in einer Sitzung Meldungen angenommen, aber nach vier Sekunden noch ke
 Während der Zielführung zeigt der Patch mobile Blitzer als Kamera auf einem Dreibein. Messanhänger, feste Säulen, Ampelblitzer, Abschnittskontrollen, Polizei und Gefahren haben eigene Modelle. Baustellen und Sperrungen bleiben in 2D. Die Vorschau zeigt die zwölf Modelle aus jeweils zwei Blickwinkeln. Sie entsteht direkt mit dem Renderer des Patches. [ModelGallery.java](tools/ModelGallery.java) enthält die beiden Befehle dafür.
 
 ![Die zwölf 3D-Modelle der Navigation](docs/blitzer-3d.png)
+
+<details>
+<summary>Drehung der 3D-Modelle und Trefferflächen im Android-Test</summary>
+
+Diese drei Bilder zeigen die transparente Zeichenebene bei einer simulierten Kartenneigung von 52°. Die fiktive mobile Kamera in der Bildmitte bleibt am selben Ort. Bei einer Drehung der Karte sieht man erst ihre Vorderseite, dann die Seite und schließlich die Rückseite. Das Uhrsymbol weicht den Meldungen aus. Verlässt es den Bildausschnitt, verschwindet es.
+
+| Norden oben | Osten oben | Süden oben |
+| --- | --- | --- |
+| <img src="docs/vorschau/navigation-0.png" width="266" alt="Vorderansicht des Stativs"> | <img src="docs/vorschau/navigation-90.png" width="266" alt="Seitenansicht des Stativs"> | <img src="docs/vorschau/navigation-180.png" width="266" alt="Rückansicht des Stativs"> |
+
+Nach einem Wechsel der Kartenfläche verwirft der Patch alte Trefferflächen sofort. Bleibt die Kartenprojektion aus, verschwinden die eingeblendeten Symbole nach 450 Millisekunden. Eine kurze Unterbrechung erzwingt so keinen vollständigen Neuaufbau der Kartenbeschriftung.
+
+</details>
 
 Unter **Blitzer und Polizei → Auf der Karte** sind **Pins von Blitzer.de auf der Karte**, **In der Navigation immer sichtbar** und **3D-Modelle in der Navigation** dafür erforderlich. Die Modelle sitzen auf den von Maps projizierten Kartenpunkten. Sie werden in einer eigenen Ebene gezeichnet und können deshalb vor Gebäuden sichtbar bleiben. Explizite Angaben zur Fahrtrichtung in einer Meldung haben Vorrang. Bei festen Blitzern und fest installierten Ampelblitzern folgt die Blickrichtung aus OpenStreetMap, soweit vorhanden und aktiviert. Fehlen diese Angaben, nutzt der Patch zuerst die Route am Standort, dann den Straßenverlauf und zuletzt einen aktuellen GPS-Kurs. Die Detailansicht kennzeichnet gemeldete Fahrtrichtungen, OSM-Blickrichtungen und Schätzungen getrennt. Ohne Richtungsdaten zeigt die Vorschau die Vorderseite. Die Form steht für die gemeldete Art. Der genaue Gerätetyp und die tatsächliche Blickrichtung mobiler Kameras sind oft unbekannt.
 
