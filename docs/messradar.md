@@ -67,7 +67,7 @@ Der [zentrale Sammler](../tools/messradar/README.md) setzt eine freigegebene Dat
 
 ## Herunterladbare Historie
 
-Nach der ersten Veröffentlichung durch den erweiterten Sammler ist [history.csv.gz](https://raw.githubusercontent.com/tro123N/morphe-patches/messradar-data/history.csv.gz) im Menü **Monatsdaten herunterladen** erreichbar. Der Download ist manuell. Er umfasst zusammengefasste Monatswerte für wiederkehrende Standorte, einschließlich der abgedeckten Zeitfenster und der erkannten Einsatztage. Die Datei enthält weder persönliche Fahrten noch Meldungsnummern. Sie wird unabhängig vom Smartphone erzeugt. Während der Lernphase kann sie nur die Spaltennamen enthalten. [Spalten und Dateiformate](../tools/messradar/README.md)
+Über **Öffentliche Statistik herunterladen** lässt sich [days.csv](https://raw.githubusercontent.com/tro123N/morphe-patches/messradar-data/days.csv) mit dem Tagesverlauf für Deutschland und Duisburg abrufen. Die Spalte `day` zählt Tage seit dem 1. Januar 1970. Sobald das Gerät eine Prognose im erweiterten Format geladen hat, steht auch [history.csv.gz](https://raw.githubusercontent.com/tro123N/morphe-patches/messradar-data/history.csv.gz) als zweite Datei zur Auswahl. Der Download ist manuell. Er umfasst zusammengefasste Monatswerte für wiederkehrende Standorte, einschließlich der abgedeckten Zeitfenster und der erkannten Einsatztage. Die Datei enthält weder persönliche Fahrten noch Meldungsnummern. Sie wird unabhängig vom Smartphone erzeugt. Während der Lernphase kann sie nur die Spaltennamen enthalten. [Spalten und Dateiformate](../tools/messradar/README.md)
 
 ## Reproduzierbarer Modellvergleich
 

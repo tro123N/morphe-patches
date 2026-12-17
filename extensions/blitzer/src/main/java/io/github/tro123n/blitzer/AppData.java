@@ -108,13 +108,18 @@ final class AppData {
     private static final class Snap {
         final long at;
         final List<BlitzerDe.Cam> cams;
+        final boolean intact;
+        final Map<Long, BlitzerDe.Cam> reports;
         /** The box the answer itself covers (empty: none). */
         final double s, w, n, e;
         final int generation;
 
-        Snap(long at, List<BlitzerDe.Cam> cams, double s, double w, double n, double e, int generation) {
+        Snap(long at, List<BlitzerDe.Cam> cams, double s, double w, double n, double e, int generation, boolean intact) {
             this.at = at;
             this.cams = cams;
+            this.intact = intact;
+            reports = new HashMap<>();
+            for (BlitzerDe.Cam cam : cams) if (!cam.hazard()) reports.put(cam.id, cam);
             this.s = s;
             this.w = w;
             this.n = n;
@@ -123,7 +128,7 @@ final class AppData {
         }
 
         boolean covers(double s0, double w0, double n0, double e0) {
-            return s <= s0 + 1e-9 && n >= n0 - 1e-9 && w <= w0 + 1e-9 && e >= e0 - 1e-9;
+            return intact && s <= s0 + 1e-9 && n >= n0 - 1e-9 && w <= w0 + 1e-9 && e >= e0 - 1e-9;
         }
     }
 
@@ -139,20 +144,31 @@ final class AppData {
 
     static long fixedTime() { return staticAt; }
 
-    /** In a manually started trip, never announce a cached mobile point missing from its latest local reply. */
-    static boolean currentForRide(BlitzerDe.Cam cam) {
-        if (!QuickRide.running() || !BlitzerDe.APP || cam.hazard()) return true;
-        if (!BlitzerDe.fromApp(cam)) return false;
-        long now = System.currentTimeMillis();
-        if ((cam.id & (1L << 41)) != 0)
-            return fixedCurrent(now) && Long.valueOf(staticAt).equals(FIXED_ROWS.get(cam.id));
+    /** O(1) against the home grid cell, including a complete empty reply. A point seen in a
+     * neighbouring database is not independent confirmation. A changed location or speed
+     * limit must not trigger the old warning while a route is being rebuilt. */
+    static boolean currentMobile(BlitzerDe.Cam cam) {
+        if (!BlitzerDe.APP || cam.hazard() || (cam.id & (1L << 42)) == 0) return true;
         Snap snap = SNAPS.get(cell(cam.lat, cam.lng));
-        if (snap == null || snap.generation != GENERATION || !withinAge(snap.at,now,BlitzerDe.GREEN_MS)) return false;
-        for (BlitzerDe.Cam row : snap.cams) {
-            if (row.id == cam.id && Math.abs(row.lat-cam.lat)<.00001 && Math.abs(row.lng-cam.lng)<.00001) return true;
-        }
-        return false;
+        if (snap == null || snap.generation != GENERATION
+                || !withinAge(snap.at, System.currentTimeMillis(), BlitzerDe.GREEN_MS)) return false;
+        BlitzerDe.Cam row = snap.reports.get(cam.id);
+        return row != null && Math.abs(row.lat - cam.lat) < .00001 && Math.abs(row.lng - cam.lng) < .00001
+                && (row.vmax == 0 || row.vmax == cam.vmax) && row.code.equals(cam.code);
     }
+
+    /** Fixed offline cameras keep their separate policy. A manual app-source trip requires
+     * a current local edition. Navigation also checks new app editions for withdrawals. */
+    static boolean currentForRide(BlitzerDe.Cam cam) {
+        if (!BlitzerDe.APP || cam.hazard()) return true;
+        if (!BlitzerDe.fromApp(cam)) return !QuickRide.running();
+        if ((cam.id & (1L << 41)) == 0) return currentMobile(cam);
+        if (!QuickRide.running() && !fixedCurrent(System.currentTimeMillis())) return true;
+        Long edition = FIXED_ROWS.get(cam.id);
+        if (edition == null) return !QuickRide.running();
+        return fixedCurrent(System.currentTimeMillis()) && edition == staticAt;
+    }
+
     private static volatile String mobileError;
     private static volatile String extraError;
 
@@ -176,7 +192,7 @@ final class AppData {
     }
 
     private static boolean reusable(long at, long now, long key, double s, double w, double n, double e) {
-        if (at > now || now - at >= ttl(key)) return false;
+        if (!withinAge(at, now, ttl(key))) return false;
         Refresh r = requested;
         if (r != null && at < r.at) {
             for (double[] b : r.areas) {
@@ -251,6 +267,7 @@ final class AppData {
             List<BlitzerDe.Cam> fixedCams = staticCams(s, w, n, e);
             if (fixedCams == null) throw new IOException(staticError != null ? staticError : "fixed database not readable");
             got.addAll(fixedCams);
+            for (BlitzerDe.Cam cam : fixedCams) FIXED_ROWS.put(cam.id, staticAt);
             j.hazardsComplete = true;
             j.complete = true;
             BlitzerDe.store(j, Collections.singletonList(new double[]{s, w, n, e}), Collections.<double[]>emptyList(), got, touched, false);
@@ -294,6 +311,11 @@ final class AppData {
         boolean fallback = !appHazards.isEmpty() && !BlitzerDe.hasHazards(new double[]{s, w, n, e});
         j.hazardsComplete = fallback;
         j.complete = false;
+        // A missing hazard API reply cannot undo an authoritative SQLite withdrawal. In
+        // particular a complete, empty mobile response must evict the previous mobile pins.
+        if (mobile && full && !j.dropped && j.collect == null) {
+            BlitzerDe.replaceAppCameras(new double[]{s,w,n,e}, got, fixed, touched);
+        }
         BlitzerDe.store(j, Collections.singletonList(new double[]{s, w, n, e}), Collections.<double[]>emptyList(), got, touched,
                 got.isEmpty() || closureOnly || !full || (j.family == BlitzerDe.F_ALL && !fixed));
 
@@ -467,7 +489,9 @@ final class AppData {
         final byte[] body;
         final String etag, lastModified;
 
-        Reply(int code, byte[] body, String etag, String lastModified) {
+        final long receivedAt;
+        Reply(int code, byte[] body, String etag, String lastModified, long receivedAt) {
+            this.receivedAt = receivedAt;
             this.code = code;
             this.body = body;
             this.etag = etag;
@@ -497,6 +521,10 @@ final class AppData {
                 http.setConnectTimeout(connectMs);
                 http.setReadTimeout(readMs);
                 http.setRequestMethod("GET");
+                // Local reuse is handled by the area cache. A transparent HTTP cache must not
+                // turn a previous database into a new observation after a user refresh.
+                http.setUseCaches(false);
+                http.setRequestProperty("Cache-Control", "no-cache");
                 http.setRequestProperty("User-Agent", AGENT);
                 http.setRequestProperty("Accept", "*/*");
                 http.setRequestProperty("Accept-Encoding", "identity");
@@ -507,8 +535,9 @@ final class AppData {
                 }
                 int code = http.getResponseCode();
                 if (code == 304) {
-                    lastSuccessAt = System.currentTimeMillis();
-                    return new Reply(304, new byte[0], header(http, "ETag"), header(http, "Last-Modified"));
+                    long received = System.currentTimeMillis();
+                    lastSuccessAt = received;
+                    return new Reply(304, new byte[0], header(http, "ETag"), header(http, "Last-Modified"), received);
                 }
                 if (code == 401 || code == 403) {
                     failures.incrementAndGet();
@@ -525,9 +554,11 @@ final class AppData {
                 }
                 byte[] body = read(http.getInputStream(), max);
                 if (body.length == 0) throw new IOException("empty answer");
-                lastSuccessAt = System.currentTimeMillis();
+                long received = System.currentTimeMillis();
+                lastSuccessAt = received;
                 keyError = null;
-                return new Reply(200, body, header(http, "ETag"), header(http, "Last-Modified"));
+                return new Reply(200, body, header(http, "ETag"), header(http, "Last-Modified"),
+                        responseTime(received, header(http, "Age")));
             } catch (BlitzerDe.Wait | KeyExpired | RequestBudget.Deferred | InterruptedException e) {
                 throw e;
             } catch (Exception e) {
@@ -545,6 +576,18 @@ final class AppData {
             }
         }
         throw last != null ? last : new IOException(what + " failed");
+    }
+
+    /** RFC 9111 Age counts seconds spent in shared caches, not the age of a report. */
+    static long responseTime(long receivedAt, String age) {
+        if (age == null || age.trim().isEmpty()) return receivedAt;
+        try {
+            long seconds = Long.parseLong(age.trim());
+            if (seconds < 0 || seconds >= receivedAt / 1000) return 0;
+            return receivedAt - 1000 * seconds;
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
     }
 
     private static byte[] read(InputStream in, long max) throws IOException {
@@ -975,21 +1018,22 @@ final class AppData {
                 if (snap.generation != GENERATION) return old;
                 try {
                     // What came and what was confirmed since the area's last answer: the times the app's rows lack.
-                    boolean previous = before != null && before.generation == snap.generation;
-                    AppHistory.observe(previous ? before.cams : null, previous ? before.at : 0, snap.cams, snap.at, lat, lng);
+                    boolean previous = before != null && before.intact && before.generation == snap.generation;
+                    if (snap.intact) AppHistory.observe(previous ? before.cams : null, previous ? before.at : 0, snap.cams, snap.at, lat, lng);
                 } catch (Throwable t) {
                     logLimited("app: history: " + shortText(t));
                 }
                 SNAPS.put(key, snap);
                 evictSnaps();
-                mobileError = null;
+                mobileError = snap.intact ? null : BlitzerDe.t("nicht alles geladen", "not all loaded");
                 return snap;
             } catch (BlitzerDe.Wait | KeyExpired | RequestBudget.Deferred | InterruptedException wait) {
                 throw wait;
             } catch (Throwable t) {
                 mobileError = LoadDiagnostics.reason(t);
                 logLimited("app: mobile " + t.getClass().getSimpleName());
-                return old != null && now - old.at <= MOBILE_MAX_AGE ? old : null;
+                return before != null && before.generation == GENERATION
+                        && withinAge(before.at, now, MOBILE_MAX_AGE) ? before : null;
             }
         }
     }
@@ -1009,8 +1053,9 @@ final class AppData {
         }
         try {
             double lat = ((key >>> 32) + 0.5) * CELL - 90, lng = ((key & 0xffffffffL) + 0.5) * CELL - 180;
-            return new Snap(at, parseMobile(f), lat - CELL / 2, lng - CELL / 2,
-                    lat + CELL / 2, lng + CELL / 2, GENERATION);
+            boolean[] intact = {true};
+            return new Snap(at, parseMobile(f, intact), lat - CELL / 2, lng - CELL / 2,
+                    lat + CELL / 2, lng + CELL / 2, GENERATION, intact[0]);
         } catch (Throwable t) {
             f.delete();
             return null;
@@ -1046,7 +1091,10 @@ final class AppData {
                 // Adjacent SQLite areas can overlap. A newer answer in the home cell can withdraw a report.
                 Snap home = SNAPS.get(cell(cam.lat, cam.lng));
                 if (home != null && home.generation == GENERATION && home.at > snap.at && home.at <= now) continue;
-                String position = Math.round(cam.lat * 1e6) + "," + Math.round(cam.lng * 1e6);
+                // Never overwrite the newest ID with an older location. A hazard and a camera
+                // can occupy the same spot and must survive the position de-duplication.
+                if (best.containsKey(cam.id)) continue;
+                String position = cam.code + ":" + Math.round(cam.lat * 1e6) + "," + Math.round(cam.lng * 1e6);
                 if (positions.add(position)) best.put(cam.id, cam);
             }
         }
@@ -1070,6 +1118,11 @@ final class AppData {
     private static Snap downloadMobile(Context c, long key, double lat, double lng, BlitzerDe.Job job) throws Exception {
         int generation = GENERATION;
         Reply reply = request(mobileUrl(c, lat, lng), "mobile", null, MAX_MOBILE, 8_000, 15_000, lane(job), job);
+        long at = reply.receivedAt;
+        Snap previous = SNAPS.get(key);
+        if (!withinAge(at, System.currentTimeMillis(), MOBILE_TTL)
+                || previous != null && previous.generation == generation && previous.at > at)
+            throw new IOException("mobile database: stale HTTP response");
         File cache = mobileCacheFile(c, key);
         File tmp = new File(c.getCacheDir(), "blitzer_app_mobile_" + Long.toHexString(key) + ".tmp");
         writeTemp(reply.body, tmp, MAX_MOBILE);
@@ -1082,23 +1135,21 @@ final class AppData {
             List<BlitzerDe.Cam> cams = parseMobile(tmp, intact);
             if (generation != GENERATION || job.dropped) throw new InterruptedException("source changed");
             noteReach(lat, lng, cams);
-            replaceFile(tmp, cache);
-            long at = System.currentTimeMillis();
+            if (intact[0]) {
+                replaceFile(tmp, cache);
+                if (!cache.setLastModified(at)) cache.delete();
+            } else tmp.delete();
             try {
                 Messradar.observe(at, lat, lng, cams, intact[0]);
             } catch (Throwable ignored) {
                 // Optional statistics must never delay or invalidate the live answer.
             }
             return new Snap(at, cams,
-                    lat - CELL / 2, lng - CELL / 2, lat + CELL / 2, lng + CELL / 2, generation);
+                    lat - CELL / 2, lng - CELL / 2, lat + CELL / 2, lng + CELL / 2, generation, intact[0]);
         } catch (Throwable t) {
             tmp.delete();
             throw t;
         }
-    }
-
-    private static List<BlitzerDe.Cam> parseMobile(File f) throws Exception {
-        return parseMobile(f, new boolean[]{true});
     }
 
     private static List<BlitzerDe.Cam> parseMobile(File f, boolean[] intact) throws Exception {

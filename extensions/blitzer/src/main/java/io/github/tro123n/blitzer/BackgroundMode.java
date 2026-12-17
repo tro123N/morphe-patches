@@ -22,8 +22,12 @@ final class BackgroundMode {
                 BlitzerDe.t("Auch ohne Route und in anderen Apps", "Also without a route and in other apps")};
     }
 
+    static int current() {
+        return QuickRide.requested() ? ALWAYS : of(BlitzerDe.BACKGROUND, BlitzerDe.POCKET, BlitzerDe.SERVICE);
+    }
+
     static boolean keep(int mode, boolean visible, boolean locked, boolean navigation) {
-        return mode == ALWAYS || (mode == LOCK && (visible || locked || navigation));
+        return mode == ALWAYS || mode == NAV && navigation || mode == LOCK && (visible || locked || navigation);
     }
 
     static boolean warn(int mode, boolean visible, boolean locked, boolean navigation, boolean service) {
@@ -43,6 +47,6 @@ final class BackgroundMode {
 
     static boolean stale(long nowNs, long fixNs, float accuracy) {
         return fixNs <= 0 || fixNs > nowNs || nowNs - fixNs > 30_000_000_000L
-                || !Float.isFinite(accuracy) || accuracy > 80f;
+                || !Float.isFinite(accuracy) || accuracy <= 0f || accuracy > 80f;
     }
 }

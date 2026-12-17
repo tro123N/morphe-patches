@@ -139,6 +139,9 @@ public final class AdaptiveTest {
             check("another app " + mode, warn(mode, false, false, false, true) == (mode == ALWAYS));
             check("no service " + mode, !warn(mode, false, true, false, false));
             check("service while visible " + mode, keep(mode, true, false, false) == (mode >= LOCK));
+            check("service with guidance " + mode, keep(mode, true, false, true) == (mode != MAP)
+                    && keep(mode, false, false, true) == (mode != MAP)
+                    && keep(mode, false, true, true) == (mode != MAP));
             check("service on lock " + mode, keep(mode, false, true, false) == (mode >= LOCK));
             check("service in another app " + mode, keep(mode, false, false, false) == (mode == ALWAYS));
         }
@@ -146,6 +149,36 @@ public final class AdaptiveTest {
         check("GPS validity", !stale(now, now - 30_000_000_000L, 80f)
                 && stale(now, now - 30_000_000_001L, 20f) && stale(now, 0, 0) && stale(now, now + 1, 0)
                 && stale(now, now, 81f) && stale(now, now, Float.NaN));
+        android.location.Location fix = new android.location.Location(51.34,6.34);
+        fix.nanos=now-1_000_000_000L;
+        check("current measured GPS accepted once", FixPolicy.accept(fix, now, fix.nanos-1)
+                && !FixPolicy.accept(fix, now, fix.nanos) && !FixPolicy.accept(fix, now, now));
+        check("batches: current for status only, then invalid for warnings", !FixPolicy.accept(fix, now+6_000_000_000L,0)
+                && FixPolicy.live(fix,now+14_000_000_000L) && !FixPolicy.live(fix,now+14_000_000_001L)
+                && !FixPolicy.usable(fix,now+120_000_000_000L) && !FixPolicy.usable(fix,fix.nanos-1));
+        for (float a : new float[]{0f, -1f, 81f, Float.POSITIVE_INFINITY,Float.NaN}) {
+            fix.accuracy=a;
+            check("reject invalid precision "+a, !FixPolicy.accept(fix,now,0));
+        }
+        fix.accuracy=5f;
+        fix.speed=Float.NaN;
+        check("invalid speed does not propagate",!FixPolicy.accept(fix,now,0));
+        fix.speed=10f; fix.bearing=Float.NaN;
+        check("invalid direction does not propagate",!FixPolicy.accept(fix,now,0));
+        fix.bearing=95f;
+        android.location.Location coarse = new android.location.Location(51.32,6.11);
+        coarse.nanos=now;
+        coarse.provider="network"; coarse.accuracy=10f;
+        check("rough location never warns or displaces a recent GPS fix",
+                !FixPolicy.accept(coarse,now,0) && !FixPolicy.live(coarse,now)
+                && !FixPolicy.rough(coarse,fix,now) && FixPolicy.rough(coarse,fix,now+20_000_000_000L)
+                && !FixPolicy.rough(coarse,fix,now+180_000_000_000L));
+        coarse.lng=181;
+        check("impossible coordinates",!FixPolicy.usable(coarse,now));
+        coarse.lng=6;coarse.lat=Double.NaN;
+        check("coordinates must be finite", !FixPolicy.usable(coarse,now));
+        check("bounded resubscription delay",FixPolicy.retryMs(0)==45_000L && FixPolicy.retryMs(1)==90_000L
+                && FixPolicy.retryMs(700)==360_000L);
         CardDynamics.Speed speed = new CardDynamics.Speed();
         speed.sample(35, 1000);
         speed.sample(195, 1100);

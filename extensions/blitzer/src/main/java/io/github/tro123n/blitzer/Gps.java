@@ -10,8 +10,8 @@ import android.location.LocationManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -26,8 +26,9 @@ final class Gps {
 
     /** Squares (0.25 degrees) around you that Blitzer.de keeps loaded: 1 = the square you are in and the eight around it. */
     static volatile int RING = 1;
-    /** A GPS fix younger than this keeps the rough sources from moving where we are. */
-    private static final long GPS_FRESH_NS = 60_000_000_000L;
+    private static long lastGpsNs, retryAt;
+    private static int retries;
+    private static boolean hadGps, permittedFine;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static volatile Location last;
@@ -54,7 +55,8 @@ final class Gps {
 
     /** The last fix (GPS or rough), or null. */
     static Location lastLocation() {
-        return last;
+        Location fix = last;
+        return FixPolicy.usable(fix, SystemClock.elapsedRealtimeNanos()) ? fix : null;
     }
 
     /** Screens of Maps on the screen now (the background service starts when the last one goes). */
@@ -69,7 +71,8 @@ final class Gps {
 
     /** Maps is on the screen or navigating. */
     static boolean foreground() {
-        return resumed > 0 || navigating;
+        return resumed > 0 || (navigating && BlitzerDe.ALERT && !BlitzerService.stopped
+                && BackgroundMode.current() != BackgroundMode.MAP);
     }
 
     /** Whether guidance is running. */
@@ -79,7 +82,8 @@ final class Gps {
 
     /** From the navigation hook (Nav): about once a second while guidance runs, false when it ends. */
     static void navigating(boolean on) {
-        if (navigating == on) return;
+        // Do the equality check on the main queue. A start followed by an end in the same frame
+        // must not lose the second event before the first one has executed.
         MAIN.post(() -> {
             if (navigating == on) return;
             navigating = on;
@@ -87,6 +91,7 @@ final class Gps {
             else SpeedLimit.maps(0, false);
             BlitzerDe.log(on ? "navigation started" : "navigation ended");
             Trace.event(on ? "NAVIGATION GESTARTET" : "NAVIGATION BEENDET");
+            Pocket.navigationChanged();
             listen();
             BlitzerDe.foreground();
             Steer.navigation(on);
@@ -95,7 +100,6 @@ final class Gps {
             BlitzerWarn.driveChanged();
             BlitzerBanner.driveChanged();
             BlitzerLines.updateDrive();
-            if (!on) Pocket.navigationEnded();
             BlitzerBanner.dataChanged();   // the card: navigation's line and place
             NavPins.kick();
         });
@@ -104,22 +108,22 @@ final class Gps {
     // ---- location ----------------------------------------------------------------------
 
     private static final LocationListener GPS = new LocationListener() {
-        @Override public void onLocationChanged(Location l) { located(l); }
+        @Override public void onLocationChanged(Location l) { if (listeningGps && wanted()) located(l); }
         @Override public void onStatusChanged(String p, int s, Bundle b) {}
-        @Override public void onProviderEnabled(String p) {}
-        @Override public void onProviderDisabled(String p) {}
+        @Override public void onProviderEnabled(String p) { retries = 0; relisten(); }
+        @Override public void onProviderDisabled(String p) { lost(); }
     };
 
     /** The phone's network location, and fixes other apps (Maps itself, too) asked for: where, roughly. */
     private static final LocationListener ROUGH = new LocationListener() {
-        @Override public void onLocationChanged(Location l) { roughly(l); }
+        @Override public void onLocationChanged(Location l) { if (listening && wanted()) roughly(l); }
         @Override public void onStatusChanged(String p, int s, Bundle b) {}
         @Override public void onProviderEnabled(String p) {}
         @Override public void onProviderDisabled(String p) {}
     };
 
-    private static boolean active() {
-        return BlitzerDe.ON;
+    private static boolean wanted() {
+        return BlitzerDe.ON && (foreground() || (BlitzerService.running && !BlitzerService.stopped && BlitzerDe.ALERT));
     }
 
     /** The screen-off guard: GPS slower ([on], standing a long while) or at its full pace again. */
@@ -134,98 +138,135 @@ final class Gps {
         return slow;
     }
 
-    /** GPS (and the rough sources) on while switched on and Maps is open or navigating; off otherwise. Main thread. */
+    /** One monitor even after a permission change or an exception in one provider. No work
+     * is scheduled while Maps is inactive. A live GPS event resets the bounded retry delay. */
+    private static final Runnable CHECK = () -> {
+        try {
+            long now = SystemClock.elapsedRealtimeNanos();
+            if (hadGps && !FixPolicy.live(last, now)) lost();
+            if (last != null && !FixPolicy.usable(last, now)) forget();
+            if (wanted()) Nav.verify();
+        } catch (RuntimeException e) {
+            BlitzerDe.log("location check: " + e.getClass().getSimpleName());
+        }
+        listen();
+    };
+
+    private static void forget() {
+        last = null;
+        BlitzerDe.forgetPosition();
+    }
+
+    private static void lost() {
+        if (!hadGps) return;
+        hadGps = false;
+        forget();
+        BlitzerWarn.lostFix();
+        BlitzerService.refreshNotification(App.context());
+    }
+
+    private static void unlisten(LocationManager lm) {
+        listening = listeningGps = false;
+        if (lm == null) return;
+        try { lm.removeUpdates(GPS); } catch (RuntimeException ignored) {}
+        try { lm.removeUpdates(ROUGH); } catch (RuntimeException ignored) {}
+    }
+
+    private static boolean subscribe(LocationManager lm, List<String> providers, String name,
+                                     long ms, float distance, LocationListener listener) {
+        if (!providers.contains(name)) return false;
+        try {
+            lm.requestLocationUpdates(name, ms, distance, listener, Looper.getMainLooper());
+            return true;
+        } catch (RuntimeException e) {
+            BlitzerDe.log("location " + name + ": " + e.getClass().getSimpleName());
+            return false;
+        }
+    }
+
+    /** GPS, network and passive are independent. If Android rejects a provider, the others
+     * still work. Duplicate calls do not remove an active listener or keep postponing CHECK. */
     static void listen() {
+        MAIN.removeCallbacks(CHECK);
         Context c = App.context();
         if (c == null) return;
-        boolean want = active() && (resumed > 0 || navigating || BlitzerService.running);
-        // Slower only while nothing else needs it fast: Maps not in front, not navigating.
-        boolean slowNow = slow && resumed == 0 && !navigating;
-        // Listening already: GPS at the other pace -- or GPS at all, once precise location was allowed afterwards
-        // (it was "approximate" only; until now that waited for Maps to be closed completely).
+        boolean want = wanted();
         boolean fine = c.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-        if (want && listening && (slowNow != listeningSlow || (!listeningGps && fine))) {
-            LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
-            try {
-                if (lm != null && lm.getAllProviders().contains(LocationManager.GPS_PROVIDER) && fine) {
-                    lm.removeUpdates(GPS);
-                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, slowNow ? 10_000L : 1000L, 0f, GPS, Looper.getMainLooper());
-                    if (!listeningGps) BlitzerDe.log("location: GPS too now (precise location allowed)");
-                    listeningGps = true;
-                }
-                listeningSlow = slowNow;
-            } catch (Throwable t) {
-                BlitzerDe.log("location: " + t);
+        boolean allowed = fine || c.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        boolean slowNow = slow && resumed == 0 && !navigating;
+        long now = SystemClock.elapsedRealtime();
+        if (want) MAIN.postDelayed(CHECK, slowNow ? 10_000L : 5_000L);
+        if (!want || !allowed) {
+            if (listening) {
+                unlisten((LocationManager) c.getSystemService(Context.LOCATION_SERVICE));
+                BlitzerDe.log(!allowed ? "location: no permission" : "location: off");
             }
+            retries = 0;
+            retryAt = 0;
+            lastGpsNs = 0;
+            lost();
+            if (last != null) forget();
+            return;
         }
-        if (want == listening) return;
-        LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
-        if (lm == null) return;
+        boolean change = slowNow != listeningSlow || fine != permittedFine;
+        if (!change && now < retryAt) return;
+        if (!change && listening && (!fine || hadGps)) return;
         try {
-            if (want) {
-                if (c.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
-                        && c.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                    BlitzerDe.log("location: no permission yet");
+            LocationManager lm = (LocationManager)c.getSystemService(Context.LOCATION_SERVICE);
+            if (change) retries = 0;
+            retryAt = now + FixPolicy.retryMs(retries);
+            retries = Math.min(3, retries + 1);
+            listeningSlow = slowNow;
+            permittedFine = fine;
+            if (lm == null) return;
+            if (!fine) lost();
+            List<String> providers = lm.getAllProviders();
+            if (listening && change) unlisten(lm);
+            // Android replaces the same listener's previous registration for a provider.
+            // Retain a working registration if renewing it fails.
+            if (fine) listeningGps |= subscribe(lm, providers, LocationManager.GPS_PROVIDER,
+                    slowNow ? 10_000L : 1000L, 0f, GPS);
+            boolean rough = subscribe(lm, providers, LocationManager.PASSIVE_PROVIDER, 10_000L, 100f, ROUGH);
+            rough |= subscribe(lm, providers, LocationManager.NETWORK_PROVIDER, 10_000L, 100f, ROUGH);
+            boolean start = !listening;
+            listening |= listeningGps || rough;
+            if (!listening || !start) return;
+            BlitzerDe.log("location: listening");
+            // Prefer a usable GPS fix to a slightly newer coarse one. A cached location
+            // outside the short acceptance window can warm the map but cannot warn.
+            Location known = null;
+            long time = SystemClock.elapsedRealtimeNanos();
+            for (String provider : providers) {
+                Location fix;
+                try { fix = lm.getLastKnownLocation(provider); } catch (RuntimeException ignored) { continue; }
+                if (!FixPolicy.usable(fix, time)) continue;
+                if (listeningGps && FixPolicy.accept(fix, time, lastGpsNs)) {
+                    located(fix);
                     return;
                 }
-                List<String> providers = lm.getAllProviders();
-                listeningGps = false;
-                if (providers.contains(LocationManager.GPS_PROVIDER) && fine) {
-                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, slowNow ? 10_000L : 1000L, 0f, GPS, Looper.getMainLooper());
-                    listeningGps = true;
-                }
-                listeningSlow = slowNow;
-                List<String> rough = new ArrayList<>();
-                rough.add(LocationManager.PASSIVE_PROVIDER);
-                rough.add(LocationManager.NETWORK_PROVIDER);
-                for (String p : rough) {
-                    if (!providers.contains(p)) continue;
-                    try {
-                        lm.requestLocationUpdates(p, 10_000L, 100f, ROUGH, Looper.getMainLooper());
-                    } catch (Throwable t) {
-                        BlitzerDe.log("location " + p + ": " + t);
-                    }
-                }
-                // To begin with, the newest fix any source still has.
-                Location known = null;
-                for (String p : providers) {
-                    Location k;
-                    try {
-                        k = lm.getLastKnownLocation(p);
-                    } catch (Throwable t) {
-                        continue;
-                    }
-                    if (k != null && (known == null || k.getElapsedRealtimeNanos() > known.getElapsedRealtimeNanos())) known = k;
-                }
-                if (known != null) {
-                    // A GPS fix of the last minute or so is where you are; an older one only roughly (downloads, the
-                    // map) -- its speed and heading are from back then and would warn or start the drive mode.
-                    long age = android.os.SystemClock.elapsedRealtimeNanos() - known.getElapsedRealtimeNanos();
-                    if (LocationManager.GPS_PROVIDER.equals(known.getProvider()) && age < 90_000_000_000L) located(known);
-                    else moved(known);
-                }
-                BlitzerDe.log("location: listening");
-            } else {
-                lm.removeUpdates(GPS);
-                lm.removeUpdates(ROUGH);
-                listeningGps = false;
-                BlitzerDe.log("location: off");
+                if (LocationManager.GPS_PROVIDER.equals(fix.getProvider())) continue;
+                if (known == null || fix.getElapsedRealtimeNanos() > known.getElapsedRealtimeNanos()) known = fix;
             }
-            listening = want;
-        } catch (Throwable t) {
-            BlitzerDe.log("location: " + t);
+            if (FixPolicy.rough(known, last, time)) moved(known);
+        } catch (RuntimeException e) {
+            BlitzerDe.log("location: " + e.getClass().getSimpleName());
         }
     }
 
     /** Hands a fix on as if it came from GPS (the tests, and the background service's own updates). */
     static void located(Location l) {
-        if (l == null) return;
-        // A batched fix from before the lock must not trigger a late warning.
-        if (resumed == 0 && BackgroundMode.stale(android.os.SystemClock.elapsedRealtimeNanos(),
-                l.getElapsedRealtimeNanos(), l.hasAccuracy() ? l.getAccuracy() : 0f)) return;
+        long now = SystemClock.elapsedRealtimeNanos();
+        if (!FixPolicy.accept(l, now, lastGpsNs)) return;
+        if (hadGps && l.getElapsedRealtimeNanos() - lastGpsNs > FixPolicy.LIVE_NS) lost();
+        lastGpsNs = l.getElapsedRealtimeNanos();
+        boolean recovered = !hadGps;
+        hadGps = true;
+        retries = 0;
+        retryAt = SystemClock.elapsedRealtime() + FixPolicy.retryMs(0);
         // Moving again after a long stand: GPS at its full pace at once.
         if (slow && l.hasSpeed() && l.getSpeed() >= 3f) slow(false);
         moved(l);
+        if (recovered) BlitzerService.refreshNotification(App.context());
         if (l.hasSpeed() && (!l.hasAccuracy() || l.getAccuracy() <= 30f)) {
             BlitzerBanner.Motion.sample(l.getSpeed() * 3.6f, android.os.SystemClock.elapsedRealtime());
         }
@@ -250,10 +291,9 @@ final class Gps {
     /** A fix from a rough source: used for where to download and draw while GPS has none. No warnings. */
     private static void roughly(Location l) {
         if (l == null || LocationManager.GPS_PROVIDER.equals(l.getProvider())) return;   // GPS's own come to GPS
-        Location g = last;
-        if (g != null && LocationManager.GPS_PROVIDER.equals(g.getProvider())
-                && android.os.SystemClock.elapsedRealtimeNanos() - g.getElapsedRealtimeNanos() < GPS_FRESH_NS) return;
-        moved(l);
+        long now = SystemClock.elapsedRealtimeNanos();
+        if (hadGps && !FixPolicy.live(last, now)) lost();
+        if (FixPolicy.rough(l, last, now)) moved(l);
     }
 
     /** [l] is where we are now: Blitzer.de downloads around it. */
@@ -266,6 +306,7 @@ final class Gps {
     private static final class Lifecycle implements Application.ActivityLifecycleCallbacks {
         @Override public void onActivityResumed(Activity a) {
             resumed++;
+            BlitzerService.visibleAgain();
             listen();
             BlitzerDe.activity(a, true);
             BlitzerDe.foreground();

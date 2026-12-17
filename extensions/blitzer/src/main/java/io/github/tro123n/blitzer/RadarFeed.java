@@ -95,9 +95,11 @@ final class RadarFeed {
 
     static final class Batch {
         final long at;
+        final boolean evidence;
         final List<List<Point>> slots=new ArrayList<>(6);
-        Batch(long at){
+        Batch(long at,boolean evidence){
             this.at=at;
+            this.evidence=evidence;
             for(int i=0;i<6;i++) slots.add(new ArrayList<>());
         }
         List<Point> current(long now) {
@@ -123,7 +125,7 @@ final class RadarFeed {
             long at=in.readLong();
             int day=RadarModel.day(at);
             if(at>now+300000L || day!=RadarModel.day(now)) throw new IOException("forecast date");
-            Batch batch=new Batch(at);
+            Batch batch=new Batch(at,schema==EVIDENCE);
             if(schema==EVIDENCE) {
                 for(int flags;(flags=in.readUnsignedByte())!=0;) {
                     if(flags>63) throw new IOException("forecast slots");

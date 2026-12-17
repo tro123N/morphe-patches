@@ -528,7 +528,7 @@ public final class BlitzerSettings extends Activity {
             case PAGE_BLITZER_CAMS: return BlitzerDe.t("📷 Blitzer und Polizei", "📷 Cameras and police");
             case PAGE_BLITZER_CLOSURES: case PAGE_BLITZER_HAZARDS: return BlitzerDe.t("⚠️ Gefahren: Staus, Unfälle, Baustellen, Sperrungen", "⚠️ Hazards: jams, accidents, roadworks, closures");
             case PAGE_RADAR: return "Messradar";
-            case PAGE_BACKGROUND: return BlitzerDe.t("Blitzer.me im Hintergrund", "Blitzer.me in the background");
+            case PAGE_BACKGROUND: return BlitzerDe.t("Blitzer.de im Hintergrund", "Blitzer.de in the background");
             case PAGE_BLITZER_WARN: return BlitzerDe.t("🔔 Wie gewarnt wird", "🔔 How warnings come");
             case PAGE_BLITZER_DISTANCE: return BlitzerDe.t("📏 Abstände: wann was erscheint", "📏 Distances: when what comes");
             case PAGE_BLITZER_CARD: return BlitzerDe.t("🗂️ Kästchen oben rechts", "🗂️ Card at the top right");
@@ -1430,15 +1430,14 @@ public final class BlitzerSettings extends Activity {
                         "Optional download from GitHub without coordinates. GitHub sees your IP address. Local data stays on this device."));
         note(body,BlitzerDe.t("Die Uhr zeigt einen historischen Standort. 10/60 bedeutet zehn Tage mit einem neuen Einsatz in den letzten 60 Tagen. Antippen öffnet den Verlauf.",
                 "The clock marks a historical site. 10/60 means ten days with a new deployment in the past 60 days. Tap for history."));
-        blitzerAction(body,BlitzerDe.t("Monatsdaten herunterladen","Download monthly history"),
-                BlitzerDe.t("Öffentliche Statistik wiederkehrender Standorte als CSV.gz auf GitHub. Enthält keine Daten von deinem Gerät.",
-                        "Public statistics for recurring sites as CSV.gz on GitHub. Does not include your device data."),()->{
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(Messradar.HISTORY)));
-            } catch(android.content.ActivityNotFoundException | SecurityException unavailable) {
-                android.widget.Toast.makeText(this,BlitzerDe.t("Kein Browser verfügbar","No browser available"),
-                        android.widget.Toast.LENGTH_SHORT).show();
-            }
+        String files=BlitzerDe.t("Öffentliche Statistik herunterladen","Download public statistics");
+        String daily=BlitzerDe.t("Tagesstatistik für Deutschland und Duisburg als CSV","Daily counts for Germany and Duisburg as CSV");
+        String monthly=BlitzerDe.t("Monatsdaten je Standort als CSV.gz","Monthly history per site as CSV.gz");
+        TextView downloadRow=blitzerAction(body,files,Messradar.hasMonthlyFile()?daily+" · "+monthly:daily,()->{
+            if (Messradar.hasMonthlyFile()) {
+                new AlertDialog.Builder(this).setTitle(files).setItems(new String[]{monthly,daily},
+                        (dialog,which)->publicFile(which==0?Messradar.HISTORY:Messradar.DAYS)).show();
+            } else publicFile(Messradar.DAYS);
         });
         heading(body, BlitzerDe.t("Lernstand", "Learning progress"));
         Runnable refreshProgress=radarProgress(body);
@@ -1469,10 +1468,20 @@ public final class BlitzerSettings extends Activity {
             updateText(stats, Messradar.stats());
             updateText(quality, Messradar.quality());
             updateText(source, Messradar.source());
+            updateText(downloadRow,Messradar.hasMonthlyFile()?daily+" · "+monthly:daily);
         });
         String title=BlitzerDe.t("Messradar zurücksetzen", "Reset Messradar");
         blitzerAction(body, title, null, () -> confirm(title, BlitzerDe.t("Lokale Prognosen und Lernverlauf löschen?",
                 "Delete local forecasts and learning history?"), Messradar::clear));
+    }
+
+    private void publicFile(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)));
+        } catch(android.content.ActivityNotFoundException | SecurityException unavailable) {
+            android.widget.Toast.makeText(this,BlitzerDe.t("Kein Browser verfügbar","No browser available"),
+                    android.widget.Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void buildBackground(LinearLayout body) {
@@ -1497,15 +1506,16 @@ public final class BlitzerSettings extends Activity {
             recreate();
         });
         live(2000L, () -> updateText(trip, BlitzerService.status()));
-        if (mode >= BackgroundMode.LOCK || QuickRide.requested()) {
+        if (mode >= BackgroundMode.NAV || QuickRide.requested()) {
             TextView state = blitzerAction(body, BlitzerDe.t("Dienststatus", "Service status"), BlitzerService.status(),
                     () -> { BlitzerService.stopped = false; Pocket.settingsChanged(this); });
             live(2000L, () -> updateText(state, BlitzerService.status()));
-            blitzerAction(body, BlitzerDe.t("Hintergrund testen", "Test background warnings"),
+            if (mode != BackgroundMode.NAV || Gps.navigatingNow() || QuickRide.requested())
+                blitzerAction(body, BlitzerDe.t("Hintergrund testen", "Test background warnings"),
                     BlitzerDe.t("Im Stand antippen und innerhalb von 10 Sekunden sperren.", "Tap while parked and lock within 10 seconds."),
                     () -> BlitzerService.test(this));
-            note(body, BlitzerDe.t("Zum Neustart auf den Dienststatus tippen. GPS spart nach 10 Minuten Stillstand Akku. Nach 3 Stunden oder beim Wegwischen von Maps endet der Dienst.",
-                    "Tap service status to restart. GPS saves power after 10 minutes at rest. The service ends after 3 hours at rest or when Maps is swiped away."));
+            note(body, BlitzerDe.t("Zum Neustart auf den Dienststatus tippen. Ohne Navigation spart GPS nach 10 Minuten Stillstand Akku und pausiert nach 3 Stunden. Wegwischen von Maps beendet die Sitzung.",
+                    "Tap service status to restart. Without guidance, GPS slows after 10 minutes at rest and pauses after 3 hours. Swiping Maps away ends the session."));
         }
         if (mode == BackgroundMode.ALWAYS || mode == BackgroundMode.LOCK) {
             blitzerSwitch(body, BlitzerDe.KEY_BACKGROUND, BlitzerDe.t("Warnung als Benachrichtigung", "Show warning notification"),

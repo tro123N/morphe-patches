@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -96,7 +97,7 @@ public final class AppLoadingTest {
         for (long y = 705; y <= 707; y++) for (long x = 930; x <= 932; x++) {
             double lat = (y + .5) * AppData.CELL - 90, lng = (x + .5) * AppData.CELL - 180;
             snaps.put(y << 32 | x, ctor.newInstance(System.currentTimeMillis() - age, Collections.emptyList(),
-                    lat - .1, lng - .1, lat + .1, lng + .1, gen));
+                    lat - .1, lng - .1, lat + .1, lng + .1, gen, true));
         }
     }
 
@@ -137,12 +138,51 @@ public final class AppLoadingTest {
             int gen = field(AppData.class,"GENERATION").getInt(null);
             Object initial = snaps.get(key);
             long now = System.currentTimeMillis();
-            snaps.put(key,ctor.newInstance(now,Collections.singletonList(point),51.2,6.2,51.4,6.4,gen));
+            snaps.put(key,ctor.newInstance(now,Collections.singletonList(point),51.2,6.2,51.4,6.4,gen,true));
             check("mobile row from current app snapshot accepted", AppData.currentForRide(point));
-            snaps.put(key,ctor.newInstance(now-GREEN_MS,Collections.singletonList(point),51.2,6.2,51.4,6.4,gen));
+            snaps.put(key,ctor.newInstance(now-GREEN_MS,Collections.singletonList(point),51.2,6.2,51.4,6.4,gen,true));
             check("stale mobile row rejected on a trip", !AppData.currentForRide(point));
-            snaps.put(key,ctor.newInstance(now,Collections.emptyList(),51.2,6.2,51.4,6.4,gen));
+            snaps.put(key,ctor.newInstance(now,Collections.emptyList(),51.2,6.2,51.4,6.4,gen,true));
             check("withdrawn mobile row rejected on a trip", !AppData.currentForRide(point));
+            requested.setBoolean(null,false);
+            field(Gps.class, "navigating").setBoolean(null,true);
+            int keepShow = SHOW, keepCard = CARD_KINDS, keepWarn = WARN_KINDS;
+            try {
+                SHOW = CARD_KINDS = WARN_KINDS = 1 << point.group;
+                check("withdrawal also hides a point during normal navigation", !AppData.currentForRide(point)
+                        && !shown(point) && !carded(point) && !warnable(point));
+                snaps.put(key,ctor.newInstance(now,Collections.singletonList(point),51.2,6.2,51.4,6.4,gen,true));
+                check("a new answer restores all outputs", AppData.currentForRide(point) && shown(point)
+                        && carded(point) && warnable(point));
+                Cam moved = AppData.camera(33,51.341,6.341,1,"50","",1,false);
+                Cam changed = AppData.camera(33,51.34,6.34,1,"30","",1,false);
+                check("an old route cannot warn at a former position or old limit", !warnable(moved) && !warnable(changed));
+                snaps.put(key,ctor.newInstance(now-GREEN_MS,Collections.singletonList(point),51.2,6.2,51.4,6.4,gen,true));
+                check("at five minutes old mobile data leaves navigation", !warnable(point) && !shown(point));
+                snaps.put(key,ctor.newInstance(now+60_000L,Collections.singletonList(point),51.2,6.2,51.4,6.4,gen,true));
+                check("no future mobile snapshot", !AppData.currentForRide(point));
+                snaps.put(key,ctor.newInstance(now,Collections.singletonList(point),51.2,6.2,51.4,6.4,gen-1,true));
+                check("source generation changes reject late answers", !AppData.currentForRide(point));
+                Object partial=ctor.newInstance(now,Collections.singletonList(point),51.2,6.2,51.4,6.4,gen,false);
+                java.lang.reflect.Method covers=partial.getClass().getDeclaredMethod("covers",double.class,double.class,double.class,double.class);
+                covers.setAccessible(true);
+                check("partial database cannot establish coverage", !(boolean)covers.invoke(partial,51.32,6.32,51.33,6.33));
+                Cam fixed = AppData.camera(303,51.34,6.34,1,"30","",1,true);
+                Cam far = AppData.camera(401,51.36,6.34,1,"30","",1,false);
+                Map<Long,List<Cam>> tiles = (Map<Long,List<Cam>>)field(BlitzerDe.class,"TILES").get(null);
+                long tile = tile(point.lat,point.lng);
+                List<Cam> oldTile=tiles.put(tile,java.util.Arrays.asList(point,fixed,far));
+                Set<Long> changedCells=new HashSet<>();
+                replaceAppCameras(new double[]{51.33,6.33,51.35,6.35},Collections.emptyList(),false,changedCells);
+                check("authoritative empty cell removes just the mobile rows in the answered box",
+                        changedCells.contains(tile) && tiles.get(tile).size()==2
+                        && tiles.get(tile).contains(fixed) && tiles.get(tile).contains(far));
+                if(oldTile==null) tiles.remove(tile); else tiles.put(tile,oldTile);
+            } finally {
+                SHOW=keepShow; CARD_KINDS=keepCard; WARN_KINDS=keepWarn;
+                field(Gps.class, "navigating").setBoolean(null,false);
+                requested.setBoolean(null,true);
+            }
             if (initial == null) snaps.remove(key); else snaps.put(key,initial);
             BlitzerService.stopped = true;
             check("notification Stop ends background output", !QuickRide.running() && !BackgroundMode.allowWarnings());
@@ -273,7 +313,17 @@ public final class AppLoadingTest {
         Cam real=AppData.camera(505,51.4503,6.75,1,"50","Teststr.",2,false);
         long key=tile(real.lat,real.lng);
         tiles.put(key,Collections.singletonList(real));
+        check("unverified old pin cannot suppress the forecast",Messradar.nearby(centre).size()==1);
+        Map<Long,Object> snaps = (Map<Long,Object>) field(AppData.class,"SNAPS").get(null);
+        Constructor<?> ctor = Class.forName(AppData.class.getName()+"$Snap").getDeclaredConstructors()[0];
+        ctor.setAccessible(true);
+        long area=((long)Math.floor((real.lat+90)/AppData.CELL)<<32) | (long)Math.floor((real.lng+180)/AppData.CELL);
+        int gen=field(AppData.class,"GENERATION").getInt(null);
+        snaps.put(area,ctor.newInstance(System.currentTimeMillis(),Collections.singletonList(real),51.4,6.6,51.6,6.8,gen,true));
         check("nearby live camera hides forecast",Messradar.nearby(centre).isEmpty() && Messradar.suppressed==1);
+        snaps.put(area,ctor.newInstance(System.currentTimeMillis(),Collections.emptyList(),51.4,6.6,51.6,6.8,gen,true));
+        check("withdrawal restores forecast before tile redraw",Messradar.nearby(centre).size()==1);
+        snaps.remove(area);
         tiles.remove(key);
         check("forecast returns after live camera leaves",Messradar.nearby(centre).size()==1);
         MAP=false;

@@ -26,8 +26,16 @@ public final class Nav {
     private static volatile long endedAt;
     private static volatile boolean serviceSeen;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
-    /** Without the controller back for this long, guidance counts as ended even with the service still there. */
-    private static final long LONGEST_GAP = 4 * 60_000L;
+    /** Verify a silent camera against Maps' own service. Screen-off guidance can take hours. */
+    private static long missingSince;
+    static void verify() {
+        long now = SystemClock.uptimeMillis();
+        if (endedAt != 0) return; // CHECK owns retries while the controller is detached.
+        if (!serviceSeen || lastAt == 0 || now - lastAt < 30_000L || serviceRuns()) {
+            missingSince = 0;
+        } else if (missingSince == 0) missingSince = now;
+        else if (now - missingSince >= 10_000L && now - lastAt >= 30_000L) end();
+    }
 
     public static void navCam(Object controller) {
         Hooks.used(Hooks.NAVIGATION);
@@ -67,30 +75,36 @@ public final class Nav {
     }
 
     /**
-     * While the controller is away: guidance ended once the service has stopped (or it stayed away for minutes).
-     * Without the service to ask, once the controller has not come back within a second (a new route on the way
-     * builds it anew at once).
+     * Once the controller is away, use Maps' own NavigationService even for long screen-off trips.
+     * With no evidence of a service, respect the hook after its short grace period.
      */
     private static final Runnable CHECK = new Runnable() {
         @Override public void run() {
             long at = endedAt;
             if (at == 0) return;
-            if (!serviceSeen) {
-                end();
-                return;
-            }
             boolean runs = serviceRuns();
-            if (!runs || SystemClock.uptimeMillis() - at > LONGEST_GAP) {
-                end();
-                return;
+            if (at != endedAt) return;
+            if (!runs) {
+                // A restart of the navigation service during a reroute can leave a short gap.
+                if (serviceSeen && missingSince == 0) missingSince = SystemClock.uptimeMillis();
+                if (!serviceSeen || SystemClock.uptimeMillis() - missingSince >= 3000L) {
+                    end();
+                    return;
+                }
+            } else {
+                serviceSeen = true;
+                missingSince = 0;
             }
-            if (Trace.on()) Trace.event("navigation: camera away (map moved or zoomed out), guidance goes on");
-            MAIN.postDelayed(this, 1500);
+            MAIN.postDelayed(this, runs ? 4000 : 1500);
         }
     };
 
+    static void closed() {
+        end();
+    }
+
     private static void end() {
-        endedAt = 0;
+        endedAt = lastAt = missingSince = 0;
         serviceSeen = false;
         MAIN.removeCallbacks(CHECK);
         try {

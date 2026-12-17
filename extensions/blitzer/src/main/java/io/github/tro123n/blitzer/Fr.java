@@ -1251,8 +1251,8 @@ final class Fr {
         M.put(" · Rest unvollständig", " · autres données incomplètes");
         M.put("App-Daten hier nicht aktuell bestätigt", "Actualité des données locales de l’appli non confirmée");
         M.put("Wie bei der Navigation", "Comme en navigation");
-        M.put("Blitzer.me starten", "Activer les alertes");
-        M.put("Blitzer.me stoppen", "Arrêter les alertes");
+        M.put("Blitzer.de starten", "Activer les alertes");
+        M.put("Blitzer.de stoppen", "Arrêter les alertes");
         M.put("Warnungen und genauen Standort aktivieren.", "Activez les alertes et la localisation précise.");
         M.put("Dienst nicht gestartet. Standort und Installation prüfen.", "Service non démarré. Vérifiez la localisation et l’installation.");
         M.put("Eine Fahrt ohne Ziel", "Trajet sans destination");
@@ -1308,7 +1308,7 @@ final class Fr {
         M.put("Ton wieder an", "Réactiver le son");
         M.put("15 Min. stumm", "Silence 15 min");
         M.put("Warnungen in diesem Land aus", "Alertes désactivées dans ce pays");
-        M.put("Blitzer.me im Hintergrund", "Blitzer.me en arrière-plan");
+        M.put("Blitzer.de im Hintergrund", "Blitzer.de en arrière-plan");
         M.put("Blitzer.de bei Bildschirmsperre", "Blitzer.de avec écran verrouillé");
         M.put("Blitzer.de im Fahrmodus", "Blitzer.de en mode conduite");
         M.put("Warnungen deaktiviert", "Alertes désactivées");
@@ -1383,5 +1383,12 @@ final class Fr {
         M.put("Warnung und Linie ab %s", "alerte et ligne dès %s");
         M.put("Maps färbt seine Route vor jedem Blitzer ein – so weit, wie die Warnung reicht (📏 Abstände). ",
                 "Maps colore son itinéraire avant chaque radar – aussi loin que porte l’alerte (📏 Distances). ");
+        M.put("Blitzer.de bei Navigation", "Blitzer.de pendant la navigation");
+        M.put("Startet mit der Navigation", "Démarre avec la navigation");
+        M.put("Zum Neustart auf den Dienststatus tippen. Ohne Navigation spart GPS nach 10 Minuten Stillstand Akku und pausiert nach 3 Stunden. Wegwischen von Maps beendet die Sitzung.", "Appuie sur l’état du service pour le relancer. Sans navigation, le GPS ralentit après 10 minutes à l’arrêt et se met en pause après 3 heures. Balayer Maps ferme la session.");
+        M.put("Der Kanal für den Dienststatus ist aus. Android zeigt die Bedienelemente eventuell nicht an.", "Le canal d’état du service est désactivé. Android risque de masquer les commandes.");
+        M.put("Öffentliche Statistik herunterladen", "Télécharger les statistiques publiques");
+        M.put("Tagesstatistik für Deutschland und Duisburg als CSV", "Statistiques quotidiennes de l’Allemagne et de Duisbourg au format CSV");
+        M.put("Monatsdaten je Standort als CSV.gz", "Données mensuelles par site au format CSV.gz");
     }
 }

@@ -1,19 +1,19 @@
-# Blitzer.me im Hintergrund
+# Blitzer.de im Hintergrund
 
 ## Eine Fahrt ohne Ziel
 
-1. Im Stand das Menü im Kästchen öffnen. Direkt über **Einstellungen** den Schalter **Blitzer.me im Hintergrund** einschalten. Er ist auch während der Navigation verfügbar.
-2. **Blitzer.me im Hintergrund → Eine Fahrt ohne Ziel** enthält die Auswahl für Ton, Vibration und einen Abstand von 200 bis 3.000 Metern oder die gleichen Abstände wie in der Navigation. Die Auswahl der Warnarten, Einschränkungen nach Land, Stummschaltungen und Geschwindigkeitsfilter bleiben gültig.
+1. Im Stand das Menü im Kästchen öffnen. Direkt über **Einstellungen** den Schalter **Blitzer.de im Hintergrund** einschalten. Er ist auch während der Navigation verfügbar.
+2. **Blitzer.de im Hintergrund → Eine Fahrt ohne Ziel** enthält die Auswahl für Ton, Vibration und einen Abstand von 200 bis 3.000 Metern oder die gleichen Abstände wie in der Navigation. Die Auswahl der Warnarten, Einschränkungen nach Land, Stummschaltungen und Geschwindigkeitsfilter bleiben gültig.
 3. Erst den Dienststatus, GPS und den lokalen Datenstand in der Benachrichtigung prüfen. Ein eingeschalteter Schalter zeigt den Startwunsch. Maßgeblich für den laufenden Dienst ist die Benachrichtigung. Dann kann das Display gesperrt werden.
 4. Über denselben Schalter oder **Beenden** in der Benachrichtigung stoppen. Ein erneuter Start braucht eine bewusste Auswahl. Die Fahrt wird bei einem Prozessneustart nicht wiederhergestellt.
 
 Ohne Ziel schätzt der Patch die nächste Strecke aus den Straßen und der Fahrtrichtung. Fehlen Straßendaten, bleibt der Blick entlang der GPS-Richtung. Abzweigungen, parallele Fahrbahnen und Ausfälle des Standorts können zu Fehlwarnungen oder verpassten Warnungen führen.
 
-Bei ausgewählter App-Quelle werden für die manuelle Fahrt mobile Blitzer und Kontrollen mit der örtlichen App-Antwort abgeglichen. Der Patch verwirft zurückgezogene oder mindestens fünf Minuten alte Daten für diese Warnungen. Für feste Kameras muss die Meldung in der aktuellen Ausgabe der Datenbank stehen. Diese wird nach einem Tag zur Aktualisierung vorgemerkt. Ein frischer Abruf sagt nichts darüber aus, ob die Meldung vor Ort noch zutrifft. Bei fehlenden aktuellen Daten können Warnungen ausbleiben.
+Bei ausgewählter App-Quelle gleicht der Patch die mobilen Blitzer und Kontrollen auf der Karte, im Kästchen und während der Navigation mit der örtlichen App-Antwort ab. Eine zurückgezogene Meldung, eine frühere Position oder eine mindestens fünf Minuten alte Antwort erzeugt keine aktuelle Warnung. Auch eine leere vollständige Antwort entfernt die mobilen Meldungen im angefragten Gebiet. Ein fehlgeschlagener Abruf zählt für Messradar nie als Beleg für eine freie Straße. Für feste Kameras muss die Meldung bei der manuellen Fahrt in der aktuellen Ausgabe der Datenbank stehen. Diese wird nach einem Tag zur Aktualisierung vorgemerkt. Ein frischer Abruf sagt nichts darüber aus, ob die Meldung vor Ort noch zutrifft. Bei fehlenden aktuellen Daten können Warnungen ausbleiben.
 
 ## Automatischer Betrieb
 
-In den Blitzer.de-Einstellungen von Maps unter **Blitzer.me im Hintergrund → Wann warnen?** wählen. Im Kästchen öffnet **Einstellungen** die Übersicht. Die Auswahl im Einrichtungsassistenten gilt für dieselben Einstellungen.
+In den Blitzer.de-Einstellungen von Maps unter **Blitzer.de im Hintergrund → Wann warnen?** wählen. Im Kästchen öffnet **Einstellungen** die Übersicht. Die Auswahl im Einrichtungsassistenten gilt für dieselben Einstellungen.
 
 | Auswahl | Was bei einem App-Wechsel oder gesperrtem Bildschirm passiert |
 | --- | --- |
@@ -22,7 +22,7 @@ In den Blitzer.de-Einstellungen von Maps unter **Blitzer.me im Hintergrund → W
 | Navigation und gesperrter Bildschirm | Beim Sperren aus Maps bleibt der Standortdienst auch ohne Route aktiv. Beim Wechsel in eine andere App ohne Navigation beendet er sich nach einer kurzen Übergangszeit. |
 | Auch ohne Route und in anderen Apps | Einmal Maps öffnen. Der Standortdienst bleibt beim Sperren und beim Wechsel in andere Apps aktiv. Dazu ist keine Route nötig. |
 
-Für die letzten beiden Modi startet Maps einen sichtbaren Android-Standortdienst. Ausdrücklich gespeicherte Einstellungen für Hintergrunddienst, Vibration und Benachrichtigungen bleiben beim Update erhalten. Wer den früheren voreingestellten Wächter ohne eigene Auswahl verwendet hat, muss den gewünschten Modus einmal auswählen.
+Bei erkannter Navigation startet Maps im zweiten Modus einen sichtbaren Android-Standortdienst, sofern Maps noch im Vordergrund ist und genauen Standort nutzen darf. Der Dienst endet mit der Navigation. Für die letzten beiden Modi startet er bereits beim Öffnen von Maps. Bei einer Bildschirmsperre prüft der Patch auch den Navigationsdienst von Maps, wenn die Kartenkamera längere Zeit ruht. Eine laufende Zielführung kann deshalb auch nach mehr als vier Minuten ohne Kamera-Update weiter erkannt werden. Ausdrücklich gespeicherte Einstellungen für Hintergrunddienst, Vibration und Benachrichtigungen bleiben beim Update erhalten. Wer den früheren voreingestellten Wächter ohne eigene Auswahl verwendet hat, muss den gewünschten Modus einmal auswählen.
 
 ## Im Stand prüfen
 
@@ -32,6 +32,8 @@ Für die letzten beiden Modi startet Maps einen sichtbaren Android-Standortdiens
 4. Die Probewarnung verwendet die gewählten Ausgaben. Stummschaltung, ausgeschlossene Länder, Systemeinstellungen und der Sperrbildschirmschutz können Ausgaben unterdrücken. Eine echte Warnung hat bei Ton und Vibration Vorrang. Die Probe prüft den Ausgabeweg. Sie simuliert weder eine Fahrt noch eine Serverantwort.
 
 Über die laufende Benachrichtigung lassen sich Warnungen für 15 Minuten stummschalten, wieder aktivieren oder der Dienst beenden. Nach manuellem Stopp zum Neustart den **Dienststatus** antippen. Wegwischen von Maps beendet die Sitzung. Der Dienst startet weder beim Hochfahren noch nach einem erzwungenen Stopp von selbst.
+
+GPS-Meldungen älter als sechs Sekunden, ungültige Koordinaten und verspätete Doppelmeldungen erzeugen keine neue Warnung. Nach 15 Sekunden ohne verwertbares GPS entfernt die nächste Prüfung die alte Distanz, die letzte Warnung und die aus der Bewegung abgeleitete Geschwindigkeit. Die Prüfung läuft alle fünf Sekunden, bei längerem Stillstand alle zehn Sekunden. Netzwerkpositionen dienen nur dem Vorladen der Karte. Bei einem Ausfall wird die Standortabfrage nach 45 Sekunden erneut angefordert. Das Intervall verdoppelt sich bis auf sechs Minuten. Ein frischer GPS-Empfang setzt es zurück.
 
 Ohne Navigation im Hintergrund sinkt die GPS-Abfragerate nach zehn Minuten Stillstand auf eine Abfrage alle zehn Sekunden. Bewegung aktiviert wieder die normale Rate. Nach drei Stunden Stillstand pausiert der Dienst. Android und herstellerspezifische Energiesparfunktionen können die Ausführung früher beenden. Dauerhaftes GPS verbraucht Akku.
 

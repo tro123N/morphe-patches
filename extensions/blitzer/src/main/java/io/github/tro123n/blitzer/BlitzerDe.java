@@ -1246,6 +1246,12 @@ public final class BlitzerDe {
         return true;
     }
 
+    /** GPS unavailable or the activity and the service both stopped. Do not keep
+     * queuing requests for an old trip while the receiver is searching again. */
+    static void forgetPosition() {
+        gpsLat = gpsLng = Double.NaN;
+    }
+
     /** From SpeedCameras.moved: a GPS or rough fix. */
     static void located(double lat, double lng) {
         gpsLat = lat;
@@ -2551,6 +2557,12 @@ public final class BlitzerDe {
         replace(r, new HashSet<>(java.util.Arrays.asList(HAZARD_CODES)), got, true, touched);
     }
 
+    /** Update only the kinds this successful SQLite read can authoritatively answer. */
+    static void replaceAppCameras(double[] r, List<Cam> got, boolean fixed, Set<Long> touched) {
+        Set<String> codes = new HashSet<>(java.util.Arrays.asList((fixed ? CAMERA_TYPES : MOBILE_TYPES).split(",")));
+        replace(r, codes, got, true, touched);
+    }
+
     private static boolean insideAny(List<double[]> rects, Cam cam) {
         for (double[] r : rects) if (inside(r, cam.lat, cam.lng)) return true;
         return false;
@@ -2958,7 +2970,9 @@ public final class BlitzerDe {
             } catch (NumberFormatException e) {
                 id = rawId.isEmpty() ? Double.doubleToLongBits(lat * 31 + lng) : rawId.hashCode();
             }
-            id = FLAG | (id & (FLAG - 1));
+            // Source bits 41/42 are reserved for app rows. Negative hash codes and
+            // coordinate-based website IDs otherwise look like both app sources at once.
+            id = FLAG | (id & ((1L << 40) - 1));
             int vmax = 0;
             String v = p.optString("vmax", "").trim();
             if (v.matches("\\d{1,3}")) vmax = Integer.parseInt(v);
@@ -3737,12 +3751,14 @@ public final class BlitzerDe {
 
     /** On the map. */
     static boolean shown(Cam cam) {
+        if (!AppData.currentMobile(cam)) return false;
         if (cam.hazard()) return (HAZARDS & (1 << (cam.group - 100))) != 0 && young(cam) && applies(cam);
         return (SHOW & (1 << cam.group)) != 0 && (!CONFIRMED_ONLY || cam.confirmed) && young(cam);
     }
 
     /** In the card when it is ahead -- silently, unless warnable too (muted cameras aside, see BlitzerWarn). */
     static boolean carded(Cam cam) {
+        if (!AppData.currentMobile(cam)) return false;
         if (cam.hazard()) return (CARD_HAZARDS & HAZARDS & (1 << (cam.group - 100))) != 0 && young(cam) && applies(cam);
         return (CARD_KINDS & (1 << cam.group)) != 0 && (!CONFIRMED_ONLY || cam.confirmed) && young(cam);
     }
@@ -3752,6 +3768,7 @@ public final class BlitzerDe {
      * whether it applies once you get there themselves.
      */
     static boolean cardKind(Cam cam) {
+        if (!AppData.currentMobile(cam)) return false;
         if (cam.hazard()) return (CARD_HAZARDS & HAZARDS & (1 << (cam.group - 100))) != 0 && young(cam);
         return (CARD_KINDS & SHOW & (1 << cam.group)) != 0 && (!CONFIRMED_ONLY || cam.confirmed) && young(cam);
     }
@@ -3768,6 +3785,7 @@ public final class BlitzerDe {
 
     /** Warned about: chime, voice, flashing, vibration, notification (muted cameras aside, see BlitzerWarn). Implies carded. */
     static boolean warnable(Cam cam) {
+        if (!AppData.currentMobile(cam)) return false;
         if (cam.hazard()) return (WARN_HAZARDS & CARD_HAZARDS & HAZARDS & (1 << (cam.group - 100))) != 0 && young(cam) && applies(cam);
         return (WARN_KINDS & CARD_KINDS & (1 << cam.group)) != 0 && (!CONFIRMED_ONLY || cam.confirmed) && young(cam);
     }

@@ -57,7 +57,8 @@ final class BlitzerVoice {
         String t = later;
         later = null;
         // Muted meanwhile (the long press, the quick switch): not said after all.
-        if (t != null && BlitzerDe.MUTED_UNTIL <= System.currentTimeMillis()) say(t);
+        if (t != null && BlitzerDe.ON && BlitzerDe.ALERT && BackgroundMode.allowWarnings()
+                && !BlitzerWarn.countryMuted() && BlitzerDe.MUTED_UNTIL <= System.currentTimeMillis()) say(t);
     };
 
     /** Nothing more said: what is being said stops, what was to be said after the chime is dropped. Main thread. */
@@ -216,13 +217,17 @@ final class BlitzerVoice {
     private static volatile String channelsFor;
 
     /** What the warning notification is about now (a camera's id), 0: none. */
-    private static long notified;
+    private static long notified, postedAt;
+    private static String lastTitle, lastBody;
 
     /** A warning ([key]: the camera's id) while Maps is not on the screen. */
     static void notify(long key, String title, String text) {
         Context c = App.context();
         if (c == null) return;
         try {
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (posted && key == notified && now - postedAt < 25_000L
+                    && title.equals(lastTitle) && text.equals(lastBody)) return;
             // The channels once per language (not at every fix the warning is written anew: two calls into Android each).
             String lang = BlitzerDe.t("Warnungen", "warnings");
             if (!lang.equals(channelsFor)) {
@@ -248,7 +253,11 @@ final class BlitzerVoice {
                     .setContentIntent(openMaps(c))
                     .build();
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm != null) nm.notify(NOTIFY_WARN, n);
+            if (nm == null) return;
+            nm.notify(NOTIFY_WARN, n);
+            postedAt = now;
+            lastTitle = title;
+            lastBody = text;
             posted = true;
         } catch (Throwable t) {
             BlitzerDe.log("notification: " + t);
@@ -263,6 +272,8 @@ final class BlitzerVoice {
         if (!posted) return;
         posted = false;
         notified = 0;
+        postedAt = 0;
+        lastTitle = lastBody = null;
         Context c = App.context();
         if (c == null) return;
         try {

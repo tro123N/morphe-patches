@@ -222,7 +222,7 @@ final class Pocket {
     private static void sync(Context c) {
         if (c == null) return;
         boolean visible = Gps.resumedCount() > 0;
-        int mode = QuickRide.requested() ? BackgroundMode.ALWAYS : BackgroundMode.of(BlitzerDe.BACKGROUND, BlitzerDe.POCKET, BlitzerDe.SERVICE);
+        int mode = BackgroundMode.current();
         boolean keep = BlitzerDe.ON && BlitzerDe.ALERT && !BlitzerService.stopped
                 && BackgroundMode.keep(mode, visible, !visible && screenAway(c), Gps.navigatingNow());
         if (!keep) BlitzerService.stop(c);
@@ -248,16 +248,16 @@ final class Pocket {
         sync(c);
     }
 
-    static void navigationEnded() {
-        if (Gps.resumedCount() == 0) mapsLeft();
+    /** Never start from a background callback. A visible navigation start is the last safe
+     * moment to obtain the foreground service before the screen is locked on Android 12+. */
+    static void navigationChanged() {
+        sync(App.context());
     }
 
     /** The guard's line in its notification: whether GPS comes, what is loaded around you. */
     static String statusLine() {
         android.location.Location l = Gps.lastLocation();
-        boolean gps = l != null && android.location.LocationManager.GPS_PROVIDER.equals(l.getProvider())
-                && !BackgroundMode.stale(SystemClock.elapsedRealtimeNanos(), l.getElapsedRealtimeNanos(),
-                        l.hasAccuracy() ? l.getAccuracy() : 0f);
+        boolean gps = FixPolicy.live(l, SystemClock.elapsedRealtimeNanos());
         StringBuilder s = new StringBuilder(gps ? "GPS ✓" : BlitzerDe.t("⚠ noch kein GPS", "⚠ no GPS yet"));
         try {
             int[] n = BlitzerDe.counts();
@@ -317,6 +317,12 @@ final class Pocket {
             if (nm != null && !nm.areNotificationsEnabled()) {
                 out.add(BlitzerDe.t("Benachrichtigungen für Maps sind aus: der Wächter läuft unsichtbar und Android beendet ihn eher",
                         "Notifications for Maps are off: the guard runs unseen and Android stops it sooner"));
+            }
+            if (nm != null && BackgroundMode.current() != BackgroundMode.MAP) {
+                android.app.NotificationChannel status = nm.getNotificationChannel(BlitzerVoice.CHANNEL_BACKGROUND);
+                if (status != null && status.getImportance() == NotificationManager.IMPORTANCE_NONE)
+                    out.add(BlitzerDe.t("Der Kanal für den Dienststatus ist aus. Android zeigt die Bedienelemente eventuell nicht an.",
+                            "The service status channel is off. Android may hide the controls."));
             }
             if (nm != null && BlitzerDe.BACKGROUND) {
                 android.app.NotificationChannel channel = nm.getNotificationChannel(BlitzerVoice.CHANNEL_WARN);

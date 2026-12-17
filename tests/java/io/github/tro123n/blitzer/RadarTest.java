@@ -86,14 +86,14 @@ public final class RadarTest {
         RadarFeed.Batch result=RadarFeed.parse(new ByteArrayInputStream(bytes),at(365,9));
         check("central feed is usable on device",result.current(at(365,9)).size()==1 && result.current(at(365,9)).get(0).level==3);
         check("legacy feeds never invent coverage or zero counts",
-                !result.current(at(365,9)).get(0).history() && result.current(at(365,9)).get(0).shared);
+                !result.evidence && !result.current(at(365,9)).get(0).history() && result.current(at(365,9)).get(0).shared);
         data.reset();
         RadarFeed.exportEvidence(restored,at(365,8),data);
         byte[] detailed=data.toByteArray();
         RadarFeed.Batch decoded=RadarFeed.parse(new ByteArrayInputStream(detailed),at(365,10));
         RadarFeed.Point history=decoded.current(at(365,10)).get(0);
         check("v2 only counts the previous 60 Berlin dates and excludes today",
-                history.history() && history.recent()==42 && history.observed()==60 &&
+                decoded.evidence && history.history() && history.recent()==42 && history.observed()==60 &&
                 history.slotHits==260 && history.windows==364 && history.lastDeployment()==day-1);
         check("published and local evidence agree",
                 history.deployments==morning.deployments && history.coverage==morning.coverage &&

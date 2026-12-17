@@ -214,6 +214,14 @@ final class BlitzerWarn {
             clear();
             return;
         }
+        if (lastCam != null && !AppData.currentForRide(lastCam)) {
+            // Withdrawals take effect even while stopped at a light and bypass GPS wobble grace.
+            lastCam = null;
+            lastMetres = Double.MAX_VALUE;
+            missed = 0;
+            BlitzerVoice.quiet();
+            clear();
+        }
         if (speed < 3f && !Gps.navigatingNow()) {   // about 11 km/h: at a light, walking, or parked
             long now = SystemClock.elapsedRealtime();
             if (slowSince == 0) slowSince = now;
@@ -444,6 +452,28 @@ final class BlitzerWarn {
         }
         // The glowing edges are a warning: not for what is in the card only.
         BlitzerBanner.glow(loud && BlitzerDe.GLOW && here && last, stretchColor);
+    }
+
+    /** A tunnel, a revoked permission or leaving Maps. Never compute a speed across a gap
+     * or leave an old notification on the lock screen. Keep the per-camera cooldown. */
+    static void lostFix() {
+        prevFix = gotOnFrom = sectionLast = null;
+        sectionOn = moving = false;
+        speedKmh = 0;
+        cruise = 0;
+        cruiseAt = slowSince = 0;
+        missed = 0;
+        lastCam = null;
+        lastMetres = Double.MAX_VALUE;
+        progressOn = null;
+        progress = -1;
+        driveOn = null;
+        driveAt = -1;
+        synchronized (BlitzerWarn.class) { speedCount = speedNext = 0; }
+        BlitzerVoice.quiet();
+        clear();
+        SpeedLimit.lostFix();
+        BlitzerBanner.dataChanged();
     }
 
     /** Main thread: nothing ahead (any more). */
@@ -711,9 +741,8 @@ final class BlitzerWarn {
      * it. Off it (or no way yet), null: the line you drive along decides.
      */
     private static boolean rideCandidate(BlitzerDe.Cam cam) {
-        if (!QuickRide.running()) return true;
         // A silent preview entry must not monopolise the next audible alert with the screen locked.
-        return BlitzerDe.warnable(cam) && AppData.currentForRide(cam);
+        return (!QuickRide.running() || BlitzerDe.warnable(cam)) && AppData.currentForRide(cam);
     }
 
     private static Hit driveHit(Location l, double reach) {

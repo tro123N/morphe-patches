@@ -50,7 +50,15 @@ final class SpeedLimit {
         return limit;
     }
 
-    /** From Gps (main thread): each GPS fix. */
+    /** Reset the inferred limit and speed after a loss of GPS. */
+    static void lostFix() {
+        speedAt = fixAt = overSince = 0;
+        kmh = 0;
+        candidate = limit = 0;
+        way = -1;
+        show();
+    }
+
     static void fix(Location l) {
         if (l != null) {
             speedAt = SystemClock.elapsedRealtime();

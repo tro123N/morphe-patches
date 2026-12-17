@@ -4,6 +4,11 @@ package io.github.tro123n.blitzer;
 public class AppDataTest {
     public static void main(String[] args) {
         android.util.Log.QUIET = true;
+        long response = 1_755_024_000_000L;
+        DownloadTest.check("HTTP Age and malformed timestamps", AppData.responseTime(response," 67 ")==response-67_000L
+                && AppData.responseTime(response,null)==response && AppData.responseTime(response,"")==response
+                && AppData.responseTime(response,"-2")==0 && AppData.responseTime(response,"9999999999999999999999999")==0
+                && AppData.responseTime(response,"incorrect")==0);
         for (int type : new int[]{-2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 25, 26, 99}) {
             DownloadTest.check("app type " + type + " known", AppData.codeOf(type, false) != null && AppData.codeOf(type, true) != null);
         }
@@ -82,6 +87,12 @@ public class AppDataTest {
             DownloadTest.check("app map closure line", got.size() == 1 && "closure".equals(got.get(0).code)
                     && "abc".equals(got.get(0).line) && got.get(0).hazard());
 
+            got.clear();
+            BlitzerDe.parse(new org.json.JSONArray("[{\"id\":\"-1\",\"lat\":52,\"lng\":8,\"type\":\"1\"},"
+                    + "{\"lat\":52,\"lng\":9,\"type\":\"1\"}]"), BlitzerDe.F_ALL, got);
+            DownloadTest.check("website IDs never claim mobile or fixed app rows", got.size() == 2
+                    && !BlitzerDe.fromApp(got.get(0)) && !BlitzerDe.fromApp(got.get(1)) && got.get(0).id != got.get(1).id);
+            got.clear();
             org.json.JSONArray hazards = new org.json.JSONArray("["
                     + "{\"id\":\"159471871\",\"lat\":51.44979,\"lng\":6.778794,\"type\":20,"
                     + "\"counter\":3,\"create_date\":\"2026-12-09 11:43:02\",\"confirm_date\":\"2026-12-09 12:07:02\","

@@ -15,7 +15,11 @@ final class Messradar {
     static final String ENABLE="mr_enabled", MAP="mr_map", NAV="mr_nav", NUMBERS="mr_numbers",
             SHARE="mr_download", LEVEL="mr_level", DIRECTION="mr_direction";
     private static final String BASE="https://raw.githubusercontent.com/tro123N/morphe-patches/messradar-data/";
-    static final String HISTORY=BASE+"history.csv.gz";
+    static final String HISTORY=BASE+"history.csv.gz", DAYS=BASE+"days.csv";
+    static boolean hasMonthlyFile() {
+        RadarFeed.Batch b=shared;
+        return download && b!=null && b.evidence;
+    }
     private static final int CAP=4*1024*1024, LOCAL_SITES=4096;
     private static final ScheduledExecutorService WORK=Executors.newSingleThreadScheduledExecutor(r->{
         Thread th=new Thread(r,"messradar");th.setDaemon(true);return th;
@@ -30,6 +34,7 @@ final class Messradar {
     private static volatile int min,epoch;
     private static volatile File root;
     private static volatile long nextPoll, nextRefresh, currentBucket, validFrom, validUntil;
+    private static volatile int pollDay=-1, fetchFailures;
     private static volatile List<RadarFeed.Point> dots=Collections.emptyList();
     private static volatile RadarFeed.Batch shared;
     private static volatile RadarRoute.Hint next;
@@ -51,7 +56,7 @@ final class Messradar {
         HttpURLConnection conn=null;
         try {
             if(!enabled || !download || gen!=epoch) return;
-            conn=(HttpURLConnection)new URL(BASE+"days.csv").openConnection();
+            conn=(HttpURLConnection)new URL(DAYS).openConnection();
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(6000);conn.setReadTimeout(10000);
             if(conn.getResponseCode()!=200) return;
@@ -101,6 +106,7 @@ final class Messradar {
             if(!on) progress=new int[5];
             if(!on || !share) { shared=null; regional=null; sourceState=0; }
             nextPoll=nextRefresh=0;
+            pollDay=-1; fetchFailures=0;
             root=c.getNoBackupFilesDir();
             if(!on || root==null) return;
             WORK.execute(()->{
@@ -125,12 +131,17 @@ final class Messradar {
         if(now>=nextRefresh || now+60000<nextRefresh) {
             nextRefresh=now+60000;
             if(bucket(now)!=currentBucket) WORK.execute(Messradar::refresh);
+            if(pollDay!=RadarModel.day(now)) nextPoll=0;
         }
         if(download && (now>=nextPoll || now+6*3600000L<nextPoll) && BlitzerDe.canDownload() && fetching.compareAndSet(false,true)) {
             int gen=epoch;
             nextPoll=now+3600000;
+            pollDay=RadarModel.day(now);
             NET.execute(()->{
-                try { fetch(gen); dailyDownload(gen); }
+                try {
+                    fetch(gen);
+                    dailyDownload(gen);
+                }
                 finally { fetching.set(false); }
             });
         }
@@ -254,9 +265,9 @@ final class Messradar {
     }
     private static void fetch(int gen) {
         HttpURLConnection conn=null;
+        int status=0;
         try {
             if(gen!=epoch || !enabled || !download) return;
-            int status=0;
             for(String file:new String[]{"forecast-v2.mr.gz","forecast.mr.gz"}) {
                 if(gen!=epoch || !enabled || !download) return;
                 conn=(HttpURLConnection)new URL(BASE+file).openConnection();
@@ -279,6 +290,7 @@ final class Messradar {
             }
             byte[] bytes=data.toByteArray();
             RadarFeed.Batch result=RadarFeed.parse(new ByteArrayInputStream(bytes),System.currentTimeMillis());
+            if(gen==epoch) fetchFailures=0;
             WORK.execute(()->{
                 if(gen!=epoch || !enabled || !download || (shared!=null && result.at<shared.at)) return;
                 try {
@@ -291,8 +303,17 @@ final class Messradar {
                     refresh();
                 } catch(IOException e){if(gen==epoch)sourceState=3;}
             });
-        } catch(IOException | RuntimeException e) {if(gen==epoch)sourceState=3;}
-        finally {if(conn!=null)conn.disconnect();}
+        } catch(IOException | RuntimeException e) {
+            if(gen==epoch) {
+                sourceState=3;
+                // At the day boundary the publisher may not yet have released today's file.
+                // Retry a stale file or connectivity failure with backoff, honour server pauses.
+                if(status!=403 && status!=429 && status!=503) {
+                    nextPoll=System.currentTimeMillis()+Math.min(3_600_000L,300_000L<<Math.min(4,fetchFailures));
+                    fetchFailures=Math.min(fetchFailures+1,4);
+                }
+            }
+        } finally {if(conn!=null)conn.disconnect();}
     }
 
     static boolean wanted() {
@@ -326,7 +347,7 @@ final class Messradar {
     private static boolean reported(RadarFeed.Point p,Map<Long,List<BlitzerDe.Cam>> live) {
         for(BlitzerDe.Cam c:live.computeIfAbsent(BlitzerDe.tile(p.lat,p.lon),
                 ignored->BlitzerDe.near(p.lat,p.lon)))
-            if(!c.hazard() && RadarModel.distance2(p.lat,p.lon,c.lat,c.lng)<3600) return true;
+            if(!c.hazard() && AppData.currentMobile(c) && BlitzerDe.young(c) && RadarModel.distance2(p.lat,p.lon,c.lat,c.lng)<3600) return true;
         return false;
     }
 
@@ -335,9 +356,7 @@ final class Messradar {
                                              Map<Long,List<BlitzerDe.Cam>> live) {
         if(!nav || r==null || here<0) return null;
         android.location.Location fix=Gps.lastLocation();
-        if(fix==null || BackgroundMode.stale(android.os.SystemClock.elapsedRealtimeNanos(),
-                fix.getElapsedRealtimeNanos(),fix.hasAccuracy()?fix.getAccuracy():0) ||
-                fix.hasAccuracy() && fix.getAccuracy()>35) return null;
+        if(!FixPolicy.live(fix,android.os.SystemClock.elapsedRealtimeNanos()) || fix.getAccuracy()>35f) return null;
         double lat=fix.getLatitude(),lon=fix.getLongitude();
         RadarFeed.Point closest=null;
         double best=Double.MAX_VALUE;

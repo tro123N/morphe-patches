@@ -1,6 +1,6 @@
 # Ladeverhalten der Blitzer.de-Erweiterung
 
-Lokaler Entwicklungsstand auf Grundlage von [v2.45.0](https://github.com/tro123N/morphe-patches/tree/a3722300479233d74452355f1a0a60bf53890236). Die Änderungen betreffen die Java-Erweiterung. Die Google-Maps-Hooks und die übrigen Patches bleiben unverändert.
+Die nachstehenden Vergleichsmessungen stammen aus der Entwicklung auf Grundlage von v2.45.0. Der aktuelle Stand ergänzt eine Prüfung der mobilen App-Antwort auf Karte und Route sowie im Hintergrund. Die älteren Vergleichswerte sind keine Messung der jetzigen Version.
 
 ## Was sich in Maps ändert
 
