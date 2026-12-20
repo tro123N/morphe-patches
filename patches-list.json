@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.53.0",
+  "version": "2.54.0",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -216,9 +216,56 @@
       "options": []
     },
     {
+      "name": "BitChord for Maps",
+      "description": "BitChord für Google Maps in Hell und Dunkel. Gestaltet Suche, Orte, Routenplanung, Navigation, Menüs und Dialoge mit abgestuften Flächen, Typografie und schwebender Startleiste. Die verfügbaren Elemente hängen von der Maps-Version ab. Kartendaten und Verkehrsfarben bleiben erhalten.",
+      "default": true,
+      "category": null,
+      "dependencies": [
+        "BytecodePatch",
+        "ResourcePatch"
+      ],
+      "compatiblePackages": [
+        {
+          "packageName": "com.google.android.apps.maps",
+          "name": "Google Maps",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FFFFFF",
+          "signatures": null,
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "packageName": "org.ungoogled.android.apps.maps",
+          "name": "Ungoogled Maps",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#FFFFFF",
+          "signatures": null,
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Black theme",
       "description": "AMOLED-black theme. Pins Maps' own dark mode and its separate navigation colour scheme, and remaps colour resources, drawable fills and draw-time paints so no surface is left grey.",
-      "default": true,
+      "default": false,
       "category": null,
       "dependencies": [
         "BytecodePatch",
@@ -254,7 +301,8 @@
       "default": true,
       "category": null,
       "dependencies": [
-        "ResourcePatch"
+        "ResourcePatch",
+        "BytecodePatch"
       ],
       "compatiblePackages": [
         {

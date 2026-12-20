@@ -1,3 +1,9 @@
+## [2.54.0](https://github.com/tro123N/morphe-patches/compare/v2.53.0...v2.54.0) (2026-12-20)
+
+### ✨ New Features
+
+* **maps:** BitChord-Design für Maps und Einstellungen mit präziserer Tab-Auswahl ([93c8274](https://github.com/tro123N/morphe-patches/commit/93c82744db014e746c5b132f0fa831b2b4ca60bd))
+
 ## [2.53.0](https://github.com/tro123N/morphe-patches/compare/v2.52.1...v2.53.0) (2026-12-20)
 
 ### ✨ New Features
