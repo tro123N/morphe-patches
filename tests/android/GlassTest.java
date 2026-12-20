@@ -107,6 +107,25 @@ public class GlassTest {
         send(first,0,80,60);send(first,2,410,60);send(first,3,410,60);
         assertArrayEquals(new int[]{0,1,1},clicks);
         assertTrue(row.getChildAt(1).isSelected());
+
+        // Reproduce a sparse swipe with the last MOVE short of the midpoint.
+        // UP must commit the tab under the finger.
+        View saved=row.getChildAt(1);
+        saved.setClickable(false);
+        send(saved,0,160,60);send(saved,2,97,60);send(saved,1,-160,60);
+        assertArrayEquals(new int[]{1,1,1},clicks);
+        assertTrue(first.isSelected());
+        bar.onPreDraw();
+        saved.setClickable(true);
+        first.setClickable(false);
+        // No MOVE before release. A vertical gesture or a last-minute reversal
+        // back to the starting tab must never open another page.
+        send(first,0,80,60);send(first,1,410,470);
+        send(first,0,80,60);send(first,2,410,60);send(first,1,83,60);
+        assertArrayEquals(new int[]{1,1,1},clicks);
+        send(first,0,80,60);send(first,1,410,60);
+        assertArrayEquals(new int[]{1,2,1},clicks);
+        assertTrue(saved.isSelected());
         controller.pause().stop().destroy();
     }
 

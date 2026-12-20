@@ -336,10 +336,9 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         if(tab!=downTab) return false;
         float dx=event.getRawX()-downX, dy=event.getRawY()-downY;
         boolean cancel=action==MotionEvent.ACTION_CANCEL || event.getPointerCount()!=1;
-        if(!cancel && action==MotionEvent.ACTION_UP && !vertical && !dragging && tab!=selected
-                && tab.isClickable() && tab.isPressed())
-            tab.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-        if(!cancel && action==MotionEvent.ACTION_MOVE && !vertical) {
+        // Motion samples may be batched. The last MOVE can be on a different
+        // tab from UP or missing altogether during a quick swipe.
+        if(!cancel && (action==MotionEvent.ACTION_MOVE || action==MotionEvent.ACTION_UP) && !vertical) {
             if(!dragging) {
                 int slop=ViewConfiguration.get(root.getContext()).getScaledTouchSlop();
                 if(Math.abs(dy)>slop && Math.abs(dy)>Math.abs(dx)) vertical=true;
@@ -362,10 +361,12 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
                 }
                 if(next!=nearest) tab.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
                 nearest=next;
-                aim(Math.max(lo,Math.min(hi,pos)));
+                if(action==MotionEvent.ACTION_MOVE) aim(Math.max(lo,Math.min(hi,pos)));
             }
         }
         if(cancel || action==MotionEvent.ACTION_UP) {
+            if(!cancel && !vertical && !dragging && tab!=selected && tab.isClickable() && tab.isPressed())
+                tab.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             boolean took=dragging;
             View dest=cancel||vertical?selected:took?nearest:tab;
             downTab=null;
