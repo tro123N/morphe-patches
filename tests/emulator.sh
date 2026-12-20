@@ -268,25 +268,26 @@ shot 03-map-moved
 
 step "animated card tap"
 # The card itself (described "Blitzer.de: ..."), not the first text that merely contains the name (a pin's label).
-# Open (its actions close by themselves after 10 s): looked at after 2 s -- once more 2 s later if it is still small
-# (Maps under ARM translation can take a moment).
-# Exercise the native ValueAnimator path on the opening gesture. Return to reduced
-# motion before the UI dumps, since a constantly animated tree can keep them busy.
+# The commands expire in 10 seconds. A call to dump() first waits for a
+# separate unblock hierarchy. On a slow emulator the second snapshot can
+# be 12 s late, after the controls have closed. Read the open UI directly.
 adb shell settings put global animator_duration_scale 1.0
 sleep 1
 adb shell settings get global animator_duration_scale > "$OUT/04-animation.txt"
 if tap_text "Blitzer.de:"; then
     sleep 1
     adb exec-out screencap -p > "$OUT/04-card-open.png"
-    sleep 1
 fi
 adb shell settings put global animator_duration_scale 0
-dump 04-card-tap
-if grep -q "antippen: öffnen" "$OUT/04-card-tap.xml" 2>/dev/null; then
-    sleep 2
-    dump 04-card-tap
+raw_dump 04-card-tap
+if ! grep -Eq 'content-desc="Pins:|text="Pins"|text="Blitzer auf der Karte"' "$OUT/04-card-tap.xml"; then
+    # Re-open once from a fresh hierarchy if the menu expired. The check
+    # still requires the actual switch and its refresh control.
+    mv "$OUT/04-card-tap.xml" "$OUT/04-first-attempt.xml"
+    tap_text "Blitzer.de:" && sleep 1
+    raw_dump 04-card-tap
 fi
-shot 04-card-tap
+adb exec-out screencap -p > "$OUT/04-card-tap.png"
 python3 tests/ui_facts.py "$OUT/04-card-tap.xml" "04-card-tap ($(basename "$OUT"))"
 
 # Blitzer.de's settings at page $1: our activity where the manifest declares it, else in the licences screen's place.

@@ -97,6 +97,35 @@ public class GlassTest {
         controller.pause().stop().destroy();
     }
 
+    @Test public void retainContrastOnOppositeThemeTiles() {
+        assertEquals(102,MapGlass.contrastTint(new int[]{0xff212223},true));
+        assertEquals(102,MapGlass.contrastTint(new int[]{0xffeeeae1},false));
+        assertTrue(MapGlass.contrastTint(new int[]{0xffeeeae1},true)>210);
+        assertTrue(MapGlass.contrastTint(new int[]{Color.BLACK},false)>210);
+        assertTrue(MapGlass.contrastTint(new int[]{0xff888888},true)
+                <MapGlass.contrastTint(new int[]{Color.WHITE},true));
+    }
+
+    @Test public void newTabStripHasCapsuleBeforeItsFirstFrame() {
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        LinearLayout row=new LinearLayout(a);
+        a.setContentView(row);
+        for(int i=0;i<3;i++) {
+            View tab=new View(a);
+            tab.setClickable(i!=0);tab.setSelected(i==0);
+            row.addView(tab,320,180);
+        }
+        MapsAppearance.homeTabs(row);
+        row.measure(View.MeasureSpec.makeMeasureSpec(960,View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(180,View.MeasureSpec.EXACTLY));
+        row.layout(0,0,960,180);
+        assertTrue(row.getBackground() instanceof MapsTabs);
+        Object installed=row.getBackground();
+        MapsAppearance.homeTabs(row);
+        assertSame(installed,row.getBackground());
+        a.finish();
+    }
+
     @Test public void frostGradientAndRefractionAreDistinct() {
         int[] data=new int[120*60];
         Arrays.fill(data,Color.BLACK);

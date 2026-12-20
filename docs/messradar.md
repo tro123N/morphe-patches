@@ -90,6 +90,10 @@ Beide Dateien umfassen bis zu 730 abgeschlossene Berliner Kalendertage. Vor dem 
 
 Über **Öffentliche Statistik herunterladen** lässt sich [days.csv](https://raw.githubusercontent.com/tro123N/morphe-patches/messradar-data/days.csv) mit dem Tagesverlauf für Deutschland und Duisburg abrufen. Die Spalte `day` zählt Tage seit dem 1. Januar 1970. Sobald das Gerät eine Prognose im erweiterten Format geladen hat, steht auch [history.csv.gz](https://raw.githubusercontent.com/tro123N/morphe-patches/messradar-data/history.csv.gz) als zweite Datei zur Auswahl. Der Download ist manuell. Er umfasst zusammengefasste Monatswerte für wiederkehrende Standorte, einschließlich der abgedeckten Zeitfenster und der erkannten Einsatztage. Die Datei enthält weder persönliche Fahrten noch Meldungsnummern. Sie wird unabhängig vom Smartphone erzeugt. Während der Lernphase kann sie nur die Spaltennamen enthalten. [Spalten und Dateiformate](../tools/messradar/README.md)
 
+## Langzeittest ohne geöffnete App
+
+`bash tests/run.sh RadarTest` simuliert unter anderem 800 Tage mit täglichem Speichern und Laden. Alle sechs Tage erscheint morgens eine neue Testmeldung. Sie bleibt über drei Abrufe sichtbar und kann sich gegenüber dem letzten Termin um bis zu 34 Meter entlang der Straße verschieben. Am Nachmittag fehlt sie. Die Prüfung erwartet in der geladenen Prognose zehn Tage mit Einsatzbeginn im letzten 60-Tage-Zeitraum, keinen Hinweis am Nachmittag und 122 Einsatztage in den 730 abgeschlossenen Tagen des Monatsarchivs. Der Test verwendet ausschließlich erfundene Daten.
+
 ## Reproduzierbarer Modellvergleich
 
 `bash tests/run.sh RadarBenchmark` erzeugt vier **künstliche** Verläufe mit je 80 Standorten über 700 Tage und sechs vollständigen Stichproben pro Tag. Der Startwert des Zufallsgenerators ist 91. Die Szenarien dienten auch zur Wahl der Gewichtungsgrenze. Sie sind Funktionstests und keine unabhängige Feldstudie.

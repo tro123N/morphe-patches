@@ -499,7 +499,7 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         if(solidPage && selected!=null) canvas.drawRect(0,0,w,h,page);
         glass.setBounds(gutter,y1,w-gutter,y2);
         boolean live=backdrop!=null && !solidPage && backdrop.draw(canvas,gutter,y1,w-gutter,y2);
-        glass.setAlpha(live?Math.round(.4f*opacity):opacity);
+        glass.setAlpha(live?Math.round(backdrop.tint()*opacity/255f):opacity);
         glass.draw(canvas);
         if(selected==null || half<=0 || y2-y1<=2*inset) return;
         place(w,h);

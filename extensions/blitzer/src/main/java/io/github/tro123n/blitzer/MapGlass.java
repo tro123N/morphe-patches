@@ -23,6 +23,8 @@ final class MapGlass {
     private Bitmap frame;
     private SurfaceView surface;
     private boolean pending,fast;
+    private int tint=102;
+    int tint() { return tint; }
     private int[] data,temp;
     private int generation;
     private long next;
@@ -96,11 +98,13 @@ final class MapGlass {
                     }
                     copy.getPixels(data,0,width,0,0,width,height);
                     filter(data,width,height,radius,progressive,lens,temp);
+                    int strength=contrastTint(data,dark);
                     copy.setPixels(data,0,width,0,0,width,height);
                     ui.post(()->{
                         pending=false;
                         if(token!=generation || !root.isAttachedToWindow() || !root.hasWindowFocus()) return;
                         frame=copy;
+                        tint=strength;
                         edge.setColor(dark?0x52ffffff:0x96ffffff);
                         next=SystemClock.uptimeMillis()+(fast?450:125);
                         root.invalidate();
@@ -115,6 +119,23 @@ final class MapGlass {
     private void drop() {
         if(frame!=null) {frame=null;root.invalidate();}
         surface=null;
+    }
+
+    // BitChord normally tints the material at 40%. A Maps surface may
+    // still be showing the opposite theme or a blank day tile at night.
+    // Increase the veil only when a bright/dark patch behind a glyph
+    // would wash it out. Use the already blurred pixels on the worker.
+    static int contrastTint(int[] pixels,boolean dark) {
+        int worst=0;
+        for(int i=0;i<pixels.length;i+=3) {
+            int p=pixels[i];
+            int luma=(54*Color.red(p)+183*Color.green(p)+19*Color.blue(p))>>8;
+            worst=Math.max(worst,dark ? luma : 255-luma);
+        }
+        // Keep the composited material near the theme even on white
+        // streets or a black tile. Avoid extra work for coherent themes.
+        if(worst<=74) return 102;
+        return Math.max(102,Math.min(220,Math.round(255f*(worst-54)/(worst-24))));
     }
 
     // Separable running sums. A stronger frost toward the bottom edge keeps labels readable.

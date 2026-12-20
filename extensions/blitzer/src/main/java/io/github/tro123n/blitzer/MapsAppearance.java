@@ -34,7 +34,8 @@ import java.util.WeakHashMap;
 /**
  * App-wide finishing pass for native Maps screens created in code. The resource and palette
  * patches handle XML and colour tokens, this handles dynamic sheets, search and controls.
- * Never reads the user's text, locations or pixels. No changes to layout coordinates or actions.
+ * Only MapGlass samples the narrow strip of the app's map behind the controls.
+ * No screenshots, user text or locations are stored by the theme.
  */
 public final class MapsAppearance {
     private MapsAppearance() {}
@@ -326,7 +327,7 @@ public final class MapsAppearance {
             host=view;
             glass=new MapGlass(view);
             Context context=view.getContext();
-            veil=Glass.surface(context,palette,0,158,32);
+            veil=Glass.surface(context,palette,0,255,32);
             setCornerRadius(Glass.dp(context,32));
             setStroke(Glass.stroke(context),Glass.edge(night));
         }
@@ -336,6 +337,7 @@ public final class MapsAppearance {
             android.graphics.Rect r=getBounds();
             if(glass.draw(canvas,r.left,r.top,r.right,r.bottom)) {
                 veil.setBounds(r);
+                veil.setAlpha(Math.max(158,glass.tint()));
                 veil.draw(canvas);
             } else super.draw(canvas);
         }
@@ -430,45 +432,61 @@ public final class MapsAppearance {
     }
 
     public static void homeTabs(View strip) {
-        if (strip == null) return;
+        if(strip==null) return;
         try {
+            // Posting unconditionally can paint a square, full-width Maps bar for
+            // a frame when Explore replaces Saved. Install before the first draw.
+            if(android.os.Looper.myLooper()!=android.os.Looper.getMainLooper()) {
+                strip.post(() -> homeTabs(strip));
+                return;
+            }
+            if(strip.getVisibility()==View.GONE) return; // honour Hide navigation tabs
+            int w=strip.getWidth(),h=strip.getHeight();
+            if(w==0 || h==0) {
+                strip.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                    @Override public void onLayoutChange(View v,int l,int t,int r,int b,int ol,int ot,int or,int ob) {
+                        if(r<=l || b<=t) return;
+                        v.removeOnLayoutChangeListener(this);
+                        homeTabs(v);
+                    }
+                });
+                return;
+            }
+            if (w < Glass.dp(strip.getContext(), 270) || h > Glass.dp(strip.getContext(), 145)
+                    || h < Glass.dp(strip.getContext(), 44)) return;
+            Look.Palette p = Look.of(dark(strip));
+            if (strip.getBackground() instanceof MapsTabs) {
+                ((MapsTabs)strip.getBackground()).theme(p);
+                return;
+            }
+            int left = strip.getPaddingLeft(), right = strip.getPaddingRight();
+            int top = strip.getPaddingTop(), bottom = strip.getPaddingBottom();
+            int gutter = Glass.dp(strip.getContext(), 19);
+            int lift = Glass.dp(strip.getContext(), 6);
+            // Insets rather than a translation: tap coordinates, animations and reserved map height
+            // remain Maps' own. Keep a minimum content width on split screens and large font sizes.
+            boolean inset = w >= Glass.dp(strip.getContext(), 350)
+                    && strip.getResources().getConfiguration().fontScale <= 1.3f;
+            int x = inset ? gutter : Glass.dp(strip.getContext(), 4);
+            int y = Math.max(0, Math.min(lift, (h - bottom - Glass.dp(strip.getContext(), 52)) / 2));
+            installTabs(strip,p,x,y,bottom,left,top,right);
+            // The binder may still apply its native background after the hook.
+            // Reconcile once after it completes, without resetting a live spring.
             strip.post(() -> {
-                try {
-                    if (strip.getVisibility() == View.GONE) return; // honour "Hide navigation tabs"
-                    int w = strip.getWidth(), h = strip.getHeight();
-                    if (w == 0 || h == 0) {
-                        strip.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-                            @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
-                                v.removeOnLayoutChangeListener(this);
-                                if (r > l && b > t) homeTabs(v);
-                            }
-                        });
-                        return;
-                    }
-                    if (w < Glass.dp(strip.getContext(), 270) || h > Glass.dp(strip.getContext(), 145)
-                            || h < Glass.dp(strip.getContext(), 44)) return;
-                    Look.Palette p = Look.of(dark(strip));
-                    if (strip.getBackground() instanceof MapsTabs) {
-                        ((MapsTabs)strip.getBackground()).theme(p);
-                        return;
-                    }
-                    int left = strip.getPaddingLeft(), right = strip.getPaddingRight();
-                    int top = strip.getPaddingTop(), bottom = strip.getPaddingBottom();
-                    int gutter = Glass.dp(strip.getContext(), 19);
-                    int lift = Glass.dp(strip.getContext(), 6);
-                    // Insets rather than a translation: tap coordinates, animations and reserved map height
-                    // remain Maps' own. Keep a minimum content width on split screens and large font sizes.
-                    boolean inset = w >= Glass.dp(strip.getContext(), 350)
-                            && strip.getResources().getConfiguration().fontScale <= 1.3f;
-                    int x = inset ? gutter : Glass.dp(strip.getContext(), 4);
-                    int y = Math.max(0, Math.min(lift, (h - bottom - Glass.dp(strip.getContext(), 52)) / 2));
-                    MapsTabs.install(strip, p, x, y, bottom);
-                    strip.setPadding(Math.max(left, x), top, Math.max(right, x), bottom);
-                } catch (RuntimeException ignored) {
-                    // A differently built home screen still has all its own controls.
-                }
+                if(strip.isShown() && strip.isAttachedToWindow() && !(strip.getBackground() instanceof MapsTabs))
+                    installTabs(strip,p,x,y,bottom,left,top,right);
             });
-        } catch (RuntimeException ignored) {
+        } catch(RuntimeException ignored) {
+            // A differently built home screen still has all its own controls.
+        }
+    }
+
+    private static void installTabs(View strip, Look.Palette p, int x, int y, int bottom, int left, int top, int right) {
+        try {
+            MapsTabs.install(strip,p,x,y,bottom);
+            strip.setPadding(Math.max(left,x),top,Math.max(right,x),bottom);
+        } catch(RuntimeException ignored) {
+            // The host may have disposed the strip during a tab change.
         }
     }
 }
