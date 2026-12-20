@@ -2,6 +2,12 @@
 
 Der Sammler baut den Lernstand aus freigegebenen App-Snapshots auf. Er arbeitet ohne Telemetrie von den Handys. Der stündliche Lauf ist im Originalrepository für Deutschland mit Schwerpunkt Duisburg eingerichtet. Die Variable MESSRADAR_PAUSE=yes pausiert ihn. Die Berechtigung für automatisierten Abruf, Speicherung und Veröffentlichung der abgeleiteten Standortwerte vor der Aktivierung klären. Der Sammler enthält keine Zugangsdaten.
 
+## Ablauf ohne Smartphone
+
+Der Zeitplan läuft auf GitHub unabhängig von der App. Die Vorgabe ist ein Lauf pro Stunde. GitHub kann Starts verzögern oder auslassen. Der nächste Gebietsteil folgt im Standardbetrieb dem letzten gespeicherten Stand. Vier erfolgreiche Durchläufe bilden eine Deutschlandrunde. Duisburg ist bei jedem Teil dabei. Der Datenstand in der Prognose trennt den Zeitpunkt der Veröffentlichung vom letzten erfassten Messwert.
+
+Je Meldeort zählt die erste verwertbare Stichprobe pro Berliner Vierstundenfenster. Eine fehlende Stichprobe geht nicht als leere Straße ein. Meldungen in bis zu 20 Metern Abstand können zum selben Ort gehören. Bis zu 60 Meter Abstand sind für versetzte Aufstellungen möglich, wenn Name, Rasterzelle und Fahrtrichtung zusammenpassen. Die Achsen dürfen höchstens 20 Grad abweichen und beide seitlichen Abstände höchstens neun Meter betragen. Gleichzeitige Aufstellungen am alten Ort und weiter entlang der Straße bleiben getrennt.
+
 ## Lokal prüfen
 
 Linux mit Python ab 3.11 und JDK 21 verwenden. Im Stammverzeichnis des Projekts prüft `python3 tests/radar_publisher.py` den Import und das Dateiformat ohne Netz. Der Test erzeugt alle Daten in einem temporären Verzeichnis.

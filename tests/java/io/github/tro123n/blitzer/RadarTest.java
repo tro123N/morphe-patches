@@ -54,6 +54,30 @@ public final class RadarTest {
 
     public static void main(String[] args) throws Exception {
         export();
+        for(boolean reverse:new boolean[]{false,true}) {
+            RadarModel parallel=new RadarModel();
+            parallel.ingest(at(0,8),Y,X,Collections.singletonList(hit(90,0,19,0)),true);
+            List<RadarModel.Hit> pair=Arrays.asList(hit(91,52,19,0),hit(92,0,19,0));
+            if(reverse) Collections.reverse(pair);
+            parallel.ingest(at(1,8),Y,X,pair,true);
+            check("simultaneous cameras along one road stay separate in either order",
+                    parallel.sites==2 && first(parallel).lastId==92);
+        }
+        RadarModel segment=new RadarModel();
+        for(int d=0;d<12;d++) segment.ingest(at(d,8),Y,X,
+                Collections.singletonList(hit(90+d,d%2==0?0:52,19,0)),true);
+        check("moved setups along one named section remain one history",
+                segment.sites==1 && first(segment).history.size()==12);
+        segment.ingest(at(12,8),Y,X,Collections.singletonList(hit(104,88,19,0)),true);
+        check("segment anchor never drifts down a long road",segment.sites==2);
+        segment.ingest(at(13,8),Y,X,Collections.singletonList(hit(105,44,19,0)),true);
+        check("ambiguous halfway point never bridges anchors",segment.sites==3);
+        for(int[] pair:new int[][]{{19,90},{19,180},{0,0},{21,0},{19,-1}}) {
+            RadarModel side=new RadarModel();
+            side.ingest(at(0,8),Y,X,Collections.singletonList(hit(1,0,19,0)),true);
+            side.ingest(at(1,8),Y,X,Collections.singletonList(hit(2,52,pair[0],pair[1])),true);
+            check("no segment merge with incomplete or conflicting data "+Arrays.toString(pair),side.sites==2);
+        }
         RadarModel m=new RadarModel();
         scan(m,0,8,true);
         m.ingest(at(0,9),Y,X,Arrays.asList(hit(2,19,1,90),hit(3,34,1,90)),true);

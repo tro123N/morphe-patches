@@ -140,9 +140,26 @@ final class RadarModel {
         cells.computeIfAbsent(cell(s.lat,s.lon),k->new ArrayList<>()).add(s);
         sites++;
     }
-    private Site find(Hit h) {
+    // Nearby setups on the same straight street can move between visits.
+    // Never let these widen the original anchor, cross a cell or bridge two known sites.
+    private static boolean sameSegment(Site s,Hit h,int today) {
+        if(s.road==0 || s.road!=h.road || s.heading<0 || h.heading<0 || s.last==0
+                || cell(h.lat,h.lon)!=cell(s.lat,s.lon)
+                || Math.abs(Math.IEEEremainder(h.heading-s.heading,360))>20
+                || (day(s.last)>=today && (h.id==0 || s.lastId!=h.id))) return false;
+        double north=(h.lat-s.lat)*111195;
+        double east=(h.lon-s.lon)*111195*Math.cos(Math.toRadians(s.lat));
+        for(int angle:new int[]{s.heading,h.heading}) {
+            double axis=Math.toRadians(angle);
+            if(Math.abs(east*Math.cos(axis)-north*Math.sin(axis))>9) return false;
+        }
+        return true;
+    }
+
+    private Site find(Hit h,int today,boolean allowSection) {
         int y=tile(h.lat),x=tile(h.lon);
-        Site pick=null;
+        Site pick=null,segment=null;
+        boolean ambiguous=false;
         double best=RADIUS*RADIUS;
         for(int i=y-1;i<=y+1;i++) for(int j=x-2;j<=x+2;j++) {
             List<Site> list=grid.get(key(i,j));
@@ -150,9 +167,24 @@ final class RadarModel {
             for(Site s:list) {
                 double d=distance2(h.lat,h.lon,s.lat,s.lon);
                 if(d<=best && s.matches(h)) { best=d;pick=s; }
+                else if(allowSection && pick==null && d>RADIUS*RADIUS && d<=60*60
+                        && sameSegment(s,h,today)) {
+                    if(segment!=null) ambiguous=true;
+                    segment=s;
+                }
             }
         }
-        return pick;
+        return pick!=null || ambiguous ? pick : segment;
+    }
+
+    private void include(Map<Site,Hit> present,Site s,Hit h,int today) {
+        if(s==null) {
+            if(sites>=limit) { overflow++;return; }
+            s=new Site(h.lat,h.lon,today,h.road,h.heading);
+            index(s);
+        }
+        Hit old=present.get(s);
+        if(old==null || (!old.confirmed && h.confirmed)) present.put(s,h);
     }
 
     /** Source time must advance per home cell. Only that cell may establish an absence.
@@ -165,18 +197,26 @@ final class RadarModel {
         if (!valid(lat,lon) || at<=clocks.getOrDefault(area,0L)) return false;
         int today=day(at), period=slot(at);
         Map<Site,Hit> present=new LinkedHashMap<>();
+        // Resolve direct matches before considering moved setups. A later row at the
+        // original pole must win regardless of the database's unspecified row order.
+        Map<Site,List<Hit>> shifted=null;
         for(Hit h:hits) {
             if(!valid(h.lat,h.lon)) continue;
-            Site s=find(h);
+            Site s=find(h,today,true);
             // An observation just outside this cell can still belong to an anchor inside it.
             if(cell(h.lat,h.lon)!=area && (s==null || cell(s.lat,s.lon)!=area)) continue;
-            if(s==null) {
-                if(sites>=limit) { overflow++;continue; }
-                s=new Site(h.lat,h.lon,today,h.road,h.heading);
-                index(s);
+            if(s!=null && distance2(h.lat,h.lon,s.lat,s.lon)>RADIUS*RADIUS) {
+                if(shifted==null) shifted=new LinkedHashMap<>();
+                shifted.computeIfAbsent(s,key->new ArrayList<>()).add(h);
+            } else include(present,s,h,today);
+        }
+        if(shifted!=null) for(Map.Entry<Site,List<Hit>> group:shifted.entrySet()) {
+            Site candidate=group.getKey();
+            boolean unique=group.getValue().size()==1 && !present.containsKey(candidate);
+            for(Hit h:group.getValue()) {
+                Site direct=find(h,today,false);
+                include(present,direct!=null || !unique ? direct : candidate,h,today);
             }
-            Hit old=present.get(s);
-            if(old==null || (!old.confirmed && h.confirmed)) present.put(s,h);
         }
         if(present.isEmpty() && (reach<=0 || !cells.containsKey(area))) return false;
         clocks.put(area,at);
@@ -191,7 +231,8 @@ final class RadarModel {
             if(s.last>at || (s.history.size()>0 && today<s.history.day(s.history.size()-1))) continue;
             Hit h=pair.getValue();
             int mask=s.history.lastBits(today);
-            boolean covered=reach>0 && distance2(lat,lon,s.lat,s.lon)<=reach*reach && cell(s.lat,s.lon)==area;
+            boolean covered=reach>0 && distance2(lat,lon,s.lat,s.lon)<=reach*reach && cell(s.lat,s.lon)==area
+                    && (h==null || distance2(lat,lon,h.lat,h.lon)<=reach*reach);
             boolean window=covered && (mask&(1<<period))==0;
             Score before=null;
             if(window && s.first<today) {

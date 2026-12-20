@@ -2,6 +2,12 @@
 
 Messradar beantwortet eine konkrete Frage. Wie häufig taucht an dieser Stelle zu ähnlichen Zeiten eine mobile Meldung in der App-Quelle auf? Die Schätzung hängt davon ab, was dort gemeldet wird und wann Daten vorliegen. Eine Kontrolle kann ungemeldet bleiben. Auch eine bereits beendete Kontrolle kann noch in der Quelle stehen.
 
+## Sammlung bei geschlossener App
+
+Der [GitHub-Sammler](https://github.com/tro123N/morphe-patches/actions/workflows/messradar.yml) arbeitet unabhängig von Maps, GPS und dem Hintergrunddienst des Handys. GitHub plant einen Lauf pro Stunde ein. Tatsächliche Läufe können sich um Stunden verschieben. Vier erfolgreiche Durchläufe decken die vier Gebietsgruppen ab. Duisburg ist in jeder Gruppe enthalten. Eine ausgefallene Abfrage zählt nie als Tag ohne Meldung.
+
+Die App lädt beim nächsten nutzbaren Abruf die gemeinsame Prognose, wenn die Option eingeschaltet ist. Die lokale Statistik kann leer sein, obwohl der zentrale Sammler schon Daten hat. Maßgeblich sind „Gemeinsame Daten“ und der Tagesverlauf. Der öffentliche Datenzweig liefert die Dateiformate des auf main installierten Sammlers.
+
 ## Erste Schritte
 
 1. In den Blitzer.de-Einstellungen die App-Quelle wählen. **Messradar** lernt standardmäßig auf dem Gerät, wenn der Patch frische mobile Daten lädt. Der Patch fordert dafür keine zusätzlichen Blitzer.de-Abfragen an.
@@ -36,7 +42,7 @@ Eine geladene Kamera im Umkreis von 60 Metern hat Vorrang. Auf der Route gehen W
 ## Was gezählt wird
 
 - Mobile Daten kommen aus dem frisch abgerufenen SQLite-Bestand der App-Quelle. Fest installierte Kameras, Polizeikontrollen, Alkoholkontrollen, Baustellen, Website und wieder eingelesene Cache-Dateien liefern keine Trainingsziele.
-- Ein fester Bezugspunkt bündelt Meldungen in bis zu 20 Metern Entfernung. So können aufeinanderfolgende kleine Abweichungen den Standort nicht eine Straße entlang verschieben. Verschiedene bekannte Straßennamen oder Fahrtrichtungen mit mehr als 60 Grad Unterschied bleiben getrennt. Bei fehlenden Angaben sind Verwechslungen an Kreuzungen oder Parallelstraßen möglich.
+- Ein fester Bezugspunkt bündelt Meldungen in bis zu 20 Metern Entfernung. Bei eindeutigem Straßennamen und bekannter Fahrtrichtung können versetzte Meldungen an anderen Tagen bis 60 Meter entlang desselben Abschnitts zählen. Dafür müssen beide Richtungen auf höchstens 20 Grad übereinstimmen, beide seitlichen Abstände unter oder bei neun Metern liegen und die Meldungen zur selben Rasterzelle gehören. Ein mehrdeutiger Treffer zwischen zwei Standorten wird separat geführt. So können aufeinanderfolgende kleine Abweichungen den Standort nicht eine Straße entlang verschieben. Verschiedene bekannte Straßennamen oder Fahrtrichtungen mit mehr als 60 Grad Unterschied bleiben getrennt. Bei fehlenden Angaben sind Verwechslungen an Kreuzungen oder Parallelstraßen möglich.
 - Derselbe Einsatz zählt höchstens einmal am Tag. Ein neuer Einsatz erfordert mindestens acht Stunden Abstand zum letzten Fund und in der Regel eine neue Meldungsnummer. Unveränderte Nummern werden erst nach mehr als sieben Tagen ohne Fund erneut gezählt. Lange stehende Anhänger können mehrere Zeitfenster belegen.
 - Der Entdeckungstag zählt nur für die Wiederkehr. Für einen Punkt braucht es drei Einsatztage, bei durchgängig fehlenden Bestätigungen fünf. Hinzu kommen mindestens acht beobachtete Tage nach der Entdeckung, darunter zwei Tage mit Meldung, vier Beobachtungen im passenden Fenster und mindestens drei zeitlich gewichtete Beobachtungen dort. Bei mehr als 90 Kalendertagen ohne Fund bleibt der Standort unsichtbar.
 - Ohne verwertbare Antwort entsteht kein negatives Beispiel. Lokal schätzt der Patch die Reichweite einer intakten Antwort mit mindestens zwei Zeilen aus 90 Prozent des Abstands zur entferntesten geeigneten Zeile. Nur innerhalb dieser Reichweite und der eigenen Rasterzelle zählt ein fehlender Eintrag. Das ist eine Näherung. Dichte Gebiete, die Meldebereitschaft und die Auswahl der besuchten Gegenden können die Auswertung verzerren. Ein leerer lokaler Abruf belegt keine Abdeckung.
