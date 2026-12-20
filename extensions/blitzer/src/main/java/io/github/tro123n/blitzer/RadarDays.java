@@ -43,18 +43,16 @@ final class RadarDays {
             if(!"day,sites,windows,checks,loss,base,du_sites,du_windows,du_checks,du_loss,du_base".equals(in.readLine()))
                 throw new IOException("daily schema");
             for(String line;(line=in.readLine())!=null;) {
-                String[] parts=line.split(",");
+                String[] parts=line.split(",",-1);
                 if(parts.length!=11) throw new IOException("daily row");
                 int day=Integer.parseInt(parts[0]);
                 double[] values=new double[10];
-                for(int i=0;i<10;i++) {
-                    double x=Double.parseDouble(parts[i+1]);
-                    if(!(x>=0 && x<=10000000)) throw new IOException("daily value");
-                    values[i]=x;
-                }
-                if(day>today || rows.put(day,values)!=null || rows.size()>732) throw new IOException("daily date");
+                for(int i=0;i<10;i++) values[i]=Double.parseDouble(parts[i+1]);
+                RadarModel.validateDay(values);
+                if(day<=0 || day>today || rows.put(day,values)!=null || rows.size()>RadarModel.RETAIN+2) throw new IOException("daily date");
             }
         } catch(NumberFormatException e) {throw new IOException(e);}
+        rows.headMap(today-RadarModel.RETAIN).clear();
         return new RadarDays[]{new RadarDays(rows,5,today),new RadarDays(rows,0,today)};
     }
 }

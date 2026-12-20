@@ -53,6 +53,8 @@ jobs:
           name: forecast
           path: |
             ${{ runner.temp }}/radar/forecast.mr.gz
+            ${{ runner.temp }}/radar/forecast-v2.mr.gz
+            ${{ runner.temp }}/radar/history.csv.gz
             ${{ runner.temp }}/radar/days.csv
           if-no-files-found: error
           retention-days: 1
@@ -72,15 +74,20 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          file=forecast/forecast.mr.gz
           ref=refs/heads/messradar-data
           parents=()
           if git ls-remote --exit-code origin "$ref" >/dev/null; then
             git fetch --depth=1 origin "$ref"
             parents=(-p FETCH_HEAD)
           fi
-          blob=$(git hash-object -w "$file")
-          stats=$(git hash-object -w forecast/days.csv)
-          tree=$(printf '100644 blob %s\tdays.csv\n100644 blob %s\tforecast.mr.gz\n' "$stats" "$blob" | git mktree)
+          # Deliberate allowlist. No raw database, collector state or credential can be
+          # included by introducing a new file to the artifact.
+          files=(days.csv forecast.mr.gz forecast-v2.mr.gz history.csv.gz)
+          for name in "${files[@]}"; do
+            test -s "forecast/$name"
+            blob=$(git hash-object -w "forecast/$name")
+            printf '100644 blob %s\t%s\n' "$blob" "$name"
+          done > "$RUNNER_TEMP/forecast-tree"
+          tree=$(git mktree < "$RUNNER_TEMP/forecast-tree")
           commit=$(git commit-tree "$tree" "${parents[@]}" -m 'Messradar forecast [skip ci]')
           git push origin "$commit:$ref"

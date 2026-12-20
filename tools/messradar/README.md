@@ -2,6 +2,12 @@
 
 Der Sammler baut den Lernstand aus freigegebenen App-Snapshots auf. Er arbeitet ohne Telemetrie von den Handys. Der stündliche Lauf ist im Originalrepository für Deutschland mit Schwerpunkt Duisburg eingerichtet. Die Variable MESSRADAR_PAUSE=yes pausiert ihn. Die Berechtigung für automatisierten Abruf, Speicherung und Veröffentlichung der abgeleiteten Standortwerte vor der Aktivierung klären. Der Sammler enthält keine Zugangsdaten.
 
+## Ablauf ohne Smartphone
+
+Der Zeitplan läuft auf GitHub unabhängig von der App. Die Vorgabe ist ein Lauf pro Stunde. GitHub kann Starts verzögern oder auslassen. Der nächste Gebietsteil folgt im Standardbetrieb dem letzten gespeicherten Stand. Vier erfolgreiche Durchläufe bilden eine Deutschlandrunde. Duisburg ist bei jedem Teil dabei. Der Datenstand in der Prognose trennt den Zeitpunkt der Veröffentlichung vom letzten erfassten Messwert.
+
+Je Meldeort zählt die erste verwertbare Stichprobe pro Berliner Vierstundenfenster. Eine fehlende Stichprobe geht nicht als leere Straße ein. Meldungen in bis zu 20 Metern Abstand können zum selben Ort gehören. Bis zu 60 Meter Abstand sind für versetzte Aufstellungen möglich, wenn Name, Rasterzelle und Fahrtrichtung zusammenpassen. Die Achsen dürfen höchstens 20 Grad abweichen und beide seitlichen Abstände höchstens neun Meter betragen. Gleichzeitige Aufstellungen am alten Ort und weiter entlang der Straße bleiben getrennt.
+
 ## Lokal prüfen
 
 Linux mit Python ab 3.11 und JDK 21 verwenden. Im Stammverzeichnis des Projekts prüft `python3 tests/radar_publisher.py` den Import und das Dateiformat ohne Netz. Der Test erzeugt alle Daten in einem temporären Verzeichnis.
@@ -12,7 +18,18 @@ Für einen ersten echten Import einen privaten Ordner außerhalb des Git-Verzeic
 python3 tools/messradar/collect.py /srv/messradar --archive /srv/exports/mobile.zip
 ```
 
-Der Sammler sperrt den Ordner während der Verarbeitung. **private.gz** enthält den Lernstand und muss privat gesichert werden. Nur **forecast.mr.gz** ist für die Ausgabe bestimmt. Sie enthält sechs Zeitfenster mit Koordinaten, Richtung, Anzahl der Einsatztage und Beobachtungen, Stufe und gegebenenfalls einem gerundeten Prozentwert. Diese Werte enthalten weiterhin genaue Standorte. Keine Rohdaten, Tokens oder Testdateien veröffentlichen.
+Der Sammler sperrt den Ordner während der Verarbeitung. **private.gz** enthält den Lernstand und muss privat gesichert werden. Der öffentliche Zweig erhält ausschließlich vier abgeleitete Dateien. Keine Rohdaten, Tokens oder Testdateien veröffentlichen.
+
+| Datei | Inhalt |
+| --- | --- |
+| `forecast.mr.gz` | Tagesprognosen im bisherigen Format für ältere Clients |
+| `forecast-v2.mr.gz` | Sechs Vierstundenfenster je Standort mit Trefferzahlen, 60-Tage-Verlauf, Zeitpunkt der jüngsten Stichprobe und aggregierten Prüfwerten |
+| `history.csv.gz` | Monatswerte wiederkehrender Standorte über bis zu 730 abgeschlossene Tage |
+| `days.csv` | Tagesstatistik für alle Gebiete und Duisburg plus 20 km |
+
+Die CSV ist UTF-8-kodiert und mit Kommas getrennt. Jede Zeile fasst einen Standort und einen Berliner Monat zusammen. `lat` und `lon` sind auf fünf Nachkommastellen gerundet, `traffic_heading` ist die Fahrtrichtung in Grad oder −1 bei fehlenden Angaben. `covered_days` zählt Tage mit erfassten Zeitfenstern. `observed_windows` und `positive_windows` geben Stichproben und Treffer an. `deployment_days` zählt Tage mit erkanntem neuem Einsatz und `last_deployment` ist das letzte solche Datum im Monat. Die Paare `samples_0` und `reports_0` bis `samples_20` und `reports_20` unterteilen die Fenster nach ihrer Anfangsstunde. Die Felder `covered_dates`, `positive_dates` und `deployment_dates` listen die Tage mit mindestens einer Stichprobe, einem Treffer in einer solchen Stichprobe bzw. einem erkannten neuen Einsatz auf. Die Datumsangaben verwenden das Format `JJJJ-MM-TT` und sind mit einem senkrechten Strich getrennt. Ein anhaltender Einsatz kann an mehreren Tagen beobachtet werden. Die Monatsdatei enthält auch die beobachteten Fenster des Entdeckungstages. Das Modell lässt diesen Tag beim Training aus. Fehlende Monate sind keine Nullmeldungen. Die Werte enthalten präzise Standortdaten. Vor dem Veröffentlichen muss die Freigabe der Quelle diese Form der Weitergabe abdecken.
+
+In die Tabelle gelangen Standorte mit acht beobachteten Folgetagen, davon zwei mit Fund, sowie drei erkannten Einsatztagen mit mindestens einer Bestätigung oder fünf ohne. Die Tagesprognose erfordert zusätzlich genügend Evidenz im jeweiligen Zeitfenster. V2 speichert pro Standort zwei 60-Bit-Masken für Einsatztage und Beobachtungen. Bit 0 ist gestern, Bit 59 ist der älteste Tag. Gemeinsame und lokale Prognosen entstehen mit demselben Java-Modell.
 
 ## GitHub als Speicher
 
@@ -35,7 +52,7 @@ Ohne `MESSRADAR_AREAS` erwartet der Sammler eine ZIP-Datei mit den vollständige
 - `at` ist der tatsächliche Aufnahmezeitpunkt in Unix-Millisekunden. `lat` und `lon` sind die Mitte einer Zelle des 0,2-Grad-Rasters. `reach_m` bezeichnet den vom Lieferanten abgedeckten Radius um den Mittelpunkt.
 - Nur vollständige Momentaufnahmen als `complete` kennzeichnen. Eine ausdrücklich vollständige leere Datenbank kann als Beobachtung ohne Meldung zählen. Unvollständige Einträge werden übersprungen.
 - Jede Datei muss einen eigenen Namen tragen. Maximal 5.000 Einträge, 8 MiB je Datenbank, insgesamt 128 MiB. Bei historischen Daten mit dem ältesten Archiv anfangen. Ein bereits verarbeiteter Zeitpunkt wird pro Zelle übersprungen.
-- Datenbanktabelle `blitzermob` mit `id`, `lat`, `long`, `type`. Optionale Felder sind `street`, `count` für Bestätigungen und `traffic_heading` als Fahrtrichtung in Grad von 0 bis 359. Die Quelle muss veraltete oder zurückgezogene Meldungen bereits entfernt haben.
+- Datenbanktabelle `blitzermob` mit `id`, `lat`, `long`, `type`. Optionale Felder sind `street`, `count` für Bestätigungen und `traffic_heading` als Fahrtrichtung in Grad von 0 bis 359. Die Quelle muss veraltete oder zurückgezogene Meldungen bereits entfernt haben. Falls vorhanden, dienen `reported`, `reported_at` oder `created` zur Prüfung gegen den Aufnahmezeitpunkt. Für Meldungen derselben Nummer gilt der eindeutig neuere Stand. Bei widersprüchlichen Orten ohne zeitliche Reihenfolge entfällt diese Nummer. Eine beschädigte Zeile, ein solcher Konflikt oder eine veraltete Meldung verhindert in dieser Antwort die Wertung einer fehlenden Meldung als negative Beobachtung. Gültige positive Hinweise können als Einsatztage erhalten bleiben. Eine beschädigte Datenbank bricht die Verarbeitung ab.
 
 ### Direkte SQLite-Antworten
 
@@ -57,9 +74,9 @@ Der GitHub-Actions-Workflow `messradar.yml` gehört in `.github/workflows/`. Er 
 
 Nur einen schreibenden Prozess pro Lernstand betreiben. Für den ersten Lauf mit einem leeren privaten Objektspeicher einmalig die Variable `MESSRADAR_BOOTSTRAP=1` setzen und danach entfernen. Andernfalls führt ein fehlender oder beschädigter Speicher zum Abbruch. Die öffentliche Datei wird erst nach erfolgreicher Prüfung und Speicherung des Lernstands ausgegeben. Ein reiner Altbestand über 24 Stunden kann lokal eingelesen werden, der Prozess meldet dann einen Fehler und stellt keine neue Tagesprognose bereit.
 
-Das Modell prüft und lernt bei jedem Lauf. Der zweite Job stellt nach jedem erfolgreichen Lauf die sechs Vorhersagen auf dem Zweig `messradar-data` unter `forecast.mr.gz` bereit. Die zusätzliche Datei days.csv enthält nur zusammengefasste Tageswerte für das gesamte Raster und Duisburg plus 20 km. Die Ausgabe bleibt während der Lernphase leer. Git bewahrt veröffentlichte Dateiversionen auf. Die Aufbewahrungsfrist von 730 Tagen bezieht sich auf den privaten Tagesverlauf.
+Das Modell prüft und lernt bei jedem Lauf. Der zweite Job übernimmt ausschließlich die vier oben beschriebenen Dateien auf den Zweig `messradar-data`. Während der Lernphase kann die Tagesstatistik schon Beobachtungen zeigen, bevor ein Standort für eine Prognose infrage kommt. Die zweite Version der Prognose enthält die Anzahl der Prüfungen, Erfolge und unterschiedlichen Prüftage je gerundeter Prozentstufe über die 180 abgeschlossenen Berliner Tage. Die App prüft diese Angaben beim Einlesen. Alte private Lernstände behalten ihren Verlauf. Prüfwerte pro Prozentstufe entstehen erst bei den nächsten verwertbaren Beobachtungen. Git bewahrt veröffentlichte Dateiversionen auf. Die Aufbewahrungsfrist von 730 Tagen bezieht sich auf den privaten Tagesverlauf.
 
-Der Lauf meldet Anzahl neuer Stichproben, Standorte, aktuell qualifizierte Punkte, Prüfungen, Brier-Wert und Kalibrierfehler. Bei mehr als 250.000 Standorten, mehr als 30.000 Punkten pro Zeitfenster oder über 4 MiB Dateigröße bricht die Ausgabe ab. Keine bestehende Datenbank durch eine neu erzeugte leere Datei ersetzen.
+Der Lauf meldet Anzahl neuer Stichproben, Standorte, aktuell qualifizierte Punkte, Prüfungen, Brier-Wert und Kalibrierfehler. Bei mehr als 250.000 Standorten, mehr als 30.000 Punkten pro Zeitfenster oder über 4 MiB je Prognose oder über 80 MiB für die komprimierte Monatsdatei bricht die Ausgabe ab. Keine bestehende Datenbank durch eine neu erzeugte leere Datei ersetzen.
 
 
 ## Abfrageplan Deutschland

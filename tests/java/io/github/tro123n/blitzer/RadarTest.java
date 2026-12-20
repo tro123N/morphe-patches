@@ -21,7 +21,63 @@ public final class RadarTest {
         try {RadarFeed.parse(new ByteArrayInputStream(data),now);check(label,false);}
         catch(IOException expected){check(label,true);}
     }
+    private static String table(RadarHistory h) throws IOException {
+        ByteArrayOutputStream data=new ByteArrayOutputStream();
+        h.write(data);
+        try(InputStream in=new java.util.zip.GZIPInputStream(new ByteArrayInputStream(data.toByteArray()))) {
+            return new String(in.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
+    private static void export() throws IOException {
+        RadarModel m=new RadarModel();
+        for(int i=0;i<8;i++) scan(m,i,8,true);
+        int start=RadarModel.day(at(0,8));
+        check("too few completed days for a site export",RadarHistory.snapshot(m,start+8,true).size()==0);
+        for(int i=8;i<61;i++) {
+            scan(m,i,8,i%2==0);
+            if(i%4==0) scan(m,i,13,true);
+        }
+        RadarHistory snap=RadarHistory.snapshot(m,start+60,true);
+        String feb=table(snap);
+        check("monthly rows only include completed days, including leap day",snap.size()==1 &&
+                feb.contains("2024-02-29") && !feb.contains("2024-03-01") && feb.contains(",2024-02,29,36,21,14,2024-02-28,"));
+        check("two samples of one deployment do not double count the day",
+                feb.contains("2024-02-02|2024-02-04|2024-02-06"));
+        m.prune(at(850,9));
+        check("in-progress export is independent of model mutation",table(snap).equals(feb));
+        check("pruned data cannot enter a fresh export",RadarHistory.snapshot(m,start+850,true).size()==0);
+        m=new RadarModel();
+        for(int i=0;i<40;i++) m.ingest(at(i,8),Y,X,Collections.singletonList(hit(4000,0,1,90)),true);
+        check("one continuous report cannot expose a site",RadarHistory.snapshot(m,start+40,true).size()==0);
+    }
+
     public static void main(String[] args) throws Exception {
+        export();
+        for(boolean reverse:new boolean[]{false,true}) {
+            RadarModel parallel=new RadarModel();
+            parallel.ingest(at(0,8),Y,X,Collections.singletonList(hit(90,0,19,0)),true);
+            List<RadarModel.Hit> pair=Arrays.asList(hit(91,52,19,0),hit(92,0,19,0));
+            if(reverse) Collections.reverse(pair);
+            parallel.ingest(at(1,8),Y,X,pair,true);
+            check("simultaneous cameras along one road stay separate in either order",
+                    parallel.sites==2 && first(parallel).lastId==92);
+        }
+        RadarModel segment=new RadarModel();
+        for(int d=0;d<12;d++) segment.ingest(at(d,8),Y,X,
+                Collections.singletonList(hit(90+d,d%2==0?0:52,19,0)),true);
+        check("moved setups along one named section remain one history",
+                segment.sites==1 && first(segment).history.size()==12);
+        segment.ingest(at(12,8),Y,X,Collections.singletonList(hit(104,88,19,0)),true);
+        check("segment anchor never drifts down a long road",segment.sites==2);
+        segment.ingest(at(13,8),Y,X,Collections.singletonList(hit(105,44,19,0)),true);
+        check("ambiguous halfway point never bridges anchors",segment.sites==3);
+        for(int[] pair:new int[][]{{19,90},{19,180},{0,0},{21,0},{19,-1}}) {
+            RadarModel side=new RadarModel();
+            side.ingest(at(0,8),Y,X,Collections.singletonList(hit(1,0,19,0)),true);
+            side.ingest(at(1,8),Y,X,Collections.singletonList(hit(2,52,pair[0],pair[1])),true);
+            check("no segment merge with incomplete or conflicting data "+Arrays.toString(pair),side.sites==2);
+        }
         RadarModel m=new RadarModel();
         scan(m,0,8,true);
         m.ingest(at(0,9),Y,X,Arrays.asList(hit(2,19,1,90),hit(3,34,1,90)),true);
@@ -85,6 +141,33 @@ public final class RadarTest {
         byte[] bytes=data.toByteArray();
         RadarFeed.Batch result=RadarFeed.parse(new ByteArrayInputStream(bytes),at(365,9));
         check("central feed is usable on device",result.current(at(365,9)).size()==1 && result.current(at(365,9)).get(0).level==3);
+        check("legacy feeds never invent coverage or zero counts",
+                !result.evidence && !result.current(at(365,9)).get(0).history() && result.current(at(365,9)).get(0).shared);
+        data.reset();
+        RadarFeed.exportEvidence(restored,at(365,8),data);
+        byte[] detailed=data.toByteArray();
+        RadarFeed.Batch decoded=RadarFeed.parse(new ByteArrayInputStream(detailed),at(365,10));
+        RadarFeed.Point history=decoded.current(at(365,10)).get(0);
+        check("v2 dates the data and verifies rounded forecast cohorts",
+                decoded.sites==restored.sites && decoded.sampledAt==at(365,8) &&
+                decoded.verification.day==day && Arrays.equals(decoded.verification.checked,restored.verification(day).checked)
+                && Arrays.stream(decoded.verification.checked).sum()>0);
+        check("v2 only counts the previous 60 Berlin dates and excludes today",
+                decoded.evidence && history.history() && history.recent()==42 && history.observed()==60 &&
+                history.slotHits==260 && history.windows==364 && history.lastDeployment()==day-1);
+        check("published and local evidence agree",
+                history.deployments==morning.deployments && history.coverage==morning.coverage &&
+                history.shared && history.current(at(365,11)) && !history.current(at(365,12)));
+        check("no evening forecasts added by v2",decoded.current(at(365,17)).isEmpty());
+        reject(Arrays.copyOf(detailed,detailed.length-4),at(365,8),"truncated v2 rejected");
+        reject(detailed,at(366,8),"stale v2 rejected");
+        for(int pos:new int[]{12,25,33,43}) {
+            byte[] raw=new java.util.zip.GZIPInputStream(new ByteArrayInputStream(detailed)).readAllBytes();
+            raw[pos]=(byte)0xff;
+            data.reset();
+            try(OutputStream gzip=new java.util.zip.GZIPOutputStream(data)){gzip.write(raw);}
+            reject(data.toByteArray(),at(365,9),"invalid v2 slot mask, date or hit count rejected at "+pos);
+        }
         check("day rollover drops old points",result.current(at(366,0)).isEmpty());
         reject(bytes,at(366,9),"stale forecast rejected");
         reject(bytes,at(364,9),"future forecast rejected");
@@ -117,7 +200,46 @@ public final class RadarTest {
         qualified.predicted[bin]=100;qualified.probability[bin]=96;qualified.observed[bin]=73;
         check("large calibration error blocks a percentage",RadarFeed.point(qualified,frequent,target,2).percent==0);
         qualified.observed[bin]=94;
+        check("unqualified lifetime bins cannot imply validated numbers",RadarFeed.point(qualified,frequent,target,2).percent==0);
+        for(int i=0;i<120;i++) {
+            qualified.audit(target,95,false);
+            qualified.audit(target-181,95,false);
+            qualified.audit(target-1,25,i<30);
+            qualified.audit(target-1-i%15,50,i<36);
+            qualified.audit(target-1-i%15,95,i<113);
+        }
+        RadarModel.Verification ver=qualified.verification(target);
+        check("many scores from one day or a poor match cannot qualify",!ver.allows(25) && !ver.allows(50));
+        check("no current-day or old evidence credited",ver.dates[19]==31 && ver.checked[19]==151 && ver.found[19]==144);
         check("validated percentages are capped",RadarFeed.point(qualified,frequent,target,2).percent==95);
+        check("later deterioration suppresses the number",!qualified.verification(target+1).allows(95));
+        data.reset();
+        qualified.save(data);
+        RadarModel stored=RadarModel.load(new ByteArrayInputStream(data.toByteArray()));
+        check("audit survives a restart and expires",stored.verification(target).allows(95)
+                && !stored.verification(target+181).allows(95));
+        data.reset();
+        RadarFeed.exportEvidence(stored,at(60,8),data);
+        byte[] valid=data.toByteArray();
+        RadarFeed.Batch served=RadarFeed.parse(new ByteArrayInputStream(valid),at(60,9));
+        check("the client can verify the percentage",served.current(at(60,9)).get(0).percent==95 &&
+                served.verification.allows(95));
+        byte[] manipulated=new java.util.zip.GZIPInputStream(new ByteArrayInputStream(valid)).readAllBytes();
+        Arrays.fill(manipulated,manipulated.length-9,manipulated.length,(byte)0);
+        data.reset();
+        try(OutputStream gzip=new java.util.zip.GZIPOutputStream(data)){gzip.write(manipulated);}
+        reject(data.toByteArray(),at(60,9),"a numerical claim without supporting checks is rejected");
+        // Construct an original schema-1 checkpoint, without the newer validation table.
+        data.reset();
+        cold.save(data);
+        byte[] saved=new java.util.zip.GZIPInputStream(new ByteArrayInputStream(data.toByteArray())).readAllBytes();
+        saved[saved.length-4-(cold.days.size()*84)-5]=1;
+        data.reset();
+        try(OutputStream gzip=new java.util.zip.GZIPOutputStream(data)){gzip.write(saved,0,saved.length-4);}
+        RadarModel legacy=RadarModel.load(new ByteArrayInputStream(data.toByteArray()));
+        check("upgrade keeps learned history without backfilling validation",
+                legacy.days.size()==cold.days.size() && legacy.sites==cold.sites &&
+                Arrays.stream(legacy.verification(target).checked).sum()==0);
         check("daily history expires with retention",restored.days.size()==0 && training.days.size()==366);
         RadarModel area=new RadarModel();
         scan(area,0,8,true);
@@ -132,11 +254,25 @@ public final class RadarTest {
         check("regional statistics survive restart",Arrays.equals(stats,RadarModel.load(
                 new ByteArrayInputStream(data.toByteArray())).days.firstEntry().getValue()));
         String header="day,sites,windows,checks,loss,base,du_sites,du_windows,du_checks,du_loss,du_base\n";
-        String csv=header+(day-1)+",30,90,120,12,24,7,18,0,0,0\n"+(day-8)+",40,100,150,30,30,0,0,0,0,0\n";
+        String csv=header+(day-1)+",30,190,120,12,24,7,18,0,0,0\n"+(day-8)+",40,200,150,30,30,0,0,0,0,0\n";
         RadarDays[] reports=RadarDays.read(csv.getBytes(java.nio.charset.StandardCharsets.UTF_8),at(365,8));
         check("Duisburg only counts covered days",reports[0].count==1 && reports[0].history.contains("7 / 18"));
         check("distinct current and prior week scores",reports[1].count==2 &&
                 reports[1].comparison.contains("0,1000 / 0,2000") && reports[1].comparison.contains("0,2000 / 0,2000"));
+        for(String row:new String[]{
+                "1,2,3,1,1,0,0,0,0,0","1,0,0,0,0,2,0,0,0,0","1,1,0,.1,0,0,0,0,0,0",
+                "1,2,1,.1,.2,0,2,1,.5,0","1,2,1,0,.2,0,2,1,0,.5","1.5,2,1,.1,.2,0,0,0,0,0",
+                "1,1,1,NaN,0,0,0,0,0,0","1,2,1,0,.2,0,2,1,0,0,"}) {
+            boolean invalid=false;
+            try {RadarDays.read((header+day+","+row).getBytes(java.nio.charset.StandardCharsets.UTF_8),at(365,8));}
+            catch(IOException expected){invalid=true;}
+            check("malformed regional counts rejected "+row,invalid);
+        }
+        byte[] edge=(header+day+",8,2,1,.1,.2,1,1,1,.1,.2\n"+(day-731)+",50,0,0,0,0,0,0,0,0,0\n")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        RadarDays[] validEdge=RadarDays.read(edge,at(365,8));
+        check("reported sites can exceed observed windows, old days cannot distort scale",
+                validEdge[1].count==1 && validEdge[1].history.contains("▮▮▮▮▮▮▮▮▮▮"));
         if(DownloadTest.fails>0) System.exit(1);
         System.out.println("ALL PASSED");
     }

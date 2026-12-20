@@ -20,8 +20,9 @@ public final class RadarPublisher {
                 if(at==0) break;
                 double lat=in.readDouble(),lon=in.readDouble(),range=in.readDouble();
                 if(!RadarModel.valid(lat,lon) || at>now+300000 || at<now-RadarModel.DAY*RadarModel.RETAIN
-                        || !(range>0 && range<=50000)) throw new IOException("invalid coverage");
+                        || !(range>=0 && range<=50000)) throw new IOException("invalid coverage");
                 int n=RadarModel.count(in,50000);
+                if(n==0 && range==0) throw new IOException("missing observations");
                 List<RadarModel.Hit> hits=new ArrayList<>(n);
                 for(int i=0;i<n;i++) {
                     double y=in.readDouble(),x=in.readDouble();
@@ -45,12 +46,23 @@ public final class RadarPublisher {
         try(OutputStream out=Files.newOutputStream(next)){m.save(out);}
         Files.move(next,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
         if(now-newest>RadarModel.DAY) throw new IOException("stale source; state saved but forecast not published");
-        Path forecast=dir.resolve("forecast.mr.gz");
-        try(OutputStream out=Files.newOutputStream(next)){RadarFeed.export(m,now,out);}
-        RadarFeed.Batch result;
-        try(InputStream in=Files.newInputStream(next)){result=RadarFeed.parse(in,now);}
-        if(Files.size(next)>4*1024*1024) throw new IOException("forecast exceeds client limit");
-        Files.move(next,forecast,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        // Older installed clients still need v1. Round-trip both formats before publishing.
+        RadarFeed.Batch result=null;
+        for(boolean withHistory:new boolean[]{false,true}) {
+            Path forecast=dir.resolve(withHistory?"forecast-v2.mr.gz":"forecast.mr.gz");
+            try(OutputStream out=Files.newOutputStream(next)) {
+                if(withHistory) RadarFeed.exportEvidence(m,now,newest,out);
+                else RadarFeed.export(m,now,out);
+            }
+            if(Files.size(next)>4*1024*1024) throw new IOException("forecast exceeds client limit");
+            try(InputStream in=Files.newInputStream(next)){result=RadarFeed.parse(in,now);}
+            Files.move(next,forecast,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        }
+        try(OutputStream out=Files.newOutputStream(next)) {
+            RadarHistory.publish(m,RadarModel.day(now),out);
+        }
+        if(Files.size(next)>80*1024*1024) throw new IOException("monthly history exceeds publication limit");
+        Files.move(next,dir.resolve("history.csv.gz"),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
         try(BufferedWriter stats=Files.newBufferedWriter(dir.resolve("days.csv"))) {
             stats.write("day,sites,windows,checks,loss,base,du_sites,du_windows,du_checks,du_loss,du_base\n");
             for(Map.Entry<Integer,double[]> row:m.days.entrySet()){
