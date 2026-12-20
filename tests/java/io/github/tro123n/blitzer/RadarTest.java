@@ -52,8 +52,84 @@ public final class RadarTest {
         check("one continuous report cannot expose a site",RadarHistory.snapshot(m,start+40,true).size()==0);
     }
 
+    /** The publisher has to learn with no running app. Restart on every date,
+     * re-read a single report three times and occasionally shift along the street. */
+    private static void longHistory() throws IOException {
+        final int days=800;
+        double lat=51.455,lon=6.755;
+        RadarModel m=new RadarModel();
+        ByteArrayOutputStream data=new ByteArrayOutputStream();
+        for(int i=0;i<days;i++) {
+            List<RadarModel.Hit> hits=new ArrayList<>();
+            if(i%6==0) {
+                double offset=(i/6)%3*17.;
+                hits.add(new RadarModel.Hit(lat+offset/111195.,lon,1000+i,1,0,true));
+            }
+            if(i==40) hits.add(new RadarModel.Hit(lat,lon+.003,678,2,180,true));
+            for(int hour=8;hour<=10;hour++) m.ingest(at(i,hour),lat,lon,hits,true);
+            m.ingest(at(i,16),lat,lon,Collections.emptyList(),true);
+            m.prune(at(i+1,0));
+            data.reset();
+            m.save(data);
+            m=RadarModel.load(new ByteArrayInputStream(data.toByteArray()));
+        }
+        long now=at(days,8);
+        data.reset();
+        RadarFeed.exportEvidence(m,now,data);
+        RadarFeed.Batch result=RadarFeed.parse(new ByteArrayInputStream(data.toByteArray()),now);
+        check("800 daily restarts preserve one morning site and no afternoon warning",
+                result.current(now).size()==1 && result.current(at(days,16)).isEmpty());
+        RadarFeed.Point p=result.current(now).get(0);
+        check("the downloaded forecast shows 10 of 60 days despite three reads per report",
+                p.recent()==10 && p.observed()==60 && p.windows==730 && p.percent>0);
+        int covered=0,events=0;
+        String history=table(RadarHistory.snapshot(m,RadarModel.day(now),true));
+        for(String row:history.split("\n")) {
+            if(row.startsWith("lat,")) continue;
+            String[] fields=row.split(",");
+            covered+=Integer.parseInt(fields[4]);
+            events+=Integer.parseInt(fields[7]);
+        }
+        check("monthly archive retains two years and counts each deployment once",covered==730 && events==122);
+    }
+
+    private static void pastYears() throws IOException {
+        RadarModel m=new RadarModel();
+        int a=RadarModel.street("Kastanienstraße 11"), b=RadarModel.street("Kastanienstr. 15a");
+        check("house numbers can move, highway numbers cannot",a==b && a!=0 &&
+                RadarModel.street("B 1")!=RadarModel.street("B 10"));
+        for(int d=0;d<920;d++) {
+            boolean found=d<190 || d%6==0;
+            m.ingest(at(d,8),Y,X,found?Collections.singletonList(hit(d+1,d%4==0?0:36,d%4==0?a:b,-1))
+                    :Collections.emptyList(),true);
+            m.ingest(at(d,17),Y,X,Collections.emptyList(),true);
+            m.prune(at(d,18),true);
+        }
+        m.prune(at(920,8),true);
+        ByteArrayOutputStream state=new ByteArrayOutputStream();
+        m.save(state);
+        m=RadarModel.load(new ByteArrayInputStream(state.toByteArray()));
+        RadarModel.Site s=first(m);
+        int day=RadarModel.day(at(920,8));
+        check("single recurring street despite 36 m scatter and missing direction",m.sites==1 && s.history.size()==730);
+        check("archive counts older observations in the correct time period once",
+                s.earlier[2]==189 && s.earlier[8]==189 && s.earlier[4]==189 && s.earlier[10]==0);
+        RadarModel.Score with=RadarModel.score(s,day,2,1);
+        check("morning recurrence has one dot without a current report",
+                RadarFeed.point(m,s,day,2)!=null && RadarFeed.point(m,s,day,4)==null);
+        s.earlier=null;
+        RadarModel.Score recent=RadarModel.score(s,day,2,1);
+        check("past years influence time prior without inventing recent visits",
+                with.chance>recent.chance && with.chance-recent.chance<.05 &&
+                with.windows==recent.windows && with.deployments==recent.deployments && with.events==recent.events);
+        m.ingest(at(920,8),Y,X,Collections.singletonList(hit(8000,27,RadarModel.street("Mühlengasse"),-1)),true);
+        check("adjacent lane stays independent",m.sites==2);
+    }
+
     public static void main(String[] args) throws Exception {
+        pastYears();
         export();
+        longHistory();
         for(boolean reverse:new boolean[]{false,true}) {
             RadarModel parallel=new RadarModel();
             parallel.ingest(at(0,8),Y,X,Collections.singletonList(hit(90,0,19,0)),true);

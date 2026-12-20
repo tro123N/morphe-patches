@@ -11,6 +11,9 @@ import java.util.zip.*;
 final class RadarModel {
     static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
     static final int RETAIN = 730, RADIUS = 20, MAX = 250000, STATE = 0x4d523102, FEED = 0x4d524601;
+    // Private publisher checkpoint with a bounded long-term prior. Device
+    // checkpoints and the two public feed formats remain backwards compatible.
+    private static final int ARCHIVED_STATE = 0x4d523103;
     static final long DAY = 86400000L;
     static final double MAX_ADVANTAGE = 30;
     static int day(long at) { return (int)Instant.ofEpochMilli(at).atZone(ZONE).toLocalDate().toEpochDay(); }
@@ -23,10 +26,16 @@ final class RadarModel {
         double dy=(lat-y)*111195, dx=(lon-x)*111195*Math.cos(Math.toRadians(lat));
         return dx*dx+dy*dy;
     }
+    private static final java.util.regex.Pattern HOUSE=java.util.regex.Pattern.compile(
+            "(str|weg|allee|platz|ring|gasse|damm)\\s+[0-9]{1,4}[a-z]?$");
     static int street(String name) {
         if (name==null || name.isEmpty()) return 0;
-        return name.toLowerCase(Locale.ROOT).replace("ß","ss").replace("strasse","str")
-                .replace(" ","").replace(".","").trim().hashCode();
+        String street=name.toLowerCase(Locale.ROOT).replace("ß","ss").replace("strasse","str")
+                .replace(".","").trim();
+        if(street.equals("-") || street.equals("?") || street.equals("unbekannt") || street.equals("unknown")) return 0;
+        // A house number can change when a marker is placed on the next plot.
+        // Never strip route numbers such as B 1 or A 40.
+        return HOUSE.matcher(street).replaceFirst("$1").replace(" ","").hashCode();
     }
     static final class Hit {
         final double lat,lon;
@@ -82,6 +91,20 @@ final class RadarModel {
         final int first;
         int road,heading;
         long last, lastId;
+        // Completed observations older than the rolling history. Counts by
+        // four-hour period, then positive counts. Never sufficient to unlock a dot.
+        int[] earlier;
+        void retire(int cutoff) {
+            for(int i=0;i<history.size() && history.day(i)<cutoff;i++) {
+                int bits=history.bits(i);
+                if(history.day(i)==first || (bits&63)==0) continue;
+                if(earlier==null) earlier=new int[12];
+                for(int slot=0;slot<6;slot++) if((bits&(1<<slot))!=0) {
+                    earlier[slot]++;
+                    if((bits&(64<<slot))!=0) earlier[slot+6]++;
+                }
+            }
+        }
         // Low six bits: observed periods. Next six: reports. 12: new deployment, 13: confirmed.
         final History history = new History();
         Site(double lat,double lon,int first,int road,int heading) {
@@ -143,13 +166,17 @@ final class RadarModel {
     // Nearby setups on the same straight street can move between visits.
     // Never let these widen the original anchor, cross a cell or bridge two known sites.
     private static boolean sameSegment(Site s,Hit h,int today) {
-        if(s.road==0 || s.road!=h.road || s.heading<0 || h.heading<0 || s.last==0
+        if(s.road==0 || s.road!=h.road || s.last==0
                 || cell(h.lat,h.lon)!=cell(s.lat,s.lon)
-                || Math.abs(Math.IEEEremainder(h.heading-s.heading,360))>20
+                || s.heading>=0 && h.heading>=0 && Math.abs(Math.IEEEremainder(h.heading-s.heading,360))>20
                 || (day(s.last)>=today && (h.id==0 || s.lastId!=h.id))) return false;
         double north=(h.lat-s.lat)*111195;
         double east=(h.lon-s.lon)*111195*Math.cos(Math.toRadians(s.lat));
+        // The source often has a street but no bearing. Permit a shorter
+        // displacement on different days, still requiring a unique anchor.
+        if((s.heading<0 || h.heading<0) && north*north+east*east>40*40) return false;
         for(int angle:new int[]{s.heading,h.heading}) {
+            if(angle<0) continue;
             double axis=Math.toRadians(angle);
             if(Math.abs(east*Math.cos(axis)-north*Math.sin(axis))>9) return false;
         }
@@ -373,18 +400,31 @@ final class RadarModel {
         }
         // Regularise rare events with a weak prior, then partially pool time and weekday estimates.
         f.base=(yes+0.5)/(total+5);
-        double byTime=(inSlot+6*f.base)/(f.weight+6);
+        // At a still active site, older years add at most four equivalent
+        // observations in the same slot. Current coverage and calibration
+        // thresholds are intentionally based on recent observations alone.
+        double prior=0,oldYes=0;
+        if(s.earlier!=null && s.earlier[slot]>0) {
+            int old=s.earlier[slot];
+            prior=Math.min(4,old/30.0);
+            oldYes=prior*s.earlier[slot+6]/old;
+        }
+        double byTime=(inSlot+6*f.base+oldYes)/(f.weight+6+prior);
         f.context=(similarYes+5*byTime)/(similar+5);
         f.chance=f.base+mix*(f.context-f.base);
         return f;
     }
-    void prune(long now) {
+    void prune(long now) { prune(now,false); }
+    private boolean longTerm;
+    void prune(long now,boolean preserveEarlier) {
+        longTerm|=preserveEarlier;
         int cutoff=day(now)-RETAIN;
         days.headMap(cutoff).clear();
         audits.headMap(day(now)-VALIDATION_DAYS).clear();
         previous=null;
         List<Site> keep=new ArrayList<>();
         for(List<Site> list:cells.values()) for(Site s:list) {
+            if(longTerm) s.retire(cutoff);
             s.history.prune(cutoff);
             if(s.last>=now-RETAIN*DAY && s.history.size()>0) keep.add(s);
         }
@@ -396,7 +436,11 @@ final class RadarModel {
     // Private state only. Published data contains only derived aggregates and no report IDs.
     void save(OutputStream raw) throws IOException {
         try(DataOutputStream out=new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(raw)))) {
-            out.writeInt(STATE);
+            // Stay readable by the previous publisher until the first
+            // observation actually ages out of the rolling history.
+            boolean older=longTerm && cells.values().stream().anyMatch(
+                    group->group.stream().anyMatch(s->s.earlier!=null));
+            out.writeInt(older?ARCHIVED_STATE:STATE);
             for(long x:new long[]{samples,reports,evaluations,positives,overflow,updates}) out.writeLong(x);
             for(double x:new double[]{baseLoss,contextLoss,actualLoss,advantage}) out.writeDouble(x);
             for(int i=0;i<10;i++){out.writeLong(predicted[i]);out.writeLong(observed[i]);out.writeDouble(probability[i]);}
@@ -406,6 +450,10 @@ final class RadarModel {
             for(List<Site> list:cells.values()) for(Site s:list) {
                 out.writeDouble(s.lat);out.writeDouble(s.lon);out.writeInt(s.first);
                 out.writeInt(s.road);out.writeInt(s.heading);out.writeLong(s.last);out.writeLong(s.lastId);
+                if(older) {
+                    out.writeBoolean(s.earlier!=null);
+                    if(s.earlier!=null) for(int n:s.earlier) out.writeInt(n);
+                }
                 out.writeInt(s.history.size());
                 for(int i=0;i<s.history.size();i++){out.writeInt(s.history.day(i));out.writeShort(s.history.bits(i));}
             }
@@ -442,7 +490,9 @@ final class RadarModel {
     static RadarModel load(InputStream raw,int limit) throws IOException {
         RadarModel m=new RadarModel(limit);
         try(DataInputStream in=new DataInputStream(new BufferedInputStream(new GZIPInputStream(raw)))) {
-            if(in.readInt()!=STATE) throw new IOException("radar schema");
+            int version=in.readInt();
+            m.longTerm=version==ARCHIVED_STATE;
+            if(!m.longTerm && version!=STATE) throw new IOException("radar schema");
             m.samples=in.readLong();m.reports=in.readLong();m.evaluations=in.readLong();m.positives=in.readLong();
             m.overflow=in.readLong();m.updates=in.readLong();
             m.baseLoss=in.readDouble();m.contextLoss=in.readDouble();m.actualLoss=in.readDouble();m.advantage=in.readDouble();
@@ -453,6 +503,10 @@ final class RadarModel {
                 Site s=new Site(in.readDouble(),in.readDouble(),in.readInt(),in.readInt(),in.readInt());
                 if(!valid(s.lat,s.lon)) throw new IOException("radar coordinate");
                 s.last=in.readLong();s.lastId=in.readLong();
+                if(m.longTerm && in.readBoolean()) {
+                    s.earlier=new int[12];
+                    for(int i=0;i<12;i++) s.earlier[i]=count(in,i<6?Integer.MAX_VALUE:s.earlier[i-6]);
+                }
                 for(int j=count(in,RETAIN+2);j>0;j--) {
                     int d=in.readInt(),bits=in.readUnsignedShort();
                     if(bits>16383 || d<s.first || (s.history.size()>0 && d<=s.history.day(s.history.size()-1)))

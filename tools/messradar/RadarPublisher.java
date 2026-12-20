@@ -12,6 +12,9 @@ public final class RadarPublisher {
         RadarModel m;
         if(Files.exists(file)) try(InputStream in=Files.newInputStream(file)) {m=RadarModel.load(in);}
         else m=new RadarModel();
+        // Reclaim expired anchors before checking capacity on the first
+        // new snapshot. A full checkpoint must still be able to advance.
+        m.prune(now,true);
         int added=0;
         long newest=0;
         try(DataInputStream in=new DataInputStream(new BufferedInputStream(System.in))) {
@@ -41,7 +44,7 @@ public final class RadarPublisher {
             if(in.read()!=-1) throw new IOException("unexpected input");
         }
         if(newest==0) throw new IOException("missing source");
-        m.prune(now);
+        m.prune(now,true);
         if(m.overflow>0) throw new IOException("increase and review capacity before publishing");
         try(OutputStream out=Files.newOutputStream(next)){m.save(out);}
         Files.move(next,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);

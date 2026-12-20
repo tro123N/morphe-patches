@@ -1350,8 +1350,15 @@ public final class BlitzerSettings extends Activity {
 
     private void buildRadar(LinearLayout body) {
         blitzerSwitch(body, Messradar.ENABLE, "Messradar", BlitzerDe.t(
-                "Lernt aus neu geladenen mobilen App-Meldungen. Lokale Statistik für bis zu 730 Tage. Keine Fahrt wird hochgeladen.",
-                "Learns from new mobile app reports. Local statistics for up to 730 days. No trip uploads."));
+                "Der Sammler läuft auch bei geschlossener App. Ein Punkt zeigt, wo wiederholt mobile Blitzer gemeldet wurden. Antippen öffnet den Verlauf.",
+                "Collection continues while Maps is closed. A dot marks recurring mobile camera reports. Tap for history."));
+        TextView source = blitzerAction(body, BlitzerDe.t("Prognose jetzt aktualisieren", "Update forecast now"),
+                Messradar.source(), () -> {
+                    Messradar.read(this);
+                    boolean started=Messradar.request(true);
+                    android.widget.Toast.makeText(this,started ? BlitzerDe.t("Prognose wird aktualisiert …","Updating forecast …")
+                            : Messradar.source(),android.widget.Toast.LENGTH_SHORT).show();
+                });
         note(body, BlitzerDe.t("Gelb ab 8 %, Orange ab 20 %, Rot ab 40 % geschätzter Meldechance. Keine aktuelle Messung bestätigt. Keine Warntöne für Prognosen.",
                 "Yellow from 8%, orange from 20%, red from 40% estimated report chance. No confirmed live camera. No forecast sounds."));
         blitzerSwitch(body, Messradar.MAP, BlitzerDe.t("Punkte auf der Karte", "Dots on the map"), null);
@@ -1375,7 +1382,19 @@ public final class BlitzerSettings extends Activity {
                         .setPositiveButton(android.R.string.ok, null).show());
         note(body, BlitzerDe.t("Je kleiner der Brier-Wert, desto besser. Die Basis ignoriert Uhrzeit und Wochentag. Geprüft wird vor dem Lernen.",
                 "Lower Brier scores are better. The baseline ignores time and weekday. Predictions are scored before training."));
-        TextView source = blitzerAction(body, BlitzerDe.t("Gemeinsame Daten", "Shared data"), Messradar.source(), Messradar::pulse);
+        String files=BlitzerDe.t("Öffentliche Statistik herunterladen","Download public statistics");
+        String daily=BlitzerDe.t("Tagesstatistik für Deutschland und Duisburg als CSV","Daily counts for Germany and Duisburg as CSV");
+        String monthly=BlitzerDe.t("Monatsdaten je Standort als CSV.gz","Monthly history per site as CSV.gz");
+        blitzerAction(body,files,daily+" · "+monthly,()->
+                new AlertDialog.Builder(this).setTitle(files).setItems(new String[]{daily,monthly},(dialog,which)->{
+                    try {
+                        String url=which==0?Messradar.DAYS:Messradar.HISTORY;
+                        startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)));
+                    } catch(RuntimeException noBrowser) {
+                        android.widget.Toast.makeText(this,BlitzerDe.t("Kein Browser verfügbar","No browser available"),
+                                android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                }).show());
         heading(body,BlitzerDe.t("Tagesverlauf","Daily history"));
         String[] areas={BlitzerDe.t("Duisburg · 20 km","Duisburg · 20 km"),
                 BlitzerDe.t("Deutschland · erfasste Gebiete","Germany · covered areas"),
@@ -1387,7 +1406,7 @@ public final class BlitzerSettings extends Activity {
                     new AlertDialog.Builder(this).setTitle(areas[area]).setMessage(dayReport(area,true))
                             .setPositiveButton(android.R.string.ok,null).show());
         }
-        live(3000L, () -> {
+        live(1000L, () -> {
             for(int i=0;i<reports.length;i++) updateText(reports[i],dayReport(i,false));
             refreshProgress.run();
             updateText(stats, Messradar.stats());

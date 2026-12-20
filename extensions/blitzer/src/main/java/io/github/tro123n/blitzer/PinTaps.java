@@ -287,8 +287,9 @@ final class PinTaps implements Window.Callback {
         if (buttonColumn(x, y, surfaceAt[0], surfaceAt[1], surfaceAt[2], surfaceAt[3], density)) return false;
         downX = e.getRawX();
         downY = e.getRawY();
-        if (NavPins.drawing()) {
-            Object what = NavPins.pinAt(x, y);
+        Object overlay = NavPins.pinAt(x, y);
+        if (overlay != null || NavPins.drawing()) {
+            Object what = overlay;
             if (what == null) {
                 // A traffic layer's symbol is not one of the overlay's pins: take the nearest known point, as on
                 // the map above, instead of leaving the tap to Maps' coordinate sheet.
@@ -425,9 +426,18 @@ final class PinTaps implements Window.Callback {
     private void open(Object what) {
         Activity a = activity.get();
         if (a == null || a.isFinishing()) return;
+        if (what instanceof RadarFeed.Point) {
+            RadarFeed.Point point = (RadarFeed.Point) what;
+            if (!BlitzerDe.PIN_DETAILS || !NavPins.forecastVisible(point) || !Messradar.displayed(point)) return;
+        }
         try {
             a.getWindow().getDecorView().performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         } catch (Throwable ignored) {
+        }
+        if (what instanceof RadarFeed.Point) {
+            Trace.event("pin tapped: Messradar");
+            Details.forecast(a, (RadarFeed.Point) what);
+            return;
         }
         Trace.event("pin tapped: " + (what instanceof BlitzerDe.Cam ? BlitzerDe.title((BlitzerDe.Cam) what) : "waze"));
         if (what instanceof BlitzerDe.Cam) Details.show(a, (BlitzerDe.Cam) what);

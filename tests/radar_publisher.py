@@ -185,11 +185,52 @@ def direct(root):
                 raise AssertionError("accepted stale source")
 
 
+def ledger_test(root):
+    import collect
+    from archive import Archive, merge
+    from contextlib import closing
+    target=root/"journal"
+    target.mkdir()
+    t=int(datetime(2024,2,29,10,0,tzinfo=ZoneInfo("Europe/Berlin")).timestamp()*1000)
+    with Archive(target, True) as ledger:
+        for i in [0,0,4,19]:
+            collect.rows(root/"1.db",t+i*3600000,ledger=ledger)
+    feb=target/"reports-2024-02.sqlite"
+    mar=target/"reports-2024-03.sqlite"
+    with closing(sqlite3.connect(feb)) as db:
+        # A second query in the same slot adds no evidence. Controls never enter the database.
+        assert db.execute("SELECT report_id,first_seen_ms,last_seen_ms,slots FROM reports").fetchall()==[(1001,t,t+14400000,12)]
+    with closing(sqlite3.connect(mar)) as db:
+        assert db.execute("SELECT day,slots FROM reports").fetchall()==[("2024-03-01",2)]
+    merge(feb,None,target/"first.gz")
+    merge(feb,target/"first.gz",target/"again.gz")
+    with sqlite3.connect(":memory:") as db:
+        db.deserialize(gzip.decompress((target/"again.gz").read_bytes()))
+        assert db.execute("SELECT count(*) FROM reports").fetchone()==(1,)
+    try:
+        merge(mar,target/"first.gz",target/"wrong.gz")
+        raise AssertionError("merged another month")
+    except ValueError:
+        pass
+    assert not (target/"wrong.gz").exists()
+    # The source of a neighbouring region may already contain a camera in
+    # another group. Retain the positive with zero coverage in its home cell.
+    with zipfile.ZipFile(root/"edge-de.zip","w") as archive:
+        archive.write(root/"1.db","sample.db")
+        archive.writestr("index.json",json.dumps([dict(at=t,lat=51.5,lon=6.9,cells=[[51.5,6.9]],
+                             reach_m=18000,complete=True,file="sample.db")]))
+    output=io.BytesIO()
+    collect.convert(root/"edge-de.zip",root/"scratch.db",output,True)
+    assert struct.unpack_from(">qdddi",output.getvalue())==(t,51.5,6.7,0.,1)
+    print("PASS monthly ledger, positive outside assigned area, repeated reports and month rollover")
+
+
 def main():
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
         fixture(root,datetime.now(ZoneInfo("Europe/Berlin")))
         direct(root)
+        ledger_test(root)
         result=run(root)
         assert "snapshots_added=13 sites=1 " in result, result
         data = gzip.decompress((root/"forecast.mr.gz").read_bytes())

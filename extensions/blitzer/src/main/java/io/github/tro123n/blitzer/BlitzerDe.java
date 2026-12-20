@@ -102,7 +102,7 @@ public final class BlitzerDe {
 
     static {
         String[] on = {KEY_MAP, KEY_ALERT, KEY_FOLLOW, KEY_FLASH, KEY_HAZARD_WARN, KEY_CHIME, KEY_SPEED_CARD, KEY_SECTION,
-                Messradar.ENABLE, Messradar.SHARE, Messradar.MAP, Messradar.NAV, Messradar.DIRECTION,
+                Messradar.ENABLE, Messradar.SHARE, Messradar.MAP, Messradar.NAV, Messradar.DIRECTION, Messradar.NUMBERS,
                 KEY_BACKGROUND, KEY_CHIP, KEY_NEW, KEY_MERGE, KEY_ALTERNATIVES, KEY_GERMAN, KEY_BADGE, KEY_BADGE_LIMIT,
                 KEY_BADGE_FREE, KEY_GLOW, KEY_CARD, KEY_DRAG, KEY_SEARCH_BUTTON, KEY_LIVE, KEY_ONLY, KEY_CLOSURE_LINES,
                 QuickRide.SOUND, QuickRide.BUZZ,

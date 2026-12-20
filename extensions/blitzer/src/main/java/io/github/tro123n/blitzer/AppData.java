@@ -146,6 +146,13 @@ final class AppData {
         long now = System.currentTimeMillis();
         if ((cam.id & (1L << 41)) != 0)
             return fixedCurrent(now) && Long.valueOf(staticAt).equals(FIXED_ROWS.get(cam.id));
+        return currentMobile(cam);
+    }
+
+    /** A withdrawn report can remain in a render tile after its source has changed. */
+    static boolean currentMobile(BlitzerDe.Cam cam) {
+        if (!BlitzerDe.APP || (cam.id & (1L << 42)) == 0) return true;
+        long now=System.currentTimeMillis();
         Snap snap = SNAPS.get(cell(cam.lat, cam.lng));
         if (snap == null || snap.generation != GENERATION || !withinAge(snap.at,now,BlitzerDe.GREEN_MS)) return false;
         for (BlitzerDe.Cam row : snap.cams) {

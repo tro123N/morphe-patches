@@ -148,7 +148,7 @@ def reported_at(value, at):
         return 0
 
 
-def rows(dbfile, at, extent=None):
+def rows(dbfile, at, extent=None, ledger=None):
     """Return unique, current reports plus whether absences may be inferred.
     Malformed or ambiguous rows invalidate coverage, never unaffected positive evidence.
     An unknown schema, a truncated table or a corrupt database aborts the import.
@@ -218,7 +218,7 @@ def rows(dbfile, at, extent=None):
     finally:
         db.close()
     selected=[]
-    for when,y,x,signature,_,packed in by_id.values():
+    for ident,(when,y,x,signature,confirmed,packed) in by_id.items():
         if when>at+300_000 or (when and at-when>12*3600_000 and not signature[1]):
             intact=False
             continue
@@ -226,6 +226,8 @@ def rows(dbfile, at, extent=None):
         if extent is not None:
             extent.append((y,x))
         if signature[0] not in CONTROLS:
+            if ledger is not None:
+                ledger.add(at,ident,y,x,signature,confirmed,when)
             selected.append(packed)
     return selected,intact
 
@@ -239,7 +241,7 @@ def traffic_heading(value):
     return int(angle + 0.5) % 360 if angle <= 360 else -1
 
 
-def convert(archive, temporary, output, national=False):
+def convert(archive, temporary, output, national=False, ledger=None):
     with zipfile.ZipFile(archive) as z:
         if (len(set(z.namelist()))!=len(z.namelist()) or sum(f.file_size for f in z.infolist())>LIMIT
                 or z.getinfo("index.json").file_size>2000000):
@@ -248,6 +250,10 @@ def convert(archive, temporary, output, national=False):
         if not isinstance(entries,list) or not 1<=len(entries)<=5000:
             raise ValueError("snapshot count")
         seen=set()
+        if national:
+            from germany import blocks
+            country={(int(y*5),int(x*5)) for cells in blocks().values() for y,x in cells}
+            assigned={(int(y*5),int(x*5)) for e in entries if e.get("complete") is True for y,x in e["cells"]}
         for entry in sorted(entries,key=lambda r:r["at"]):
             if entry.get("complete") is not True:
                 continue
@@ -265,20 +271,32 @@ def convert(archive, temporary, output, national=False):
             if z.getinfo(entry["file"]).file_size>8*1024*1024:
                 raise ValueError("database limit")
             temporary.write_bytes(z.read(entry["file"]))
-            data,intact = rows(temporary,at)
+            if ledger is not None and at>time.time()*1000+300000:
+                raise ValueError("future source")
+            data,intact = rows(temporary,at,ledger=ledger)
             if not intact and not data:
                 continue
+            if national:
+                groups={}
+                for row in data:
+                    a,b=struct.unpack_from(">dd",row)
+                    cell=math.floor(a*5+1e-8),math.floor(b*5+1e-8)
+                    if cell in country:
+                        groups.setdefault(cell,[]).append(row)
+                # Reports in areas outside this rotation are genuine sightings.
+                # They supply deployment days, never coverage or negative examples.
+                for (cy,cx),extra in groups.items():
+                    if (cy,cx) not in assigned:
+                        output.write(struct.pack(">qdddi",at,(cy+.5)/5,(cx+.5)/5,0,len(extra)))
+                        for row in extra:
+                            output.write(row)
             for y,x in (entry["cells"] if national else [(lat,lon)]):
                 reach=radius if intact and not entry.get("presence_only") else 0
                 selected=data
                 if national:
                     # Only use a radius entirely within the estimated footprint of the parent query.
                     reach=max(0,reach-111195*math.hypot(y-lat,(x-lon)*math.cos(math.radians(lat)))-100)
-                    selected=[]
-                    for row in data:
-                        a,b=struct.unpack_from(">dd",row)
-                        if math.floor(a*5+1e-8)==int(y*5) and math.floor(b*5+1e-8)==int(x*5):
-                            selected.append(row)
+                    selected=groups.get((int(y*5),int(x*5)),[])
                 if not selected and not reach:
                     continue
                 output.write(struct.pack(">qdddi",at,y,x,reach,len(selected)))
@@ -322,8 +340,13 @@ def main():
         private = args.state/"private.gz"
         if args.remote_state:
             transfer("STATE", private)
+        from archive import Archive
         with (root/"in").open("w+b") as inputs:
-            convert(archive,root/"slice.db",inputs,national)
+            with Archive(args.state,national) as ledger:
+                convert(archive,root/"slice.db",inputs,national,ledger)
+            # This flag belongs to the current process only. The draft uploader
+            # can still archive a validated batch if scoring fails later.
+            (args.state/"reports.ready").touch(mode=0o600)
             inputs.seek(0)
             subprocess.run(["javac","-encoding","UTF-8","-d",str(root),str(MODEL/"RadarModel.java"),
                             str(MODEL/"RadarFeed.java"),str(MODEL/"RadarHistory.java"),

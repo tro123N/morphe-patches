@@ -14,7 +14,8 @@ final class Messradar {
     private Messradar() {}
     static final String ENABLE="mr_enabled", MAP="mr_map", NAV="mr_nav", NUMBERS="mr_numbers",
             SHARE="mr_download", LEVEL="mr_level", DIRECTION="mr_direction";
-    private static final String URL_FEED="https://raw.githubusercontent.com/tro123N/morphe-patches/messradar-data/forecast.mr.gz";
+    private static final String BASE="https://raw.githubusercontent.com/tro123N/morphe-patches/messradar-data/";
+    static final String DAYS=BASE+"days.csv", HISTORY=BASE+"history.csv.gz";
     private static final int CAP=4*1024*1024, LOCAL_SITES=4096;
     private static final ScheduledExecutorService WORK=Executors.newSingleThreadScheduledExecutor(r->{
         Thread th=new Thread(r,"messradar");th.setDaemon(true);return th;
@@ -28,7 +29,16 @@ final class Messradar {
     static volatile boolean numbers;
     private static volatile int min,epoch;
     private static volatile File root;
-    private static volatile long nextPoll, nextRefresh, currentBucket;
+    private static volatile long nextPoll, nextRefresh, currentBucket, validFrom, validUntil, lastCheck, pausedUntil;
+    private static volatile int pollDay=-1, fetchFailures;
+    private static final AtomicInteger revision=new AtomicInteger();
+    static int revision() {return revision.get();}
+    private static void invalidate() {
+        dots=Collections.emptyList();
+        visible=suppressed=0;
+        lastCheck=0;
+        revision.incrementAndGet();
+    }
     private static volatile List<RadarFeed.Point> dots=Collections.emptyList();
     private static volatile RadarFeed.Batch shared;
     private static RadarModel model;
@@ -39,14 +49,27 @@ final class Messradar {
         if(!enabled) return null;
         return area==2 ? local : download && snap!=null ? snap[area] : null;
     }
+    /** This host has its own cooldown. It must not block live data from the App source. */
+    private static boolean paused() {
+        return pausedUntil!=0 && android.os.SystemClock.elapsedRealtime()<pausedUntil;
+    }
+    private static boolean pause(HttpURLConnection conn,int status) {
+        if(status!=403 && status!=429 && status!=503) return false;
+        long delay=RetryPolicy.delay(conn.getHeaderField("Retry-After"),status,System.currentTimeMillis());
+        pausedUntil=android.os.SystemClock.elapsedRealtime()+Math.max(status==403?3600000L:300000L,delay);
+        return true;
+    }
     private static void dailyDownload(int gen) {
         HttpURLConnection conn=null;
         try {
             if(!enabled || !download || gen!=epoch) return;
-            conn=(HttpURLConnection)new URL(URL_FEED.replace("forecast.mr.gz","days.csv")).openConnection();
+            if(paused()) return;
+            conn=(HttpURLConnection)new URL(DAYS).openConnection();
             conn.setInstanceFollowRedirects(false);
+            conn.setUseCaches(false);
             conn.setConnectTimeout(6000);conn.setReadTimeout(10000);
-            if(conn.getResponseCode()!=200) return;
+            int status=conn.getResponseCode();
+            if(pause(conn,status) || status!=200) return;
             ByteArrayOutputStream data=new ByteArrayOutputStream();
             try(InputStream in=conn.getInputStream()){
                 byte[] buf=new byte[4096];
@@ -56,7 +79,7 @@ final class Messradar {
                 }
             }
             RadarDays[] parsed=RadarDays.read(data.toByteArray(),System.currentTimeMillis());
-            if(download && gen==epoch) regional=parsed;
+            synchronized(Messradar.class) { if(enabled && download && gen==epoch) regional=parsed; }
         } catch(IOException | RuntimeException ignored) {
             // The forecast stays usable if the independent statistics are temporarily unavailable.
         } finally {if(conn!=null) conn.disconnect();}
@@ -72,24 +95,39 @@ final class Messradar {
 
     static synchronized void read(Context c) {
         try {
+            boolean on=BlitzerDe.ON && BlitzerDe.pref(c,ENABLE);
+            boolean share=BlitzerDe.pref(c,SHARE);
+            boolean changed=on!=enabled || download!=share || root==null;
+            boolean priorMap=map, priorNav=nav, priorDirection=direction, priorNumbers=numbers;
+            int priorMin=min;
             map=BlitzerDe.pref(c,MAP); nav=BlitzerDe.pref(c,NAV);
             numbers=BlitzerDe.pref(c,NUMBERS);direction=BlitzerDe.pref(c,DIRECTION);
             min=1+BlitzerDe.choice(c,LEVEL,3,0);
-            boolean on=BlitzerDe.ON && BlitzerDe.pref(c,ENABLE);
-            boolean changed=on!=enabled || download!=BlitzerDe.pref(c,SHARE);
             enabled=on;
-            download=BlitzerDe.pref(c,SHARE);
-            if(!on) { progress=new int[5]; dots=Collections.emptyList(); visible=0; }
-            if(!download) { shared=null; sourceState=0; }
-            if(!changed && root!=null) return;
-            epoch++; nextPoll=nextRefresh=0;
+            download=share;
+            if(!changed) {
+                if(priorMap!=map || priorNav!=nav || priorDirection!=direction || priorMin!=min || priorNumbers!=numbers) {
+                    revision.incrementAndGet(); NavPins.kick();
+                }
+                return;
+            }
+            int gen=++epoch;
+            invalidate();
+            if(!on) progress=new int[5];
+            if(!on || !share) { shared=null; regional=null; sourceState=0; }
+            nextPoll=nextRefresh=0;
+            pollDay=-1; fetchFailures=0;
             root=c.getNoBackupFilesDir();
-            if(!on) return;
-            if(root==null) return;
+            if(!on || root==null) return;
             WORK.execute(()->{
+                if(gen!=epoch || !enabled) return;
                 if(download) try(InputStream in=new FileInputStream(file("feed"))) {
-                    shared=RadarFeed.parse(in,System.currentTimeMillis());sourceState=1;
-                } catch(IOException ignored) { shared=null; }
+                    RadarFeed.Batch cached=RadarFeed.parse(in,System.currentTimeMillis());
+                    synchronized(Messradar.class) {
+                        if(gen!=epoch || !enabled || !download) return;
+                        shared=cached;sourceState=1;
+                    }
+                } catch(IOException ignored) { /* Fresh download follows the next pulse. */ }
                 refresh();
             });
         } catch(Throwable e) { enabled=false;diskError=true; }
@@ -100,15 +138,34 @@ final class Messradar {
     static void pulse() {
         if(!enabled || root==null) return;
         long now=System.currentTimeMillis();
-        if(now>=nextRefresh) {
+        if(now>=nextRefresh || now+60000<nextRefresh) {
             nextRefresh=now+60000;
             if(bucket(now)!=currentBucket) WORK.execute(Messradar::refresh);
         }
-        if(download && now>=nextPoll && BlitzerDe.canDownload() && fetching.compareAndSet(false,true)) {
-            int gen=epoch;
-            nextPoll=now+3600000;
-            NET.execute(()->{fetch(gen);dailyDownload(gen);});
-        }
+        if(download && BlitzerDe.canDownload()) request(false);
+    }
+
+    /** User-initiated fetch bypasses the hourly timer, never an explicit opt-out,
+     * an HTTP Retry-After or another in-flight download. No location required. */
+    static synchronized boolean request(boolean manual) {
+        if(!enabled || !download || !BlitzerDe.ON || root==null || paused()) return false;
+        long now=System.currentTimeMillis();
+        int day=RadarModel.day(now);
+        if(!manual && day==pollDay && now<nextPoll && nextPoll<=now+6*3600000L) return false;
+        if(!fetching.compareAndSet(false,true)) return false;
+        int gen=epoch;
+        nextPoll=now+3600000;
+        pollDay=day;
+        NET.execute(()->{
+            try {
+                fetch(gen);
+                dailyDownload(gen);
+            } finally {
+                // fetch enqueues its disk commit here. Completion must come after it.
+                WORK.execute(()->fetching.set(false));
+            }
+        });
+        return true;
     }
 
     /** Called only after a successful fresh mobile SQLite download. No GPS positions, no uploads. */
@@ -121,18 +178,25 @@ final class Messradar {
                 if(gen!=epoch || !enabled || !load()) return;
                 List<RadarModel.Hit> hits=new ArrayList<>();
                 double far=0;
+                boolean complete=intact;
+                int usable=0;
                 for(BlitzerDe.Cam c:rows) {
                     if(!BlitzerDe.fromApp(c) || (c.id&(1L<<42))==0 || c.hazard()) continue;
+                    if(!RadarModel.valid(c.lat,c.lng) || c.reported>at+300000 ||
+                            (c.reported>0 && at-c.reported>12*3600000L && c.group!=BlitzerDe.G_TRAILER)) {
+                        complete=false;
+                        continue;
+                    }
+                    usable++;
                     far=Math.max(far,RadarModel.distance2(lat,lon,c.lat,c.lng));
                     if(c.group==BlitzerDe.G_POLICE) continue;
-                    if(c.reported>at+300000 || (c.reported>0 && at-c.reported>12*3600000L && c.group!=BlitzerDe.G_TRAILER)) continue;
                     double angle=NavigationModels.reportedCourse(c.desc);
                     if(Double.isNaN(angle)) angle=NavigationModels.reportedCourse(c.where);
                     hits.add(new RadarModel.Hit(c.lat,c.lng,c.id,RadarModel.street(c.where),
                             Double.isNaN(angle)?-1:(int)angle,c.confirmed));
                 }
                 // Outside the conservative reach keep recurrences, never count a missing row as an absence.
-                double reach=intact && rows.size()>=2 ? .9*Math.sqrt(far) : 0;
+                double reach=complete && usable>=2 ? Math.min(50000,.9*Math.sqrt(far)) : 0;
                 if(model.ingest(at,lat,lon,hits,reach)) {
                     dirty=true;latest=at;
                     if(!scheduled) {
@@ -159,8 +223,14 @@ final class Messradar {
         Files.move(tmp.toPath(),dest.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
     }
     private static void refresh() {
-        if(root==null || !load()) return;
+        int gen=epoch;
+        if(root==null) return;
         long now=System.currentTimeMillis();
+        // Even a damaged local file must not hide a verified public forecast.
+        if(!load()) {
+            publish(gen,now,new ArrayList<>());
+            return;
+        }
         int day=RadarModel.day(now),slot=RadarModel.slot(now);
         if(pruned!=day){model.prune(now);pruned=day;dirty|=file("state").exists();}
         if(dirty) {
@@ -201,15 +271,29 @@ final class Messradar {
                     10*i,10*i+10,100*model.probability[i]/nBin,100.0*model.observed[i]/nBin,model.observed[i],nBin));
         }
         table=lines.toString();
-        RadarFeed.Batch other=shared;
-        if(download && other!=null) all.addAll(other.current(now));
-        dots=Collections.unmodifiableList(all);
-        currentBucket=bucket(now);
-        if(!all.isEmpty()) NavPins.kick();
+        publish(gen,now,all);
     }
 
-    static void clear() {
-        epoch++;dots=Collections.emptyList();regional=null;local=null;shared=null;nextPoll=System.currentTimeMillis()+3600000;
+    private static void publish(int gen,long now,List<RadarFeed.Point> all) {
+        RadarFeed.Batch other=shared;
+        if(download && other!=null) all.addAll(other.current(now));
+        java.time.LocalDateTime start=java.time.LocalDate.ofEpochDay(RadarModel.day(now)).atTime(4*RadarModel.slot(now),0);
+        synchronized(Messradar.class) {
+            if(gen!=epoch || !enabled) return;
+            validFrom=start.atZone(RadarModel.ZONE).toInstant().toEpochMilli();
+            validUntil=start.plusHours(4).atZone(RadarModel.ZONE).toInstant().toEpochMilli();
+            dots=Collections.unmodifiableList(all);
+            currentBucket=bucket(now);
+            revision.incrementAndGet();
+        }
+        if(!all.isEmpty() || visible>0) NavPins.kick();
+    }
+
+    static synchronized void clear() {
+        epoch++; invalidate(); regional=null; local=null; shared=null;
+        nextPoll=System.currentTimeMillis()+3600000;
+        pollDay=RadarModel.day(System.currentTimeMillis());
+        NavPins.kick();
         WORK.execute(()->{
             model=new RadarModel(LOCAL_SITES);dirty=false;latest=0;sourceState=0;dropped.set(0);diskError=false;
             progress=new int[5];table="";sites=eligible=visible=suppressed=0;updates=events=samples=checked=overflow=0;
@@ -221,13 +305,21 @@ final class Messradar {
     }
     private static void fetch(int gen) {
         HttpURLConnection conn=null;
+        int status=0;
         try {
             if(gen!=epoch || !enabled || !download) return;
-            conn=(HttpURLConnection)new URL(URL_FEED).openConnection();
-            conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(6000);conn.setReadTimeout(10000);
-            conn.setRequestProperty("Accept-Encoding","identity");
-            int status=conn.getResponseCode();
-            if(status==404) {sourceState=2;nextPoll=System.currentTimeMillis()+6*3600000L;return;}
+            for(String file:new String[]{"forecast-v2.mr.gz","forecast.mr.gz"}) {
+                if(gen!=epoch || !enabled || !download) return;
+                conn=(HttpURLConnection)new URL(BASE+file).openConnection();
+                conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(6000);conn.setReadTimeout(10000);
+                conn.setRequestProperty("Accept-Encoding","identity");
+                conn.setUseCaches(false);
+                status=conn.getResponseCode();
+                if(pause(conn,status)) throw new IOException("forecast paused");
+                if(status!=404) break;
+                conn.disconnect(); conn=null;
+            }
+            if(status==404) { if(gen==epoch) {sourceState=2;nextPoll=System.currentTimeMillis()+300000L;} return; }
             if(status!=200 || conn.getContentLength()>CAP) throw new IOException("forecast response");
             ByteArrayOutputStream data=new ByteArrayOutputStream();
             try(InputStream in=conn.getInputStream()){
@@ -239,25 +331,54 @@ final class Messradar {
             }
             byte[] bytes=data.toByteArray();
             RadarFeed.Batch result=RadarFeed.parse(new ByteArrayInputStream(bytes),System.currentTimeMillis());
+            if(gen==epoch) fetchFailures=0;
             WORK.execute(()->{
-                if(gen!=epoch || !enabled || !download || (shared!=null && result.at<shared.at)) return;
+                if(gen!=epoch || !enabled || !download) return;
+                RadarFeed.Batch old=shared;
+                if(old!=null && old.at>=result.at && old.at<=System.currentTimeMillis()+300000L
+                        && (old.at>result.at || old.evidence || !result.evidence)) {
+                    sourceState=old.at>result.at ? 3 : 1;
+                    if(sourceState==1) lastCheck=System.currentTimeMillis();
+                    return;
+                }
                 try {
                     File tmp=file("fetch");
                     try(FileOutputStream out=new FileOutputStream(tmp)){out.write(bytes);}
-                    commit(tmp,file("feed"));shared=result;sourceState=1;refresh();
-                } catch(IOException e){sourceState=3;}
+                    synchronized(Messradar.class) {
+                        if(gen!=epoch || !enabled || !download) { tmp.delete(); return; }
+                        commit(tmp,file("feed"));shared=result;sourceState=1;lastCheck=System.currentTimeMillis();
+                    }
+                    refresh();
+                } catch(IOException e){if(gen==epoch)sourceState=3;}
             });
-        } catch(IOException | RuntimeException e) {if(gen==epoch)sourceState=3;}
-        finally {if(conn!=null)conn.disconnect();fetching.set(false);}
+        } catch(IOException | RuntimeException e) {
+            if(gen==epoch) {
+                sourceState=3;
+                // At the day boundary the publisher may not yet have released today's file.
+                // Retry a stale file or connectivity failure with backoff, honour server pauses.
+                if(status!=403 && status!=429 && status!=503) {
+                    nextPoll=System.currentTimeMillis()+Math.min(3_600_000L,300_000L<<Math.min(4,fetchFailures));
+                    fetchFailures=Math.min(fetchFailures+1,4);
+                }
+            }
+        } finally {if(conn!=null)conn.disconnect();}
     }
 
+    private static boolean current() {
+        if(!enabled || dots.isEmpty() || !BlitzerDe.ON || BlitzerWarn.countryMuted()) return false;
+        long at=System.currentTimeMillis();
+        return at>=validFrom && at<validUntil;
+    }
     static boolean wanted() {
-        return enabled && !dots.isEmpty() && BlitzerDe.ON && BlitzerDe.MAP && !BlitzerWarn.countryMuted()
-                && (Gps.navigatingNow()?nav:map);
+        return BlitzerDe.MAP && current() && (Gps.navigatingNow()?nav:map);
     }
-
+    /** Recheck a held tap after a possible time-window or data change. */
+    static boolean displayed(RadarFeed.Point point) {
+        return wanted() && dots.contains(point);
+    }
     /** Worker, at most once a second. Keep individual reports out of the UI, including real pins beside the dot. */
     static List<RadarFeed.Point> nearby(double[] centre) {
+        int gen=revision();
         if(centre==null || centre[2]<13 || !wanted() || currentBucket!=bucket(System.currentTimeMillis()))
             return Collections.emptyList();
         double radius=centre[2]>=16?3000:10000;
@@ -283,15 +404,22 @@ final class Messradar {
                     travel=NavigationModels.travel();
                 if(!Double.isNaN(travel) && Roads.turn(travel,p.heading)>110) continue;
             }
-            for(RadarFeed.Point other:result)
-                if(RadarModel.distance2(p.lat,p.lon,other.lat,other.lon)<400) continue outer;
             for(BlitzerDe.Cam c:live.computeIfAbsent(BlitzerDe.tile(p.lat,p.lon),
                     ignored->BlitzerDe.near(p.lat,p.lon)))
-                if(RadarModel.distance2(p.lat,p.lon,c.lat,c.lng)<3600){blocked++;continue outer;}
+                if(!c.hazard() && c.group!=BlitzerDe.G_POLICE &&
+                        RadarModel.distance2(p.lat,p.lon,c.lat,c.lng)<=3600 &&
+                        BlitzerDe.young(c) && AppData.currentMobile(c)) {blocked++;continue outer;}
+            for(int j=0;j<result.size();j++) {
+                RadarFeed.Point other=result.get(j);
+                if(RadarModel.distance2(p.lat,p.lon,other.lat,other.lon)>=400) continue;
+                // Both forecasts can reflect the same event. Select by evidence, not by severity.
+                if(p.history()!=other.history()?p.history():p.windows>other.windows) result.set(j,p);
+                continue outer;
+            }
             result.add(p);
         }
         suppressed=blocked;
-        return result;
+        return gen==revision()?result:Collections.emptyList();
     }
 
     // Counts for the current time slot. None of these ratios is a predicted probability.
@@ -314,12 +442,41 @@ final class Messradar {
         return BlitzerDe.f("Brier %.3f · Basis %.3f · Kalibrierfehler %.1f %% · Zeitmodell %.0f %%",
                 "Brier %.3f · baseline %.3f · calibration error %.1f %% · time model %.0f %%",brier,reference,100*calibration,100*mix);
     }
+    private static String berlin(long at) {
+        return java.time.Instant.ofEpochMilli(at).atZone(RadarModel.ZONE)
+                .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM. HH:mm",Locale.ROOT));
+    }
+
     static String source() {
+        if(!enabled) return t("Messradar aus","Messradar off");
         if(!download) return t("Nur lokale Beobachtungen","Local observations only");
-        if(sourceState==2) return t("Noch keine zentrale Prognosedatei","No central forecast published yet");
+        if(fetching.get()) return t("Prognose wird aktualisiert …","Updating forecast …");
         RadarFeed.Batch batch=shared;
-        if(batch!=null && RadarModel.day(batch.at)==RadarModel.day(System.currentTimeMillis()))
-            return BlitzerDe.f("Zentrale Punkte %d","Central dots %d",batch.current(System.currentTimeMillis()).size());
-        return t("Keine aktuelle zentrale Prognose","No current central forecast");
+        String warning=paused()?t("Abruf pausiert · Serverlimit","Download paused · server limit"):
+                sourceState==2?t("Noch keine zentrale Prognosedatei","No central forecast published yet"):
+                sourceState==3?t("Abruf fehlgeschlagen","Download failed"):"";
+        long now=System.currentTimeMillis();
+        if(batch!=null && RadarModel.day(batch.at)==RadarModel.day(now) && batch.at<=now+300000L) {
+            int count=batch.current(now).size();
+            String summary=BlitzerDe.f("%d Punkte · Stand %s Uhr (Berlin)","%d dots · updated %s (Berlin)",
+                    count,berlin(batch.at));
+            if(batch.sampledAt>0) {
+                summary+="\n"+BlitzerDe.f("Letzte Stichprobe %s Uhr (Berlin) · %d Standorte im Bestand",
+                        "Latest sample %s (Berlin) · %d sites in history",berlin(batch.sampledAt),batch.sites);
+                if(now-batch.sampledAt>=4*3600000L)
+                    summary+="\n"+t("Seit mindestens vier Stunden keine neue Stichprobe.",
+                            "No new sample for at least four hours.");
+            }
+            if(lastCheck>0) summary+="\n"+BlitzerDe.f("Geprüft um %s Uhr (Berlin)","Checked at %s (Berlin)",berlin(lastCheck));
+            RadarDays days=daily(1);
+            if(days!=null) summary+="\n"+BlitzerDe.f("Kalendertage mit Daten im Gesamtgebiet · %d",
+                    "Calendar days with data across all areas · %d",days.count);
+            if(count==0) summary+="\n"+t("Für das aktuelle Zeitfenster fehlen ausreichend belegte Standorte.",
+                    "No sites have enough evidence for the current time window.");
+            return summary+(warning.isEmpty()?"":"\n"+warning);
+        }
+        String stale=t("Keine aktuelle zentrale Prognose","No current central forecast");
+        if(batch!=null && batch.at<now) stale+=" · "+berlin(batch.at);
+        return warning.isEmpty()?stale:batch==null?warning:stale+"\n"+warning;
     }
 }

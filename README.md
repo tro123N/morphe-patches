@@ -51,9 +51,9 @@ Unter **Blitzer.de → Blitzer.me im Hintergrund** lassen sich Warnabstand, Ton 
 
 ## Messradar
 
-**Blitzer.de → Messradar** zeigt, an welchen Stellen zu ähnlichen Zeiten wiederholt mobile Blitzer gemeldet wurden. Der Patch lernt lokal aus frischen Antworten der App-Quelle. Kleine Punkte erscheinen erst nach mehreren beobachteten Tagen. Gelb, Orange und Rot zeigen eine steigende Meldechance an. Ein aktueller Hinweis hat Vorrang. Prognosen lösen keinen Alarm aus.
+**Blitzer.de → Messradar** zeigt auf der Karte und in der Navigation kleine Punkte an Stellen, an denen zu ähnlichen Zeiten wiederholt mobile Blitzer gemeldet wurden. Gelb, Orange und Rot stehen für eine steigende Meldechance. Ein Tipp auf den Punkt zeigt den Verlauf. So bedeutet **10/60** zehn erkannte Einsatztage in den letzten 60 abgeschlossenen Tagen. Eine aktuelle Blitzermeldung in der Nähe hat Vorrang. Prognosen lösen keinen Alarm aus.
 
-Die lokale Datenbank startet leer. Die gemeinsame Prognose für Deutschland wird standardmäßig von GitHub geladen. Duisburg und Umgebung werden in jedem Lauf aktualisiert. Unter **Messradar → Tagesverlauf** stehen tägliche Standortzahlen, beobachtete Zeitfenster und der Vergleich der letzten beiden Wochen. GitHub sieht die IP-Adresse. Der Download lässt sich unter Messradar abschalten. [Lernphase, Anzeige und Prüfung der Prognosen](docs/messradar.md)
+Ein zentraler Sammler wertet Meldungen für Deutschland aus, auch wenn Maps geschlossen ist. Der Patch lädt die gemeinsame Prognose standardmäßig von GitHub. Unter **Messradar → Prognose jetzt aktualisieren** lässt sich der neueste Stand ohne erneutes Patchen abrufen. GitHub sieht die IP-Adresse. Der Download lässt sich abschalten. In der Lernphase können trotz vieler Meldungen noch alle Punkte fehlen. [Anzeige, Datenbasis und Grenzen der Prognose](docs/messradar.md)
 
 ## Was der Patch kann
 

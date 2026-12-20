@@ -27,12 +27,22 @@ public final class AppLoadingTest {
     private static volatile String body = "{\"pois\":[]}";
     private static final List<String> boxes = new CopyOnWriteArrayList<>();
 
+    private static volatile int radarStatus = 200, radarRequests;
+    private static volatile byte[] radarResponse;
+
     private static final class Connection extends HttpURLConnection {
         Connection(URL url) { super(url); }
         public void connect() {}
         public void disconnect() {}
         public boolean usingProxy() { return false; }
         public int getResponseCode() {
+            if ("raw.githubusercontent.com".equals(url.getHost()) && !getUseCaches() && url.getQuery()==null) {
+                if (url.toString().equals(Messradar.DAYS)) return 404;
+                if (url.getPath().equals("/tro123N/morphe-patches/messradar-data/forecast-v2.mr.gz")) {
+                    radarRequests++;
+                    return radarStatus;
+                }
+            }
             if (!url.getPath().endsWith("/markers")) {
                 unexpected++;
                 throw new AssertionError("Unexpected network attempt");
@@ -42,6 +52,7 @@ public final class AppLoadingTest {
         }
         public String getHeaderField(String name) { return "Retry-After".equals(name) ? "123" : null; }
         public InputStream getInputStream() {
+            if ("raw.githubusercontent.com".equals(url.getHost())) return new ByteArrayInputStream(radarResponse);
             String reply = body;
             if (clusters > 0) {
                 clusters--;
@@ -237,7 +248,7 @@ public final class AppLoadingTest {
         }
         check("server pause survives source changes", paused == 2 && boxes.size() == before + 1);
         radar();
-        check("only the fake marker service was used", unexpected == 0);
+        check("only the fake marker and forecast services were used", unexpected == 0);
     }
 
     @SuppressWarnings("unchecked")
@@ -273,13 +284,76 @@ public final class AppLoadingTest {
         Cam real=AppData.camera(505,51.4503,6.75,1,"50","Teststr.",2,false);
         long key=tile(real.lat,real.lng);
         tiles.put(key,Collections.singletonList(real));
+        Map<Long,Object> snaps=(Map<Long,Object>)field(AppData.class,"SNAPS").get(null);
+        long cell=(long)Math.floor((real.lat+90)/AppData.CELL)<<32 | (long)Math.floor((real.lng+180)/AppData.CELL);
+        int gen=field(AppData.class,"GENERATION").getInt(null);
+        Constructor<?> ctor=Class.forName(AppData.class.getName()+"$Snap").getDeclaredConstructors()[0];
+        ctor.setAccessible(true);
+        snaps.put(cell,ctor.newInstance(System.currentTimeMillis(),Collections.singletonList(real),51.4,6.6,51.6,6.8,gen));
         check("nearby live camera hides forecast",Messradar.nearby(centre).isEmpty() && Messradar.suppressed==1);
+        snaps.put(cell,ctor.newInstance(System.currentTimeMillis(),Collections.emptyList(),51.4,6.6,51.6,6.8,gen));
+        check("forecast returns on withdrawal even with an old pin in cache",Messradar.nearby(centre).size()==1);
         tiles.remove(key);
-        check("forecast returns after live camera leaves",Messradar.nearby(centre).size()==1);
+        snaps.remove(cell);
         MAP=false;
         Messradar.clear();
         await(()->!state.exists());
         check("radar reset removes learned state",!state.exists());
+        forecastUpdates(ctx,centre);
+    }
+
+    private static byte[] forecast(long at, double lat) throws Exception {
+        RadarModel model=new RadarModel(100);
+        java.time.ZonedDateTime end=java.time.Instant.ofEpochMilli(at).atZone(RadarModel.ZONE);
+        for(int i=12;i>0;i--) {
+            model.ingest(end.minusDays(i).toInstant().toEpochMilli(),51.5,6.7,
+                    Collections.singletonList(new RadarModel.Hit(lat,6.75,i,1,-1,true)),true);
+        }
+        java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+        RadarFeed.exportEvidence(model,at,at,out);
+        return out.toByteArray();
+    }
+
+    private static void forecastUpdates(android.content.Context ctx, double[] centre) throws Exception {
+        java.util.concurrent.atomic.AtomicBoolean busy=(java.util.concurrent.atomic.AtomicBoolean)
+                field(Messradar.class,"fetching").get(null);
+        MAP=true;
+        check("manual update respects opt-out",!Messradar.request(true));
+        prefs(ctx).edit().putBoolean(Messradar.SHARE,true).apply();
+        Messradar.read(ctx);
+        long at=System.currentTimeMillis();
+        byte[] initial=forecast(at,51.45);
+        radarResponse=initial;
+        check("first shared download starts",Messradar.request(true));
+        await(()->!busy.get());
+        List<RadarFeed.Point> loaded=Messradar.nearby(centre);
+        check("empty installation gets shared dots and history",loaded.size()==1 && loaded.get(0).shared &&
+                loaded.get(0).recent()==12 && loaded.get(0).observed()==12 && radarRequests==1);
+        check("automatic updates wait an hour",!Messradar.request(false));
+        prefs(ctx).edit().putBoolean(Messradar.MAP,false).putBoolean(Messradar.NAV,true).apply();
+        Messradar.read(ctx);
+        check("map can hide forecasts",Messradar.nearby(centre).isEmpty());
+        field(Gps.class,"navigating").setBoolean(null,true);
+        check("navigation independently shows an unreported site",Messradar.nearby(centre).size()==1);
+        radarResponse=forecast(at+1,51.451);
+        check("manual refresh bypasses hourly timer",Messradar.request(true));
+        await(()->!busy.get());
+        RadarFeed.Point latest=Messradar.nearby(centre).get(0);
+        check("new coordinates replace old tap target",latest.lat==51.451 && !Messradar.displayed(loaded.get(0)));
+        for(byte[] bytes:new byte[][]{ initial, new byte[]{1,2,3} }) {
+            radarResponse=bytes;
+            check("repeat request runs",Messradar.request(true));
+            await(()->!busy.get());
+            check("older or broken data cannot overwrite current dots",Messradar.displayed(latest));
+        }
+        radarStatus=429;
+        check("rate-limited request starts",Messradar.request(true));
+        await(()->!busy.get());
+        check("manual retry honours server pause and retains data",!Messradar.request(true) &&
+                Messradar.displayed(latest) && radarRequests==5);
+        field(Gps.class,"navigating").setBoolean(null,false);
+        MAP=false;
+        Messradar.clear();
     }
 
     /** Optional wall-clock comparison. Can run against the original v2.45.0 classes too. */

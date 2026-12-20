@@ -37,6 +37,93 @@ final class Details {
         showSheet(a, cam == null ? null : BlitzerDe.withTwin(cam));
     }
 
+    private static LinearLayout panel(Activity a, Dialog d, int accent) {
+        // The sheet: its grabber stays at the top, what is below scrolls (Sheet: three quarters up, more when pulled).
+        LinearLayout panel = new LinearLayout(a);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(0, dp(a, 8), 0, 0);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(pal.card);
+        float r = dp(a, 24);
+        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        bg.setStroke(dp(a, 2), accent);
+        panel.setBackground(bg);
+        panel.addView(grabber(a, d));
+        return panel;
+    }
+
+    private static LinearLayout content(Activity a) {
+        LinearLayout sheet = new LinearLayout(a);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setPadding(dp(a, 22), dp(a, 2), dp(a, 22), dp(a, 22));
+        return sheet;
+    }
+
+    private static void showPanel(Activity a, Dialog d, LinearLayout panel, LinearLayout sheet) {
+        ScrollView scroll = new ScrollView(a);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scroll.addView(sheet);
+        panel.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        Sheet.show(d, panel, scroll);
+    }
+
+    /** Forecasts have no live report, confirmation actions or comments to request. */
+    static void forecast(Activity a, RadarFeed.Point p) {
+        if (a == null || a.isFinishing()) return;
+        try {
+            pal = palette(a);
+            Dialog d = new Dialog(a);
+            d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            LinearLayout panel = panel(a, d, RadarMarker.color(p.level));
+            LinearLayout sheet = content(a);
+            TextView title = text(a, 15, true, pal.primary);
+            title.setText("Messradar · " + BlitzerDe.f("%02d–%02d Uhr (Berlin)", "%02d–%02d (Berlin)",
+                    4 * p.slot, 4 * (p.slot + 1)));
+            sheet.addView(title);
+
+            String level = p.level == 3 ? BlitzerDe.t("Hoch", "High")
+                    : p.level == 2 ? BlitzerDe.t("Erhöht", "Elevated") : BlitzerDe.t("Gelegentlich", "Occasional");
+            String chance = Messradar.numbers && p.percent > 0 ? p.percent + " %" : level;
+            TextView summary = text(a, 22, true, pal.onSurface);
+            summary.setText(BlitzerDe.t("Meldechance", "Report chance") + " · " + chance);
+            summary.setPadding(0, dp(a, 6), 0, dp(a, 6));
+            sheet.addView(summary);
+            TextView note = text(a, 14, false, pal.onSurfaceVariant);
+            note.setText(BlitzerDe.t("Historische Schätzung. Eine aktuelle Kontrolle ist damit nicht bestätigt.",
+                    "Historical estimate. This does not confirm a current camera."));
+            note.setPadding(0, 0, 0, dp(a, 18));
+            sheet.addView(note);
+
+            // Deployment days can include reports outside a full observation. Keep totals separate.
+            if (p.history()) {
+                sheet.addView(fact(a, new String[]{BlitzerDe.t("Einsatztage · letzte 60 Tage",
+                        "Deployment days · last 60 days"), String.valueOf(p.recent())}));
+                sheet.addView(fact(a, new String[]{BlitzerDe.t("Tage mit Beobachtung · letzte 60 Tage",
+                        "Days observed · last 60 days"), String.valueOf(p.observed())}));
+                if (p.lastDeployment() >= 0) {
+                    String date = java.time.LocalDate.ofEpochDay(p.lastDeployment()).format(
+                            java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy", java.util.Locale.ROOT));
+                    sheet.addView(fact(a, new String[]{BlitzerDe.t("Letzter erkannter Einsatz", "Last detected deployment"), date}));
+                }
+                sheet.addView(fact(a, new String[]{BlitzerDe.t("Meldungen in vergleichbaren Zeitfenstern",
+                        "Reports in comparable time windows"), p.slotHits + " / " + p.windows}));
+            }
+            sheet.addView(fact(a, new String[]{BlitzerDe.t("Einsatztage · letzte 730 Tage", "Deployment days · last 730 days"),
+                    String.valueOf(p.events)}));
+            TextView source = text(a, 13, false, pal.onSurfaceVariant);
+            source.setText(p.shared ? BlitzerDe.t("Gemeinsame Datei", "Shared file")
+                    : BlitzerDe.t("Auf diesem Gerät", "On this device"));
+            source.setPadding(0, 0, 0, dp(a, 14));
+            sheet.addView(source);
+            TextView close = button(a, BlitzerDe.t("Schließen", "Close"), pal.cardHighest, false);
+            close.setOnClickListener(v -> closeSheetOf(d));
+            sheet.addView(close, new LinearLayout.LayoutParams(-1, dp(a, 48)));
+            showPanel(a, d, panel, sheet);
+        } catch (Throwable t) {
+            BlitzerDe.log("messradar details: " + t);
+        }
+    }
+
     private static void showSheet(Activity a, BlitzerDe.Cam cam) {
         if (a == null || cam == null || a.isFinishing()) return;
         try {
@@ -44,20 +131,8 @@ final class Details {
             Trace.event("details: " + cam.code + " " + cam.id);
             Dialog d = new Dialog(a);
             d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-            // The sheet: its grabber stays at the top, what is below scrolls (Sheet: three quarters up, more when pulled).
-            LinearLayout panel = new LinearLayout(a);
-            panel.setOrientation(LinearLayout.VERTICAL);
-            panel.setPadding(0, dp(a, 8), 0, 0);
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(pal.card);
-            float r = dp(a, 24);
-            bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-            bg.setStroke(dp(a, 2), accent(cam));
-            panel.setBackground(bg);
-            panel.addView(grabber(a, d));
-            LinearLayout sheet = new LinearLayout(a);
-            sheet.setOrientation(LinearLayout.VERTICAL);
-            sheet.setPadding(dp(a, 22), dp(a, 2), dp(a, 22), dp(a, 22));
+            LinearLayout panel = panel(a, d, accent(cam));
+            LinearLayout sheet = content(a);
 
             // What it is, where, the facts and the description: built again in place when the map's details come.
             LinearLayout top = new LinearLayout(a);
@@ -93,11 +168,7 @@ final class Details {
             buttons.addView(close, new LinearLayout.LayoutParams(0, dp(a, 48), 1f));
             sheet.addView(buttons);
 
-            ScrollView scroll = new ScrollView(a);
-            scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-            scroll.addView(sheet);
-            panel.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            Sheet.show(d, panel, scroll);
+            showPanel(a, d, panel, sheet);
             // The app's databases have no report or confirmation times. The app's map does; fetch them for this
             // point and fill them in where the sheet shows them (cached: the first time only) -- the sheet stays open.
             if (BlitzerDe.needsDetails(cam)) {
