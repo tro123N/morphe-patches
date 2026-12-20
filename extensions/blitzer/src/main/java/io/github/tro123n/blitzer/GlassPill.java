@@ -41,8 +41,10 @@ final class GlassPill {
     float presence() {return (float)(1-handover);}
     float material() {return (float)Math.min(1,Math.max(0,material.value));}
     float rim() {return material()*Math.max(0,(presence()-.45f)/.55f);}
-    float deviation() {
-        return (float)(squash*(1-Math.abs(easedSign))-easedSign*Math.abs(squash));
+    float deviation() {return (float)visibleSquash();}
+
+    private double visibleSquash() {
+        return squash*(1-Math.abs(easedSign))-easedSign*Math.abs(squash);
     }
 
     void reset(float pos) {
@@ -98,8 +100,10 @@ final class GlassPill {
             if(Math.abs(easedSign-sign)<.01) easedSign=sign;
         }
         track(travel.value/density,dt);
+        // Like GlassPillMotion.tick, settle on the deformation after the
+        // direction change. The raw acceleration can outlive the visible rim.
         if(arrived && x.value==0 && y.value==0 && material.value==0 &&
-                handover==1 && Math.abs(squash)<.0005) {
+                handover==1 && Math.abs(visibleSquash())<.0005) {
             reset((float)target);
             return false;
         }

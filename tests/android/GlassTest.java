@@ -54,6 +54,17 @@ public class GlassTest {
             assertEquals(0,model.presence(),0f);
             assertEquals(0,model.deviation(),0f);
         }
+        // BitChord 7fea3d11: reverse after the first frame on a 79.5 dp tab.
+        // The last frame is #65, even though residual acceleration remains.
+        GlassPill reverse=new GlassPill();
+        reverse.reset(0);
+        reverse.animateTo(238.5f);
+        assertTrue(reverse.advance(1d/60,238.5f,3));
+        reverse.animateTo(0);
+        for(int frame=2;frame<65;frame++) assertTrue(reverse.advance(1d/60,238.5f,3));
+        assertFalse(reverse.advance(1d/60,238.5f,3));
+        assertEquals(0,reverse.position(),0f);
+        assertEquals(0,reverse.deviation(),0f);
     }
 
     private static void send(View tab,int action,float x,float y) {
