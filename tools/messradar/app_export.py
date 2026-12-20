@@ -32,7 +32,9 @@ def sample(model, direct, rows, archive, temporary, areas):
     def field(name):
         return re.search(r'String '+name+' = "([^"]+)"',source)[1]
     version=field("APP_VERSION")
-    base=field("MOBILE_URL")
+    # Some releases already pin v4 on the base endpoint. Normalize only that
+    # exact suffix before URL validation so a second query is never appended.
+    base=field("MOBILE_URL").removesuffix("?v=4")
     if not base.startswith("https://data-ssl.atudo.net/") or "?" in base or "#" in base:
         raise ValueError("review app host")
     session=uuid.uuid4().hex
