@@ -35,6 +35,71 @@ public class OverlayTest {
         v.layout(0,0,1236,2676);
     }
 
+    @Test public void expandedCardUsesUpperRightBelowGuidanceAndScrollsBeforeTheButtons() throws Exception {
+        put(App.class,"started",true);
+        put(App.class,"app",RuntimeEnvironment.getApplication());
+        put(Gps.class,"resumed",1);
+        put(Gps.class,"navigating",true);
+        BlitzerDe.ON=BlitzerDe.CHIP=true;
+        BlitzerDe.CARD_MINI=false;
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout root=new FrameLayout(a);
+        a.setContentView(root);
+        View map=new SurfaceView(a);
+        root.addView(map,new FrameLayout.LayoutParams(-1,-1));
+        View green=new View(a);
+        green.setBackgroundColor(Color.rgb(0,128,63));
+        root.addView(green,new FrameLayout.LayoutParams(-1,450,Gravity.TOP));
+        View button=new View(a);
+        button.setClickable(true);
+        FrameLayout.LayoutParams buttonPos=new FrameLayout.LayoutParams(168,168,Gravity.TOP|Gravity.RIGHT);
+        buttonPos.topMargin=1000;
+        root.addView(button,buttonPos);
+        BlitzerBanner.CardView card=new BlitzerBanner.CardView(a,1f);
+        put(BlitzerBanner.class,"host",new WeakReference<>(a));
+        put(BlitzerBanner.class,"box",new WeakReference<>(card));
+        FrameLayout.LayoutParams anchor=new FrameLayout.LayoutParams(630,-2,Gravity.TOP|Gravity.RIGHT);
+        anchor.rightMargin=30;
+        anchor.topMargin=722;
+        root.addView(card,anchor);
+        for(int i=0;i<card.getChildCount();i++)card.getChildAt(i).setVisibility(View.GONE);
+        card.setPadding(0,0,0,0);
+        card.addView(new View(a),0,new android.widget.LinearLayout.LayoutParams(-1,138));
+        card.actions.setVisibility(View.VISIBLE);
+        card.panel.addView(new View(a),new android.widget.LinearLayout.LayoutParams(-1,1250));
+        put(BlitzerBanner.class,"panelOpen",true);
+        // A previous obstruction had parked the small face on the left.
+        put(BlitzerBanner.class,"evadeX",-550);
+        card.setTranslationX(-550);
+        layout(root);
+        Method open=BlitzerBanner.class.getDeclaredMethod("fitOpening",BlitzerBanner.CardView.class);
+        open.setAccessible(true);
+        open.invoke(null,card);
+        layout(root);
+        open.invoke(null,card);
+        assertEquals(576,card.getX(),1f);
+        assertEquals(green.getBottom()+24,card.getY(),1f);
+        assertEquals(button.getTop()-24,card.getY()+card.getHeight(),1f);
+        assertTrue(card.actions.canScrollVertically(1));
+        assertEquals(722,anchor.topMargin);
+        // A new header must displace the card even during renderer replacement.
+        map.setVisibility(View.GONE);
+        green.getLayoutParams().height=545;
+        green.requestLayout();
+        layout(root);
+        open.invoke(null,card);
+        layout(root);
+        open.invoke(null,card);
+        assertEquals(576,card.getX(),1f);
+        assertEquals(569,card.getY(),1f);
+        assertTrue(card.getY()+card.getHeight()<=button.getTop()-24);
+        put(BlitzerBanner.class,"host",new WeakReference<>(null));
+        put(BlitzerBanner.class,"box",new WeakReference<>(null));
+        put(BlitzerBanner.class,"panelOpen",false);
+        put(Gps.class,"navigating",false);
+        a.finish();
+    }
+
     @Test public void visibleControlsAndStableReturn() throws Exception {
         Application app=RuntimeEnvironment.getApplication();
         put(App.class,"started",true);

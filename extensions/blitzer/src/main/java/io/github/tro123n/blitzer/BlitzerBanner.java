@@ -381,6 +381,7 @@ final class BlitzerBanner {
     static final class CardView extends LinearLayout {
         final float scale;
         final LinearLayout alert, idle, panel, texts, extra, statusRow;
+        final ActionViewport actions;
         final TextView distance, title, sub, speed, main, status, avoid, report, drive, explain, hint;
         final CardParts.IconRing ring;
         final CardParts.LimitSign sign;
@@ -657,10 +658,13 @@ final class BlitzerBanner {
             // The actions, a tap away (filled as they open).
             panel = new LinearLayout(a);
             panel.setOrientation(VERTICAL);
-            panel.setVisibility(GONE);
+            actions = new ActionViewport(a);
+            actions.setVisibility(GONE);
+            actions.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
+            actions.addView(panel, new FrameLayout.LayoutParams(-1,-2));
             LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             pl.topMargin = dp(a, 6);
-            addView(panel, pl);
+            addView(actions, pl);
         }
 
         /** A pill-shaped button as Maps' own (its colours set where it shows). */
@@ -680,6 +684,44 @@ final class BlitzerBanner {
             LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             l.topMargin = dp(a, 10);
             return l;
+        }
+
+        // The status stays visible. When Maps only leaves a short gap above
+        // its action buttons, scroll the commands inside that gap.
+        static final class ActionViewport extends android.widget.ScrollView {
+            int limit=Integer.MAX_VALUE;
+
+            ActionViewport(Context c) { super(c); }
+
+            @Override protected void onMeasure(int ws,int hs) {
+                int mode=MeasureSpec.getMode(hs);
+                if(limit<Integer.MAX_VALUE && (mode==MeasureSpec.UNSPECIFIED || MeasureSpec.getSize(hs)>limit))
+                    hs=MeasureSpec.makeMeasureSpec(limit,mode==MeasureSpec.EXACTLY ? mode : MeasureSpec.AT_MOST);
+                super.onMeasure(ws,hs);
+            }
+        }
+
+        boolean limitActions(int w,int base) {
+            int limit=Integer.MAX_VALUE;
+            if(panelOpen && room!=null && topRight() && !wide && getParent() instanceof View
+                    && getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                int x=((View)getParent()).getWidth()-((FrameLayout.LayoutParams)getLayoutParams()).rightMargin-w;
+                int min=base+dp(getContext(),64);
+                int capacity=room.rightSpace(x,w,min,true);
+                if(capacity>0) limit=capacity-base;
+            }
+            if(actions.limit==limit) return false;
+            actions.limit=limit;
+            return true;
+        }
+
+        @Override protected void onMeasure(int ws,int hs) {
+            super.onMeasure(ws,hs);
+            if(panelOpen && actions.getVisibility()!=GONE &&
+                    limitActions(getMeasuredWidth(),getMeasuredHeight()-actions.getMeasuredHeight())) {
+                actions.forceLayout();
+                super.onMeasure(ws,hs);
+            }
         }
 
         private float swipeX, swipeY;
@@ -2953,8 +2995,9 @@ final class BlitzerBanner {
                 else if (symbol != null && from > 0) glideIn(b, symbol, from);
                 // Grown out of its place in Maps' column: to its own place at once, gliding as it widens -- not first
                 // big over Maps' buttons there until the next looks move it (a second or two, every time).
-                // Keep the current edge until the expanded width has been measured.
-                b.post(() -> fitNow(b));
+                // Check the header and the right column again on opening, even
+                // if the last obstacle scan predated the start of navigation.
+                b.post(() -> fitOpening(b));
                 activity();
                 chipText = null;
                 statusShown = null;
@@ -3608,13 +3651,31 @@ final class BlitzerBanner {
                 bottom = Math.max(bottom,cutout.getSafeInsetBottom());
             }
         }
+        // The overlay is usually a child of the decor. When attached inside
+        // a content container, system bars may already have been laid out.
+        top=Math.max(0,top-origin[1]);
+        start=Math.max(0,start-origin[0]);
         List<int[]> visible = new ArrayList<>(things.size());
         for (android.graphics.Rect r : things) if (!r.isEmpty() && r.left<pw && r.top<ph && r.right>0 && r.bottom>0)
             visible.add(new int[]{r.left,r.top,r.right,r.bottom});
-        int min = Math.max(top,lastTopBar)+gap;
+        // Some Maps builds draw the whole manoeuvre banner on a virtual layer.
+        // Leave its first instruction and the follow-up row room in portrait
+        // until a measured panel is available. Landscape uses the actual bounds.
+        int header=lastTopBar;
+        if(Gps.navigatingNow() && ph>pw && header<top+dp(a,64))
+            header=top+Math.min(dp(a,144),ph/4);
+        int min = Math.max(top,header)+gap;
         int max = Math.min(lastSheet>0 ? lastSheet : ph-dp(a,72),ph-bottom)-gap;
         return new EdgePlacement(start+gap,min,pw-end-gap,max,gap,
                 Gps.navigatingNow() || Drive.active(),visible);
+    }
+
+    private static boolean topRight() {
+        return !mini && chipX()<0 && BlitzerDe.BADGE_POS==0;
+    }
+
+    private static EdgePlacement.Position placement(int x,int y,int w,int h,boolean manual,boolean route) {
+        return topRight() ? room.expanded(x,w,h,route) : room.choose(x,y,w,h,manual,route);
     }
 
     /** Re-evaluate the whole card when Maps changes layout. Move away immediately, but wait
@@ -3629,10 +3690,15 @@ final class BlitzerBanner {
         int pw=parent.getWidth(), ph=parent.getHeight(), w=b.getWidth(), h=b.getHeight();
         if (pw<=0 || ph<=0 || w<=0 || h<=0) return;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) b.getLayoutParams();
-        List<android.graphics.Rect> things = obstacles(a,pw,ph);
+        List<android.graphics.Rect> things = obstacles(a,parent);
         updateAreaSearch();
         room = measureRoom(a,parent,things);
         fitAt = SystemClock.uptimeMillis();
+        if (panelOpen && b.limitActions(w,h-b.actions.getHeight())) {
+            b.actions.requestLayout();
+            // The very next measure will fit the commands to the new slot.
+            h=Math.min(h,h-b.actions.getHeight()+Math.min(b.actions.getHeight(),b.actions.limit));
+        }
         noteSlot(a,things,ph,pw,lp);
         int x = pw-lp.rightMargin-w, y = lp.topMargin;
         boolean manual = chipX()>=0 && !atEdge(chipX());
@@ -3643,7 +3709,7 @@ final class BlitzerBanner {
             if (slot!=null && room.free(slot.left,slot.top,w,h,true))
                 next = new EdgePlacement.Position(slot.left,slot.top);
         }
-        if (next==null) next = room.choose(x,y,w,h,manual,true);
+        if (next==null) next = placement(x,y,w,h,manual,true);
         // Keep the idle button folded only while the larger card really has no room.
         if (miniForSheet && mini && !mustShow && morphing==null && foldedWidth>0
                 && room.choose(pw-lp.rightMargin-foldedWidth,y,foldedWidth,foldedHeight,manual,true)!=null) {
@@ -3659,7 +3725,7 @@ final class BlitzerBanner {
         }
         // Never hide an alert. When no placement frees the entire corridor, keep the controls
         // clear first. An intentionally opened menu may use more space than an idle button.
-        if (next==null) next = room.choose(x,y,w,h,manual,false);
+        if (next==null) next = placement(x,y,w,h,manual,false);
         if (next==null && mustShow) next = room.leastOverlap(x,y,w,h);
         boolean tuck = next==null;
         if (tucked!=tuck) {
@@ -3719,6 +3785,24 @@ final class BlitzerBanner {
      * side, its bottom stays clear of Maps' buttons -- it grows upwards, frame by frame with the fold, and back down to
      * its place as it gets shorter. Not while it moves otherwise: the next look sees to it then.
      */
+    private static void fitOpening(CardView b) {
+        Activity a=host.get();
+        if(a==null || b!=box.get() || mini || dragging || wide || covered || faded) return;
+        try {
+            if (b.getParent() instanceof View) {
+                View parent=(View)b.getParent();
+                if (parent.getWidth()<=0 || parent.getHeight()<=0) return;
+                room=measureRoom(a,parent,obstacles(a,parent));
+                fitAt=SystemClock.uptimeMillis();
+                if (panelOpen && b.limitActions(b.getWidth(),b.getHeight()-b.actions.getHeight()))
+                    b.actions.requestLayout();
+            }
+            fitNow(b);
+        } catch(RuntimeException e) {
+            BlitzerDe.log("card fit opening: "+e);
+        }
+    }
+
     private static void fitNow(CardView b) {
         try {
             if (room==null || fitAt==0 || SystemClock.uptimeMillis()-fitAt>2200 || dragging || wide
@@ -3727,12 +3811,13 @@ final class BlitzerBanner {
             FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)b.getLayoutParams();
             int w=b.getWidth(), h=b.getHeight();
             int x=((View)b.getParent()).getWidth()-lp.rightMargin-w, y=lp.topMargin;
-            // Width and height animate. Reuse the last immutable snapshot without traversing
-            // Maps again, and do nothing while the currently occupied rectangle remains clear.
-            if (room.free(x+evadeX,y+evadeY,w,h,true)) return;
+            // During expansion a safe old position on the left must not win
+            // over a newly available upper-right slot. On a static layout,
+            // evade() debounces the return after a transient obstruction.
+            if (!topRight() && room.free(x+evadeX,y+evadeY,w,h,true)) return;
             boolean manual=chipX()>=0 && !atEdge(chipX());
-            EdgePlacement.Position to=room.choose(x,y,w,h,manual,true);
-            if (to==null && (important() || panelOpen)) to=room.choose(x,y,w,h,manual,false);
+            EdgePlacement.Position to=placement(x,y,w,h,manual,true);
+            if (to==null && (important() || panelOpen)) to=placement(x,y,w,h,manual,false);
             if (to==null || (to.x-x==evadeX && to.y-y==evadeY)) return;
             if (evading!=null) evading.cancel();
             evadeX=to.x-x; evadeY=to.y-y;
@@ -3770,9 +3855,12 @@ final class BlitzerBanner {
         Trace.event("card: out of the way by " + dx + "," + dy);
         logPlace("aside " + dx + "," + dy, b);
         if (evading != null) evading.cancel();
+        int sx=Math.round(b.getTranslationX()), sy=Math.round(b.getTranslationY());
+        boolean pathClear=room==null || room.free(b.getLeft()+Math.min(sx,dx),b.getTop()+Math.min(sy,dy),
+                b.getWidth()+Math.abs(sx-dx),b.getHeight()+Math.abs(sy-dy),true);
         // A horizontal trip through the centre would obscure the route. Snap to the new
         // rail on a side change and animate only small movements along the same edge.
-        if (!android.animation.ValueAnimator.areAnimatorsEnabled()
+        if (!pathClear || !android.animation.ValueAnimator.areAnimatorsEnabled()
                 || Math.abs(dx-b.getTranslationX())>dp(b.getContext(),32)
                 || Math.abs(dy-b.getTranslationY())>dp(b.getContext(),170)) {
             b.setTranslationX(dx);
@@ -3830,7 +3918,17 @@ final class BlitzerBanner {
      * Maps' buttons, bars and small cards over the map (in its window, pixels): views drawn above the map's branch that
      * show something (a background) or take a touch -- not the clear layers as large as the map, not sheets over most of it.
      */
-    private static List<android.graphics.Rect> obstacles(Activity a, int pw, int ph) {
+    private static final int[] origin=new int[2];
+
+    private static void relativePosition(View view) {
+        view.getLocationInWindow(XY);
+        XY[0]-=origin[0];
+        XY[1]-=origin[1];
+    }
+
+    private static List<android.graphics.Rect> obstacles(Activity a, View parent) {
+        int pw=parent.getWidth(),ph=parent.getHeight();
+        parent.getLocationInWindow(origin);
         List<android.graphics.Rect> out = new ArrayList<>();
         lastSheet = 0;
         sheetView = new WeakReference<>(null);
@@ -3844,13 +3942,12 @@ final class BlitzerBanner {
         virtualControls=false;
         directionsHeader=false;
         View s = NavPins.mapSurface(a);
-        if (s == null) {
-            columnStats(a);
-            return out;
-        }
         long screen = (long) pw * ph;
+        // The GL surface can disappear during a renderer change or rotation.
+        // Its sibling controls and the current instruction are still visible.
+        if (s == null) collect(a.getWindow().getDecorView(),screen,out,0);
         View child = s;
-        android.view.ViewParent p = s.getParent();
+        android.view.ViewParent p = s == null ? null : s.getParent();
         while (p instanceof ViewGroup && out.size() < 60) {
             ViewGroup g = (ViewGroup) p;
             int at = g.indexOfChild(child);
@@ -3920,6 +4017,8 @@ final class BlitzerBanner {
             if (inner == null) return all;
             int[] xy = new int[2];
             inner.getLocationInWindow(xy);
+            xy[0]-=origin[0];
+            xy[1]-=origin[1];
             return new int[]{xy[0], xy[1], xy[0] + inner.getWidth(), xy[1] + inner.getHeight()};
         } catch (Throwable t) {
             return all;
@@ -4122,7 +4221,7 @@ final class BlitzerBanner {
                 if (!sv.isShown() || !sv.isAttachedToWindow()) {
                     top = 0;
                 } else {
-                    sv.getLocationInWindow(XY);
+                    relativePosition(sv);
                     top = XY[1];
                 }
                 // Moved since it was last seen (once per move: the look then notes the new top).
@@ -4146,18 +4245,24 @@ final class BlitzerBanner {
         int w = v.getWidth(), h = v.getHeight();
         if (w <= 0 || h <= 0) return;
         long area = (long) w * h;
-        // The directions editor can be a transparent container holding only Compose
-        // children. Its full bounds are reserved even if Maps has no route to return.
-        if (w >= walkW*.85f && h <= walkH*.55f && h >= dp(v.getContext(),64) && v.getId()>0) {
+        // Both directions and guidance can have a transparent container with
+        // the actual green background drawn by an inner Compose child.
+        boolean guidance=Gps.navigatingNow();
+        if (w >= walkW*(guidance ? .22f : .85f) && h <= walkH*.7f
+                && h >= dp(v.getContext(),guidance ? 24 : 64) && v.getId()>0) {
             String name=null;
             try { name=v.getResources().getResourceEntryName(v.getId()); }
             catch(android.content.res.Resources.NotFoundException unused) {}
-            if ("header_container".equals(name) || "search_omnibox_container".equals(name)) {
-                v.getLocationInWindow(XY);
+            boolean step=guidance && ("current_step_container".equals(name) || "step_cue_container".equals(name)
+                    || "long_step_cue_container".equals(name) || "step_instruction_container".equals(name)
+                    || "next_step_instruction_container".equals(name));
+            boolean header=w>=walkW*.85f && ("header_container".equals(name) || "search_omnibox_container".equals(name));
+            if (step || header) {
+                relativePosition(v);
                 int y=XY[1];
-                if(y<=walkH*.15f && y+h>0 && XY[0]<walkW && XY[0]+w>0) {
+                if(y<=walkH*(step ? .4f : .15f) && y+h>0 && XY[0]<walkW && XY[0]+w>0) {
                     if ("header_container".equals(name)) directionsHeader=true;
-                    lastTopBar=Math.max(lastTopBar,y+h);
+                    if(w>=walkW*.85f) lastTopBar=Math.max(lastTopBar,y+h);
                     out.add(new android.graphics.Rect(XY[0],y,XY[0]+w,y+h));
                     return;
                 }
@@ -4170,7 +4275,7 @@ final class BlitzerBanner {
         // what is in it is no obstacle of its own -- the card keeps above the whole sheet (evade). In the same look.
         if (w >= walkW * 0.85f && bg != null && bg.getAlpha() >= 200
                 && !(bg instanceof android.graphics.drawable.ColorDrawable && android.graphics.Color.alpha(((android.graphics.drawable.ColorDrawable) bg).getColor()) < 200)) {
-            v.getLocationInWindow(XY);
+            relativePosition(v);
             int top = XY[1];
             // Pulled up high (navigation's menu, a list nearly all the way up): a sheet too, when it is surely solid --
             // a clear layer as large as the screen must not hide the card.
@@ -4196,7 +4301,7 @@ final class BlitzerBanner {
         boolean takes = (v.isClickable() || v instanceof SpeedLimit.Sign) && area<=screen/12;
         if ((painted && area <= screen / 5) || takes) {
             // Where it is, only for what counts (not for every layer on the way to it).
-            v.getLocationInWindow(XY);
+            relativePosition(v);
             if (XY[0]>=walkW || XY[1]>=walkH || XY[0]+w<=0 || XY[1]+h<=0) return;
             out.add(new android.graphics.Rect(XY[0], XY[1], XY[0] + w, XY[1] + h));
             // One of Maps' square buttons at the right edge (layers, compass, sound ...): the small card takes its size.
@@ -4541,7 +4646,14 @@ final class BlitzerBanner {
         } else {
             snugSoon();
         }
-        if (setOpen(b.panel, open) && open) stagger(b.panel);
+        if (open) {
+            b.actions.scrollTo(0,0);
+            b.limitActions(Math.max(cardWidth,b.getWidth()),b.getHeight()+dp(a,6));
+        }
+        if (setOpen(b.actions, open) && open) {
+            stagger(b.panel);
+            b.post(() -> fitOpening(b));
+        }
     }
 
     /**

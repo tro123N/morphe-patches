@@ -176,9 +176,35 @@ def state(name):
 
 
 if out.name == 'ours':
+    import xml.etree.ElementTree as ET
+    # In the standard portrait fixture, the top-right gap under Layers fits the menu.
+    # Check bounds from Android. A small or collapsed badge is not an open menu.
+    if xml('04-card-tap').strip():
+        nodes=list(ET.fromstring(xml('04-card-tap')).iter('node'))
+        def rect(n):
+            return tuple(map(int,re.findall(r'\d+',n.get('bounds',''))))
+        width=max((rect(n)[2] for n in nodes if len(rect(n))==4),default=0)
+        menus=[rect(n) for n in nodes if n.get('content-desc','').startswith('Blitzer.de:')
+               and len(rect(n))==4 and rect(n)[2]-rect(n)[0]>width*.35]
+        if menus:
+            x,y,r,b=menus[0]
+            if r<width*.92:
+                must.append('expanded card left its free upper right anchor')
+            else:
+                info.append(f'expanded card anchored at right [{x},{y}][{r},{b}]')
+            for n in nodes:
+                if n.get('content-desc') not in ('Layers','Directions','Your location') or len(rect(n))!=4:
+                    continue
+                l,t,u,v=rect(n)
+                if min(u,r)>max(l,x) and min(v,b)>max(t,y):
+                    must.append('expanded card covers '+n.get('content-desc'))
+        else:
+            may.append('no expanded card bounds for placement check')
     if re.search(r'saved_tab_strip_button"[^>]*selected="true"',xml('12-night-saved')):
         if re.search(r'explore_tab_strip_button"[^>]*selected="true"',xml('12-drag-explore')):
             info.append("drag from selected Saved tab activates Explore")
+            if state('12-animation') not in ('1','1.0'):
+                must.append("tab drag ran with animations disabled")
         else:
             must.append("drag from Saved did not select Explore")
     else:

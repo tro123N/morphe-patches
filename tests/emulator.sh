@@ -450,8 +450,22 @@ print(*points)
 DRAG
         ); then
             read -r sx sy tx ty <<< "$coords"
-            adb shell input swipe "$sx" "$sy" "$tx" "$ty" 350
+            # Exercise the actual frame callback, lens and shader on the
+            # disposable emulator. Video capture is optional on software GPUs.
+            adb shell settings put global animator_duration_scale 1.0
+            sleep 1
+            adb shell settings get global animator_duration_scale > "$OUT/12-animation.txt"
+            video=/sdcard/maps-tabs.mp4
+            adb shell screenrecord --size 720x1600 --bit-rate 5000000 --time-limit 5 "$video" \
+                > "$OUT/12-record.txt" 2>&1 &
+            recorder=$!
+            sleep 1
+            adb shell input swipe "$sx" "$sy" "$tx" "$ty" 470
             sleep 3
+            adb shell settings put global animator_duration_scale 0
+            wait "$recorder" || true
+            adb pull "$video" "$OUT/12-tabs.mp4" >> "$OUT/12-record.txt" 2>&1 || true
+            adb shell rm -f "$video"
             dump 12-drag-explore
             shot 12-drag-explore
             if ! grep -q 'explore_tab_strip_button"[^>]*selected="true"' "$OUT/12-drag-explore.xml"; then

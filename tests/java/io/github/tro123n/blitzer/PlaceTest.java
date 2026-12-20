@@ -111,6 +111,16 @@ public class PlaceTest {
         EdgePlacement.Position full = room.choose(428,750,620,510,false,true);
         DownloadTest.check("full card avoids the central route corridor", full!=null && full.x==428
                 && full.y+510<=120+Math.round(.35f*1900));
+        blocks.add(new int[]{883,120,1050,250});
+        blocks.add(new int[]{883,720,1050,900});
+        EdgePlacement.Position expanded=room.expanded(32,620,340,true);
+        DownloadTest.check("expanding after a left fallback takes the first right gap below the HUD",
+                expanded!=null && expanded.x==428 && expanded.y==266);
+        DownloadTest.check("menu occupies the upper gap to the button, then scrolls",
+                room.rightSpace(428,620,310,true)==438);
+        DownloadTest.check("route corridor caps menu height when buttons are elsewhere",
+                room.rightSpace(815,233,200,true)==438 && room.rightSpace(428,620,480,true)==0);
+        blocks.clear();
         blocks.add(new int[]{894,90,1080,2170});
         EdgePlacement.Position side=room.choose(808,588,240,770,false,true);
         DownloadTest.check("a solid button column switches to the opposite edge",side!=null && side.x==32 && side.y==588);

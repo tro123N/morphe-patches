@@ -70,6 +70,39 @@ final class EdgePlacement {
         return second == CardBrain.NOWHERE ? null : new Position(b,second);
     }
 
+    // A folded button may have escaped to the opposite edge. Its translated
+    // position is deliberately not the anchor for the next expansion.
+    private int rightAnchor(int homeX,int width) {
+        int x=right-width;
+        return homeX<=x && homeX>=Math.max(left,x-gap) ? homeX : x;
+    }
+
+    /** Highest safe slot on the right, then the other edge only if all right
+     * slots are too short. Retain the inset of the normal 10 dp anchor. */
+    Position expanded(int homeX,int w,int h,boolean protectRoute) {
+        if(w<=0 || h<=0 || w>right-left || h>bottom-top) return null;
+        int x=rightAnchor(homeX,w);
+        int y=nearest(x,top,w,h,protectRoute);
+        if(y!=CardBrain.NOWHERE) return new Position(x,y);
+        y=nearest(left,top,w,h,protectRoute);
+        return y==CardBrain.NOWHERE ? null : new Position(left,y);
+    }
+
+    /** Space below a fixed status row for a scrollable actions list. Reserve
+     * the first usable opening before growing the list across any controls. */
+    int rightSpace(int homeX,int w,int minHeight,boolean protectRoute) {
+        if(w<=0 || minHeight<=0 || w>right-left || minHeight>bottom-top) return 0;
+        int x=rightAnchor(homeX,w);
+        int y=nearest(x,top,w,minHeight,protectRoute);
+        if(y==CardBrain.NOWHERE) return 0;
+        int limit=bottom;
+        if(protectRoute && route(x,w) && y<centreT) limit=centreT;
+        for(int[] r:controls) {
+            if(r[2]+gap>x && x+w+gap>r[0] && r[1]-gap>=y) limit=Math.min(limit,r[1]-gap);
+        }
+        return limit-y;
+    }
+
     /** Last resort for an active alert when both edges are completely crowded. Minimise
      * occluded area at all obstacle boundaries, keeping the card inside the safe window. */
     Position leastOverlap(int homeX, int homeY, int w, int h) {
