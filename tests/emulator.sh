@@ -394,6 +394,12 @@ if [ "$(basename "$OUT")" = ours ] && [ -z "${MOUNT_APKM:-}" ]; then
     sleep 4
     dump 11-background
     shot 11-background
+    # The probe can initially sit under the floating tab strip. Scroll it
+    # clear before hitting the actual Android control, just as a user would.
+    adb shell input swipe 500 1510 500 905 550
+    sleep 2
+    dump 11-background-scrolled
+    shot 11-background-scrolled
     tap_text "Hintergrund testen"
     # The launcher is disabled on this emulator. Put another app in front before locking.
     adb shell am start -a android.settings.SETTINGS > /dev/null

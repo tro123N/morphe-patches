@@ -349,6 +349,10 @@ public final class MapsAppearance {
             return;
         }
         if(view instanceof CompoundButton || view instanceof EditText || skip(key)) return;
+        if("search_omnibox_container".equals(key)) {
+            TopFade.install(view,dark(view));
+            return;
+        }
         // The omnibox is a transparent layout inside a shadow/click host, not a SearchView.
         // Match it by stable resource name and dimensions, never by its query or screen position.
         if("mod_search_omnibox_layout".equals(key) && view instanceof LinearLayout

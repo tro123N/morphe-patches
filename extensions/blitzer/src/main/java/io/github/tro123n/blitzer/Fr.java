@@ -21,8 +21,8 @@ final class Fr {
         M.put("Stündlich geplanter Sammler für Deutschland. Gebiete wechseln, Duisburg ist jedes Mal dabei. GitHub sieht die IP-Adresse. Dein Standort wird nicht gesendet.", "Collecte prévue chaque heure en Allemagne, par roulement, avec Duisbourg à chaque passage. GitHub voit votre adresse IP. Votre position reste privée.");
         M.put("Maps-Leiste und Suchfeld", "Barre de Maps et recherche");
         M.put("Glas über der Kartenfläche. Ab Android 13 mit Linseneffekt. Ohne passende Kartenfläche bleibt die Leiste deckend.", "Verre sur la carte avec effet de lentille à partir d’Android 13. Sans surface adaptée, la barre reste opaque.");
-        M.put("Die Unschärfe im Glas nimmt zum unteren Rand hin zu.", "Le flou augmente vers le bord inférieur du verre.");
-        M.put("Geringere Auflösung, weniger Aktualisierungen und stärkeres Milchglas ohne Linse.", "Résolution réduite, mises à jour moins fréquentes et verre dépoli plus marqué sans lentille.");
+        M.put("Der Hintergrund ist am oberen Bildschirmrand am stärksten unscharf. Unter der Suche läuft der Effekt weich aus.", "Le flou est maximal en haut de l’écran et s’estompe sous la barre de recherche.");
+        M.put("Stärkeres Milchglas ohne Linse. Im Energiesparmodus automatisch aktiv.", "Verre dépoli renforcé sans lentille. Activation automatique en mode économie d’énergie.");
         a0();
         a1();
         a2();

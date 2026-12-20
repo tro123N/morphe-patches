@@ -40,6 +40,24 @@ public final class BlitzerSettings extends Activity {
         c.startActivity(i);
     }
 
+    private static final String FROM_OVERVIEW="io.github.tro123n.blitzer.fromOverview";
+
+    private void switchPage(ScrollView scroll,String current,String destination) {
+        if(current.equals(destination)) {
+            scroll.smoothScrollTo(0,0);
+            return;
+        }
+        boolean home=PAGE_BLITZER.equals(current);
+        boolean hasHome=home || getIntent()!=null && getIntent().getBooleanExtra(FROM_OVERVIEW,false);
+        if(!PAGE_BLITZER.equals(destination) || !hasHome) {
+            Intent next=Init.settingsIntent(this).putExtra(EXTRA_PAGE,destination)
+                    .putExtra(FROM_OVERVIEW,hasHome);
+            startActivity(next);
+        }
+        // Switching between peer tabs must not leave a stack of old settings.
+        if(!home) finish();
+    }
+
     private int bg() { return dark ? 0xFF000000 : 0xFFFFFFFF; }
     /** This page is in front (its live lines update only then). */
     private boolean front;
@@ -168,14 +186,21 @@ public final class BlitzerSettings extends Activity {
         FrameLayout content = new FrameLayout(this);
         content.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1f));
-        if (home && BlitzerDe.enabled(this)) {
+        boolean dockPage=home || PAGE_RADAR.equals(page) || PAGE_BACKGROUND.equals(page) || PAGE_BLITZER_SOURCE.equals(page);
+        if (dockPage && BlitzerDe.enabled(this)) {
             // The scroll content runs under the floating controls. Its final row clears them completely.
             body.setPadding(0, dp(4), 0, dp(100));
             LinearLayout bar = Glass.bar(this, palette);
-            Glass.tab(bar, palette, Icons.LIST, BlitzerDe.t("Übersicht", "Overview"), true, () -> sv.smoothScrollTo(0, 0));
-            Glass.tab(bar, palette, Icons.SCHEDULE, "Messradar", false, () -> open(this, PAGE_RADAR));
-            Glass.tab(bar, palette, Icons.CAR, BlitzerDe.t("Fahrt", "Drive"), false, () -> open(this, PAGE_BACKGROUND));
-            Glass.tab(bar, palette, Icons.REFRESH, BlitzerDe.t("Quelle", "Source"), false, () -> open(this, PAGE_BLITZER_SOURCE));
+            String current=page;
+            Glass.tab(bar,palette,Icons.LIST,BlitzerDe.t("Übersicht","Overview"),home,
+                    () -> switchPage(sv,current,PAGE_BLITZER));
+            Glass.tab(bar,palette,Icons.SCHEDULE,"Messradar",PAGE_RADAR.equals(current),
+                    () -> switchPage(sv,current,PAGE_RADAR));
+            Glass.tab(bar,palette,Icons.CAR,BlitzerDe.t("Fahrt","Drive"),PAGE_BACKGROUND.equals(current),
+                    () -> switchPage(sv,current,PAGE_BACKGROUND));
+            Glass.tab(bar,palette,Icons.REFRESH,BlitzerDe.t("Quelle","Source"),PAGE_BLITZER_SOURCE.equals(current),
+                    () -> switchPage(sv,current,PAGE_BLITZER_SOURCE));
+            MapsTabs.settings(bar,palette);
             View fade = new View(this);
             fade.setBackground(new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
@@ -1609,11 +1634,11 @@ public final class BlitzerSettings extends Activity {
                 "Glas über der Kartenfläche. Ab Android 13 mit Linseneffekt. Ohne passende Kartenfläche bleibt die Leiste deckend.",
                 "Glass over the map with a lens on Android 13+. The bar stays opaque without a suitable map surface."),true);
         glassOption(body,MapGlass.PROGRESSIVE,"Progressive Blur",BlitzerDe.t(
-                "Die Unschärfe im Glas nimmt zum unteren Rand hin zu.",
-                "Increase blur toward the bottom edge of the glass."),true);
+                "Der Hintergrund ist am oberen Bildschirmrand am stärksten unscharf. Unter der Suche läuft der Effekt weich aus.",
+                "Blur is strongest at the top of the screen and fades out below search."),true);
         glassOption(body,MapGlass.FAST,"Better Performance for Glass",BlitzerDe.t(
-                "Geringere Auflösung, weniger Aktualisierungen und stärkeres Milchglas ohne Linse.",
-                "Lower resolution, fewer refreshes and heavier frost without the lens."),false);
+                "Stärkeres Milchglas ohne Linse. Im Energiesparmodus automatisch aktiv.",
+                "Stronger frost without the lens. Automatically active in Battery Saver."),false);
         heading(body, BlitzerDe.t("Was es zeigt", "What it shows"));
         blitzerSwitch(body, BlitzerDe.KEY_CHIP, BlitzerDe.t("Zeile mit dem Wichtigsten", "Line with what matters"),
                 BlitzerDe.t("Die Zeile passt sich Karte, Routenwahl und Navigation an. Antippen öffnet die Aktionen, langes Drücken schaltet eine Stunde stumm.",

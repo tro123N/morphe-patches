@@ -115,7 +115,7 @@ final class Glass {
 
     static void tab(LinearLayout bar, Look.Palette p, int icon, String label, boolean active, Runnable action) {
         Context c = bar.getContext();
-        int ink = active ? p.onSurface : p.onSurfaceVariant;
+        int ink = p.onSurface;
         LinearLayout tab = new LinearLayout(c);
         tab.setOrientation(LinearLayout.VERTICAL);
         tab.setGravity(Gravity.CENTER);
@@ -123,8 +123,8 @@ final class Glass {
         tab.setSelected(active);
         tab.setContentDescription(label);
         tab.setBackground(new RippleDrawable(ColorStateList.valueOf(Look.alpha(p.onSurface, 0.10f)),
-                solid(c, active ? p.cardHighest : 0, 32), solid(c, 0xFFFFFFFF, 32)));
-        tab.addView(symbol(c, icon, ink, 24), new LinearLayout.LayoutParams(dp(c, 28), dp(c, 28)));
+                null, solid(c, 0xFFFFFFFF, 32)));
+        tab.addView(symbol(c, icon, ink, active?28:26), new LinearLayout.LayoutParams(dp(c, 28), dp(c, 28)));
         TextView title = new TextView(c);
         typography(title, 10, true);
         title.setTextColor(ink);

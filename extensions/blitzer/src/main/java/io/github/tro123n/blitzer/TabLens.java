@@ -101,34 +101,14 @@ final class TabLens extends Drawable {
     @Override public void setColorFilter(ColorFilter f) {rim.setColorFilter(f);}
     @Override public int getOpacity() {return PixelFormat.TRANSLUCENT;}
 
-    /** Android 13+. Capsule-specific form of the Kyant backdrop lens used in
-     * BitChord (Apache 2.0). Restrict dispersion to the moving 12 dp rim. */
+    /** The moving pill uses the same BitChord shader as the glass surface,
+     * with depth disabled and a smaller, animated refraction amount. */
     static final class Effect {
-        static final String PROGRAM=
-                "uniform shader content; uniform float4 bounds; uniform float2 lens;\n"+
-                "half4 main(float2 p) {\n"+
-                " float2 q=p-bounds.xy; float2 halfSize=bounds.zw;\n"+
-                " float radius=min(halfSize.x,halfSize.y);\n"+
-                " float2 axis=max(halfSize-float2(radius),float2(0));\n"+
-                " float2 n=q-clamp(q,-axis,axis); float len=length(n);\n"+
-                " float depth=radius-len;\n"+
-                " if(depth<0.0 || depth>=lens.x || len<0.001) return content.eval(p);\n"+
-                " float u=1.0-depth/max(lens.x,0.001);\n"+
-                " float2 d=-lens.y*(1.0-sqrt(max(0.0,1.0-u*u)))*n/len;\n"+
-                " float2 v=p+d; float2 spread=d*(q.x*q.y/(halfSize.x*halfSize.y));\n"+
-                " half4 r=content.eval(v+spread); half4 o=content.eval(v+spread*0.666667);\n"+
-                " half4 y=content.eval(v+spread*0.333333); half4 g=content.eval(v);\n"+
-                " half4 c=content.eval(v-spread*0.333333); half4 b=content.eval(v-spread*0.666667);\n"+
-                " half4 m=content.eval(v-spread);\n"+
-                " half4 color=half4((r.r+o.r+y.r+0.5*m.r)/3.5,(0.5*o.g+y.g+g.g+c.g)/3.5,\n"+
-                " (c.b+b.b+m.b)/3.0,(r.a+o.a+y.a+g.a+c.a+b.a+m.a)/7.0);\n"+
-                " return half4(min(color.rgb,half3(color.a)),color.a); }";
-        final android.graphics.RuntimeShader lens=new android.graphics.RuntimeShader(PROGRAM);
+        final BitChordLens lens=new BitChordLens();
 
         void apply(View root,RectF rect,float height,float amount) {
-            lens.setFloatUniform("bounds",rect.centerX(),rect.centerY(),rect.width()/2,rect.height()/2);
-            lens.setFloatUniform("lens",height,amount);
-            root.setRenderEffect(android.graphics.RenderEffect.createRuntimeShaderEffect(lens,"content"));
+            lens.configure(rect.width(),rect.height(),rect.left,rect.top,height,amount,false);
+            root.setRenderEffect(android.graphics.RenderEffect.createRuntimeShaderEffect(lens.shader,"content"));
         }
         static void clear(View root) {root.setRenderEffect(null);}
     }

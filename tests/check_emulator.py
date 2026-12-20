@@ -214,7 +214,7 @@ if out.name == 'ours':
     source = texts('11-source')
     if 'App-Quelle verwenden' not in source or not any('Blitzer.de-App' in s for s in source):
         must.append('app source is not shown as active on a new install')
-    screen = texts('11-background')
+    screen = texts('11-background') + texts('11-background-scrolled')
     if not all(name in screen for name in ('Dienststatus', 'Hintergrund testen', 'Auch ohne Route und in anderen Apps')):
         must.append('independent background mode could not be selected in settings')
     if not re.search('mWakefulness=(Asleep|Dozing)', state('11-screen')):

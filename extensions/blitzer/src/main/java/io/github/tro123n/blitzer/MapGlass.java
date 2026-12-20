@@ -13,6 +13,10 @@ final class MapGlass {
     static final String LIQUID="liquid", PROGRESSIVE="progressive", FAST="fast";
     private static final Executor WORK=Executors.newSingleThreadExecutor();
     private final View root;
+    private final TopFade.Filter top;
+    private BitChordLens lens;
+    private boolean lensFailed;
+    private final int amount,maxHeight;
     private final SharedPreferences prefs;
     private final Paint image=new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint edge=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -27,11 +31,17 @@ final class MapGlass {
     int tint() { return tint; }
     private int[] data,temp;
     private int generation;
-    private long next;
+    private long next,checkPowerAt;
+    private boolean saving;
     private final Runnable tick;
 
-    MapGlass(View root) {
+    MapGlass(View root) { this(root,false); }
+
+    MapGlass(View root,boolean header) {
         this.root=root;
+        top=header?new TopFade.Filter():null;
+        amount=Glass.dp(root.getContext(),24);
+        maxHeight=Glass.dp(root.getContext(),header ? 160 : 145);
         prefs=root.getContext().getSharedPreferences("maps_glass",0);
         tick=root::invalidate;
         edge.setStyle(Paint.Style.STROKE);
@@ -39,7 +49,20 @@ final class MapGlass {
     }
 
     boolean enabled() { return Build.VERSION.SDK_INT>=31 && prefs.getBoolean(LIQUID,true); }
-    boolean fast() { return prefs.getBoolean(FAST,false); }
+    // Never modify the user's switch. Query power only while visible and
+    // throttle the system-service call outside the spring's frame loop.
+    boolean fast() {
+        if(prefs.getBoolean(FAST,false)) return true;
+        long now=SystemClock.uptimeMillis();
+        if(now>=checkPowerAt) {
+            checkPowerAt=now+3000;
+            try {
+                PowerManager pm=root.getContext().getSystemService(PowerManager.class);
+                saving=pm!=null && pm.isPowerSaveMode();
+            } catch(RuntimeException ignored) { saving=false; }
+        }
+        return saving;
+    }
 
     private static SurfaceView find(View v, SurfaceView best) {
         if(!v.isShown()) return best;
@@ -56,12 +79,15 @@ final class MapGlass {
         if(next==0 && frame==null && surface==null) return;
         generation++;
         root.removeCallbacks(tick);
-        surface=null;frame=null;next=0;
+        surface=null;frame=null;lens=null;next=0;
         root.invalidate();
     }
 
     void update(boolean solid,boolean dark,int gutter,int bottom) {
-        if(solid || !enabled() || !root.hasWindowFocus()
+        // A reused search container can become a full-height suggestions page.
+        // Stop sampling as soon as it ceases to be a narrow strip.
+        if(solid || !enabled() || root.getHeight()>maxHeight || !root.hasWindowFocus()
+                || (top!=null && !prefs.getBoolean(PROGRESSIVE,true))
                 || !root.isAttachedToWindow() || !root.isShown()) {
             clear();return;
         }
@@ -75,12 +101,12 @@ final class MapGlass {
         int x=a[0]+gutter-b[0],y=a[1]-b[1];
         int w=root.getWidth()-2*gutter,h=root.getHeight()-bottom;
         if(w<2 || h<2 || x<0 || y<0 || x+w>surface.getWidth() || y+h>surface.getHeight()) {drop();return;}
-        fast=prefs.getBoolean(FAST,false);
+        fast=fast();
         boolean progressive=prefs.getBoolean(PROGRESSIVE,true);
-        boolean lens=!fast && Build.VERSION.SDK_INT>=33;
+        boolean legacyLens=top==null && !fast && Build.VERSION.SDK_INT>=33 && (lensFailed || !root.isHardwareAccelerated());
         float scale=Math.min(fast?.25f:.33f,480f/w);
         int width=Math.max(2,Math.round(w*scale)),height=Math.max(2,Math.round(h*scale));
-        int radius=Math.max(1,Math.round(Glass.dp(root.getContext(),fast?16:8)*scale));
+        int radius=Math.max(1,Math.round(Glass.dp(root.getContext(),top!=null?TopFade.MAX_DP:fast?16:8)*scale));
         int token=generation;
         try {
             Bitmap copy=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
@@ -97,14 +123,27 @@ final class MapGlass {
                         temp=new int[data.length];
                     }
                     copy.getPixels(data,0,width,0,0,width,height);
-                    filter(data,width,height,radius,progressive,lens,temp);
-                    int strength=contrastTint(data,dark);
+                    int strength=102;
+                    if(top!=null) top.apply(data,width,height,radius,temp);
+                    else {
+                        vibrancy(data);
+                        filter(data,width,height,radius,progressive,legacyLens,temp);
+                        strength=contrastTint(data,dark);
+                    }
+                    int veil=strength;
                     copy.setPixels(data,0,width,0,0,width,height);
                     ui.post(()->{
                         pending=false;
                         if(token!=generation || !root.isAttachedToWindow() || !root.hasWindowFocus()) return;
+                        // A rotation, sheet transition or a new map surface can
+                        // finish before this worker. Never stretch its old image.
+                        if(surface==null || !surface.isShown() || !root.isShown()
+                                || w!=root.getWidth()-2*gutter || h!=root.getHeight()-bottom) {
+                            clear();
+                            return;
+                        }
                         frame=copy;
-                        tint=strength;
+                        tint=veil;
                         edge.setColor(dark?0x52ffffff:0x96ffffff);
                         next=SystemClock.uptimeMillis()+(fast?450:125);
                         root.invalidate();
@@ -119,6 +158,19 @@ final class MapGlass {
     private void drop() {
         if(frame!=null) {frame=null;root.invalidate();}
         surface=null;
+        lens=null;
+    }
+
+    // BitChord LiquidGlass.kt uses saturation = 1 + 0.5 * VIBRANCY.
+    static void vibrancy(int[] pixels) {
+        for(int i=0;i<pixels.length;i++) {
+            int c=pixels[i],r=Color.red(c),g=Color.green(c),b=Color.blue(c);
+            int l=(54*r+183*g+19*b+128)>>8;
+            pixels[i]=Color.rgb(saturate(r,l),saturate(g,l),saturate(b,l));
+        }
+    }
+    private static int saturate(int channel,int luma) {
+        return Math.max(0,Math.min(255,channel+(channel-luma)/2));
     }
 
     // BitChord normally tints the material at 40%. A Maps surface may
@@ -178,12 +230,27 @@ final class MapGlass {
     boolean draw(Canvas canvas,int l,int t,int r,int b) {
         if(frame==null) return false;
         rect.set(l,t,r,b);
+        if(top!=null) {
+            canvas.drawBitmap(frame,null,rect,image);
+            return true;
+        }
         float radius=(b-t)/2f;
         clip.rewind();
         clip.addRoundRect(rect,radius,radius,Path.Direction.CW);
         int save=canvas.save();
         canvas.clipPath(clip);
-        canvas.drawBitmap(frame,null,rect,image);
+        boolean rendered=false;
+        if(!fast && !lensFailed && Build.VERSION.SDK_INT>=33 && canvas.isHardwareAccelerated()) {
+            try {
+                if(lens==null) lens=new BitChordLens();
+                lens.draw(canvas,frame,rect,amount);
+                rendered=true;
+            } catch(RuntimeException | LinkageError unsupported) {
+                lensFailed=true;
+                lens=null;
+            }
+        }
+        if(!rendered) canvas.drawBitmap(frame,null,rect,image);
         canvas.drawPath(clip,edge);
         canvas.restoreToCount(save);
         return true;

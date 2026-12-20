@@ -20,7 +20,9 @@ import static org.junit.Assert.*;
 public class GlassTest {
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Test public void lensCompilesWithAndroidRuntimeShader() {
-        android.graphics.RuntimeShader shader=new android.graphics.RuntimeShader(TabLens.Effect.PROGRAM);
+        BitChordLens lens=new BitChordLens();
+        lens.configure(300,128,60,10,24,26,false);
+        android.graphics.RuntimeShader shader=lens.shader;
         assertNotNull(android.graphics.RenderEffect.createRuntimeShaderEffect(shader,"content"));
     }
 
@@ -95,6 +97,112 @@ public class GlassTest {
         assertArrayEquals(new int[]{0,1,1},clicks);
         assertTrue(row.getChildAt(1).isSelected());
         controller.pause().stop().destroy();
+    }
+
+    @Test public void batterySaverDoesNotChangeTheStoredChoice() {
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        var pm=org.robolectric.Shadows.shadowOf(a.getSystemService(android.os.PowerManager.class));
+        var prefs=a.getSharedPreferences("maps_glass",0);
+        prefs.edit().putBoolean(MapGlass.FAST,false).apply();
+        var glass=new MapGlass(new View(a));
+        pm.setIsPowerSaveMode(true);
+        assertTrue(glass.fast());
+        assertFalse(prefs.getBoolean(MapGlass.FAST,true));
+        pm.setIsPowerSaveMode(false);
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(4));
+        assertFalse(glass.fast());
+        prefs.edit().putBoolean(MapGlass.FAST,true).apply();
+        assertTrue(glass.fast());
+        a.finish();
+    }
+
+    @Test public void settingsTabsCarryTheirSelectionAndReturnWithoutStacking() throws Exception {
+        var app=org.robolectric.RuntimeEnvironment.getApplication();
+        ServiceTest.put(App.class,"started",true);
+        ServiceTest.put(App.class,"app",app);
+        BlitzerDe.ON=true;
+        String[] pages={BlitzerSettings.PAGE_BLITZER,"messradar","blitzer_background_mode","blitzer_source"};
+        android.content.Intent intent=new android.content.Intent(app,BlitzerSettings.class);
+        for(int i=0;i<pages.length;i++) {
+            intent.setClass(app,BlitzerSettings.class);
+            var controller=Robolectric.buildActivity(BlitzerSettings.class,intent).setup();
+            Activity a=controller.get();
+            View root=a.getWindow().getDecorView();
+            root.measure(View.MeasureSpec.makeMeasureSpec(1236,View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(2450,View.MeasureSpec.EXACTLY));
+            root.layout(0,0,1236,2450);
+            LinearLayout row=findTabs(root);
+            assertNotNull("dock on "+pages[i],row);
+            MapsTabs tabs=(MapsTabs)row.getBackground();
+            tabs.onPreDraw();
+            assertTrue(row.getChildAt(i).isSelected());
+            assertEquals(4,row.getChildCount());
+            View from=row.getChildAt(i),to=row.getChildAt((i+1)%4);
+            if(i==0) {
+                send(from,0,40,50);
+                send(from,2,40+to.getLeft()-from.getLeft(),50);
+                send(from,1,40+to.getLeft()-from.getLeft(),50);
+            } else to.performClick();
+            assertEquals(i!=0,a.isFinishing());
+            intent=org.robolectric.Shadows.shadowOf(a).getNextStartedActivity();
+            if(i==3) assertNull(intent);
+            else {
+                assertNotNull(intent);
+                assertEquals(pages[i+1],intent.getStringExtra(BlitzerSettings.EXTRA_PAGE));
+            }
+            controller.pause().stop().destroy();
+        }
+    }
+
+    private static LinearLayout findTabs(View view) {
+        if(view instanceof LinearLayout && view.getBackground() instanceof MapsTabs) return (LinearLayout)view;
+        if(view instanceof android.view.ViewGroup) {
+            var g=(android.view.ViewGroup)view;
+            for(int i=0;i<g.getChildCount();i++) {
+                LinearLayout result=findTabs(g.getChildAt(i));
+                if(result!=null) return result;
+            }
+        }
+        return null;
+    }
+
+    @Test public void progressiveHeaderFrostLeavesSearchAndControlsIntact() {
+        assertEquals(255,TopFade.alpha(.6f));
+        assertEquals(128,TopFade.alpha(.8f),1);
+        assertEquals(0,TopFade.alpha(1));
+        int last=255;
+        for(int i=0;i<=100;i++) {
+            int a=TopFade.alpha(i*.01f);
+            assertTrue(a>=0 && a<=last);
+            last=a;
+        }
+        int w=180,h=80;
+        int[] grid=new int[w*h];
+        for(int i=0;i<grid.length;i++) grid[i]=i%12<6?Color.WHITE:Color.BLACK;
+        TopFade.Filter filter=new TopFade.Filter();
+        filter.apply(grid,w,h,12,new int[grid.length]);
+        assertTrue(Color.red(grid[26])>85 && Color.red(grid[26])<170);
+        assertEquals(255,Color.red(grid[(h-1)*w+26]));
+        assertEquals(0,Color.alpha(grid[(h-1)*w+26]));
+        int[] rgb={0xff888888,0xff996633};
+        MapGlass.vibrancy(rgb);
+        assertEquals(0xff888888,rgb[0]);
+        assertTrue(Color.red(rgb[1])>153 && Color.blue(rgb[1])<51);
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        LinearLayout header=new LinearLayout(a);
+        a.setContentView(header);
+        header.setPadding(41,127,41,20);
+        android.widget.EditText search=new android.widget.EditText(a);
+        header.addView(search);
+        header.layout(0,0,1236,347);
+        MapsAppearance.decorate(header,"search_omnibox_container");
+        assertTrue(header.getBackground() instanceof TopFade);
+        assertSame(search,header.getChildAt(0));
+        assertEquals(127,header.getPaddingTop());
+        header.setBackgroundColor(Color.GREEN);
+        MapsAppearance.decorate(header,"search_omnibox_container");
+        assertFalse(header.getBackground() instanceof TopFade);
+        a.finish();
     }
 
     @Test public void retainContrastOnOppositeThemeTiles() {

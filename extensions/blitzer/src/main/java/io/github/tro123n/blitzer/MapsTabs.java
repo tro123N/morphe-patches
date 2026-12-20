@@ -37,6 +37,7 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
     private final int[] loc=new int[2], host=new int[2];
     private final TabSpring spring=new TabSpring();
     private final MapGlass backdrop;
+    private final boolean dock;
     private final GlassPill motion=new GlassPill();
     private final TabLens lens;
     private final float density;
@@ -57,13 +58,14 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
     private int tabCount;
     private ViewGroup owner;
 
-    private MapsTabs(View root, Look.Palette p, int gutter, int lift, int bottom, boolean directions) {
+    private MapsTabs(View root, Look.Palette p, int gutter, int lift, int bottom, boolean directions, boolean dock) {
+        this.dock=dock;
         this.root=root; this.gutter=gutter; this.lift=lift; this.bottom=bottom;
         this.directions=directions;
-        backdrop=directions?null:new MapGlass(root);
-        lens=directions?null:new TabLens(root);
+        backdrop=new MapGlass(root);
+        lens=new TabLens(root);
         density=root.getResources().getDisplayMetrics().density;
-        liquid=backdrop!=null && backdrop.enabled();
+        liquid=backdrop.enabled();
         fast=liquid && backdrop.fast();
         inset=Glass.dp(root.getContext(),4);
         theme(p);
@@ -77,13 +79,19 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         ink=new ColorStateList(new int[][]{{android.R.attr.state_selected},{android.R.attr.state_activated},
                 {android.R.attr.state_checked},{}},new int[]{active,active,active,liquid?active:p.onSurfaceVariant});
         glass=Glass.surface(root.getContext(),p,0,246,64);
-        fill.setColor(liquid?0xffffffff:p.onSurface);
+        fill.setColor(liquid && !directions && !dock?0xffffffff:p.onSurface);
         if(listening) rebuild();
         invalidateSelf();
     }
 
     static void install(View strip, Look.Palette p, int x, int y, int bottom) {
-        install(strip,new MapsTabs(strip,p,x,y,bottom,false));
+        install(strip,new MapsTabs(strip,p,x,y,bottom,false,false));
+    }
+
+    /** The settings use the same finger tracking and lift, with a solid
+     * background and no map sampling while the user edits preferences. */
+    static void settings(View dock,Look.Palette p) {
+        install(dock,new MapsTabs(dock,p,0,0,0,false,true));
     }
 
     /** Put the capsule on the scroll content so the indicator moves with the actual tabs.
@@ -111,7 +119,7 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         }
         if(slots<2) return;
         int padding=Glass.dp(row.getContext(),4);
-        install(row,new MapsTabs(row,p,0,padding,0,true));
+        install(row,new MapsTabs(row,p,0,padding,0,true,false));
     }
 
     private static void install(View strip, MapsTabs bar) {
@@ -135,7 +143,7 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         v.removeOnLayoutChangeListener(this);
         spring.stop();
         clearGestures();
-        if(backdrop!=null) backdrop.clear();
+        backdrop.clear();
         listening=false; tabs.clear(); icons.clear(); owner=null; selected=null;
     }
 
@@ -248,11 +256,11 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
             return true;
         }
         if(!root.isShown()) {
-            if(backdrop!=null) backdrop.clear();
+            backdrop.clear();
             if(spring.running) snap(target);
             return true;
         }
-        if(backdrop!=null && (backdrop.enabled()!=liquid || liquid && backdrop.fast()!=fast)) {
+        if(backdrop.enabled()!=liquid || liquid && backdrop.fast()!=fast) {
             liquid=backdrop.enabled();fast=liquid && backdrop.fast();
             backdrop.clear();
             snap(target);
@@ -271,10 +279,10 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
             if(tab.getVisibility()!=View.VISIBLE || !(tab.isSelected() || tab.isActivated()
                     || tab instanceof Checkable && ((Checkable)tab).isChecked())) continue;
             if(tab!=selected) move(tab);
-            if(backdrop!=null) backdrop.update(solidPage,night,gutter,bottom);
+            if(!directions && !dock) backdrop.update(solidPage,night,gutter,bottom);
             return true;
         }
-        if(backdrop!=null) backdrop.clear();
+        backdrop.clear();
         if(selected!=null) {
             selected=null;
             spring.stop();
@@ -377,7 +385,7 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         long last;
         float velocity;
         void stop() {
-            if(lens!=null) lens.clear();
+            lens.clear();
             refracting=false;
             if(running) android.view.Choreographer.getInstance().removeFrameCallback(this);
             running=false; last=0; velocity=0; lag=0;
@@ -498,12 +506,12 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         if(w<=2*gutter || y2<=y1) return;
         if(solidPage && selected!=null) canvas.drawRect(0,0,w,h,page);
         glass.setBounds(gutter,y1,w-gutter,y2);
-        boolean live=backdrop!=null && !solidPage && backdrop.draw(canvas,gutter,y1,w-gutter,y2);
+        boolean live=!dock && !directions && !solidPage && backdrop.draw(canvas,gutter,y1,w-gutter,y2);
         glass.setAlpha(live?Math.round(backdrop.tint()*opacity/255f):opacity);
         glass.draw(canvas);
         if(selected==null || half<=0 || y2-y1<=2*inset) return;
         place(w,h);
-        float amount=liquid&&!night?.5f:.14f;
+        float amount=liquid && !night && !directions && !dock?.5f:.14f;
         if(refracting) amount*=1-motion.material();
         fill.setAlpha(Math.round(amount*opacity));
         float radius=pill.height()/2f;
