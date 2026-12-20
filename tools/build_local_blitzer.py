@@ -150,7 +150,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("sdk", "gradle", *JARS):
         parser.add_argument("--" + name, type=lambda s: Path(s).expanduser().resolve(), required=True)
-    parser.add_argument("--version", default="2.52.0-bitchord.2")
+    parser.add_argument("--version", default="2.52.1-bitchord.2")
     args = parser.parse_args()
     args.epoch = int(os.environ.get("SOURCE_DATE_EPOCH", int(time.time())))
     check(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*", args.version),
