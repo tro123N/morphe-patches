@@ -144,9 +144,18 @@ def app_snapshot(root):
         extent.extend([(51.50,6.70),(51.51,6.71)])
         return [],True
     with patch.object(app_export.urllib.request, "build_opener", return_value=Local()):
-        app_export.sample(model,object,reader,root/"mock.zip",root/"db",[(51.5,6.7)])
-        with zipfile.ZipFile(root/"mock.zip") as zipped:
-            assert len(json.loads(zipped.read("index.json")))==1
+        fixture=model/"AppData.java"
+        plain=fixture.read_text()
+        for ending in ("", "?v=4", "?v=4?v=4", "?v=5", "#fragment"):
+            fixture.write_text(plain.replace("/example", "/example"+ending))
+            try:
+                app_export.sample(model,object,reader,root/"mock.zip",root/"db",[(51.5,6.7)])
+            except ValueError as error:
+                assert ending not in ("", "?v=4") and str(error)=="review app host"
+                continue
+            assert ending in ("", "?v=4")
+            with zipfile.ZipFile(root/"mock.zip") as zipped:
+                assert len(json.loads(zipped.read("index.json")))==1
 
 
 def direct(root):
