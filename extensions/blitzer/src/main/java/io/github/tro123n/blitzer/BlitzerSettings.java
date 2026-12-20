@@ -1423,8 +1423,8 @@ public final class BlitzerSettings extends Activity {
 
     private void buildRadar(LinearLayout body) {
         blitzerSwitch(body, Messradar.ENABLE, "Messradar", BlitzerDe.t(
-                "Lernt aus neu geladenen mobilen App-Meldungen. Lokale Statistik für bis zu 730 Tage. Keine Fahrt wird hochgeladen.",
-                "Learns from new mobile app reports. Local statistics for up to 730 days. No trip uploads."));
+                "GitHub sammelt auch bei geschlossener App. Maps lädt die gemeinsame Prognose und lernt zusätzlich lokal aus mobilen Meldungen. Bis zu 730 Tage. Keine Fahrt wird hochgeladen.",
+                "GitHub collects even when Maps is closed. Maps downloads the shared forecast and also learns locally from mobile reports for up to 730 days. No trip uploads."));
         note(body, BlitzerDe.t("Gelb ab 8 %, Orange ab 20 %, Rot ab 40 % geschätzter Meldechance. Keine aktuelle Messung bestätigt. Keine Warntöne für Prognosen.",
                 "Yellow from 8%, orange from 20%, red from 40% estimated report chance. No confirmed live camera. No forecast sounds."));
         blitzerSwitch(body, Messradar.MAP, BlitzerDe.t("Punkte auf der Karte", "Dots on the map"), null);
@@ -1438,8 +1438,8 @@ public final class BlitzerSettings extends Activity {
                 BlitzerDe.t("Auf der Karte und im Kästchen, sobald die Schätzung ausreichend geprüft ist.",
                         "On the map and card once the estimate is sufficiently calibrated."));
         blitzerSwitch(body, Messradar.SHARE, BlitzerDe.t("Gemeinsame Prognosedatei laden", "Download shared forecast"),
-                BlitzerDe.t("Optionaler Download von GitHub ohne Koordinaten. GitHub sieht die IP-Adresse. Lokale Daten bleiben auf dem Gerät.",
-                        "Optional download from GitHub without coordinates. GitHub sees your IP address. Local data stays on this device."));
+                BlitzerDe.t("Stündlich geplanter Sammler für Deutschland. Gebiete wechseln, Duisburg ist jedes Mal dabei. GitHub sieht die IP-Adresse. Dein Standort wird nicht gesendet.",
+                        "Hourly schedule for rotating areas in Germany, including Duisburg on every run. GitHub sees your IP address. Your location is not sent."));
         note(body,BlitzerDe.t("Die Uhr zeigt einen historischen Standort. 10/60 bedeutet zehn Tage mit einem neuen Einsatz in den letzten 60 Tagen. Antippen öffnet den Verlauf.",
                 "The clock marks a historical site. 10/60 means ten days with a new deployment in the past 60 days. Tap for history."));
         String files=BlitzerDe.t("Öffentliche Statistik herunterladen","Download public statistics");
@@ -1595,7 +1595,25 @@ public final class BlitzerSettings extends Activity {
     }
 
     /** The card at the top right: counts, warning, preview, where, how big, the last metres and their colour. */
+    private void glassOption(LinearLayout body,String key,String title,String description,boolean initial) {
+        SharedPreferences options=getSharedPreferences("maps_glass",MODE_PRIVATE);
+        Switch toggle=new Switch(this);
+        toggle.setChecked(options.getBoolean(key,initial));
+        body.addView(toggleRow(title,description,toggle));
+        toggle.setOnCheckedChangeListener((button,enabled)->options.edit().putBoolean(key,enabled).apply());
+    }
+
     private void buildCard(LinearLayout body) {
+        heading(body,BlitzerDe.t("Maps-Leiste und Suchfeld","Maps bottom bar and search"));
+        glassOption(body,MapGlass.LIQUID,"Liquid Glass",BlitzerDe.t(
+                "Glas über der Kartenfläche. Ab Android 13 mit Linseneffekt. Ohne passende Kartenfläche bleibt die Leiste deckend.",
+                "Glass over the map with a lens on Android 13+. The bar stays opaque without a suitable map surface."),true);
+        glassOption(body,MapGlass.PROGRESSIVE,"Progressive Blur",BlitzerDe.t(
+                "Die Unschärfe im Glas nimmt zum unteren Rand hin zu.",
+                "Increase blur toward the bottom edge of the glass."),true);
+        glassOption(body,MapGlass.FAST,"Better Performance for Glass",BlitzerDe.t(
+                "Geringere Auflösung, weniger Aktualisierungen und stärkeres Milchglas ohne Linse.",
+                "Lower resolution, fewer refreshes and heavier frost without the lens."),false);
         heading(body, BlitzerDe.t("Was es zeigt", "What it shows"));
         blitzerSwitch(body, BlitzerDe.KEY_CHIP, BlitzerDe.t("Zeile mit dem Wichtigsten", "Line with what matters"),
                 BlitzerDe.t("Die Zeile passt sich Karte, Routenwahl und Navigation an. Antippen öffnet die Aktionen, langes Drücken schaltet eine Stunde stumm.",

@@ -317,11 +317,27 @@ public final class MapsAppearance {
      * Maps (e.g. active editing) may have a custom drawable and must keep it. */
     private static final class SearchSurface extends GradientDrawable {
         final boolean night;
-        SearchSurface(Context context,Look.Palette palette) {
+        private final View host;
+        private final MapGlass glass;
+        private final GradientDrawable veil;
+        SearchSurface(View view,Look.Palette palette) {
             super(Orientation.TL_BR,Glass.tones(palette,0,252));
             night=palette.dark;
+            host=view;
+            glass=new MapGlass(view);
+            Context context=view.getContext();
+            veil=Glass.surface(context,palette,0,158,32);
             setCornerRadius(Glass.dp(context,32));
             setStroke(Glass.stroke(context),Glass.edge(night));
+        }
+
+        @Override public void draw(android.graphics.Canvas canvas) {
+            glass.update(host.hasFocus(),night,0,0);
+            android.graphics.Rect r=getBounds();
+            if(glass.draw(canvas,r.left,r.top,r.right,r.bottom)) {
+                veil.setBounds(r);
+                veil.draw(canvas);
+            } else super.draw(canvas);
         }
     }
 
@@ -342,7 +358,7 @@ public final class MapsAppearance {
             SearchSurface surface=(SearchSurface)view.getBackground();
             if (surface==null || surface.night!=night) {
                 int left=view.getPaddingLeft(),top=view.getPaddingTop(),right=view.getPaddingRight(),bottom=view.getPaddingBottom();
-                view.setBackground(new SearchSurface(view.getContext(),Look.of(night)));
+                view.setBackground(new SearchSurface(view,Look.of(night)));
                 view.setPadding(left,top,right,bottom);
             }
             return;

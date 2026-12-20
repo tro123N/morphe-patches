@@ -7,7 +7,7 @@ Das Paket enthält die Kotlin-Patches und beide Android-Erweiterungen. In Morphe
 Die öffentliche Morphe-Quelle folgt den veröffentlichten Versionen. Für den Entwicklungszweig gibt es zwei Wege an das Paket.
 
 * In [GitHub Actions](https://github.com/tro123N/morphe-patches/actions/workflows/test.yml) den Testlauf des gewünschten Commits öffnen, das Artefakt **bundle** herunterladen und entpacken.
-* Den Stand selbst bauen. Der lokale Build kennzeichnet die Vorabversion als `2.52.0-bitchord.1`. Die Versionsnummer gilt für das Patchpaket.
+* Den Stand selbst bauen. Der lokale Build kennzeichnet die Vorabversion als `2.52.0-bitchord.2`. Die Versionsnummer gilt für das Patchpaket.
 
 ## Gradle
 
@@ -34,7 +34,7 @@ export CLI_JAR="$TOOLS/morphe-desktop-1.19.0-all.jar"
 SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python3 tools/build_local_blitzer.py \
   --sdk "$ANDROID_JAR" --gradle "$TOOLS/gradle-9.7.1" --cli "$CLI_JAR" \
   --gson "$TOOLS/gson-2.14.0.jar" --r8 "$TOOLS/r8-9.6.3.jar"
-(cd build/local && sha256sum -c patches-2.52.0-bitchord.1.mpp.sha256)
+(cd build/local && sha256sum -c patches-2.52.0-bitchord.2.mpp.sha256)
 ```
 
 Mit `--version` lässt sich eine andere Vorabversion setzen. Bei jedem Build wird der Manifest-Zeitstempel aus `SOURCE_DATE_EPOCH` oder der aktuellen Uhrzeit erzeugt.
@@ -45,7 +45,7 @@ Mit `--version` lässt sich eine andere Vorabversion setzen. Bei jedem Build wir
 bash tests/run.sh
 python3 tests/check_stubs.py build/tests/main
 bash tests/android/run.sh
-export OURS_MPP="$PWD/build/local/patches-2.52.0-bitchord.1.mpp"
+export OURS_MPP="$PWD/build/local/patches-2.52.0-bitchord.2.mpp"
 export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
 bash tests/theme.sh
 ```

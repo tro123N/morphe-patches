@@ -176,6 +176,13 @@ def state(name):
 
 
 if out.name == 'ours':
+    if re.search(r'saved_tab_strip_button"[^>]*selected="true"',xml('12-night-saved')):
+        if re.search(r'explore_tab_strip_button"[^>]*selected="true"',xml('12-drag-explore')):
+            info.append("drag from selected Saved tab activates Explore")
+        else:
+            must.append("drag from Saved did not select Explore")
+    else:
+        may.append("Saved tab not available for the gesture test")
     if state('04-animation') not in ('1', '1.0') or not (out / '04-card-open.png').is_file():
         must.append('card opening with Android animations enabled was not exercised')
     source = texts('11-source')

@@ -30,6 +30,12 @@ Farben, Konturen, Rundungen, Typografie und die schwebende Startleiste orientier
 
 Der Patch verändert Android-Ressourcen, die Farbwahl von Maps zur Laufzeit und passende native Bedienelemente. Die Startleiste und die Auswahl der Verkehrsmittel verwenden Maps’ eigene Tasten und Klickziele. In der Routenplanung folgt die Auswahl dem aktiven Verkehrsmittel. Das Feld für Start und Ziel orientiert sich am Kontrast der Beschriftung. Bilder, Kartenkacheln und die eingefärbten Routen werden vom Design-Patch ausgespart. Für eingebettete Webseiten, selbst gezeichnete Flächen und je nach Maps-Version abweichende Ansichten kann das ursprüngliche Aussehen bestehen bleiben. Die vorhandenen Schriften von Maps ersetzen die Schriftdateien der Designvorlage. Die Auswahl des Design-Patches allein startet keine Standorterfassung.
 
+### Leiste mit dem Finger steuern
+
+Antippen öffnet einen Tab. Beim horizontalen Ziehen zählt die Strecke ab dem zuletzt ausgewählten Tab. Die Markierung folgt dem Finger, gibt an jeder Tabgrenze eine kurze haptische Rückmeldung und rastet beim Loslassen ein. Beim Richtungswechsel bleibt die Geschwindigkeit der Feder erhalten. Die Leiste der Verkehrsmittel behält das horizontale Scrollen von Maps.
+
+Unter **Kästchen oben rechts → Maps-Leiste und Suchfeld** stehen drei Optionen. **Liquid Glass** verwendet einen kleinen Ausschnitt der darunterliegenden Kartenfläche. Ab Android 13 verzerrt eine Linse die Ränder. **Progressive Blur** verstärkt die Unschärfe zum unteren Rand. **Better Performance for Glass** reduziert Auflösung und Aktualisierung und ersetzt die Linse durch stärkeres Milchglas. Die Tabbewegung läuft unabhängig von der Bildverarbeitung. Ohne geeignete Android-SurfaceView bleibt die getönte Oberfläche sichtbar. Die Ausschnitte werden weder gespeichert noch versendet.
+
 ### So sieht der Patch in Maps aus
 
 Die [Aufnahmen vom Android-14-Emulator](https://github.com/tro123N/morphe-patches/actions/runs/50116596872) zeigen die gepatchte Maps-App mit einem Teststandort. Der Emulator erhielt in diesem Lauf keine Kartenkacheln und keine Route. Die helle Fläche in der Kartenansicht entsteht durch die fehlenden Kacheln.

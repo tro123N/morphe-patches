@@ -14,7 +14,7 @@ import android.widget.TextView;
 
 /**
  * BitChord's surface, typography and floating-bar proportions, implemented for platform Views.
- * No offscreen capture of the map (SurfaceView), GPU blur, Compose runtime or bundled fonts.
+ * Static surfaces. MapGlass handles the dynamic underlay on Maps controls.
  */
 final class Glass {
     private Glass() {}

@@ -10,6 +10,9 @@ import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.View;
+import android.view.MotionEvent;
+import android.view.ViewConfiguration;
+import android.view.HapticFeedbackConstants;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.Checkable;
@@ -32,8 +35,14 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
     private final RectF pill=new RectF();
     private final int gutter, lift, bottom, inset;
     private final int[] loc=new int[2], host=new int[2];
-    private ValueAnimator spring;
-    private View selected;
+    private final TabSpring spring=new TabSpring();
+    private final MapGlass backdrop;
+    private View selected, downTab, nearest;
+    private float downX,downY,origin;
+    private boolean dragging, vertical;
+    private final View.OnTouchListener gesture=this::touch;
+    private final Runnable reconcile=()->{ if(downTab==null && selected!=null) aim(mid(selected)); };
+
     private float centre, target, half, lag;
     private boolean listening, rebuilding;
     private ColorStateList ink;
@@ -45,6 +54,7 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
     private MapsTabs(View root, Look.Palette p, int gutter, int lift, int bottom, boolean directions) {
         this.root=root; this.gutter=gutter; this.lift=lift; this.bottom=bottom;
         this.directions=directions;
+        backdrop=directions?null:new MapGlass(root);
         inset=Glass.dp(root.getContext(),4);
         theme(p);
     }
@@ -112,7 +122,9 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
     @Override public void onViewDetachedFromWindow(View v) {
         if(v.getViewTreeObserver().isAlive()) v.getViewTreeObserver().removeOnPreDrawListener(this);
         v.removeOnLayoutChangeListener(this);
-        if(spring!=null) spring.cancel();
+        spring.stop();
+        clearGestures();
+        if(backdrop!=null) backdrop.clear();
         listening=false; tabs.clear(); icons.clear(); owner=null; selected=null;
     }
 
@@ -124,12 +136,16 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         if(rebuilding) return;
         rebuilding=true;
         try {
-            if(spring!=null) spring.cancel();
+            clearGestures();
             tabs.clear();
             icons.clear();
             owner=null;
-            selected=null;
-            if(!slots(root,0)) return;
+            if(!slots(root,0)) { selected=null; spring.stop(); return; }
+            if(selected!=null && tabs.contains(selected)) {
+                target=mid(selected);
+                half=width(selected);
+                if(!spring.running) centre=target;
+            }
             tabCount=owner.getChildCount();
             // The binder hands us a wrapper. Material puts a second rectangular surface inside it.
             // Keep the host, ripple, hit boxes and semantics. Our drawable paints the outer capsule.
@@ -143,7 +159,10 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
                 if(!(v.getParent() instanceof View)) break;
                 v=(View)v.getParent();
             }
-            for(View tab:tabs) style(tab,0);
+            for(View tab:tabs) {
+                style(tab,0);
+                if(!directions) tab.setOnTouchListener(gesture);
+            }
         } catch(RuntimeException ignored) {
             tabs.clear(); icons.clear(); owner=null;
         } finally { rebuilding=false; }
@@ -211,7 +230,8 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
             root.removeOnAttachStateChangeListener(this);
             return true;
         }
-        if(!root.isShown()) return true;
+        if(!root.isShown()) { if(backdrop!=null) backdrop.clear(); return true; }
+        if(owner==null && root.getWidth()>0) rebuild();
         // New search results can replace all mode views without changing the count.
         if(owner!=null) {
             boolean changed=owner.getChildCount()!=tabCount || !owner.isAttachedToWindow();
@@ -223,47 +243,149 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
             if(tab.getVisibility()!=View.VISIBLE || !(tab.isSelected() || tab.isActivated()
                     || tab instanceof Checkable && ((Checkable)tab).isChecked())) continue;
             if(tab!=selected) move(tab);
+            if(backdrop!=null) backdrop.update(solidPage,night,gutter,bottom);
             return true;
         }
+        if(backdrop!=null) backdrop.clear();
         if(selected!=null) {
             selected=null;
-            if(spring!=null) spring.cancel();
+            spring.stop();
             invalidateSelf();
         }
         return true;
     }
 
-    private void move(View tab) {
+    private float mid(View tab) {
         root.getLocationInWindow(host);
         tab.getLocationInWindow(loc);
-        target=loc[0]-host[0]+tab.getWidth()/2f;
-        half=Math.max(0,tab.getWidth()/2f-Glass.dp(root.getContext(),3));
-        if(spring!=null) spring.cancel();
-        lag=0;
+        return loc[0]-host[0]+tab.getWidth()/2f;
+    }
+
+    private float width(View tab) {
+        return Math.max(0,tab.getWidth()/2f-(directions?inset:0));
+    }
+
+    private void clearGestures() {
+        root.removeCallbacks(reconcile);
+        if(!directions) for(View v:tabs) v.setOnTouchListener(null);
+        downTab=nearest=null;
+        dragging=false;
+    }
+
+    // Follow screen coordinates, so a change of tab layout cannot alter the gesture delta.
+    private boolean touch(View tab,MotionEvent event) {
+        if(selected==null || root.getBackground()!=this) return false;
+        int action=event.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN) {
+            root.removeCallbacks(reconcile);
+            downTab=tab;
+            nearest=selected;
+            downX=event.getRawX();downY=event.getRawY();
+            origin=mid(selected);
+            dragging=vertical=false;
+            return !tab.isClickable();
+        }
+        if(tab!=downTab) return false;
+        float dx=event.getRawX()-downX, dy=event.getRawY()-downY;
+        boolean cancel=action==MotionEvent.ACTION_CANCEL || event.getPointerCount()!=1;
+        if(!cancel && action==MotionEvent.ACTION_UP && !vertical && !dragging && tab!=selected
+                && tab.isClickable() && tab.isPressed())
+            tab.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        if(!cancel && action==MotionEvent.ACTION_MOVE && !vertical) {
+            if(!dragging) {
+                int slop=ViewConfiguration.get(root.getContext()).getScaledTouchSlop();
+                if(Math.abs(dy)>slop && Math.abs(dy)>Math.abs(dx)) vertical=true;
+                else if(Math.abs(dx)>slop) {
+                    dragging=true;
+                    tab.getParent().requestDisallowInterceptTouchEvent(true);
+                    MotionEvent stop=MotionEvent.obtain(event);
+                    stop.setAction(MotionEvent.ACTION_CANCEL);
+                    tab.onTouchEvent(stop);
+                    stop.recycle();
+                }
+            }
+            if(dragging) {
+                float pos=origin+dx, lo=Float.MAX_VALUE, hi=-Float.MAX_VALUE, best=Float.MAX_VALUE;
+                View next=selected;
+                for(View v:tabs) {
+                    float x=mid(v);
+                    lo=Math.min(lo,x);hi=Math.max(hi,x);
+                    if(Math.abs(x-pos)<best) { best=Math.abs(x-pos);next=v; }
+                }
+                if(next!=nearest) tab.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                nearest=next;
+                aim(Math.max(lo,Math.min(hi,pos)));
+            }
+        }
+        if(cancel || action==MotionEvent.ACTION_UP) {
+            boolean took=dragging;
+            View dest=cancel||vertical?selected:took?nearest:tab;
+            downTab=null;
+            dragging=false;
+            aim(mid(dest));
+            root.postDelayed(reconcile,230);
+            if(took && dest!=selected && dest.isEnabled() && dest.isClickable()) dest.performClick();
+            return took;
+        }
+        return dragging;
+    }
+
+    // Exact damped oscillator for a piecewise constant target. Retarget without
+    // discarding velocity, even on a 120 Hz screen or a mid-flight reversal.
+    private final class TabSpring implements android.view.Choreographer.FrameCallback {
+        boolean running;
+        long last;
+        float velocity;
+        void stop() {
+            if(running) android.view.Choreographer.getInstance().removeFrameCallback(this);
+            running=false; last=0; velocity=0; lag=0;
+        }
+        void start() {
+            if(running) return;
+            running=true;
+            last=System.nanoTime();
+            android.view.Choreographer.getInstance().postFrameCallback(this);
+        }
+        @Override public void doFrame(long now) {
+            if(!running) return;
+            double t=Math.max(0,(now-last)*1e-9);
+            last=now;
+            double damp=.72*Math.sqrt(320), w=Math.sqrt(320-damp*damp);
+            double c=Math.cos(w*t), sn=Math.sin(w*t)/w, e=Math.exp(-damp*t);
+            float x=centre-target;
+            centre=target+(float)(e*(x*c+(velocity+damp*x)*sn));
+            velocity=(float)(e*(velocity*c-(320*x+damp*velocity)*sn));
+            lag=Math.min(1,Math.abs(centre-target)/Math.max(1,2*half));
+            if(!ValueAnimator.areAnimatorsEnabled() || Math.abs(centre-target)<.4f && Math.abs(velocity)<8) {
+                centre=target;
+                stop();
+            } else android.view.Choreographer.getInstance().postFrameCallback(this);
+            invalidateSelf();
+        }
+    }
+
+    private void aim(float x) {
+        target=x;
+        if(!ValueAnimator.areAnimatorsEnabled() || selected==null) {
+            spring.stop();centre=x;invalidateSelf();
+        } else if(centre!=target || spring.running) spring.start();
+    }
+
+    private void move(View tab) {
+        half=width(tab);
         boolean animate=selected!=null && ValueAnimator.areAnimatorsEnabled();
-        for(int i=0;i<icons.size();i++) {
-            ImageView icon=icons.get(i);
-            float scale=icon.isSelected()?(directions?1.14f:1.08f):1f;
-            if(animate) icon.animate().scaleX(scale).scaleY(scale).setDuration(320)
+        for(ImageView icon:icons) {
+            View parent=icon;
+            while(parent!=tab && parent.getParent() instanceof View && parent!=owner)
+                parent=(View)parent.getParent();
+            float size=directions?1:Glass.dp(root.getContext(),28)/(float)Math.max(1,icon.getWidth());
+            size=Math.max(.85f,Math.min(1.25f,size));
+            float scale=size*(parent==tab?(directions?1.14f:1.08f):1f);
+            if(animate) icon.animate().scaleX(scale).scaleY(scale).setDuration(360)
                     .setInterpolator(CardDynamics::glassSpring).start();
             else { icon.setScaleX(scale); icon.setScaleY(scale); }
         }
-        if(!animate) {
-            centre=target;
-            invalidateSelf();
-        } else {
-            float from=centre;
-            spring=ValueAnimator.ofFloat(0f,1f);
-            spring.setDuration(420);
-            spring.setInterpolator(CardDynamics::glassSpring);
-            spring.addUpdateListener(a->{
-                float phase=(float)a.getAnimatedValue();
-                centre=from+(target-from)*phase;
-                lag=Math.min(1,Math.abs(centre-target)/Math.max(1,2*half));
-                invalidateSelf();
-            });
-            spring.start();
-        }
+        if(!dragging) aim(mid(tab));
         // Full-screen Saved and Contribute end just above the footer. Continue their
         // canvas into the gutter, while Explore stays transparent over the map.
         String id = name(tab);
@@ -280,11 +402,14 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         if(w<=2*gutter || y2<=y1) return;
         if (solidPage && selected!=null) canvas.drawRect(0,0,w,h,page);
         glass.setBounds(gutter,y1,w-gutter,y2);
+        boolean live=backdrop!=null && !solidPage && backdrop.draw(canvas,gutter,y1,w-gutter,y2);
+        glass.setAlpha(live?104:255);
         glass.draw(canvas);
         if(selected==null || half<=0 || y2-y1<=2*inset) return;
-        float width=half*(1+.11f*lag), squash=lag*(y2-y1)*.025f;
-        pill.set(Math.max(gutter+inset,centre-width),y1+inset+squash,
-                Math.min(w-gutter-inset,centre+width),y2-inset-squash);
+        float width=half*(1+.16f*lag), squash=lag*(y2-y1-2*inset)*.04f;
+        float clamped=Math.max(gutter+inset+half,Math.min(w-gutter-inset-half,centre));
+        pill.set(Math.max(gutter,clamped-width),y1+inset+squash,
+                Math.min(w-gutter,clamped+width),y2-inset-squash);
         float radius=pill.height()/2f;
         if(pill.width()>0) canvas.drawRoundRect(pill,radius,radius,fill);
     }

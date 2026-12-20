@@ -17,6 +17,12 @@ final class Fr {
     static int size() { return M.size(); }
 
     static {
+        M.put("GitHub sammelt auch bei geschlossener App. Maps lädt die gemeinsame Prognose und lernt zusätzlich lokal aus mobilen Meldungen. Bis zu 730 Tage. Keine Fahrt wird hochgeladen.", "GitHub collecte même quand Maps est fermé. Maps télécharge les prévisions communes et apprend aussi localement à partir des signalements mobiles pendant 730 jours maximum. Aucun trajet envoyé.");
+        M.put("Stündlich geplanter Sammler für Deutschland. Gebiete wechseln, Duisburg ist jedes Mal dabei. GitHub sieht die IP-Adresse. Dein Standort wird nicht gesendet.", "Collecte prévue chaque heure en Allemagne, par roulement, avec Duisbourg à chaque passage. GitHub voit votre adresse IP. Votre position reste privée.");
+        M.put("Maps-Leiste und Suchfeld", "Barre de Maps et recherche");
+        M.put("Glas über der Kartenfläche. Ab Android 13 mit Linseneffekt. Ohne passende Kartenfläche bleibt die Leiste deckend.", "Verre sur la carte avec effet de lentille à partir d’Android 13. Sans surface adaptée, la barre reste opaque.");
+        M.put("Die Unschärfe im Glas nimmt zum unteren Rand hin zu.", "Le flou augmente vers le bord inférieur du verre.");
+        M.put("Geringere Auflösung, weniger Aktualisierungen und stärkeres Milchglas ohne Linse.", "Résolution réduite, mises à jour moins fréquentes et verre dépoli plus marqué sans lentille.");
         a0();
         a1();
         a2();
@@ -1197,7 +1203,6 @@ final class Fr {
 
     private static void backgroundAndMotion() {
         M.put("Meldeprognosen, Kartenpunkte und Modellgüte", "Prévisions, points sur la carte et qualité du modèle");
-        M.put("Lernt aus neu geladenen mobilen App-Meldungen. Lokale Statistik für bis zu 730 Tage. Keine Fahrt wird hochgeladen.", "Apprentissage sur les nouveaux signalements mobiles de l’appli. Statistiques locales pendant 730 jours maximum. Aucun trajet envoyé.");
         M.put("Gelb ab 8 %, Orange ab 20 %, Rot ab 40 % geschätzter Meldechance. Keine aktuelle Messung bestätigt. Keine Warntöne für Prognosen.", "Jaune dès 8 %, orange dès 20 %, rouge dès 40 % de probabilité de signalement. Aucun contrôle confirmé. Prévisions silencieuses.");
         M.put("Punkte auf der Karte", "Points sur la carte");
         M.put("Genug wiederkehrende Meldungen", "Signalements répétés suffisants");
@@ -1214,7 +1219,6 @@ final class Fr {
         M.put("Meldechance in Prozent", "Probabilité de signalement en pourcentage");
         M.put("Nur bei großem Zoom, genug Beobachtungen und geprüfter Genauigkeit.", "Seulement à fort zoom, avec assez de données et un étalonnage vérifié.");
         M.put("Gemeinsame Prognosedatei laden", "Télécharger les prévisions partagées");
-        M.put("Optionaler Download von GitHub ohne Koordinaten. GitHub sieht die IP-Adresse. Lokale Daten bleiben auf dem Gerät.", "Téléchargement facultatif depuis GitHub, sans coordonnées. GitHub voit l’adresse IP. Vos données restent sur votre appareil.");
         M.put("Lernstand", "Apprentissage");
         M.put("Mindestens drei Einsatztage und acht weitere Beobachtungstage. Eine fehlende Meldung beweist keine freie Straße.", "Au moins trois jours de contrôle et huit jours observés après la découverte. Une route sans signalement peut être contrôlée.");
         M.put("Standorte und Abdeckung", "Sites et couverture");

@@ -27,6 +27,8 @@ The Google Maps theme and card are a native Android Views implementation
 inspired by BitChord by kushagrasinghx (GPLv3), especially Theme.kt,
 FloatingBottomBar.kt, FrostedTopBar.kt and MiniPlayer.kt at
 https://github.com/kushagrasinghx/BitChord/tree/2e7d9d3718bb143187a31696a71728050c5b863e
+Drag handling, motion and glass parameters are adapted from FloatingBottomBar.kt
+and LiquidGlass.kt at revision 7fea3d11b6e76d142ff78ce36fd24034c820cac0.
 No BitChord font files, logos, music or artwork are redistributed.
 
 The home and palette hooks adapt the identification techniques from

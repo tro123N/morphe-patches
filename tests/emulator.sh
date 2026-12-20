@@ -435,7 +435,31 @@ if [ "$(basename "$OUT")" = ours ] && [ -z "${MOUNT_APKM:-}" ]; then
         sleep 4
         shot 12-night-saved
         dump 12-night-saved
-        tap_text "Explore" && sleep 3
+        # Test the non-clickable selected tab as the start of the drag.
+        if coords=$(python3 - "$OUT/12-night-saved.xml" <<'DRAG'
+import re,sys,xml.etree.ElementTree as ET
+tabs={n.get('resource-id','').split('/')[-1]:n for n in ET.parse(sys.argv[1]).iter()}
+points=[]
+for name in ['saved_tab_strip_button','explore_tab_strip_button']:
+    tab=tabs.get(name)
+    if tab is None or (not points and tab.get('selected')!='true'):
+        sys.exit(1)
+    l,t,r,b=map(int,re.findall('[0-9]+',tab.get('bounds')))
+    points.extend([(l+r)//2,(t+b)//2])
+print(*points)
+DRAG
+        ); then
+            read -r sx sy tx ty <<< "$coords"
+            adb shell input swipe "$sx" "$sy" "$tx" "$ty" 350
+            sleep 3
+            dump 12-drag-explore
+            shot 12-drag-explore
+            if ! grep -q 'explore_tab_strip_button"[^>]*selected="true"' "$OUT/12-drag-explore.xml"; then
+                tap_text "Explore" && sleep 3
+            fi
+        else
+            tap_text "Explore" && sleep 3
+        fi
     fi
     # Keep these read-only UI checks independent of a route server, GPS updates
     # and account state. The map can still open layers and the mode picker offline.
