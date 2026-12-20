@@ -206,13 +206,19 @@ public class ThemeTest {
         row.measure(View.MeasureSpec.makeMeasureSpec(984,View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(180,View.MeasureSpec.EXACTLY));
         row.layout(0,0,984,180);
+        var prefs=a.getSharedPreferences("maps_glass",0);
+        prefs.edit().putBoolean(MapGlass.LIQUID,false).apply();
         MapsTabs.install(row,Look.LIGHT,0,0,0);
         MapsTabs tabs=(MapsTabs)row.getBackground();
         tabs.onPreDraw();
         assertEquals(Look.LIGHT.onSurface,tab1.getCurrentTextColor());
+        prefs.edit().putBoolean(MapGlass.LIQUID,true).apply();
+        tabs.onPreDraw();
+        assertEquals(Color.BLACK,tab1.getCurrentTextColor());
+        assertEquals(.65f,tab2.getAlpha(),.001f);
         tabs.theme(Look.DARK);
         tabs.onPreDraw();
-        assertEquals(Look.DARK.onSurface,tab1.getCurrentTextColor());
+        assertEquals(Color.WHITE,tab1.getCurrentTextColor());
         assertTrue(tab1.isSelected());
         assertTrue(tab2.isClickable());
         assertSame(row,tab2.getParent());

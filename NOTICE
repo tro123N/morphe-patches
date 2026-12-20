@@ -34,3 +34,14 @@ No BitChord font files, logos, music or artwork are redistributed.
 The home and palette hooks adapt the identification techniques from
 bearinmindcat/morphe-patches (GPLv3). The imported Maps code is filtered
 by tools/maps_vendor.py. See vendor/bearinmind.txt for its revision.
+
+Tab motion and material
+-----------------------
+GlassPill and TabLens are native adaptations of the movement and material in
+BitChord (GPLv3), GlassSelectionPill.kt, FloatingTabBar.kt and GlassNavBar.kt
+at 7fea3d11b6e76d142ff78ce36fd24034c820cac0. The spring and deformation
+algorithm originated in liquid_glass_easy 4.3.4, Copyright (c) 2025 Ahmed
+Gamil, MIT License (licenses/liquid-glass-easy-MIT.txt).
+The Android 13 capsule shader adapts the refraction and colour dispersion
+of the Kyant0/backdrop 2.0.0 shader vendored in BitChord. Copyright 2025
+Kyant, Apache License 2.0 (licenses/backdrop-Apache-2.0.txt).

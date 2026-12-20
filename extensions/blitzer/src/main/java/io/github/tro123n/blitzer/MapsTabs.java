@@ -37,6 +37,12 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
     private final int[] loc=new int[2], host=new int[2];
     private final TabSpring spring=new TabSpring();
     private final MapGlass backdrop;
+    private final GlassPill motion=new GlassPill();
+    private final TabLens lens;
+    private final float density;
+    private boolean liquid, fast, refracting;
+    private int opacity=255;
+    private float step;
     private View selected, downTab, nearest;
     private float downX,downY,origin;
     private boolean dragging, vertical;
@@ -55,6 +61,10 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         this.root=root; this.gutter=gutter; this.lift=lift; this.bottom=bottom;
         this.directions=directions;
         backdrop=directions?null:new MapGlass(root);
+        lens=directions?null:new TabLens(root);
+        density=root.getResources().getDisplayMetrics().density;
+        liquid=backdrop!=null && backdrop.enabled();
+        fast=liquid && backdrop.fast();
         inset=Glass.dp(root.getContext(),4);
         theme(p);
     }
@@ -63,10 +73,11 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         if(glass!=null && p.dark==night) return;
         night=p.dark;
         page.setColor(night ? 0xFF000000 : 0xFFFFFFFF);
+        int active=liquid?(night?0xffffffff:0xff000000):p.onSurface;
         ink=new ColorStateList(new int[][]{{android.R.attr.state_selected},{android.R.attr.state_activated},
-                {android.R.attr.state_checked},{}},new int[]{p.onSurface,p.onSurface,p.onSurface,p.onSurfaceVariant});
+                {android.R.attr.state_checked},{}},new int[]{active,active,active,liquid?active:p.onSurfaceVariant});
         glass=Glass.surface(root.getContext(),p,0,246,64);
-        fill.setColor(Look.alpha(p.onSurface,.14f));
+        fill.setColor(liquid?0xffffffff:p.onSurface);
         if(listening) rebuild();
         invalidateSelf();
     }
@@ -141,10 +152,10 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
             icons.clear();
             owner=null;
             if(!slots(root,0)) { selected=null; spring.stop(); return; }
-            if(selected!=null && tabs.contains(selected)) {
-                target=mid(selected);
-                half=width(selected);
-                if(!spring.running) centre=target;
+            if(selected!=null && !tabs.contains(selected)) {
+                // Maps sometimes rebuilds the strip during a click. Keep the last
+                // physical position so the new selected tab can finish its travel.
+                if(!spring.running) selected=null;
             }
             tabCount=owner.getChildCount();
             // The binder hands us a wrapper. Material puts a second rectangular surface inside it.
@@ -162,6 +173,12 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
             for(View tab:tabs) {
                 style(tab,0);
                 if(!directions) tab.setOnTouchListener(gesture);
+            }
+            if(selected!=null && tabs.contains(selected)) {
+                geometry(selected);
+                if(!spring.running) snap(mid(selected));
+                else aim(mid(selected));
+                decorateSelection(selected,false);
             }
         } catch(RuntimeException ignored) {
             tabs.clear(); icons.clear(); owner=null;
@@ -213,7 +230,7 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
             TextView label=(TextView)v;
             if(!decorated.containsKey(v) && label.getTextSize()<=Glass.dp(v.getContext(),18)) {
                 label.setTypeface(Look.textMedium(v.getContext()));
-                label.setLetterSpacing(0.018f);
+                label.setLetterSpacing(0.05f);
                 if(v.getResources().getConfiguration().fontScale<=1.15f) label.setTextSize(10);
                 decorated.put(v,true);
             }
@@ -230,7 +247,18 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
             root.removeOnAttachStateChangeListener(this);
             return true;
         }
-        if(!root.isShown()) { if(backdrop!=null) backdrop.clear(); return true; }
+        if(!root.isShown()) {
+            if(backdrop!=null) backdrop.clear();
+            if(spring.running) snap(target);
+            return true;
+        }
+        if(backdrop!=null && (backdrop.enabled()!=liquid || liquid && backdrop.fast()!=fast)) {
+            liquid=backdrop.enabled();fast=liquid && backdrop.fast();
+            backdrop.clear();
+            snap(target);
+            glass=null;
+            theme(Look.of(night));
+        }
         if(owner==null && root.getWidth()>0) rebuild();
         // New search results can replace all mode views without changing the count.
         if(owner!=null) {
@@ -258,11 +286,23 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
     private float mid(View tab) {
         root.getLocationInWindow(host);
         tab.getLocationInWindow(loc);
-        return loc[0]-host[0]+tab.getWidth()/2f;
+        float x=loc[0]-host[0]+tab.getWidth()/2f;
+        if(directions) return x;
+        float edge=gutter+inset+half;
+        return Math.max(edge,Math.min(root.getWidth()-edge,x));
     }
 
-    private float width(View tab) {
-        return Math.max(0,tab.getWidth()/2f-(directions?inset:0));
+    private void geometry(View tab) {
+        step=Math.max(1,tab.getWidth());
+        if(directions) half=Math.max(0,step/2-inset);
+        else {
+            // GlassNavBar uses an equal share of the row inside the 4 dp rim.
+            // FloatingBottomBar inserts 6 dp gaps. Native click bounds stay intact.
+            float gap=liquid?0:6*density;
+            float row=Math.min(root.getWidth()-2*(gutter+inset),owner.getWidth()-2f*inset);
+            step=Math.max(1,(row+gap)/Math.max(1,tabs.size()));
+            half=Math.max(0,(step-gap)/2);
+        }
     }
 
     private void clearGestures() {
@@ -337,6 +377,8 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         long last;
         float velocity;
         void stop() {
+            if(lens!=null) lens.clear();
+            refracting=false;
             if(running) android.view.Choreographer.getInstance().removeFrameCallback(this);
             running=false; last=0; velocity=0; lag=0;
         }
@@ -350,12 +392,27 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
             if(!running) return;
             double t=Math.max(0,(now-last)*1e-9);
             last=now;
+            if(!root.isShown() || !root.isAttachedToWindow() || !ValueAnimator.areAnimatorsEnabled()) {
+                snap(target);
+                return;
+            }
+            if(liquid) {
+                boolean more=motion.advance(t,step,density);
+                centre=motion.position();
+                if(more) {
+                    place(root.getWidth(),root.getHeight());
+                    refracting=lens.update(pill,motion,fast);
+                    android.view.Choreographer.getInstance().postFrameCallback(this);
+                } else stop();
+                invalidateSelf();
+                return;
+            }
             double damp=.72*Math.sqrt(320), w=Math.sqrt(320-damp*damp);
             double c=Math.cos(w*t), sn=Math.sin(w*t)/w, e=Math.exp(-damp*t);
             float x=centre-target;
             centre=target+(float)(e*(x*c+(velocity+damp*x)*sn));
             velocity=(float)(e*(velocity*c-(320*x+damp*velocity)*sn));
-            lag=Math.min(1,Math.abs(centre-target)/Math.max(1,2*half));
+            lag=Math.min(1,Math.abs(centre-target)/Math.max(1,step));
             if(!ValueAnimator.areAnimatorsEnabled() || Math.abs(centre-target)<.4f && Math.abs(velocity)<8) {
                 centre=target;
                 stop();
@@ -364,16 +421,32 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         }
     }
 
+    private void snap(float x) {
+        spring.stop();
+        centre=target=x;
+        motion.reset(x);
+        invalidateSelf();
+    }
+
     private void aim(float x) {
         target=x;
         if(!ValueAnimator.areAnimatorsEnabled() || selected==null) {
-            spring.stop();centre=x;invalidateSelf();
-        } else if(centre!=target || spring.running) spring.start();
+            snap(x);
+        } else if(centre!=target || spring.running || dragging) {
+            if(liquid) {
+                if(dragging) motion.dragTo(x);
+                else motion.animateTo(x);
+            }
+            spring.start();
+        }
     }
 
-    private void move(View tab) {
-        half=width(tab);
-        boolean animate=selected!=null && ValueAnimator.areAnimatorsEnabled();
+    private void decorateSelection(View tab,boolean animate) {
+        if(!directions) for(View item:tabs) {
+            float alpha=liquid && item!=tab?.65f:1f;
+            if(animate) item.animate().alpha(alpha).setDuration(200).start();
+            else item.setAlpha(alpha);
+        }
         for(ImageView icon:icons) {
             View parent=icon;
             while(parent!=tab && parent.getParent() instanceof View && parent!=owner)
@@ -385,6 +458,11 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
                     .setInterpolator(CardDynamics::glassSpring).start();
             else { icon.setScaleX(scale); icon.setScaleY(scale); }
         }
+    }
+
+    private void move(View tab) {
+        geometry(tab);
+        decorateSelection(tab,selected!=null && ValueAnimator.areAnimatorsEnabled());
         if(!dragging) aim(mid(tab));
         // Full-screen Saved and Contribute end just above the footer. Continue their
         // canvas into the gutter, while Explore stays transparent over the map.
@@ -393,28 +471,46 @@ final class MapsTabs extends Drawable implements View.OnAttachStateChangeListene
         selected=tab;
     }
 
+    private int offset(int h) {
+        return Math.max(0,Math.min(lift,(h-bottom-Glass.dp(root.getContext(),directions?42:62))/2));
+    }
+
+    private void place(int w,int h) {
+        int pad=offset(h)+inset;
+        float height=Math.max(1,h-bottom-2*pad);
+        float width=2*half;
+        if(liquid) {
+            float rise=2*inset+9*density;
+            width*= (1+rise*motion.liftX()/height)*(1+motion.deviation());
+            height=(height+rise*motion.liftY())*(1-motion.deviation());
+        } else {
+            width*=1+.16f*lag;
+            height*=1-.08f*lag;
+        }
+        float cx=Math.max(width/2,Math.min(w-width/2,centre));
+        float cy=(h-bottom)/2f;
+        pill.set(cx-width/2,cy-height/2,cx+width/2,cy+height/2);
+    }
+
     @Override public void draw(Canvas canvas) {
         int w=getBounds().width(), h=getBounds().height();
-        // On the 64dp compact Material strip its children already fill the height.
-        // Leave the full 6dp lift for roomier strips and keep the labels inside the glass.
-        int offset=Math.max(0,Math.min(lift,(h-bottom-Glass.dp(root.getContext(),directions?42:62))/2));
-        int y1=offset, y2=h-bottom-offset;
+        int y1=offset(h), y2=h-bottom-y1;
         if(w<=2*gutter || y2<=y1) return;
-        if (solidPage && selected!=null) canvas.drawRect(0,0,w,h,page);
+        if(solidPage && selected!=null) canvas.drawRect(0,0,w,h,page);
         glass.setBounds(gutter,y1,w-gutter,y2);
         boolean live=backdrop!=null && !solidPage && backdrop.draw(canvas,gutter,y1,w-gutter,y2);
-        glass.setAlpha(live?104:255);
+        glass.setAlpha(live?Math.round(.4f*opacity):opacity);
         glass.draw(canvas);
         if(selected==null || half<=0 || y2-y1<=2*inset) return;
-        float width=half*(1+.16f*lag), squash=lag*(y2-y1-2*inset)*.04f;
-        float clamped=Math.max(gutter+inset+half,Math.min(w-gutter-inset-half,centre));
-        pill.set(Math.max(gutter,clamped-width),y1+inset+squash,
-                Math.min(w-gutter,clamped+width),y2-inset-squash);
+        place(w,h);
+        float amount=liquid&&!night?.5f:.14f;
+        if(refracting) amount*=1-motion.material();
+        fill.setAlpha(Math.round(amount*opacity));
         float radius=pill.height()/2f;
         if(pill.width()>0) canvas.drawRoundRect(pill,radius,radius,fill);
     }
 
     @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-    @Override public void setAlpha(int alpha) { glass.setAlpha(alpha); fill.setAlpha(Math.round(.14f*alpha)); invalidateSelf(); }
+    @Override public void setAlpha(int alpha) { opacity=alpha; invalidateSelf(); }
     @Override public void setColorFilter(ColorFilter filter) { glass.setColorFilter(filter); fill.setColorFilter(filter); invalidateSelf(); }
 }

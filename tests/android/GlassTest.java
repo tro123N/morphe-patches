@@ -18,6 +18,42 @@ import static org.junit.Assert.*;
 @Config(sdk=35,manifest=Config.NONE,qualifiers="de-rDE-w412dp-h892dp-xxhdpi")
 @LooperMode(LooperMode.Mode.PAUSED)
 public class GlassTest {
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void lensCompilesWithAndroidRuntimeShader() {
+        android.graphics.RuntimeShader shader=new android.graphics.RuntimeShader(TabLens.Effect.PROGRAM);
+        assertNotNull(android.graphics.RenderEffect.createRuntimeShaderEffect(shader,"content"));
+    }
+
+    @Test public void glassTravelMatchesBitChordAndEventuallySettles() {
+        // BitChord 7fea3d11, GlassPillMotion.tick at 100 ms, two steps of 120 dp.
+        int[] rates={60,90,120,240};
+        float[] pos={1.0737526f,1.0710863f,1.0737526f,1.0737526f};
+        float[] deform={-.038643826f,-.04317877f,-.0453008f,-.048317567f};
+        for(int i=0;i<rates.length;i++) {
+            GlassPill model=new GlassPill();
+            model.reset(0);
+            model.animateTo(720);
+            double frame=1d/rates[i];
+            for(int j=0;j<rates[i]/10;j++) assertTrue(model.advance(frame,360,3));
+            assertEquals(pos[i],model.position()/360,.00001f);
+            assertEquals(deform[i],model.deviation(),.00001f);
+            assertEquals(.86466473f,model.presence(),.00001f);
+            assertTrue(model.liftX()>model.liftY());
+            float last=model.position();
+            model.animateTo(0);
+            assertEquals(last,model.position(),0f);
+            model.dragTo(180);
+            assertTrue(model.advance(frame,360,3));
+            assertTrue(model.position()<last && model.position()>180);
+            model.animateTo(360);
+            int steps=0;
+            while(model.advance(frame,360,3)) assertTrue(++steps<2*rates[i]);
+            assertEquals(360,model.position(),0f);
+            assertEquals(0,model.presence(),0f);
+            assertEquals(0,model.deviation(),0f);
+        }
+    }
+
     private static void send(View tab,int action,float x,float y) {
         MotionEvent e=MotionEvent.obtain(0,20,action,x,y,0);
         tab.dispatchTouchEvent(e);

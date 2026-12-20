@@ -36,6 +36,9 @@ final class MapGlass {
         edge.setStrokeWidth(Glass.stroke(root.getContext()));
     }
 
+    boolean enabled() { return Build.VERSION.SDK_INT>=31 && prefs.getBoolean(LIQUID,true); }
+    boolean fast() { return prefs.getBoolean(FAST,false); }
+
     private static SurfaceView find(View v, SurfaceView best) {
         if(!v.isShown()) return best;
         if(v instanceof SurfaceView && (best==null || v.getWidth()*v.getHeight()>best.getWidth()*best.getHeight()))
@@ -56,8 +59,8 @@ final class MapGlass {
     }
 
     void update(boolean solid,boolean dark,int gutter,int bottom) {
-        if(solid || Build.VERSION.SDK_INT<26 || !root.hasWindowFocus()
-                || !root.isAttachedToWindow() || !root.isShown() || !prefs.getBoolean(LIQUID,true)) {
+        if(solid || !enabled() || !root.hasWindowFocus()
+                || !root.isAttachedToWindow() || !root.isShown()) {
             clear();return;
         }
         long now=SystemClock.uptimeMillis();
