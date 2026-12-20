@@ -1,3 +1,9 @@
+## [2.53.0](https://github.com/tro123N/morphe-patches/compare/v2.52.1...v2.53.0) (2026-12-20)
+
+### ✨ New Features
+
+* **messradar:** Prognosepunkte mit 60-Tage-Verlauf, zentralem Archiv und direkter Aktualisierung ([e7066b5](https://github.com/tro123N/morphe-patches/commit/e7066b5d9d62763bbef054a07eeb5ec7246348ee))
+
 ## [2.52.1](https://github.com/tro123N/morphe-patches/compare/v2.52.0...v2.52.1) (2026-12-19)
 
 ### 🐛 Bug Fixes
