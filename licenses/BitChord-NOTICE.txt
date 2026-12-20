@@ -1,0 +1,29 @@
+Design and Maps integration
+---------------------------
+
+The Google Maps theme and card are a native Android Views implementation
+inspired by BitChord by kushagrasinghx (GPLv3), especially Theme.kt,
+FloatingBottomBar.kt, FrostedTopBar.kt and MiniPlayer.kt at
+https://github.com/kushagrasinghx/BitChord/tree/2e7d9d3718bb143187a31696a71728050c5b863e
+Drag handling, motion and glass parameters are adapted from FloatingBottomBar.kt
+and LiquidGlass.kt at revision 7fea3d11b6e76d142ff78ce36fd24034c820cac0.
+No BitChord font files, logos, music or artwork are redistributed.
+
+The home and palette hooks adapt the identification techniques from
+bearinmindcat/morphe-patches (GPLv3). See vendor/bearinmind.txt for the
+revision of the imported Maps code.
+
+Tab motion and material
+-----------------------
+GlassPill and TabLens are native adaptations of the movement and material in
+BitChord (GPLv3), GlassSelectionPill.kt, FloatingTabBar.kt and GlassNavBar.kt
+at 7fea3d11b6e76d142ff78ce36fd24034c820cac0. The spring and deformation
+algorithm originated in liquid_glass_easy 4.3.4, Copyright (c) 2025 Ahmed
+Gamil, MIT License (licenses/liquid-glass-easy-MIT.txt).
+BitChordLens.java includes RoundedRectSDF and the rounded rectangle
+refraction shader with dispersion from Shaders.kt, Kyant0/backdrop 2.0.0
+vendored in BitChord. Copyright 2025 Kyant, Apache License 2.0
+(licenses/backdrop-Apache-2.0.txt). Modifications include clipping, numeric
+guards, premultiplied colour output and native Android View bindings.
+TopFade.java adapts BitChord's TopFadeBlur.kt (GPLv3) at the same revision.
+https://github.com/kushagrasinghx/BitChord/tree/7fea3d11b6e76d142ff78ce36fd24034c820cac0/app/src/main/java/com/music/bitchord/ui/components

@@ -15,10 +15,21 @@ Ein Patch-Bundle für [Morphe](https://morphe.software), das **Blitzer.de** in G
 
 1. [Morphe Manager](https://morphe.software) installieren.
 2. Quelle hinzufügen: [morphe.software/add-source?github=tro123N/morphe-patches](https://morphe.software/add-source?github=tro123N/morphe-patches)
-3. In Morphe Google Maps (APKM) wählen, die gewünschten Patches anhaken (bearinminds und **Blitzer.de Morphe patch**), patchen, installieren.
+3. In Morphe Google Maps (APKM) wählen, **BitChord for Maps** und **Blitzer.de Morphe patch** zusammen mit den gewünschten bearinmind-Patches auswählen, patchen, installieren.
    Ohne Root: „Change package name“ angehakt lassen (Maps kommt dann neben das vorinstallierte Maps).
    Hast du bearinminds Quelle auch hinzugefügt, wähle seine Maps-Patches dort ab – sonst wären sie doppelt.
 4. Maps öffnen und den Standort erlauben.
+
+## BitChord-Design
+
+**BitChord for Maps** passt die hellen und dunklen Oberflächen von Maps an. Dazu gehören die untere Leiste, das Suchfeld, Ortsseiten, Routenwahl, Navigation, Menüs und Dialoge. Die Kartendarstellung, die Verkehrsfarben und die Bedeutung der Warnfarben bleiben erhalten. Welche Bedienelemente sich gestalten lassen, hängt von der Maps-Version ab. Das separate AMOLED-Design ist optional. Bei einer vorhandenen Einstellung zum Ausblenden der Navigationstasten bleibt die Leiste verborgen.
+
+- **Tippen** öffnet die angetippte Seite mit der ursprünglichen Maps-Taste. Beim **horizontalen Ziehen** folgt die Markierung dem Finger. Loslassen wählt die Taste an dieser Position. Vertikale Bewegungen und ein zweiter Finger brechen die Tab-Auswahl ab.
+- Die Patch-Einstellungen haben vier Bereiche mit eigener Scrollposition. Ein erneuter Tipp auf den aktiven Tab scrollt nach oben. Zurück führt von einem über die Leiste geöffneten Bereich zur Übersicht. Der Suchtext bleibt beim Wechsel erhalten.
+- **Blitzer.de → Kästchen oben rechts → Maps-Leiste und Suchfeld** enthält **Liquid Glass** und **Progressive Blur** ab Android 12. Der Linseneffekt ab Android 13 verzerrt nur den Kartenhintergrund. Symbole und Text bleiben scharf. Bei fehlender Kartenfläche bleibt die Oberfläche deckend.
+- **Better Performance for Glass** reduziert die Aktualisierungsrate des Glashintergrunds und lässt die Linsenbrechung weg. Diese Einstellung greift auch automatisch im Energiesparmodus. Die Auswahl folgt der Android-Einstellung für deaktivierte Animationen.
+
+Die Gestaltung orientiert sich am Quellcode von [BitChord](https://github.com/kushagrasinghx/BitChord). [Herkunft und Lizenzen](licenses/BitChord-NOTICE.txt)
 
 ## Kästchen und Navigation
 

@@ -222,6 +222,15 @@ public class LookTest {
                 && Look.on(0xFF1A73E8) == 0xFFFFFFFF);
         check("mix: halfway", Look.mix(0xFF000000, 0xFFFFFFFF, 0.5f) == 0xFF808080);
         check("alpha", Look.alpha(0xFF123456, 0.5f) == 0x80123456 && Look.alpha(0x00123456, 2f) == 0xFF123456);
+        check("BitChord control tokens keep alpha and preserve navigation/semantic colours",
+                MapsTone.color(0xBE007B8B)==0xBE0D0D0F && MapsTone.color(0xFF58B9CA)==0xFFFFFFFF
+                && MapsTone.color(0xFFA9DDE9)==0xFFF2F2F7 && MapsTone.color(0xFF0B57D0)==0xFF0B57D0
+                && MapsTone.color(0xFFF2B8B5)==0xFFF2B8B5 && MapsTone.color(0xFFFFF0EF)==0xFFFFF0EF
+                && MapsTone.color(0xFFF0F4F9)==0xFFF0F4F9);
+        for(int i=0;i<256;i++) {
+            int value=MapsTone.color(0x5C000000|i*0x010101);
+            if(MapsTone.color(value)!=value || (value>>>24)!=0x5C) throw new AssertionError("neutral token "+i);
+        }
         check("Maps' palettes: light card white, dark card dark, text readable on both",
                 Look.LIGHT.card == 0xFFFFFFFF && Look.luminance(Look.DARK.card) < 0.05
                         && Look.contrast(Look.LIGHT.onSurface, Look.LIGHT.card) > 7 && Look.contrast(Look.DARK.onSurface, Look.DARK.card) > 7

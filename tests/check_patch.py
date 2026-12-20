@@ -18,6 +18,7 @@ import re
 import sys
 
 OURS = 'Blitzer.de Morphe patch'
+THEME = 'BitChord for Maps'
 REFERENCE = os.environ.get('REFERENCE', '26.44.06')
 out_dir = pathlib.Path(sys.argv[1])
 problems, lines = [], []
@@ -56,6 +57,16 @@ for d in sorted(p for p in out_dir.iterdir() if p.is_dir()):
     # bearinmind's Maps patches come with this bundle: one of theirs failing on some version is theirs to fix, ours must apply.
     if OURS not in applied(ours):
         problems.append(f'{d.name}: ours: not applied: {failed(ours).get(OURS) or ours.get("failureReason")}')
+    if THEME not in applied(ours):
+        problems.append(f'{d.name} missing {THEME} ({failed(ours).get(THEME)})')
+    resources = re.search(r'BitChord: updated (\d+) Maps resource files', ours_log)
+    tokens = re.search(r'BitChord: (\d+) dynamic palette hooks', ours_log)
+    optional = re.findall(r'BitChord: ([^:\n]+ unavailable)', ours_log)
+    lines.append(f'- BitChord — {resources[1] if resources else 0} files, '
+                 f'{tokens[1] if tokens else 0} dynamic colour hooks'
+                 + (f', {", ".join(optional)}' if optional else ''))
+    if ref and (not resources or not tokens or int(tokens[1]) < 1 or optional):
+        problems.append(f'{d.name} incomplete BitChord integration on the reference APK')
     lines.append(f'- in all: {len(applied(ours))} applied, {len(failed(ours))} failed'
                  + (f' ({", ".join(sorted(failed(ours)))})' if failed(ours) else ''))
     missing = {k: v for k, v in our_hooks.items() if v != 'ok'}

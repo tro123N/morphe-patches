@@ -3,6 +3,7 @@ package io.github.tro123n.blitzer;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
@@ -10,6 +11,7 @@ import android.graphics.Paint;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.SystemClock;
 import android.text.SpannableStringBuilder;
@@ -31,10 +33,8 @@ import java.util.List;
 import java.util.WeakHashMap;
 
 /**
- * Blitzer.de on Maps' screen: one card over Maps' map (top right, or where it was dragged), drawn as Maps draws its
- * own -- its Material 3 colours (light, dark, as Maps is and, navigating, by day and night where you drive), Google
- * Sans from Maps itself, its symbols (Material Symbols) instead of emoji, cameras and hazards on discs in their
- * colours as Maps' own incidents, a soft shadow, Material's motion.
+ * One Blitzer.de card over Maps, top right or where it was dragged. BitChord surfaces track the day and night
+ * palettes. The navigation labels use Maps' own fonts and incident symbols.
  *
  * It has one width -- its right edge and its width stay put, so it never creeps across the screen as its texts
  * change -- and grows only downwards, part by part, smoothly:
@@ -477,6 +477,7 @@ final class BlitzerBanner {
             this.scale = scale;
             setOrientation(VERTICAL);
             shape = new GradientDrawable();
+            shape.setOrientation(GradientDrawable.Orientation.TL_BR);
             shape.setCornerRadius(dpf(a, Look.cornerDp(24)));
             setBackground(shape);
             setElevation(dp(a, 4));
@@ -501,6 +502,8 @@ final class BlitzerBanner {
             // one width (tnum): the number does not wobble as it counts.
             distance = text(a, 26 * scale, big);
             distance.setIncludeFontPadding(false);
+            distance.setTypeface(big, Typeface.BOLD);
+            distance.setLetterSpacing(-0.02f);
             distance.setFontFeatureSettings("tnum");
             LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             dl.leftMargin = dp(a, 10);
@@ -521,7 +524,7 @@ final class BlitzerBanner {
             aPip.setVisibility(GONE);
             row.addView(aPip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             alert.addView(row);
-            title = wrap(text(a, 15 * scale, strong));
+            title = wrap(text(a, 16 * scale, strong));
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             tl.topMargin = dp(a, 8);
             title.setVisibility(GONE);
@@ -743,19 +746,37 @@ final class BlitzerBanner {
             avoid.setTextColor(p.onError);
             ((GradientDrawable) report.getBackground()).setColor(p.secondaryContainer);
             report.setTextColor(p.onSecondaryContainer);
-            // A soft shadow as under Maps' own buttons; dark, a hairline too (a shadow hardly shows on a dark map).
             shadow(this, 0xFF000000);
-            edge(dark ? Math.max(1, dp(getContext(), 1)) : 0, dark ? hairline() : 0);
+            edge(Glass.stroke(getContext()), Glass.edge(dark));
             if (!mini) shape.setCornerRadius(dpf(getContext(), Look.cornerDp(24)));
         }
 
-        /** The dark card's edge: a little brighter on bearinmind's black, as Maps' own buttons have it there. */
-        int hairline() {
-            return look == Look.BLACK ? 0x2EFFFFFF : 0x14FFFFFF;
+        private int glassTint;
+        private Look.Palette glassPalette;
+        private boolean urgentGlass;
+
+        // Rebuild the gradient only when the incident or palette changes. The alpha
+        // animation can otherwise allocate a new colour array and shader every frame.
+        void glass(int opacity) {
+            int tint = alertOn && BlitzerDe.CARD ? aColor : aheadOn && BlitzerDe.BADGE ? hColor : 0;
+            if (urgentGlass || glassTint != tint || glassPalette != look) {
+                urgentGlass = false;
+                glassTint = tint;
+                glassPalette = look;
+                shape.setColors(Glass.tones(look, tint, 255));
+            }
+            shape.setAlpha(opacity);
         }
 
-        int base() {
-            return look.card & 0xFFFFFF;
+        // On the last stretch, shade the far end away from the text colour.
+        void urgentGlass(int color, int ink) {
+            if (urgentGlass && glassTint == color) return;
+            urgentGlass = true;
+            glassTint = color;
+            int base = color | 0xFF000000;
+            int stop = Look.mix(base, ink == 0xFFFFFFFF ? 0xFF000000 : 0xFFFFFFFF, 0.19f);
+            shape.setColors(new int[]{base, stop});
+            shape.setAlpha(250);
         }
 
         int ink() {
@@ -790,6 +811,7 @@ final class BlitzerBanner {
         static TextView text(Context a, float sp, Typeface face) {
             TextView t = new TextView(a);
             size(t, sp);
+            t.setLetterSpacing(sp >= 20 ? -0.012f : sp >= 16 ? 0.003f : 0.016f);
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
             if (face != null) t.setTypeface(face);
@@ -928,7 +950,7 @@ final class BlitzerBanner {
     private static void shapeAlpha(CardView b, int to) {
         try {
             if (to == shapeWant && (shaping == null || !shaping.isRunning())) {
-                b.shape.setColor((to << 24) | b.base());   // the colour itself may be new (day, night)
+                b.glass(to);   // the colour itself may be new (day, night)
                 shapeShown = to;
                 return;
             }
@@ -937,7 +959,7 @@ final class BlitzerBanner {
             shapeWant = to;
             if (shaping != null) shaping.cancel();
             if (from == to || !android.animation.ValueAnimator.areAnimatorsEnabled() || b.getVisibility() != View.VISIBLE) {
-                b.shape.setColor((to << 24) | b.base());
+                b.glass(to);
                 shapeShown = to;
                 return;
             }
@@ -947,12 +969,12 @@ final class BlitzerBanner {
             an.addUpdateListener(x -> {
                 int v = (Integer) x.getAnimatedValue();
                 shapeShown = v;
-                b.shape.setColor((v << 24) | b.base());
+                b.glass(v);
             });
             shaping = an;
             an.start();
         } catch (Throwable t) {
-            b.shape.setColor((to << 24) | b.base());
+            b.glass(to);
             shapeShown = shapeWant = to;
         }
     }
@@ -984,7 +1006,7 @@ final class BlitzerBanner {
         // A warning is read at a glance: the card then at least 90 % solid, fading there and back (see-through as chosen
         // otherwise).
         shapeAlpha(b, alertOn && BlitzerDe.CARD ? Math.max(alpha(), 230) : alpha());
-        b.edge(b.dark ? Math.max(1, dp(a, 1)) : 0, b.dark ? b.hairline() : 0);
+        b.edge(Glass.stroke(a), Glass.edge(b.dark));
         b.refresh.setColors(p.cardHigh, p.onSurfaceVariant);
         b.rule.setBackgroundColor(p.outlineVariant);
         shadow(b, 0xFF000000);
@@ -1137,7 +1159,7 @@ final class BlitzerBanner {
             int ink = Look.on(hStretchColor);
             if (shaping != null) shaping.cancel();   // no fade of the resting colour over the last metres' one
             shapeWant = -1;
-            b.shape.setColor((hStretchColor & 0x00FFFFFF) | 0xF2000000);
+            b.urgentGlass(hStretchColor, ink);
             b.edge(0, 0);
             ((GradientDrawable) b.bar.getBackground()).setColor(Look.alpha(ink, 0.3f));
             ((GradientDrawable) b.fill.getBackground()).setColor(ink);
@@ -4398,6 +4420,14 @@ final class BlitzerBanner {
         android.animation.ValueAnimator running = FOLDS.remove(part);
         if (running != null) running.cancel();
         ViewGroup.LayoutParams lp = part.getLayoutParams();
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            part.setLayoutParams(lp);
+            part.setVisibility(open ? View.VISIBLE : View.GONE);
+            part.setAlpha(1f);
+            part.setTranslationY(0f);
+            return;
+        }
         int from = part.getVisibility() != View.VISIBLE ? 0 : lp.height >= 0 ? lp.height : part.getHeight();
         int to = 0;
         if (open) {
@@ -4586,13 +4616,13 @@ final class BlitzerBanner {
             if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return;
             int n = g.getChildCount();
             float dy = -dpf(g.getContext(), 6);
-            long step = n > 1 ? Math.min(28, 200 / (n - 1)) : 0;
+            long step = n > 1 ? Math.min(14, 80 / (n - 1)) : 0;
             for (int i = 0; i < n; i++) {
                 View row = g.getChildAt(i);
                 row.animate().cancel();
                 row.setAlpha(0f);
                 row.setTranslationY(dy);
-                row.animate().alpha(1f).translationY(0f).setStartDelay(40 + i * step).setDuration(220)
+                row.animate().alpha(1f).translationY(0f).setStartDelay(i * step).setDuration(160)
                         .setInterpolator(Look.Motion.ENTER).withEndAction(() -> row.animate().setStartDelay(0)).start();
             }
         } catch (Throwable t) {
@@ -4663,6 +4693,7 @@ final class BlitzerBanner {
         trip.setSwitchPadding(dp(a, 8));
         trip.setMinHeight(dp(a, 48));
         trip.setPadding(dp(a, 6), dp(a, 6), dp(a, 6), dp(a, 6));
+        Glass.toggle(trip, b.look);
         trip.setChecked(QuickRide.requested());
         trip.setOnCheckedChangeListener((button, checked) -> {
             if (checked == QuickRide.requested()) return;
@@ -4683,8 +4714,8 @@ final class BlitzerBanner {
 
     /** The quick row: a symbol and a word each, lit while on (as Maps' own filter chips); a tap switches it (the actions stay open). */
     private static void toggles(Activity a, CardView b) {
-        LinearLayout row = new LinearLayout(a);
-        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout row = Glass.bar(a, b.look);
+        row.setElevation(0f);
         boolean muted = BlitzerDe.MUTED_UNTIL > System.currentTimeMillis();
         toggle(a, b, row, "📍", BlitzerDe.t("Pins", "Pins"), BlitzerDe.MAP, on -> BlitzerDe.set(a, BlitzerDe.KEY_MAP, on));
         toggle(a, b, row, "🔕", BlitzerDe.t("Stumm 1 h", "Mute 1 h"), muted, on -> BlitzerWarn.muteAll(a, on ? 60 : 0));
@@ -4701,12 +4732,16 @@ final class BlitzerBanner {
         cell.setGravity(Gravity.CENTER);
         cell.setPadding(dp(a, 2), dp(a, bigTouch ? 9 : 7), dp(a, 2), dp(a, bigTouch ? 9 : 7));
         cell.setClickable(true);
+        cell.setMinimumHeight(dp(a, 48));
         TextView i = CardView.text(a, bigTouch ? 20 : 18, false);
         i.setText(Glyph.decorate(icon, false, b.dark));
         i.setGravity(Gravity.CENTER);
         i.setIncludeFontPadding(false);
         TextView l = CardView.text(a, 10.5f, true);
-        l.setText(label);
+        // The entire mute action stays in the accessible label, even on narrow cards.
+        l.setText("🔕".equals(icon) ? "1 h" : label);
+        l.setHorizontallyScrolling(false);
+        l.setAutoSizeTextTypeUniformWithConfiguration(9, 11, 1, TypedValue.COMPLEX_UNIT_SP);
         l.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         ll.topMargin = dp(a, 2);
@@ -4714,12 +4749,13 @@ final class BlitzerBanner {
         cell.addView(l, ll);
         final boolean[] state = {on};
         Look.Palette p = b.look;
+        GradientDrawable fill = Glass.solid(a, 0, 26);
+        RippleDrawable feedback = new RippleDrawable(ColorStateList.valueOf(Look.alpha(p.onSurface, 0.12f)),
+                fill, Glass.solid(a, 0xFFFFFFFF, 26));
+        cell.setBackground(feedback);
         Runnable paint = () -> {
-            GradientDrawable g = new GradientDrawable();
-            g.setCornerRadius(dpf(a, Look.cornerDp(12)));
-            g.setColor(state[0] ? p.secondaryContainer : 0x00000000);
-            g.setStroke(state[0] ? 0 : Math.max(1, dp(a, 1)), p.outlineVariant);
-            cell.setBackground(g);
+            cell.setSelected(state[0]);
+            fill.setColor(state[0] ? p.secondaryContainer : 0x00000000);
             int ink = state[0] ? p.onSecondaryContainer : p.onSurfaceVariant;
             i.setTextColor(ink);
             l.setTextColor(ink);
@@ -4728,6 +4764,7 @@ final class BlitzerBanner {
         paint.run();
         cell.setOnClickListener(v -> {
             state[0] = !state[0];
+            Glass.select(cell);
             paint.run();
             tick(v);
             BlitzerDe.MAIN.removeCallbacks(PANEL_CLOSE);

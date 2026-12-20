@@ -239,9 +239,8 @@ public final class Shapes {
     }
 
     public static boolean hideTabsEnabled(Context c) {
-        // Shown by default in microG Maps: the You and Contribute tabs hold the account's
-        // saved lists and contributions.
-        return hideTabsPatched() && prefs(c).getBoolean(KEY_HIDE_TABS, !microgPatched());
+        // Show the native tabs by default and respect an explicit choice to hide them.
+        return hideTabsPatched() && prefs(c).getBoolean(KEY_HIDE_TABS, false);
     }
 
     public static void setHideTabsEnabled(Context c, boolean on) {

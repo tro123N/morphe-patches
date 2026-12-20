@@ -2,9 +2,11 @@ package io.github.tro123n.blitzer;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -37,17 +39,19 @@ final class Details {
         showSheet(a, cam == null ? null : BlitzerDe.withTwin(cam));
     }
 
+    private static GradientDrawable backdrop(Activity a, int tint) {
+        GradientDrawable bg = Glass.surface(a, pal, tint, 252, 30);
+        float r = dp(a, 30);
+        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        return bg;
+    }
+
     private static LinearLayout panel(Activity a, Dialog d, int accent) {
         // The sheet: its grabber stays at the top, what is below scrolls (Sheet: three quarters up, more when pulled).
         LinearLayout panel = new LinearLayout(a);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(0, dp(a, 8), 0, 0);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(pal.card);
-        float r = dp(a, 24);
-        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-        bg.setStroke(dp(a, 2), accent);
-        panel.setBackground(bg);
+        panel.setBackground(backdrop(a, accent));
         panel.addView(grabber(a, d));
         return panel;
     }
@@ -74,9 +78,15 @@ final class Details {
             pal = palette(a);
             Dialog d = new Dialog(a);
             d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-            LinearLayout panel = panel(a, d, RadarMarker.color(p.level));
+            int tint = RadarMarker.color(p.level);
+            LinearLayout panel = panel(a, d, tint);
             LinearLayout sheet = content(a);
             TextView title = text(a, 15, true, pal.primary);
+            GradientDrawable dot = Glass.solid(a, tint, 6);
+            dot.setStroke(Glass.stroke(a), Glass.edge(pal.dark));
+            dot.setBounds(0, 0, dp(a, 11), dp(a, 11));
+            title.setCompoundDrawablesRelative(dot, null, null, null);
+            title.setCompoundDrawablePadding(dp(a, 8));
             title.setText("Messradar · " + BlitzerDe.f("%02d–%02d Uhr (Berlin)", "%02d–%02d (Berlin)",
                     4 * p.slot, 4 * (p.slot + 1)));
             sheet.addView(title);
@@ -95,29 +105,34 @@ final class Details {
             sheet.addView(note);
 
             // Deployment days can include reports outside a full observation. Keep totals separate.
+            LinearLayout history = new LinearLayout(a);
+            history.setOrientation(LinearLayout.VERTICAL);
+            history.setBackground(Glass.solid(a, pal.cardHigh, 20));
+            history.setPadding(dp(a, 16), dp(a, 14), dp(a, 16), dp(a, 2));
             if (p.history()) {
-                sheet.addView(fact(a, new String[]{BlitzerDe.t("Einsatztage · letzte 60 Tage",
+                history.addView(fact(a, new String[]{BlitzerDe.t("Einsatztage · letzte 60 Tage",
                         "Deployment days · last 60 days"), String.valueOf(p.recent())}));
-                sheet.addView(fact(a, new String[]{BlitzerDe.t("Tage mit Beobachtung · letzte 60 Tage",
+                history.addView(fact(a, new String[]{BlitzerDe.t("Tage mit Beobachtung · letzte 60 Tage",
                         "Days observed · last 60 days"), String.valueOf(p.observed())}));
                 if (p.lastDeployment() >= 0) {
                     String date = java.time.LocalDate.ofEpochDay(p.lastDeployment()).format(
                             java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy", java.util.Locale.ROOT));
-                    sheet.addView(fact(a, new String[]{BlitzerDe.t("Letzter erkannter Einsatz", "Last detected deployment"), date}));
+                    history.addView(fact(a, new String[]{BlitzerDe.t("Letzter erkannter Einsatz", "Last detected deployment"), date}));
                 }
-                sheet.addView(fact(a, new String[]{BlitzerDe.t("Meldungen in vergleichbaren Zeitfenstern",
+                history.addView(fact(a, new String[]{BlitzerDe.t("Meldungen in vergleichbaren Zeitfenstern",
                         "Reports in comparable time windows"), p.slotHits + " / " + p.windows}));
             }
-            sheet.addView(fact(a, new String[]{BlitzerDe.t("Einsatztage · letzte 730 Tage", "Deployment days · last 730 days"),
+            history.addView(fact(a, new String[]{BlitzerDe.t("Einsatztage · letzte 730 Tage", "Deployment days · last 730 days"),
                     String.valueOf(p.events)}));
+            sheet.addView(history);
             TextView source = text(a, 13, false, pal.onSurfaceVariant);
             source.setText(p.shared ? BlitzerDe.t("Gemeinsame Datei", "Shared file")
                     : BlitzerDe.t("Auf diesem Gerät", "On this device"));
-            source.setPadding(0, 0, 0, dp(a, 14));
+            source.setPaddingRelative(dp(a, 4), dp(a, 10), 0, dp(a, 14));
             sheet.addView(source);
             TextView close = button(a, BlitzerDe.t("Schließen", "Close"), pal.cardHighest, false);
             close.setOnClickListener(v -> closeSheetOf(d));
-            sheet.addView(close, new LinearLayout.LayoutParams(-1, dp(a, 48)));
+            sheet.addView(close, new LinearLayout.LayoutParams(-1, -2));
             showPanel(a, d, panel, sheet);
         } catch (Throwable t) {
             BlitzerDe.log("messradar details: " + t);
@@ -152,7 +167,6 @@ final class Details {
             sheet.addView(src);
 
             LinearLayout buttons = new LinearLayout(a);
-            buttons.setOrientation(LinearLayout.HORIZONTAL);
             boolean hasApp = BlitzerBanner.blitzerApp(a) != null;
             TextView app = button(a, hasApp ? BlitzerDe.t("In der Blitzer.de-App", "In the Blitzer.de app")
                     : BlitzerDe.t("Blitzer.de-Karte", "Blitzer.de map"), accent(cam), true);
@@ -162,10 +176,17 @@ final class Details {
             });
             TextView close = button(a, BlitzerDe.t("Schließen", "Close"), pal.cardHighest, false);
             close.setOnClickListener(v -> closeSheetOf(d));
-            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, dp(a, 48), 1f);
-            bl.rightMargin = dp(a, 10);
-            buttons.addView(app, bl);
-            buttons.addView(close, new LinearLayout.LayoutParams(0, dp(a, 48), 1f));
+            // Long translations and larger font scales get the full row. Keep the two actions in reading order.
+            int width = dp(a, a.getResources().getConfiguration().screenWidthDp) - dp(a, 54);
+            float longest = Math.max(app.getPaint().measureText(app.getText().toString()),
+                    close.getPaint().measureText(close.getText().toString()));
+            boolean stack = width < 2 * (longest + dp(a, 24));
+            buttons.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams first = new LinearLayout.LayoutParams(stack ? -1 : 0, -2, stack ? 0f : 1f);
+            if (stack) first.bottomMargin = dp(a, 8);
+            else first.setMarginEnd(dp(a, 10));
+            buttons.addView(app, first);
+            buttons.addView(close, new LinearLayout.LayoutParams(stack ? -1 : 0, -2, stack ? 0f : 1f));
             sheet.addView(buttons);
 
             showPanel(a, d, panel, sheet);
@@ -291,11 +312,7 @@ final class Details {
             LinearLayout sheet = new LinearLayout(a);
             sheet.setOrientation(LinearLayout.VERTICAL);
             sheet.setPadding(dp(a, 18), dp(a, 18), dp(a, 18), dp(a, 18));
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(pal.card);
-            float r = dp(a, 24);
-            bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-            sheet.setBackground(bg);
+            sheet.setBackground(backdrop(a, 0));
             sheet.addView(grabber(a, d));
             TextView head = text(a, 20, true, pal.onSurface);
             head.setText(title + " (" + route.size() + ")");
@@ -356,7 +373,7 @@ final class Details {
 
             TextView close = button(a, BlitzerDe.t("Schließen", "Close"), pal.cardHighest, false);
             close.setOnClickListener(v -> closeSheetOf(d));
-            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(a, 48));
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             cl.topMargin = dp(a, 14);
             sheet.addView(close, cl);
             sheetWindow(d, sheet);
@@ -376,12 +393,7 @@ final class Details {
             LinearLayout sheet = new LinearLayout(a);
             sheet.setOrientation(LinearLayout.VERTICAL);
             sheet.setPadding(dp(a, 22), dp(a, 18), dp(a, 22), dp(a, 22));
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(pal.card);
-            float r = dp(a, 24);
-            bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-            bg.setStroke(dp(a, 2), pal.primary);
-            sheet.setBackground(bg);
+            sheet.setBackground(backdrop(a, pal.primary));
             sheet.addView(grabber(a, d));
             TextView kind = text(a, 13, true, pal.primary);
             kind.setText(WazeAlerts.emoji(w) + "  WAZE");
@@ -410,7 +422,7 @@ final class Details {
             sheet.addView(src);
             TextView close = button(a, BlitzerDe.t("Schließen", "Close"), pal.cardHighest, false);
             close.setOnClickListener(v -> closeSheetOf(d));
-            sheet.addView(close, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(a, 48)));
+            sheet.addView(close, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             sheetWindow(d, sheet);
         } catch (Throwable t) {
             BlitzerDe.log("waze details: " + t);
@@ -688,10 +700,11 @@ final class Details {
     private static View fact(Activity a, String[] f) {
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(0, 0, dp(a, 8), dp(a, 12));
+        col.setPaddingRelative(0, 0, dp(a, 8), dp(a, 12));
         TextView label = text(a, 13, false, pal.onSurfaceVariant);
         label.setText(f[0]);
         TextView value = text(a, 18, true, pal.onSurface);
+        value.setFontFeatureSettings("tnum");
         value.setText(f[1]);
         col.addView(label);
         col.addView(value);
@@ -699,23 +712,22 @@ final class Details {
     }
 
     private static TextView button(Activity a, String label, int color, boolean strong) {
-        TextView b = text(a, 15, true, strong ? Look.on(color) : pal.onSurface);
+        int ink = strong ? Look.on(color) : pal.onSurface;
+        TextView b = text(a, 15, true, ink);
         b.setText(label);
         b.setGravity(Gravity.CENTER);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(color);
-        g.setCornerRadius(dp(a, 24));
-        b.setBackground(g);
+        b.setMinHeight(dp(a, 48));
+        b.setPadding(dp(a, 8), dp(a, 6), dp(a, 8), dp(a, 6));
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(Look.alpha(ink, 0.14f)),
+                Glass.solid(a, color, 24), null));
         b.setClickable(true);
         return b;
     }
 
     private static TextView text(Activity a, float sp, boolean bold, int color) {
         TextView t = new TextView(a);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        Glass.typography(t, sp, bold);
         t.setTextColor(color);
-        // Google Sans from Maps, as the card and Maps' own sheets.
-        t.setTypeface(bold ? Look.textMedium(a) : Look.text(a));
         return t;
     }
 

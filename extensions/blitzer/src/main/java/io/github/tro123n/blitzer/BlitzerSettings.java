@@ -6,7 +6,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -15,7 +14,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.CompoundButton;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -23,12 +21,10 @@ import android.widget.TextView;
 
 /**
  * Blitzer.de's settings, a screen of its own in Maps: opened from the card's actions (Einstellungen), a long press
- * on the Quick Settings tile, or "Blitzer.de" on Maps' icon. Laid out like Maps' own Settings: a 22 sp title with
- * a close button, plain rows of 16 sp titles and 14 sp summaries, in Maps' light or dark colours.
+ * on the Quick Settings tile, or "Blitzer.de" on Maps' icon. Native controls keep system scaling and accessibility.
  */
 public final class BlitzerSettings extends Activity {
-    private static final int BG = 0xFFFFFFFF, TEXT = 0xFF1B1B1F, SUMMARY = 0xFF5F6368;
-    private static final int BG_D = 0xFF131314, TEXT_D = 0xFFE3E3E3, SUMMARY_D = 0xFFC4C7C5;
+    private Look.Palette palette;
     static final String EXTRA_PAGE = "io.github.tro123n.blitzer.page";
     static final String PAGE_BLITZER = "blitzer";
 
@@ -42,7 +38,75 @@ public final class BlitzerSettings extends Activity {
         c.startActivity(i);
     }
 
-    private int bg() { return dark ? BG_D : BG; }
+    // A single, persistent strip. Tab changes must not restart this Activity, its
+    // window transition or the selection spring while it is still in flight.
+    private final Handler updates = new Handler(Looper.getMainLooper());
+    private final Bundle scrollOffsets = new Bundle();
+    private LinearLayout dock;
+    private ScrollView scroll;
+    private FrameLayout content;
+    private String currentPage;
+    private String searchText = "";
+    private boolean returnToOverview;
+    private Runnable removeBack;
+
+    private void navigate(String destination) {
+        if (isFinishing() || isDestroyed()) return;
+        if (dock == null || !isTab(destination)) {
+            open(this, destination);
+            return;
+        }
+        if (destination.equals(currentPage)) {
+            if (android.animation.ValueAnimator.areAnimatorsEnabled()) scroll.smoothScrollTo(0, 0);
+            else scroll.scrollTo(0, 0);
+            return;
+        }
+        if (getCurrentFocus() instanceof android.widget.EditText) {
+            android.view.inputmethod.InputMethodManager ime = getSystemService(android.view.inputmethod.InputMethodManager.class);
+            if (ime != null) ime.hideSoftInputFromWindow(scroll.getWindowToken(), 0);
+        }
+        scrollOffsets.putInt(currentPage, scroll.getScrollY());
+        returnToOverview = !PAGE_BLITZER.equals(destination);
+        showPage(destination, true);
+    }
+
+    private static boolean isTab(String page) {
+        for (String id : DOCK_PAGES) if (id.equals(page)) return true;
+        return false;
+    }
+
+    // Android 13+ routes the system back gesture directly to the dispatcher.
+    // Leave it alone on the first screen and when opened via an external shortcut.
+    @android.annotation.TargetApi(33)
+    private Runnable registerBack() {
+        android.window.OnBackInvokedDispatcher dispatcher = getOnBackInvokedDispatcher();
+        android.window.OnBackInvokedCallback callback = () -> navigate(PAGE_BLITZER);
+        dispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback);
+        return () -> dispatcher.unregisterOnBackInvokedCallback(callback);
+    }
+
+    @Override public void onBackPressed() {
+        if (returnToOverview && dock != null) navigate(PAGE_BLITZER);
+        else super.onBackPressed();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        if (dock == null) return;
+        scrollOffsets.putInt(currentPage, scroll.getScrollY());
+        out.putString(EXTRA_PAGE, currentPage);
+        out.putString("settingsSearch", searchText);
+        out.putBundle("tabScroll", scrollOffsets);
+        out.putBoolean("tabBack", returnToOverview);
+    }
+
+    @Override protected void onDestroy() {
+        updates.removeCallbacksAndMessages(null);
+        if (removeBack != null) removeBack.run();
+        super.onDestroy();
+    }
+
+    private int bg() { return dark ? 0xFF000000 : 0xFFFFFFFF; }
     /** This page is in front (its live lines update only then). */
     private boolean front;
     private TextView modeRow, sourceRow, androidRow, overviewRow;
@@ -100,8 +164,8 @@ public final class BlitzerSettings extends Activity {
         BlitzerBanner.settingsChanged();
     }
 
-    private int text() { return dark ? TEXT_D : TEXT; }
-    private int summary() { return dark ? SUMMARY_D : SUMMARY; }
+    private int text() { return palette.onSurface; }
+    private int summary() { return palette.onSurfaceVariant; }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -113,10 +177,16 @@ public final class BlitzerSettings extends Activity {
         boolean systemNight = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
         dark = "ON".equals(darkMode) || (!"OFF".equals(darkMode) && systemNight);
+        palette = Look.of(dark);
         String page = getIntent() == null ? null : getIntent().getStringExtra(EXTRA_PAGE);
-        if (page == null) page = PAGE_BLITZER;
-        String pageTitle = blitzerTitle(page);
-        setTitle(pageTitle);
+        if (savedInstanceState != null && savedInstanceState.containsKey(EXTRA_PAGE)) {
+            page = savedInstanceState.getString(EXTRA_PAGE);
+            searchText = savedInstanceState.getString("settingsSearch", "");
+            returnToOverview = savedInstanceState.getBoolean("tabBack");
+            Bundle saved = savedInstanceState.getBundle("tabScroll");
+            if (saved != null) scrollOffsets.putAll(saved);
+        }
+        if (page == null || !PAGE_BLITZER_SETUP.equals(page) && !BlitzerDe.enabled(this)) page = PAGE_BLITZER;
         if (getActionBar() != null) getActionBar().hide();
         getWindow().getDecorView().setBackgroundColor(bg());
         getWindow().setStatusBarColor(bg());
@@ -131,12 +201,13 @@ public final class BlitzerSettings extends Activity {
         root.setFitsSystemWindows(true);
 
         FrameLayout header = new FrameLayout(this);
-        header.setPadding(dp(20), dp(20), dp(20), dp(12));
+        header.setPadding(dp(20), dp(12), dp(16), dp(8));
         TextView title = new TextView(this);
-        title.setText(pageTitle);
         title.setTextColor(text());
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        title.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        title.setMaxLines(2);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setPaddingRelative(0, 0, dp(54), 0);
+        if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
         headerTitle = title;
         // The setup comes once: shown is enough (skipped or finished); it can be started again on the main page.
         if (PAGE_BLITZER_SETUP.equals(page)) BlitzerDe.prefs(this).edit().putBoolean(KEY_SETUP_DONE, true).apply();
@@ -144,29 +215,116 @@ public final class BlitzerSettings extends Activity {
         // Left open and never closed (Maps ended meanwhile): the next start counts it as skipped (Preset.leftOpen).
         if (onSetup) Preset.opened(this);
         header.addView(title, new FrameLayout.LayoutParams(-2, -2, Gravity.START | Gravity.CENTER_VERTICAL));
-        ImageView close = new ImageView(this);
-        int closeRes = getResources().getIdentifier("gs_close_vd_theme_24", "drawable", getPackageName());
-        close.setImageResource(closeRes != 0 ? closeRes : android.R.drawable.ic_menu_close_clear_cancel);
-        close.setColorFilter(text());
+        View close = Glass.symbol(this, Icons.CLOSE, text(), 23);
+        close.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(Look.alpha(palette.onSurface, .12f)),
+                Glass.surface(this, palette, 0, 255, 24), null));
         close.setContentDescription(BlitzerDe.t("Schließen", "Close"));
         close.setOnClickListener(v -> finish());
-        header.addView(close, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.END | Gravity.CENTER_VERTICAL));
+        header.addView(close, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END | Gravity.CENTER_VERTICAL));
         root.addView(header);
 
+        content = new FrameLayout(this);
+        root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1f));
+        if (isTab(page) && BlitzerDe.enabled(this)) {
+            dock = Glass.bar(this, palette);
+            // The narrow rim between the buttons and the glass edge must not
+            // pass touches through to the settings rows that scroll beneath it.
+            dock.setClickable(true);
+            dock.setFocusable(false);
+            dock.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            int[] icons = {Icons.LIST, Icons.SCHEDULE, Icons.CAR, Icons.REFRESH};
+            String[] labels = {BlitzerDe.t("Übersicht", "Overview"), "Messradar",
+                    BlitzerDe.t("Fahrt", "Drive"), BlitzerDe.t("Quelle", "Source")};
+            for (int i = 0; i < DOCK_PAGES.length; i++) {
+                String destination = DOCK_PAGES[i];
+                Glass.tab(dock, palette, icons[i], labels[i], page.equals(destination), () -> navigate(destination));
+            }
+            MapsTabs.settings(dock, palette);
+            View fade = new View(this);
+            fade.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            fade.setBackground(new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{bg() & 0x00FFFFFF, bg()}));
+            content.addView(fade, new FrameLayout.LayoutParams(-1, dp(115), Gravity.BOTTOM));
+            int margin = dp(getResources().getConfiguration().screenWidthDp < 360 ? 10 : 19);
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+            params.setMargins(margin, 0, margin, dp(14));
+            content.addView(dock, params);
+            // Avoid hiding the last option with large fonts. Free up the content
+            // area when the software keyboard leaves little vertical space.
+            content.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                boolean compact = b - t < dock.getHeight() + dp(112);
+                dock.setVisibility(compact ? View.GONE : View.VISIBLE);
+                fade.setVisibility(dock.getVisibility());
+                padScroll();
+            });
+        }
+        showPage(page, false);
+        setContentView(root);
+    }
+
+    private void padScroll() {
+        int space = dock == null || dock.getVisibility() == View.GONE ? dp(24)
+                : Math.max(dp(100), dock.getHeight() + dp(38));
+        if (scroll.getPaddingBottom() != space) scroll.setPadding(0, 0, 0, space);
+    }
+
+    private void showPage(String page, boolean animate) {
+        currentPage = page;
+        updates.removeCallbacksAndMessages(null);
+        syncers.clear();
+        modeRow = sourceRow = androidRow = overviewRow = null;
+        if (removeBack != null) {
+            removeBack.run();
+            removeBack = null;
+        }
+        if (dock != null) {
+            if (returnToOverview && android.os.Build.VERSION.SDK_INT >= 33) removeBack = registerBack();
+            for (int i = 0; i < DOCK_PAGES.length; i++) dock.getChildAt(i).setSelected(page.equals(DOCK_PAGES[i]));
+        }
+        String title = blitzerTitle(page);
+        setTitle(title);
+        headerTitle.setText(Glyph.decorate(title, false, dark));
+        Glass.typography(headerTitle, PAGE_BLITZER.equals(page) ? 34 : 24, true);
+        if (scroll != null) content.removeView(scroll);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(0, dp(4), 0, dp(24));
+        body.setPadding(0, dp(4), 0, 0);
         try {
             buildBlitzerPage(body, page);
         } catch (Throwable t) {
             BlitzerDe.log("settings: " + t);
             body.addView(rowBase(BlitzerDe.t("Fehler", "Error"), String.valueOf(t)));
         }
-        ScrollView sv = new ScrollView(this);
-        sv.addView(body);
-        root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
-        setContentView(root);
+        ScrollView viewport = new ScrollView(this);
+        scroll = viewport;
+        viewport.setClipToPadding(false);
+        viewport.addView(body);
+        content.addView(viewport, 0, new FrameLayout.LayoutParams(-1, -1));
+        padScroll();
+        // Filtered results only know their height after the last batch arrives.
+        if (!PAGE_BLITZER.equals(page) || searchText.trim().isEmpty()) restoreScroll(viewport);
+        if (android.os.Build.VERSION.SDK_INT >= 28) viewport.setAccessibilityPaneTitle(title);
+        if (animate && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            viewport.setAlpha(.65f);
+            viewport.setTranslationY(dp(5));
+            viewport.animate().alpha(1f).translationY(0).setDuration(150)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
         BlitzerDe.log("settings: page " + page);
+    }
+
+    private void restoreScroll(ScrollView viewport) {
+        int offset = scrollOffsets.getInt(currentPage);
+        if (offset <= 0) return;
+        viewport.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View view, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                view.removeOnLayoutChangeListener(this);
+                view.scrollTo(0, offset);
+            }
+        });
+        viewport.requestLayout();
     }
 
     @Override
@@ -393,9 +551,9 @@ public final class BlitzerSettings extends Activity {
         TextView h = new TextView(this);
         h.setTag(HEADING);
         h.setText(text);
-        h.setTextColor(dark ? 0xFF8AB4F8 : 0xFF1A73E8);
-        h.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        h.setTypeface(Typeface.DEFAULT_BOLD);
+        h.setTextColor(text());
+        Glass.typography(h, 20, true);
+        if (android.os.Build.VERSION.SDK_INT >= 28) h.setAccessibilityHeading(true);
         h.setPadding(dp(20), dp(22), dp(20), dp(4));
         body.addView(h);
     }
@@ -469,6 +627,13 @@ public final class BlitzerSettings extends Activity {
     private TextView blitzerAction(LinearLayout body, String label, String sub, Runnable action) {
         LinearLayout row = rowBase(label, sub);
         row.setOnClickListener(v -> action.run());
+        TextView chevron = new TextView(this);
+        chevron.setText(getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? "‹" : "›");
+        Glass.typography(chevron, 22, true);
+        chevron.setTextColor(palette.outline);
+        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        chevron.setPaddingRelative(dp(8), 0, 0, 0);
+        row.addView(chevron);
         body.addView(row);
         return sub == null ? null : (TextView) ((LinearLayout) row.getChildAt(0)).getChildAt(1);
     }
@@ -490,6 +655,8 @@ public final class BlitzerSettings extends Activity {
             // Pages of earlier versions, still opened by old shortcuts and links.
             PAGE_BLITZER_MAP = "blitzer_map", PAGE_BLITZER_DRIVE = "blitzer_drive", PAGE_BLITZER_OFFLINE = "blitzer_offline",
             PAGE_BLITZER_MORE = "blitzer_more", PAGE_BLITZER_SETUP = "blitzer_setup";
+    private static final String[] DOCK_PAGES = {PAGE_BLITZER, PAGE_RADAR, PAGE_BACKGROUND, PAGE_BLITZER_SOURCE};
+
     /** Every page, in the order of the main page (and of a search's results). */
     private static final String[] PAGES = {PAGE_BLITZER_CAMS, PAGE_BLITZER_HAZARDS, PAGE_BLITZER_WARN, PAGE_BACKGROUND, PAGE_RADAR, PAGE_BLITZER_DISTANCE,
             PAGE_BLITZER_CARD, PAGE_BLITZER_ROUTE, PAGE_BLITZER_FREE, PAGE_BLITZER_WAZE, PAGE_BLITZER_SOURCE, PAGE_BLITZER_DATA,
@@ -544,7 +711,7 @@ public final class BlitzerSettings extends Activity {
 
     /** A row opening one of Blitzer.de's pages. */
     private void blitzerPageRow(LinearLayout body, String page, String sub) {
-        TextView value = blitzerAction(body, blitzerTitle(page), sub, () -> open(this, page));
+        TextView value = blitzerAction(body, blitzerTitle(page), sub, () -> navigate(page));
         if (searching == 0) {
             if (PAGE_BACKGROUND.equals(page)) modeRow = value;
             if (PAGE_BLITZER_SOURCE.equals(page)) sourceRow = value;
@@ -583,6 +750,33 @@ public final class BlitzerSettings extends Activity {
             recreate();
         });
         if (!BlitzerDe.enabled(this)) return;
+        SignalArtwork liveCard = new SignalArtwork(this, palette);
+        TextView statusTitle = new TextView(this);
+        Glass.typography(statusTitle, 22, true);
+        statusTitle.setText(BlitzerDe.t("Datenstand", "Data status"));
+        statusTitle.setTextColor(text());
+        liveCard.addView(statusTitle);
+        overviewRow = new TextView(this);
+        Glass.typography(overviewRow, 14, false);
+        overviewRow.setTextColor(text());
+        overviewRow.setText(BlitzerDe.overview());
+        overviewRow.setPadding(0, dp(4), 0, dp(14));
+        liveCard.addView(overviewRow);
+        TextView retry = new TextView(this);
+        Glass.typography(retry, 13, true);
+        retry.setText(Glyph.decorate("🔄  " + BlitzerDe.t("Neu laden", "Reload"), false, dark));
+        retry.setTextColor(palette.onPrimary);
+        retry.setPadding(dp(14), dp(8), dp(14), dp(8));
+        retry.setBackground(Glass.solid(this, palette.primary, 20));
+        liveCard.addView(retry, new LinearLayout.LayoutParams(-2, -2));
+        liveCard.setOnClickListener(v -> {
+            Glass.select(retry);
+            BlitzerDe.retryNow();
+            refreshSummary();
+        });
+        LinearLayout.LayoutParams hero = new LinearLayout.LayoutParams(-1, -2);
+        hero.setMargins(dp(16), dp(4), dp(16), dp(10));
+        body.addView(liveCard, 0, hero);
         if (!locationAllowed()) {
             blitzerAction(body, BlitzerDe.t("⚠️ Standort erlauben", "⚠️ Allow location"),
                     BlitzerDe.t("Ohne Standort lädt und warnt Blitzer.de nicht um dich herum. Tippen zum Erlauben",
@@ -590,11 +784,6 @@ public final class BlitzerSettings extends Activity {
                     () -> requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
                             android.Manifest.permission.ACCESS_COARSE_LOCATION}, 1));
         }
-        overviewRow = blitzerAction(body, BlitzerDe.t("Status (tippen: neu laden)", "Status (tap to reload)"),
-                BlitzerDe.overview(), () -> {
-                    BlitzerDe.retryNow();
-                    refreshSummary();
-                });
         String newer = Update.newer(this);
         if (newer != null) {
             blitzerAction(body, "🆕 " + BlitzerDe.f("Neue Version %s", "New version %s", newer),
@@ -608,13 +797,33 @@ public final class BlitzerSettings extends Activity {
 
         // Search: every setting of every page whose name or text has the words typed.
         android.widget.EditText search = new android.widget.EditText(this);
+        body.setFocusableInTouchMode(true);
         search.setHint(BlitzerDe.t("Einstellung suchen", "Search settings"));
         search.setSingleLine(true);
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        search.setOnEditorActionListener((v, action, event) -> {
+            if (action != android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) return false;
+            android.view.inputmethod.InputMethodManager ime = getSystemService(android.view.inputmethod.InputMethodManager.class);
+            if (ime != null) ime.hideSoftInputFromWindow(v.getWindowToken(), 0);
+            return true;
+        });
         search.setTextColor(text());
         search.setHintTextColor(summary());
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        Glass.typography(search, 16, false);
+        search.setBackground(Glass.surface(this, palette, 0, 255, 26));
+        search.setMinHeight(dp(50));
+        search.setPaddingRelative(dp(18), dp(10), dp(50), dp(10));
+        FrameLayout searchBox = new FrameLayout(this);
+        searchBox.addView(search, new FrameLayout.LayoutParams(-1, -2));
+        View clear = Glass.symbol(this, Icons.CLOSE, summary(), 18);
+        clear.setContentDescription(BlitzerDe.t("Suche löschen", "Clear search"));
+        clear.setVisibility(View.GONE);
+        clear.setOnClickListener(v -> search.setText(""));
+        searchBox.addView(clear, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END | Gravity.CENTER_VERTICAL));
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
         sl.setMargins(dp(16), dp(8), dp(16), dp(8));
-        body.addView(search, sl);
+        int introCount = body.getChildCount();
+        body.addView(searchBox, sl);
         LinearLayout pages = new LinearLayout(this);
         pages.setOrientation(LinearLayout.VERTICAL);
         body.addView(pages);
@@ -628,32 +837,62 @@ public final class BlitzerSettings extends Activity {
                         ? BackgroundMode.labels()[BackgroundMode.selected(this)] : blitzerSub(pg);
                 blitzerPageRow(pages, pg, sub);
             }
-        TextView note = new TextView(this);
-        note.setText(BlitzerDe.t("Hinweis: In Deutschland dürfen Fahrer Blitzer-Warner während der Fahrt nicht benutzen (§ 23 Abs. 1c StVO).",
-                "Note: in Germany, drivers may not use speed camera warnings while driving (§ 23 (1c) StVO)."));
-        note.setTextColor(summary());
-        note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        note.setPadding(dp(20), dp(16), dp(20), dp(8));
-        pages.addView(note);
+            TextView note = new TextView(this);
+            note.setText(BlitzerDe.t("Hinweis: In Deutschland dürfen Fahrer Blitzer-Warner während der Fahrt nicht benutzen (§ 23 Abs. 1c StVO).",
+                    "Note: in Germany, drivers may not use speed camera warnings while driving (§ 23 (1c) StVO)."));
+            note.setTextColor(summary());
+            Glass.typography(note, 12, false);
+            note.setPadding(dp(20), dp(16), dp(20), dp(8));
+            pages.addView(note);
         };
         list.run();
         search.addTextChangedListener(new android.text.TextWatcher() {
+            // Native rows must be constructed on the UI thread. Yield between
+            // groups to allow keystrokes, taps and the tab indicator to run.
+            private String query = "";
+            private int index, found;
+            private final Runnable results = new Runnable() {
+                @Override public void run() {
+                    if (isFinishing() || isDestroyed() || query.isEmpty() || body.getParent() != scroll) return;
+                    long until = System.nanoTime() + 4_000_000L;
+                    do {
+                        found += searchPage(pages, PAGES[index++], query);
+                    } while (index < PAGES.length && System.nanoTime() < until);
+                    if (index < PAGES.length) {
+                        updates.postDelayed(this, 8);
+                        return;
+                    }
+                    if (found == 0) pages.addView(rowBase(BlitzerDe.t("Nichts gefunden", "Nothing found"), null));
+                    restoreScroll(scroll);
+                }
+            };
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void afterTextChanged(android.text.Editable s) {
-                String q = s.toString().trim().toLowerCase(java.util.Locale.GERMAN);
-                if (q.isEmpty()) {
-                    list.run();
-                    return;
+                searchText = s.toString();
+                clear.setVisibility(searchText.isEmpty() ? View.GONE : View.VISIBLE);
+                String q = searchText.trim().toLowerCase(java.util.Locale.GERMAN);
+                if (q.equals(query)) return;
+                if (body.getParent() != null) scrollOffsets.remove(PAGE_BLITZER);
+                updates.removeCallbacks(results);
+                index = found = 0;
+                boolean intro = q.isEmpty();
+                if (intro != query.isEmpty()) {
+                    for (int i = 0; i < introCount; i++) body.getChildAt(i).setVisibility(intro ? View.VISIBLE : View.GONE);
                 }
+                query = q;
                 pages.removeAllViews();
                 sourceRow = modeRow = null;
                 syncers.clear();
-                int found = 0;
-                for (String pg : PAGES) found += searchPage(pages, pg, q);
-                if (found == 0) pages.addView(rowBase(BlitzerDe.t("Nichts gefunden", "Nothing found"), null));
+                if (intro) list.run();
+                else updates.postDelayed(results, body.getParent() == null ? 0 : 140);
+                if (body.getParent() instanceof ScrollView) ((ScrollView) body.getParent()).scrollTo(0, 0);
             }
         });
+        if (!searchText.isEmpty()) {
+            search.setText(searchText);
+            search.setSelection(search.length());
+        }
     }
 
     /** The rows of [page] matching [q], under the page's title (which opens it): how many. */
@@ -676,7 +915,7 @@ public final class BlitzerSettings extends Activity {
         }
         // A page is findable by its name even when its optional rows are hidden.
         if (hits.isEmpty() && !blitzerTitle(page).toLowerCase(java.util.Locale.GERMAN).contains(q)) return 0;
-        blitzerAction(into, blitzerTitle(page), BlitzerDe.t("Alles dazu öffnen", "Open all of it"), () -> open(this, page));
+        blitzerAction(into, blitzerTitle(page), BlitzerDe.t("Alles dazu öffnen", "Open all of it"), () -> navigate(page));
         for (View row : hits) {
             all.removeView(row);
             into.addView(row);
@@ -711,7 +950,7 @@ public final class BlitzerSettings extends Activity {
         TextView n = new TextView(this);
         n.setText(text);
         n.setTextColor(summary());
-        n.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        Glass.typography(n, 13, false);
         n.setPadding(dp(20), dp(2), dp(20), dp(10));
         body.addView(n);
     }
@@ -825,7 +1064,7 @@ public final class BlitzerSettings extends Activity {
         }, 1500);
     }
 
-    private int accent() { return dark ? 0xFF8AB4F8 : 0xFF1A73E8; }
+    private int accent() { return palette.primary; }
 
     /** The setup's current step drawn anew into [body], scrolled to its top. */
     private void setupGo(LinearLayout body, int step) {
@@ -839,33 +1078,31 @@ public final class BlitzerSettings extends Activity {
     private TextView setupText(String s, int sp, boolean bold, int colour) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        Glass.typography(t, sp, bold);
         t.setTextColor(colour);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setPadding(dp(24), dp(6), dp(24), dp(6));
         return t;
     }
 
-    /** A choice as a large card: [selected] outlined in blue. */
+    /** A choice as a large card with a contrasting selection ring. */
     private View setupCard(String title, String sub, boolean selected, Runnable onTap) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(dp(18), dp(14), dp(18), dp(14));
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
         bg.setCornerRadius(dp(16));
-        bg.setStroke(dp(selected ? 2 : 1), selected ? accent() : (dark ? 0xFF444746 : 0xFFDADCE0));
-        bg.setColor(selected ? (dark ? 0x338AB4F8 : 0x141A73E8) : 0);
+        bg.setStroke(dp(selected ? 2 : 1), selected ? accent() : palette.outlineVariant);
+        bg.setColor(selected ? palette.cardHighest : palette.cardHigh);
         c.setBackground(bg);
         TextView t = new TextView(this);
         t.setText((selected ? "✓ " : "") + title);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        Glass.typography(t, 17, true);
         t.setTextColor(text());
-        t.setTypeface(Typeface.DEFAULT_BOLD);
         c.addView(t);
         if (sub != null) {
             TextView s = new TextView(this);
             s.setText(sub);
-            s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            Glass.typography(s, 14, false);
             s.setTextColor(summary());
             s.setPadding(0, dp(4), 0, 0);
             c.addView(s);
@@ -903,7 +1140,7 @@ public final class BlitzerSettings extends Activity {
             View seg = new View(this);
             android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
             g.setCornerRadius(dp(2));
-            g.setColor(i <= step ? accent() : (dark ? 0xFF444746 : 0xFFDADCE0));
+            g.setColor(i <= step ? accent() : palette.outlineVariant);
             seg.setBackground(g);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(4), 1f);
             lp.setMargins(dp(2), 0, dp(2), 0);
@@ -911,7 +1148,7 @@ public final class BlitzerSettings extends Activity {
         }
         body.addView(bar);
         body.addView(setupText(BlitzerDe.f("Schritt %1$s von %2$s", "Step %1$s of %2$s", step + 1, SETUP_STEPS), 13, false, summary()));
-        int pick = dark ? 0xFF8AB4F8 : 0xFF1A73E8;
+        int pick = palette.primary;
         int H = BlitzerDe.H_DEFAULT, C = BlitzerDe.SHOW_ALL, POLICE = 1 << BlitzerDe.G_POLICE;
         switch (step) {
             case 0: {
@@ -1052,9 +1289,8 @@ public final class BlitzerSettings extends Activity {
         TextView next = new TextView(this);
         boolean last = step == SETUP_STEPS - 1;
         next.setText(last ? BlitzerDe.t("Los geht's", "Let's go") : BlitzerDe.t("Weiter", "Next"));
-        next.setTextColor(dark ? 0xFF062E6F : 0xFFFFFFFF);
-        next.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        next.setTypeface(Typeface.DEFAULT_BOLD);
+        next.setTextColor(palette.onPrimary);
+        Glass.typography(next, 16, true);
         next.setPadding(dp(28), dp(12), dp(28), dp(12));
         android.graphics.drawable.GradientDrawable nb = new android.graphics.drawable.GradientDrawable();
         nb.setCornerRadius(dp(24));
@@ -1479,8 +1715,26 @@ public final class BlitzerSettings extends Activity {
                 () -> Pocket.test(this));
     }
 
-    /** The card at the top right: counts, warning, preview, where, how big, the last metres and their colour. */
+    private void glassOption(LinearLayout body,String key,String title,String description,boolean initial) {
+        SharedPreferences options=getSharedPreferences("maps_glass",MODE_PRIVATE);
+        Switch toggle=new Switch(this);
+        toggle.setChecked(options.getBoolean(key,initial));
+        body.addView(toggleRow(title,description,toggle));
+        toggle.setOnCheckedChangeListener((button,enabled)->options.edit().putBoolean(key,enabled).apply());
+    }
+
+    /** The maps appearance, preview, counts and warning card. */
     private void buildCard(LinearLayout body) {
+        heading(body,BlitzerDe.t("Maps-Leiste und Suchfeld","Maps bottom bar and search"));
+        glassOption(body,MapGlass.LIQUID,"Liquid Glass",BlitzerDe.t(
+                "Glas über der Kartenfläche. Ab Android 13 mit Linseneffekt. Ohne passende Kartenfläche bleibt die Leiste deckend.",
+                "Glass over the map with a lens on Android 13+. The bar stays opaque without a suitable map surface."),true);
+        glassOption(body,MapGlass.PROGRESSIVE,"Progressive Blur",BlitzerDe.t(
+                "Der Hintergrund ist am oberen Bildschirmrand am stärksten unscharf. Unter der Suche läuft der Effekt weich aus.",
+                "Blur is strongest at the top of the screen and fades out below search."),true);
+        glassOption(body,MapGlass.FAST,"Better Performance for Glass",BlitzerDe.t(
+                "Stärkeres Milchglas ohne Linse. Im Energiesparmodus automatisch aktiv.",
+                "Stronger frost without the lens. Automatically active in Battery Saver."),false);
         heading(body, BlitzerDe.t("Was es zeigt", "What it shows"));
         blitzerSwitch(body, BlitzerDe.KEY_CHIP, BlitzerDe.t("Zeile mit dem Wichtigsten", "Line with what matters"),
                 BlitzerDe.t("Die Zeile passt sich Karte, Routenwahl und Navigation an. Antippen öffnet die Aktionen, langes Drücken schaltet eine Stunde stumm.",
@@ -2117,8 +2371,7 @@ public final class BlitzerSettings extends Activity {
     private void live(long intervalMs, Runnable update) {
         // Built for the search: a loop each would run on for every letter typed, writing to rows thrown away.
         if (searching > 0) return;
-        Handler h = new Handler(Looper.getMainLooper());
-        h.postDelayed(new Runnable() {
+        updates.postDelayed(new Runnable() {
             @Override
             public void run() {
                 if (isFinishing() || isDestroyed()) return;
@@ -2127,7 +2380,7 @@ public final class BlitzerSettings extends Activity {
                 } catch (Throwable t) {
                     android.util.Log.w(App.TAG, "settings status", t);
                 }
-                h.postDelayed(this, intervalMs);
+                updates.postDelayed(this, intervalMs);
             }
         }, intervalMs);
     }
@@ -2170,20 +2423,23 @@ public final class BlitzerSettings extends Activity {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(dp(20), dp(10), dp(20), dp(10));
+        Glass.tile(r, palette);
+        r.setPadding(dp(16), dp(13), dp(16), dp(13));
         r.setMinimumHeight(dp(60));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         TextView tv = new TextView(this);
-        tv.setText(label);
+        tv.setText(Glyph.decorate(label, false, dark));
         tv.setTextColor(text());
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        Glass.typography(tv, 16, true);
         col.addView(tv);
         if (sub != null) {
             TextView s = new TextView(this);
             s.setText(sub);
             s.setTextColor(summary());
-            s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            Glass.typography(s, 14, false);
+            s.setPadding(0, dp(3), 0, 0);
+            s.setLineSpacing(0, 1.07f);
             col.addView(s);
         }
         r.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -2196,6 +2452,8 @@ public final class BlitzerSettings extends Activity {
         LinearLayout r = rowBase(label, sub);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMarginStart(dp(12));
+        Glass.toggle(sw, palette);
+        sw.setContentDescription(label);
         r.addView(sw, lp);
         r.setOnClickListener(v -> { if (sw.isEnabled()) sw.toggle(); });
         return r;

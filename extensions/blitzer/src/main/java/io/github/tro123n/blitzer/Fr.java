@@ -17,6 +17,16 @@ final class Fr {
     static int size() { return M.size(); }
 
     static {
+        M.put("Suche löschen", "Effacer la recherche");
+        M.put("Maps-Leiste und Suchfeld", "Barre de Maps et recherche");
+        M.put("Glas über der Kartenfläche. Ab Android 13 mit Linseneffekt. Ohne passende Kartenfläche bleibt die Leiste deckend.", "Verre sur la carte avec effet de lentille à partir d’Android 13. Sans surface adaptée, la barre reste opaque.");
+        M.put("Der Hintergrund ist am oberen Bildschirmrand am stärksten unscharf. Unter der Suche läuft der Effekt weich aus.", "Le flou est maximal en haut de l’écran et s’estompe sous la barre de recherche.");
+        M.put("Stärkeres Milchglas ohne Linse. Im Energiesparmodus automatisch aktiv.", "Verre dépoli renforcé sans lentille. Activation automatique en mode économie d’énergie.");
+        M.put("Übersicht", "Aperçu");
+        M.put("Fahrt", "Trajet");
+        M.put("Quelle", "Source");
+        M.put("Datenstand", "Actualité des données");
+        M.put("Neu laden", "Actualiser");
         a0();
         a1();
         a2();

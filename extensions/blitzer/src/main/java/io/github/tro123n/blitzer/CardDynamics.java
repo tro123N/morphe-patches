@@ -29,6 +29,19 @@ final class CardDynamics {
         return t * t * (3f - 2f * t);
     }
 
+    /** Short rise followed by a much longer fade. No repeat and no instantaneous white frame. */
+    static float pulse(float t) {
+        return t<.16f ? smooth(t/.16f) : 1f-smooth((t-.16f)/.84f);
+    }
+
+    /** Step response of BitChord's 320 N/m, 0.72 damping-ratio spring over 360 ms. */
+    static float glassSpring(float t) {
+        if (!(t > 0)) return 0f;
+        if (t >= 1) return 1f;
+        double w = Math.sqrt(320.0) * t * 0.36, d = Math.sqrt(1 - 0.72 * 0.72);
+        return (float) (1 - Math.exp(-0.72 * w) * (Math.cos(d * w) + 0.72 / d * Math.sin(d * w)));
+    }
+
     static float pace(float kmh) {
         return smooth((kmh - 50f) / 60f);
     }

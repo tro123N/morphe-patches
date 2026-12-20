@@ -154,12 +154,14 @@ private val blitzerManifestPatch = resourcePatch(description = "Declares Blitzer
 }
 
 /**
- * Maps' Application.onCreate starts Blitzer.de too: on root mount installs the provider is not there. The onCreate
- * Maps' Application runs is the nearest one up its class chain (GoogleMapsApplication inherits it); when none of Maps'
- * classes has one, the Application gets one that calls Android's first.
+ * Independent entry points for Blitzer.de (including root-mount installs) and the Maps theme.
+ * Maps can inherit onCreate. If only the platform defines it, call that before our own hooks.
  */
-private fun BytecodePatchContext.hookStart() {
-    val name = applicationClass ?: throw PatchException("the manifest names no Application class")
+internal fun BytecodePatchContext.hookStart(
+    application: String? = applicationClass,
+    entry: String = "${PKG}Init;->application(Landroid/content/Context;)V",
+) {
+    val name = application ?: throw PatchException("the manifest names no Application class")
     val type = "L" + name.replace('.', '/') + ";"
     var owner: String? = type
     while (owner != null) {
@@ -170,7 +172,7 @@ private fun BytecodePatchContext.hookStart() {
             val onCreate = mutableClassDefBy(owner).methods.single { it.name == "onCreate" && it.parameterTypes.isEmpty() && it.returnType == "V" }
             onCreate.addInstructions(
                 onCreate.afterForeignHooks(),
-                "invoke-static/range { p0 .. p0 }, ${PKG}Init;->application(Landroid/content/Context;)V",
+                "invoke-static/range { p0 .. p0 }, $entry",
             )
             return
         }
@@ -186,7 +188,7 @@ private fun BytecodePatchContext.hookStart() {
                     0,
                     """
                         invoke-super { p0 }, $parent->onCreate()V
-                        invoke-static { p0 }, ${PKG}Init;->application(Landroid/content/Context;)V
+                        invoke-static { p0 }, $entry
                         return-void
                     """,
                 )
@@ -234,8 +236,7 @@ val blitzerPatch = bytecodePatch(
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_MAPS, COMPATIBILITY_UNGOOGLED_MAPS)
-    dependsOn(blitzerManifestPatch)
-    extendWith("extensions/tro123n-blitzer.mpe")
+    dependsOn(blitzerManifestPatch, mapsViews)
 
     execute {
         // Each hook on its own: one that does not find its place in this Maps version is left out, and what it

@@ -3,14 +3,13 @@
 
 Usage: tools/sync_bearinmind.py <bearinmind checkout> <tag>
 
-What is taken, each time anew (the copies here are replaced whole, never edited by hand):
+What is taken, each time anew (the copies here are replaced whole, with two design defaults applied on import):
   - patches/src/main/kotlin/org/ungoogled/patches/maps and .../shared, whole;
   - from other packages, what those import: the file declaring each imported name, and in turn the files of its
     package declaring the names it uses without an import;
   - extensions/extension (the Maps extension, with its compile-only stub), whole.
 Writes vendor/bearinmind.txt with the tag and the commit. Prints "changed" when anything differs from before.
 """
-import filecmp
 import pathlib
 import re
 import shutil
@@ -94,17 +93,32 @@ def tree(base, files):
     return {str(p.relative_to(base)): p for p in files}
 
 
+def bundle_file(p):
+    data = p.read_bytes()
+    # The BitChord theme follows Maps' appearance and needs its tab row.
+    # Only alter defaults. A user's explicit settings always take priority.
+    if p.as_posix().endswith('/maps/ui/black/BlackThemePatch.kt'):
+        return data.replace(b'default = true,', b'default = false,', 1)
+    if p.as_posix().endswith('/org/ungoogled/ui/Shapes.java'):
+        data = data.replace(b"// Shown by default in microG Maps: the You and Contribute tabs hold the account's\n"
+                            b"        // saved lists and contributions.",
+                            b"// Show the native tabs by default and respect an explicit choice to hide them.")
+        return data.replace(b'getBoolean(KEY_HIDE_TABS, !microgPatched())', b'getBoolean(KEY_HIDE_TABS, false)')
+    return data
+
+
 def copy_set(src_base, dst_base, files):
     """Replaces dst_base with exactly [files] (relative to src_base). Returns whether anything differed."""
     want = tree(src_base, files)
     have = tree(dst_base, [p for p in dst_base.rglob('*') if p.is_file()]) if dst_base.exists() else {}
-    changed = set(want) != set(have) or any(not filecmp.cmp(want[k], have[k], shallow=False) for k in want)
+    changed = set(want) != set(have) or any(bundle_file(want[k]) != have[k].read_bytes() for k in want)
     if changed:
         shutil.rmtree(dst_base, ignore_errors=True)
         for rel, p in want.items():
             out = dst_base / rel
             out.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(p, out)
+            out.write_bytes(bundle_file(p))
+            shutil.copymode(p, out)
     return changed
 
 
@@ -122,7 +136,7 @@ info.parent.mkdir(exist_ok=True)
 text = (f'bearinmind patches {TAG} ({commit})\n'
         'Source: https://github.com/bearinmindcat/morphe-patches -- GPLv3, by bearinmindcat.\n'
         'Copied by tools/sync_bearinmind.py: patches/src/main/kotlin/org/ungoogled/patches/{maps,shared} (and what they '
-        'import), extensions/extension. Not edited here.\n')
+        'import), extensions/extension. Theme and tab defaults adapted during import.\n')
 old = info.read_text() if info.exists() else ''
 if old.splitlines()[:1] != text.splitlines()[:1]:
     info.write_text(text)

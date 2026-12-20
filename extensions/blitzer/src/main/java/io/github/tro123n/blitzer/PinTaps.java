@@ -77,16 +77,64 @@ final class PinTaps implements Window.Callback {
         this.longPress = ViewConfiguration.getLongPressTimeout();
     }
 
-    /** From BlitzerBanner as Maps' screen comes to the front: its window's touches pass through here. */
-    static void install(Activity a) {
+    // A standalone theme must not initialise any of the camera or location code.
+    private boolean pins;
+    private WeakReference<MapsTabs> tabs;
+    private MapsTabs tracking;
+    private boolean nativeDown;
+
+    static void install(Activity a) { bind(a, null); }
+
+    /** Share one window callback. Keep native touch handlers, including listeners
+     * Maps attaches after inflating a tab or rebinding the entire menu. */
+    static void bind(Activity a, MapsTabs bar) {
         try {
             Window w = a.getWindow();
             Window.Callback cb = w == null ? null : w.getCallback();
-            if (cb == null || cb instanceof PinTaps) return;
-            w.setCallback(new PinTaps(a, cb));
-        } catch (Throwable t) {
-            BlitzerDe.log("pin taps: " + t);
+            if (cb == null) return;
+            PinTaps hooks = cb instanceof PinTaps ? (PinTaps) cb : new PinTaps(a, cb);
+            if (bar == null) hooks.pins = true;
+            else hooks.tabs = new WeakReference<>(bar);
+            if (hooks != cb) w.setCallback(hooks);
+        } catch (RuntimeException ignored) {
+            // The window is leaving. The native tabs keep their own click listeners.
         }
+    }
+
+    private boolean routeTab(MotionEvent event) {
+        final int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            if (tracking != null) tracking.cancelPress();
+            tracking = null;
+            nativeDown = false;
+            MapsTabs bar = tabs == null ? null : tabs.get();
+            if (bar == null || !bar.begin(event, slop)) return false;
+            tracking = bar;
+            // A disabled current item can otherwise leak the gesture to the map underneath.
+            if (bar.nativeTap()) nativeDown = inner.dispatchTouchEvent(event);
+            return true;
+        }
+        MapsTabs bar = tracking;
+        if (bar == null) return false;
+        int result = bar.track(event);
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) tracking = null;
+        if (result == TabGesture.NATIVE) {
+            if (nativeDown) inner.dispatchTouchEvent(event);
+        } else {
+            if (nativeDown) {
+                nativeDown = false;
+                MotionEvent cancel = MotionEvent.obtain(event);
+                try {
+                    cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    inner.dispatchTouchEvent(cancel);
+                } finally {
+                    cancel.recycle();
+                }
+            }
+            // Resolve after CANCEL. It can synchronously close or rebind the menu.
+            if (result >= 0) bar.commit(result);
+        }
+        return true;
     }
 
     // ---- the touches ------------------------------------------------------------------------
@@ -96,6 +144,8 @@ final class PinTaps implements Window.Callback {
         if (depth > 0) return inner.dispatchTouchEvent(e);
         depth++;
         try {
+            if (routeTab(e)) return true;
+            if (!pins) return inner.dispatchTouchEvent(e);
             Boolean mine = null;
             try {
                 // Once per gesture: whether it starts on the map itself.
@@ -517,7 +567,10 @@ final class PinTaps implements Window.Callback {
      * covers the map (a background) -- Maps' buttons, its cards and sheets, the card.
      */
     private static boolean onMap(View surface, float x, float y) {
-        long area = (long) surface.getWidth() * surface.getHeight();
+        return unobstructed(surface, x, y, (long) surface.getWidth() * surface.getHeight());
+    }
+
+    static boolean unobstructed(View surface, float x, float y, long area) {
         View child = surface;
         ViewParent p = surface.getParent();
         while (p instanceof ViewGroup) {
@@ -584,7 +637,10 @@ final class PinTaps implements Window.Callback {
     @Override public boolean onMenuItemSelected(int featureId, MenuItem item) { return inner.onMenuItemSelected(featureId, item); }
     @Override public void onWindowAttributesChanged(WindowManager.LayoutParams attrs) { inner.onWindowAttributesChanged(attrs); }
     @Override public void onContentChanged() { inner.onContentChanged(); }
-    @Override public void onWindowFocusChanged(boolean hasFocus) { inner.onWindowFocusChanged(hasFocus); }
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        if (!hasFocus && tracking != null) tracking.cancelPress();
+        inner.onWindowFocusChanged(hasFocus);
+    }
     @Override public void onAttachedToWindow() { inner.onAttachedToWindow(); }
     @Override public void onDetachedFromWindow() { inner.onDetachedFromWindow(); }
     @Override public void onPanelClosed(int featureId, Menu menu) { inner.onPanelClosed(featureId, menu); }
