@@ -1,3 +1,9 @@
+## [2.54.3](https://github.com/tro123N/morphe-patches/compare/v2.54.2...v2.54.3) (2026-12-21)
+
+### 🐛 Bug Fixes
+
+* **maps:** Baustellen in der Navigation kompakt am Rand anzeigen ([378d473](https://github.com/tro123N/morphe-patches/commit/378d47359b9fa0376464f7061b96cf72d2f946b4))
+
 ## [2.54.2](https://github.com/tro123N/morphe-patches/compare/v2.54.1...v2.54.2) (2026-12-21)
 
 ### 🐛 Bug Fixes
