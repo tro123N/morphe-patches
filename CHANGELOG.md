@@ -1,3 +1,9 @@
+## [2.54.2](https://github.com/tro123N/morphe-patches/compare/v2.54.1...v2.54.2) (2026-12-21)
+
+### 🐛 Bug Fixes
+
+* **messradar:** Tagesverlauf als interaktives Diagramm mit getrennten Tageswerten ([245e0f6](https://github.com/tro123N/morphe-patches/commit/245e0f63b8426f419fde38adf9ec11d61b085716))
+
 ## [2.54.1](https://github.com/tro123N/morphe-patches/compare/v2.54.0...v2.54.1) (2026-12-21)
 
 ### 🐛 Bug Fixes
