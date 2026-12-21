@@ -1567,23 +1567,6 @@ public final class BlitzerSettings extends Activity {
         };
     }
 
-    private String dayReport(int area,boolean expanded) {
-        RadarDays data=Messradar.daily(area);
-        if(data==null || data.count==0) return BlitzerDe.t("Noch keine Tagesdaten","No daily data yet");
-        String title=data.count+" "+BlitzerDe.t("Datentage","days observed");
-        if(!expanded && area!=0) return title;
-        String quality=BlitzerDe.t("Letzte 7 volle Tage und Vorwoche","Last 7 full days and previous week")
-                +"\n"+BlitzerDe.t("Brier / Basis · kleiner ist besser","Brier / baseline · lower is better")+"\n"+data.comparison;
-        String rows=data.history;
-        if(!expanded) {
-            int end=0;
-            for(int i=0;i<3;i++) {int pos=rows.indexOf('\n',end);if(pos<0)break;end=pos+1;}
-            rows=rows.substring(0,end);
-        }
-        return title+"\n"+BlitzerDe.t("Gemeldete Standorte / beobachtete Zeitfenster","Reported sites / observed site windows")
-                +"\n"+rows+"\n"+quality;
-    }
-
     private void buildRadar(LinearLayout body) {
         blitzerSwitch(body, Messradar.ENABLE, "Messradar", BlitzerDe.t(
                 "Der Sammler läuft auch bei geschlossener App. Ein Punkt zeigt, wo wiederholt mobile Blitzer gemeldet wurden. Antippen öffnet den Verlauf.",
@@ -1613,15 +1596,31 @@ public final class BlitzerSettings extends Activity {
         note(body, BlitzerDe.t("Mindestens drei Einsatztage und acht weitere Beobachtungstage. Eine fehlende Meldung beweist keine freie Straße.",
                 "At least three deployment days and eight days after discovery. A missing report does not mean a clear road."));
         TextView stats = blitzerAction(body, BlitzerDe.t("Standorte und Abdeckung", "Sites and coverage"), Messradar.stats(), Messradar::pulse);
-        TextView quality = blitzerAction(body, BlitzerDe.t("Prognoseprüfung", "Forecast validation"), Messradar.quality(), () ->
-                new AlertDialog.Builder(this).setTitle("Messradar").setMessage(Messradar.calibrationTable())
+        blitzerAction(body, BlitzerDe.t("Lokale Prognoseprüfung", "Local forecast validation"),
+                BlitzerDe.t("Wie genau sind die Prognosen auf diesem Gerät?", "How accurate are forecasts on this device?"), () ->
+                new AlertDialog.Builder(this).setTitle(BlitzerDe.t("Prognoseprüfung", "Forecast validation"))
+                        .setMessage(Messradar.calibrationTable() + "\n\n" + BlitzerDe.t(
+                                "Je kleiner der Brier-Wert, desto besser. Die Basis ignoriert Uhrzeit und Wochentag. Geprüft wird vor dem Lernen.",
+                                "Lower Brier scores are better. The baseline ignores time and weekday. Predictions are scored before training."))
                         .setPositiveButton(android.R.string.ok, null).show());
-        note(body, BlitzerDe.t("Je kleiner der Brier-Wert, desto besser. Die Basis ignoriert Uhrzeit und Wochentag. Geprüft wird vor dem Lernen.",
-                "Lower Brier scores are better. The baseline ignores time and weekday. Predictions are scored before training."));
-        String files=BlitzerDe.t("Öffentliche Statistik herunterladen","Download public statistics");
+
+        String historyTitle = BlitzerDe.t("Tagesverlauf", "Daily history");
+        RadarTimeline timeline;
+        if (searching == 0) {
+            heading(body, historyTitle);
+            timeline = new RadarTimeline(this, palette);
+            body.addView(timeline);
+        } else {
+            // Search builds all pages on every query. Index the regions without inflating the chart.
+            timeline = null;
+            blitzerAction(body, historyTitle, BlitzerDe.t("Tage und Gebiete vergleichen", "Compare days and areas")
+                    + " · " + BlitzerDe.t("Duisburg", "Duisburg") + " · " + BlitzerDe.t("Deutschland", "Germany")
+                    + " · " + BlitzerDe.t("Auf diesem Gerät", "On this device"), () -> navigate(PAGE_RADAR));
+        }
+        String files=BlitzerDe.t("Statistik herunterladen","Download statistics");
         String daily=BlitzerDe.t("Tagesstatistik für Deutschland und Duisburg als CSV","Daily counts for Germany and Duisburg as CSV");
         String monthly=BlitzerDe.t("Monatsdaten je Standort als CSV.gz","Monthly history per site as CSV.gz");
-        blitzerAction(body,files,daily+" · "+monthly,()->
+        blitzerAction(body,files,BlitzerDe.t("Tageswerte oder Monatsdaten als CSV","Daily or monthly data as CSV"),()->
                 new AlertDialog.Builder(this).setTitle(files).setItems(new String[]{daily,monthly},(dialog,which)->{
                     try {
                         String url=which==0?Messradar.DAYS:Messradar.HISTORY;
@@ -1631,22 +1630,10 @@ public final class BlitzerSettings extends Activity {
                                 android.widget.Toast.LENGTH_SHORT).show();
                     }
                 }).show());
-        heading(body,BlitzerDe.t("Tagesverlauf","Daily history"));
-        String[] areas={BlitzerDe.t("Duisburg · 20 km","Duisburg · 20 km"),
-                BlitzerDe.t("Deutschland · erfasste Gebiete","Germany · covered areas"),
-                BlitzerDe.t("Auf diesem Gerät","On this device")};
-        TextView[] reports=new TextView[areas.length];
-        for(int i=0;i<areas.length;i++) {
-            int area=i;
-            reports[i]=blitzerAction(body,areas[i],dayReport(i,false),()->
-                    new AlertDialog.Builder(this).setTitle(areas[area]).setMessage(dayReport(area,true))
-                            .setPositiveButton(android.R.string.ok,null).show());
-        }
         live(1000L, () -> {
-            for(int i=0;i<reports.length;i++) updateText(reports[i],dayReport(i,false));
+            if (timeline != null) timeline.refresh();
             refreshProgress.run();
             updateText(stats, Messradar.stats());
-            updateText(quality, Messradar.quality());
             updateText(source, Messradar.source());
         });
         String title=BlitzerDe.t("Messradar zurücksetzen", "Reset Messradar");

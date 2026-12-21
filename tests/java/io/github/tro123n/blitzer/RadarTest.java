@@ -185,6 +185,103 @@ public final class RadarTest {
         check("adjacent lane stays independent",m.sites==2);
     }
 
+    private static void dailyPaging() {
+        int today=RadarModel.day(at(367,8)); // 2 January 2025 in Berlin
+        TreeMap<Integer,double[]> rows=new TreeMap<>();
+        rows.put(today-17,new double[]{150,200,0,0,0});
+        rows.put(today-2,new double[]{31,833,0,0,0});
+        rows.put(today,new double[]{22,365,0,0,0});
+        RadarPeriod page=new RadarPeriod(Locale.GERMANY);
+        page.update(null,today,false);
+        check("empty chart cannot page",!page.present() && !page.earlier() && !page.later());
+        page.update(new RadarDays(rows,0,today),today,false);
+        check("first load shows the partial day and scales only this week, excluding today from checks",
+                page.selected()==today && page.first()==today-6 && page.peak()==31 &&
+                page.lastComplete()==today-1 && page.earlier() && !page.later());
+        String range=page.range(page.last());
+        check("week labels show both years at New Year",range.startsWith("27.") &&
+                range.contains("2024") && range.endsWith("2025"));
+        page.move(false);
+        check("a missing week stays on the calendar",page.last()==today-7 && page.peak()==0 &&
+                page.lastComplete()==today-7 && page.earlier() && page.later());
+        page.move(false);
+        page.move(false);
+        check("paging stops on the earliest week with data",page.selected()==today-17 &&
+                page.peak()==150 && !page.earlier() && page.later());
+        page.move(true);
+        page.move(true);
+        page.move(true);
+        check("cannot advance past today",page.selected()==today && !page.later());
+        page.select(today-2);
+        rows.put(today+1,new double[]{51,400,0,0,0});
+        RadarDays next=new RadarDays(rows,0,today+1);
+        page.update(next,today+1,false);
+        check("a selected date survives midnight and a new snapshot",page.selected()==today-2 &&
+                page.lastComplete()==today && page.peak()==51);
+        page.update(next,today+1,true);
+        check("changing area follows its newest day",page.selected()==today+1);
+        page.update(next,today+2,false);
+        page.select(today+2);
+        page.update(new RadarDays(rows,0,today+2),today+2,false);
+        check("a selected missing day stays selected when the chart refreshes",
+                page.selected()==today+2 && page.last()==today+2);
+    }
+
+    private static void dailyChart(String header) throws IOException {
+        int day=RadarModel.day(at(365,8)); // 31 December in Berlin
+        String csv=header+
+                day+",571,1796,100,35,25,22,365,0,0,0\n"+
+                (day-1)+",873,4923,80,8,16,21,1054,0,0,0\n"+
+                (day-2)+",0,14,0,0,0,0,10,0,0,0\n"+
+                (day-4)+",0,0,0,0,0,0,0,0,0,0\n"+
+                (day-7)+",44,100,20,10,14,0,0,0,0,0\n"+
+                (day-8)+",40,200,79,15.8,15.8,0,0,0,0,0\n"+
+                (day-14)+",31,82,21,4.2,4.2,0,0,0,0,0\n"+
+                (day-15)+",88,200,150,30,30,0,0,0,0,0\n";
+        RadarDays[] reports=RadarDays.read(csv.getBytes(java.nio.charset.StandardCharsets.UTF_8),at(365,8));
+        RadarDays du=reports[0], de=reports[1];
+        check("Duisburg reports each measure independently of national totals",
+                du.count==3 && du.latestDay==day && du.earliestDay==day-2 &&
+                du.day(day).sites==22 && du.day(day).windows==365 &&
+                du.day(day-1).sites==21 && du.day(day-1).windows==1054 &&
+                de.count==7 && de.day(day).sites==571 && de.day(day).windows==1796);
+        check("missing dates, empty rows and zero reports with coverage remain distinct",
+                du.day(day-2).sites==0 && du.day(day-2).windows==10 && du.day(day-3)==null &&
+                de.day(day-4)==null && du.day(day-7)==null && de.day(day-7).sites==44);
+        RadarDays.Week recent=de.week(day-1), prior=de.week(day-8), learning=de.week(day-2);
+        check("weekly errors weight each check, exclude today and leave gaps in place",
+                recent.ready() && recent.checks==100 && recent.brier==.18 && recent.base==.30 &&
+                prior.ready() && prior.checks==100 && prior.brier==.20 && prior.base==.20);
+        check("99 checks are below the threshold and a week without checks stays finite",
+                learning.checks==99 && !learning.ready() && !du.week(day-1).ready() &&
+                du.week(day-1).checks==0 && Double.isFinite(du.week(day-1).brier) &&
+                Double.isFinite(du.week(day-1).base));
+        int tomorrow=RadarModel.day(at(366,0));
+        check("a cached report can advance at Berlin midnight over New Year",
+                de.day(tomorrow)==null && de.week(tomorrow-1).checks==180 && de.week(tomorrow-1).brier==43.0/180);
+
+        TreeMap<Integer,double[]> rows=new TreeMap<>();
+        int first=day-RadarModel.RETAIN;
+        for(int d:new int[]{first-1,first,day-3,day+1}) rows.put(d,new double[]{2,3,1,.5,.5,0,0,0,0,0});
+        RadarDays device=new RadarDays(rows,0,day);
+        rows.get(day-3)[0]=100;
+        rows.clear();
+        check("device chart snapshots mutable counters and enforces both date bounds",
+                device.count==2 && device.earliestDay==first && device.latestDay==day-3 &&
+                device.day(first-1)==null && device.day(first).sites==2 && device.day(day-3).sites==2 &&
+                device.day(day+1)==null && device.week(day).checks==1);
+        RadarDays empty=new RadarDays(rows,0,day);
+        check("empty device history has no placeholder dates",
+                empty.count==0 && empty.earliestDay==-1 && empty.latestDay==-1 && empty.day(day)==null);
+        for(String invalid:new String[]{header+(day+1)+",1,1,0,0,0,0,0,0,0,0\n",
+                csv+day+",1,1,0,0,0,0,0,0,0,0\n"}) {
+            try {
+                RadarDays.read(invalid.getBytes(java.nio.charset.StandardCharsets.UTF_8),at(365,8));
+                check("future or duplicate calendar date accepted",false);
+            } catch(IOException expected) {check("future or duplicate calendar date rejected",true);}
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         range();
         pastYears();
@@ -401,11 +498,8 @@ public final class RadarTest {
         check("regional statistics survive restart",Arrays.equals(stats,RadarModel.load(
                 new ByteArrayInputStream(data.toByteArray())).days.firstEntry().getValue()));
         String header="day,sites,windows,checks,loss,base,du_sites,du_windows,du_checks,du_loss,du_base\n";
-        String csv=header+(day-1)+",30,190,120,12,24,7,18,0,0,0\n"+(day-8)+",40,200,150,30,30,0,0,0,0,0\n";
-        RadarDays[] reports=RadarDays.read(csv.getBytes(java.nio.charset.StandardCharsets.UTF_8),at(365,8));
-        check("Duisburg only counts covered days",reports[0].count==1 && reports[0].history.contains("7 / 18"));
-        check("distinct current and prior week scores",reports[1].count==2 &&
-                reports[1].comparison.contains("0,1000 / 0,2000") && reports[1].comparison.contains("0,2000 / 0,2000"));
+        dailyChart(header);
+        dailyPaging();
         for(String row:new String[]{
                 "1,2,3,1,1,0,0,0,0,0","1,0,0,0,0,2,0,0,0,0","1,1,0,.1,0,0,0,0,0,0",
                 "1,2,1,.1,.2,0,2,1,.5,0","1,2,1,0,.2,0,2,1,0,.5","1.5,2,1,.1,.2,0,0,0,0,0",
@@ -419,7 +513,8 @@ public final class RadarTest {
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8);
         RadarDays[] validEdge=RadarDays.read(edge,at(365,8));
         check("reported sites can exceed observed windows, old days cannot distort scale",
-                validEdge[1].count==1 && validEdge[1].history.contains("▮▮▮▮▮▮▮▮▮▮"));
+                validEdge[1].count==1 && validEdge[1].day(day).sites==8 && validEdge[1].day(day).windows==2 &&
+                validEdge[1].day(day-731)==null);
         if(DownloadTest.fails>0) System.exit(1);
         System.out.println("ALL PASSED");
     }

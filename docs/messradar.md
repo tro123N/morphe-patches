@@ -43,7 +43,7 @@ Ab Zoomstufe 15 kann direkt am Punkt **10/60** stehen. Das bedeutet zehn Tage mi
 
 Die Basis berechnet eine geglättete Meldequote pro Standort, bei der jeder Tag höchstens einmal zählt. Ein zweites Modell bezieht Tageszeit, Wochentag und Werktag oder Wochenende ein. Bei wenigen Beobachtungen nähert sich die Zeitschätzung der Basis an. Das Modell bewertet beide Prognosen vor dem Einlernen der neuen Stichprobe. Sinkt der aufsummierte quadratische Fehler des Zeitmodells im Vergleich zur Basis, wächst sein Einfluss. Der Vorsprung ist auf 30 summierte Fehlerpunkte begrenzt. So kann das Modell auf veränderte Gewohnheiten reagieren. Die Diagnose behält die vollständigen Fehlerwerte. Das Gewicht gilt für alle Standorte desselben Lernbestands.
 
-Unter **Prognoseprüfung** stehen die lokalen Prüfungen. Die Auswertung enthält auch niedrige Prognosen, die keinen Punkt ergeben. Sie beginnt nach acht beobachteten Tagen mit vier passenden Zeitfenstern. Ab 100 Prüfungen wird ein Vergleich angezeigt.
+Unter **Lokale Prognoseprüfung** stehen die lokalen Prüfungen. Die Auswertung enthält auch niedrige Prognosen, die keinen Punkt ergeben. Sie beginnt nach acht beobachteten Tagen mit vier passenden Zeitfenstern. Ab 100 Prüfungen wird ein Vergleich angezeigt.
 
 | Kennzahl | Lesart |
 | --- | --- |
@@ -52,7 +52,7 @@ Unter **Prognoseprüfung** stehen die lokalen Prüfungen. Die Auswertung enthäl
 | Kalibrierfehler | Nach Anzahl gewichtete absolute Differenz zwischen Vorhersage und beobachtetem Anteil in zehn Gruppen. |
 | Zeitmodell | Gegenwärtiger Anteil der zeitabhängigen Schätzung. Das ist keine Trefferquote. |
 
-Ein Tipp auf **Prognoseprüfung** zeigt pro Gruppe die durchschnittliche Schätzung, den beobachteten Anteil und die Fallzahl. Beispielhaft würden 20 Meldungen bei 100 Beobachtungen zu einer durchschnittlichen Schätzung von 20 Prozent passen. Wiederholte Beobachtungen derselben Stelle können voneinander abhängen. Die Zahlen messen die Vorhersage von Meldungen und lassen keine gesicherte Aussage über alle tatsächlich durchgeführten Kontrollen zu.
+Ein Tipp auf **Lokale Prognoseprüfung** zeigt pro Gruppe die durchschnittliche Schätzung, den beobachteten Anteil und die Fallzahl. Beispielhaft würden 20 Meldungen bei 100 Beobachtungen zu einer durchschnittlichen Schätzung von 20 Prozent passen. Wiederholte Beobachtungen derselben Stelle können voneinander abhängen. Die Zahlen messen die Vorhersage von Meldungen und lassen keine gesicherte Aussage über alle tatsächlich durchgeführten Kontrollen zu.
 
 Methodischer Hintergrund sind [fortlaufende Prüfung vor dem Lernen bei River](https://riverml.xyz/latest/api/evaluate/progressive-val-score/) und [Kalibrierkurven bei scikit-learn](https://scikit-learn.org/stable/modules/calibration.html). Die Implementierung läuft direkt in Java. Die Tests erzeugen dafür kontrollierte Beobachtungsfolgen. Aus diesen Testdaten lässt sich keine Trefferquote für reale Straßen ableiten.
 
@@ -74,7 +74,7 @@ Seit Einführung des Archivs speichert der Sammler gültige mobile Meldungen ein
 
 Bei weiterhin aktiven Standorten berücksichtigt das zentrale Modell auch ältere Jahre. Je 30 ältere Beobachtungen im selben Zeitfenster erhalten zusammen das Gewicht einer zusätzlichen Beobachtung, insgesamt höchstens vier. Die Anforderungen an aktuelle Daten bleiben bestehen. Nach mehr als 730 Tagen ohne Fund entfällt der Standort im aktiven Modell. Das private Archiv bleibt erhalten.
 
-Unter **Öffentliche Statistik herunterladen** öffnet sich die Auswahl zwischen der Tagesstatistik für Deutschland und Duisburg als CSV und den komprimierten Monatsdaten wiederkehrender Standorte als CSV.gz. Die Monatsdaten enthalten präzise Koordinaten und Beobachtungen aus bis zu 730 abgeschlossenen Tagen. Die Datei kann mit der Zahl der Standorte und Monate wachsen. Der Patch lädt sie beim Aktualisieren der Prognose nicht mit. Die privaten Einzelmeldungen sind in keinem der beiden Downloads enthalten.
+Unter **Statistik herunterladen** öffnet sich die Auswahl zwischen der Tagesstatistik für Deutschland und Duisburg als CSV und den komprimierten Monatsdaten wiederkehrender Standorte als CSV.gz. Die Monatsdaten enthalten präzise Koordinaten und Beobachtungen aus bis zu 730 abgeschlossenen Tagen. Die Datei kann mit der Zahl der Standorte und Monate wachsen. Der Patch lädt sie beim Aktualisieren der Prognose nicht mit. Die privaten Einzelmeldungen sind in keinem der beiden Downloads enthalten.
 
 ## Reproduzierbarer Modellvergleich
 
@@ -90,10 +90,14 @@ Unter **Öffentliche Statistik herunterladen** öffnet sich die Auswahl zwischen
 Bei einer festen Rate je Standort ist die einfache Schätzung knapp besser. Den größten Vorteil zeigt das Zeitmodell beim wiederkehrenden Wochenmuster. Für echte Standorte sind die fortlaufenden Prüfungen im eigenen Datenbestand maßgeblich.
 
 
-## Tagesverlauf ab 2.52
+## Tagesverlauf
 
-Auf **Duisburg · 20 km**, **Deutschland · erfasste Gebiete** oder **Auf diesem Gerät** tippen. Jede Zeile enthält einen Berliner Kalendertag, die Zahl der unterschiedlichen gemeldeten Standorte und die Zahl der beobachteten Standort-Zeitfenster. Eine Meldung am selben Standort zählt pro Tag einmal. Die Balken beziehen sich auf den stärksten angezeigten Tag. Die erste Zahl kann die zweite übersteigen, wenn Standorte am Rand der Abdeckung gemeldet werden. Tage ganz ohne Daten bleiben offen.
+Wähle **Duisburg**, **Deutschland** oder **Gerät**. Die Balken zeigen für sieben Berliner Kalendertage, an wie vielen unterschiedlichen Standorten mobile Blitzer gemeldet wurden. Der höchste Wert der angezeigten Woche bestimmt die Skala. Die Zahl über dem Balken ist der genaue Tageswert. Ein Strich steht für fehlende Daten, eine Null für Beobachtungen ohne Meldung. Der heutige Wert kann sich noch ändern.
+
+Tippe auf einen Tag, um beide Werte zu sehen. Bei **22 Standorten mit Meldung** und **365 Beobachtungen** gab es an 22 verschiedenen Orten mindestens eine Meldung. Die 365 Beobachtungen enthalten auch Stichproben ohne Meldung. Je Standort und Vierstundenfenster zählt höchstens eine Stichprobe. Die beiden Zahlen ergeben zusammen keine Blitzerwahrscheinlichkeit. Die Zahl der Standorte kann sogar höher liegen als die Zahl der Beobachtungen, wenn Meldungen vom Rand eines erfassten Gebiets eingehen.
+
+Sobald mehr als eine Woche verfügbar ist, blätterst du mit den Pfeilen durch den Verlauf. Ein Tipp auf den Zeitraum öffnet den Kalender. Bei großer Schrift oder sehr wenig Platz erscheinen die sieben Tage als Zeilen.
 
 Der Radius von 20 km liegt um die Stadtmitte von Duisburg (51,4344° N, 6,7623° O). Der deutschlandweite Verlauf schließt Duisburg ein. Vor dem bundesweiten Ausbau stammen auch die überregionalen Werte aus dem damaligen Pilotgebiet. Bei älteren Beständen sind nur noch die gespeicherten Zeitfenster und Einsatztage rekonstruierbar.
 
-Die erste Vergleichszeile zeigt die letzten sieben abgeschlossenen Tage, die zweite die vorangegangenen sieben. Links steht der Brier-Fehler des zum Beobachtungszeitpunkt berechneten Modells, rechts der Fehler der einfachen Standortquote für dieselben Fälle. Ein kleinerer Wert ist besser. Vor 100 Prüfungen je Zeitraum erscheint die Lernphase. Bei unterschiedlicher Gebietsabdeckung kann sich der Wert auch durch die Auswahl der beobachteten Orte ändern. Die Werte prüfen Meldungen aus der Quelle, keine unabhängigen Vor-Ort-Kontrollen.
+Unter **Wie genau ist Messradar?** vergleicht Messradar seine Vorhersagen mit der einfachen Meldequote der jeweiligen Standorte. Der Vergleich nutzt sieben abgeschlossene Tage und lässt den laufenden Tag aus. Ein Tipp öffnet die Prüfzahlen und, sofern vorhanden, die vorangegangene Woche. Erst ab 100 geprüften Vorhersagen pro Zeitraum erscheint eine Bewertung. Der kleinere Brier-Wert zeigt die genauere Schätzung. Die Werte hängen auch davon ab, welche Orte erfasst wurden. Geprüft wird anhand von Meldungen aus der Quelle.

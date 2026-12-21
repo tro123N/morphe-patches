@@ -2,40 +2,79 @@ package io.github.tro123n.blitzer;
 
 import java.io.*;
 import java.util.*;
-import java.time.LocalDate;
-import static io.github.tro123n.blitzer.BlitzerDe.t;
 
-/** Immutable daily summaries. Build off the UI thread, retain no individual coordinates. */
+/** Immutable per-area snapshot. Berlin calendar days are independent of device time and DST. */
 final class RadarDays {
-    final int count;
-    final String history, comparison;
-    RadarDays(NavigableMap<Integer,double[]> rows, int offset, int today) {
-        int n=0, peak=1;
-        double[][] weeks=new double[2][3];
-        for(double[] row:rows.values()) peak=Math.max(peak,(int)row[offset]);
-        StringBuilder text=new StringBuilder();
-        for(Map.Entry<Integer,double[]> entry:rows.descendingMap().entrySet()) {
+    static final class Day {
+        // A site may be reported outside the sampled area. These are separate counts, not a ratio.
+        final int sites, windows;
+        private final long checks;
+        private final double loss, baseLoss;
+
+        private Day(double[] row,int offset) {
+            sites=(int)row[offset];
+            windows=(int)row[offset+1];
+            checks=(long)row[offset+2];
+            loss=row[offset+3];
+            baseLoss=row[offset+4];
+        }
+    }
+
+    static final class Week {
+        static final int MIN_CHECKS=100;
+        final long checks;
+        final double brier, base;
+
+        private Week(long checks,double loss,double baseLoss) {
+            this.checks=checks;
+            brier=checks==0 ? 0 : loss/checks;
+            base=checks==0 ? 0 : baseLoss/checks;
+        }
+
+        boolean ready() { return checks>=MIN_CHECKS; }
+    }
+
+    final int count, earliestDay, latestDay;
+    private final Day[] recent=new Day[RadarModel.RETAIN+1];
+    private final int today;
+
+    RadarDays(NavigableMap<Integer,double[]> rows,int offset,int today) {
+        this.today=today;
+        int n=0, first=0, last=0;
+        for(Map.Entry<Integer,double[]> entry:rows.entrySet()) {
+            int date=entry.getKey();
             double[] v=entry.getValue();
-            int age=today-entry.getKey();
-            if(age<0 || age>RadarModel.RETAIN || (v[offset]==0 && v[offset+1]==0)) continue;
+            if(date>today || date<today-RadarModel.RETAIN || (v[offset]==0 && v[offset+1]==0)) continue;
+            recent[today-date]=new Day(v,offset);
+            if(n==0 || date<first) first=date;
+            if(n==0 || date>last) last=date;
             n++;
-            if(age>=1 && age<=14) {
-                for(int i=0;i<3;i++) weeks[(age-1)/7][i]+=v[offset+2+i];
-            }
-            LocalDate date=LocalDate.ofEpochDay(entry.getKey());
-            int bars=(int)Math.ceil(10*v[offset]/peak);
-            text.append(String.format(Locale.GERMANY,"%02d.%02d.%04d   %d / %d   %s%n",
-                    date.getDayOfMonth(),date.getMonthValue(),date.getYear(),(int)v[offset],(int)v[offset+1],
-                    "▮▮▮▮▮▮▮▮▮▮".substring(0,bars)));
         }
         count=n;
-        history=text.toString();
-        comparison=week(weeks[0])+"\n"+week(weeks[1]);
+        earliestDay=n==0 ? -1 : first;
+        latestDay=n==0 ? -1 : last;
     }
-    private static String week(double[] v) {
-        if(v[0]<100) return t("Lernphase","Learning")+" · "+(int)v[0]+" / 100";
-        return String.format(Locale.GERMANY,"%.4f / %.4f  (n=%d)",v[1]/v[0],v[2]/v[0],(int)v[0]);
+
+    /** Null denotes missing coverage. Zero sites with observed windows is a real observation. */
+    Day day(int date) {
+        return date>today || date<today-RadarModel.RETAIN ? null : recent[today-date];
     }
+
+    /** Seven consecutive calendar days ending on lastDay, weighted by individual checks.
+     * Gaps do not pull in earlier dates. The UI can move this range at midnight without a download. */
+    Week week(int lastDay) {
+        long checks=0;
+        double loss=0, baseLoss=0;
+        for(int i=0;i<7;i++) {
+            Day d=day(lastDay-i);
+            if(d==null) continue;
+            checks+=d.checks;
+            loss+=d.loss;
+            baseLoss+=d.baseLoss;
+        }
+        return new Week(checks,loss,baseLoss);
+    }
+
     static RadarDays[] read(byte[] raw,long now) throws IOException {
         TreeMap<Integer,double[]> rows=new TreeMap<>();
         int today=RadarModel.day(now);
