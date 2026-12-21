@@ -124,38 +124,11 @@ final class NavPins {
      * Main thread: live pin or forecast at window point [wx], [wy] in the overlay. Live pins take priority.
      */
     static Object pinAt(float wx, float wy) {
-        Frame f = frame;
+        Layer drawn = layer;
         ViewGroup h = host.get();
-        boolean live = drawing && wantPins() && f.n > 0;
-        boolean radar = f.radarCurrent();
-        if ((!live && !radar) || h == null || !h.isShown()) return null;
+        if (drawn == null || h == null || !h.isShown()) return null;
         h.getLocationInWindow(HOST_AT);
-        float d = density;
-        Object best = null;
-        float bestD = Float.MAX_VALUE;
-        // Drawn far to near: the last drawn lies on top.
-        for (int i = live ? f.n - 1 : -1; i >= 0; i--) {
-            float s = f.s[i];
-            boolean model = f.models[i] != null && MODELS;
-            float cx = HOST_AT[0] + f.x[i], cy = HOST_AT[1] + f.y[i] - (model ? 10 : 21) * d * s;
-            float r = (model ? 26 : 24) * d * s;
-            float dx = wx - cx, dy = wy - cy, dd = dx * dx + dy * dy;
-            if (dd <= r * r && dd < bestD) {
-                bestD = dd;
-                best = f.what[i];
-            }
-        }
-        // Maps can be drawing all live pins itself. Dots still belong to our overlay.
-        if (best == null && radar) {
-            for (int i = 0; i < f.dots; i++) {
-                float dd = f.radar[i].distanceSquared(wx - HOST_AT[0], wy - HOST_AT[1]);
-                if (dd <= 18 * 18 * d * d && dd < bestD) {
-                    bestD = dd;
-                    best = f.radar[i].point;
-                }
-            }
-        }
-        return best;
+        return drawn.hit(wx - HOST_AT[0], wy - HOST_AT[1]);
     }
 
     // ---- the thread -----------------------------------------------------------------------
@@ -758,6 +731,7 @@ final class NavPins {
             ViewGroup old = host.get();
             if (old != parent) {
                 if (old != null) old.getOverlay().remove(layer);
+                layer.resetHits(Frame.EMPTY);
                 parent.getOverlay().add(layer);
                 host = new WeakReference<>(parent);
                 if (Trace.on()) Trace.event("navpins: drawn over " + s.getClass().getName() + " " + s.getWidth() + "x" + s.getHeight()
@@ -812,13 +786,18 @@ final class NavPins {
     private static final class Layer extends Drawable {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF dst = new RectF();
+        // The worker can already be projecting a new zoom. Test the actual bitmaps and bounds of
+        // the frame last painted on this host, not a circle around a future or discarded position.
+        private Frame painted = Frame.EMPTY;
+        private final RectF[] bounds = new RectF[MAX_DRAWN];
+        private final Bitmap[] images = new Bitmap[MAX_DRAWN];
         private final Map<String, Badge> badges = new HashMap<>();
 
         private final Paint sign = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint forecast = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         Layer() {
+            for (int i = 0; i < bounds.length; i++) bounds[i] = new RectF();
             forecast.setTextAlign(Paint.Align.CENTER);
             forecast.setTypeface(Typeface.DEFAULT_BOLD);
             sign.setTextAlign(Paint.Align.CENTER);
@@ -831,9 +810,35 @@ final class NavPins {
             line.setColor(BlitzerLines.COLOUR);
         }
 
+        private void resetHits(Frame f) {
+            java.util.Arrays.fill(images, 0, painted.n, null);
+            painted = f;
+        }
+
+        private Object hit(float x, float y) {
+            Frame f = painted;
+            // Reverse draw order: only the topmost visible pixel gets the tap. Both the 2D
+            // badges and the 3D renders are software ARGB bitmaps. Ignore transparent padding.
+            if (drawing && wantPins()) for (int i = f.n - 1; i >= 0; i--) {
+                Bitmap image = images[i];
+                RectF dst = bounds[i];
+                if (image == null || !dst.contains(x, y)) continue;
+                if (image == f.models[i] && f.limit[i] > 0
+                        && PinHit.sign(x, y, f.x[i], dst.top, dst.width())) return f.what[i];
+                int px = PinHit.pixel(x, dst.left, dst.right, image.getWidth());
+                int py = PinHit.pixel(y, dst.top, dst.bottom, image.getHeight());
+                if (px >= 0 && py >= 0 && PinHit.ink(image.getPixel(px, py))) return f.what[i];
+            }
+            if (f.radarCurrent()) for (int i = f.dots - 1; i >= 0; i--) {
+                if (f.radar[i].contains(x, y, density)) return f.radar[i].point;
+            }
+            return null;
+        }
+
         @Override
         public void draw(Canvas canvas) {
             Frame f = frame;
+            resetHits(f);
             if (f.segs > 0) {
                 // The closed stretch: red with a dark edge, under the pins.
                 edge.setStrokeWidth(7.5f * density);
@@ -848,15 +853,17 @@ final class NavPins {
             if (f.n == 0 || !wantPins()) return;
             boolean card = LOOK == 0;
             for (int i = 0; i < f.n; i++) {
+                RectF dst = bounds[i];
                 if (MODELS && f.models[i] != null) {
                     float side = 52 * density * f.s[i], x = f.x[i], y = f.y[i] - side * StreetModels.FOOT;
                     int alpha = f.away[i] ? 110 : 255;
                     dst.set(x - side/2, y, x + side/2, y + side);
                     paint.setAlpha(alpha);
-                    canvas.drawBitmap(f.models[i], null, dst, paint);
+                    images[i] = f.models[i];
+                    canvas.drawBitmap(images[i], null, dst, paint);
                     if (f.limit[i] > 0) {
-                        float r = .166f * side;
-                        x += .308f * side;
+                        float r = PinHit.SIGN_RADIUS * side;
+                        x += PinHit.SIGN_OFFSET * side;
                         y += r;
                         sign.setColor((alpha << 24) | 0xd63032);
                         canvas.drawCircle(x,y,r,sign);
@@ -875,7 +882,8 @@ final class NavPins {
                 float tip = b.tip * s;
                 dst.set(f.x[i] - w / 2, f.y[i] - tip, f.x[i] + w / 2, f.y[i] - tip + h);
                 paint.setAlpha(f.away[i] ? 110 : 255);
-                canvas.drawBitmap(b.bitmap, null, dst, paint);
+                images[i] = b.bitmap;
+                canvas.drawBitmap(images[i], null, dst, paint);
             }
         }
 

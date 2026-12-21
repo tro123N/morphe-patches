@@ -19,6 +19,34 @@ final class HomeTabs {
         return previous;
     }
 
+    /** A short native menu rebuild may span several frames and an entire deferred style pass.
+     * Only hold a dock we have already shown. Repeated partial layouts cannot extend the deadline. */
+    static final class Handoff {
+        static final long GRACE_MS = 350;
+        private boolean presented;
+        private long deadline;
+
+        boolean keep(boolean ready, long now) {
+            if (ready) {
+                presented=true;
+                deadline=0;
+                return true;
+            }
+            if (!presented) return false;
+            if (deadline==0) deadline=now+GRACE_MS;
+            if (now<deadline) return true;
+            reset();
+            return false;
+        }
+
+        boolean waiting() { return deadline!=0; }
+
+        void reset() {
+            presented=false;
+            deadline=0;
+        }
+    }
+
     static int side(int width, float density) {
         return Math.round(density * (width < Math.round(360*density) ? 10 : 19));
     }

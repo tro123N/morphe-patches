@@ -142,15 +142,36 @@ public final class MapsAppearance {
         private final SparseArray<String> ids=new SparseArray<>();
         private final WeakHashMap<View,Integer> styled=new WeakHashMap<>();
         private final StatusShade shade=new StatusShade();
+        private WeakReference<View> footer;
+        private int footerId;
         private long last;
         private boolean queued,again,stopped;
         Pass(View decor) { root=new WeakReference<>(decor); }
 
+        private boolean home(View nav) {
+            if (!HomeDock.bind(nav,Look.of(dark(nav)))) return false;
+            if (footer==null || footer.get()!=nav) footer=new WeakReference<>(nav);
+            footerId=nav.getId();
+            return true;
+        }
+
         @Override public void onGlobalLayout() {
             if(stopped) return;
-            if(queued) { again=true; return; }
             View v=root.get();
             if(v==null) return;
+            // An entire new footer has no previous dock to carry the transition.
+            // Look it up once, on detachment only, ahead of the throttled tree walk.
+            if (footer!=null) {
+                View old=footer.get();
+                if (old==null || !old.isAttachedToWindow()) {
+                    footer=null;
+                    try {
+                        View next=v.findViewById(footerId);
+                        if (next!=null && next.isAttachedToWindow()) home(next);
+                    } catch (RuntimeException ignored) { /* the normal pass will retry */ }
+                }
+            }
+            if(queued) { again=true; return; }
             queued=true;
             v.postOnAnimationDelayed(this,Math.max(0,last+180-SystemClock.uptimeMillis()));
         }
@@ -169,7 +190,7 @@ public final class MapsAppearance {
                     if(type.startsWith("io.github.tro123n.blitzer.") || type.startsWith("android.webkit.")) continue;
                     String key=key(item,type);
                     // Maps may inflate or replace the entire footer after the binder runs.
-                    if("bottom_nav".equals(key) && HomeDock.bind(item,Look.of(dark(item)))) continue;
+                    if("bottom_nav".equals(key) && home(item)) continue;
                     if("search_omnibox_container".equals(key)) shade.update(item,dark(item));
                     // Child trees are populated asynchronously and change even if the outer
                     // container and its own background are reused.
@@ -452,6 +473,11 @@ public final class MapsAppearance {
         }
     };
 
+    static void waitForTabs(View strip) {
+        strip.removeOnLayoutChangeListener(TABS_READY);
+        strip.addOnLayoutChangeListener(TABS_READY);
+    }
+
     public static void homeTabs(View strip) {
         homeTabs(strip, true);
     }
@@ -469,15 +495,17 @@ public final class MapsAppearance {
             int w=strip.getWidth(),h=strip.getHeight();
             if(w==0 || h==0) {
                 // The binder can run once per item before the first layout.
-                strip.removeOnLayoutChangeListener(TABS_READY);
-                strip.addOnLayoutChangeListener(TABS_READY);
+                waitForTabs(strip);
                 return;
             }
             if (w < Glass.dp(strip.getContext(), 270) || h > Glass.dp(strip.getContext(), 145)
                     || h < Glass.dp(strip.getContext(), 44)) return;
             Look.Palette p = Look.of(dark(strip));
             if (HomeDock.bind(strip,p)) return;
-            if (strip instanceof FrameLayout && ((FrameLayout)strip).getChildCount()==0) return;
+            if (strip instanceof FrameLayout && ((FrameLayout)strip).getChildCount()==0) {
+                waitForTabs(strip);
+                return;
+            }
             if (strip.getBackground() instanceof MapsTabs) {
                 ((MapsTabs)strip.getBackground()).theme(p);
                 return;

@@ -4528,6 +4528,10 @@ public final class BlitzerDe {
         Object key = pinKeyOf(item);
         if (key == null || !pinKeys.contains(key)) return zoom;
         labelled++;
+        return minPinZoom();
+    }
+
+    static int minPinZoom() {
         return PIN_ZOOMS[Math.max(0, Math.min(PIN_ZOOMS.length - 1, PIN_ZOOM))];
     }
 

@@ -120,6 +120,18 @@ public final class TabGestureTest {
         check("bind only the three home actions", HomeTabs.button("explore_tab_strip_button")
                 && HomeTabs.button("saved_tab_strip_button") && HomeTabs.button("contribute_tab_strip_button")
                 && !HomeTabs.button("other_tab_strip_button") && !HomeTabs.button("bottom_nav"));
+        HomeTabs.Handoff dock = new HomeTabs.Handoff();
+        check("no placeholder over an unfamiliar or incomplete first menu", !dock.keep(false,0) && !dock.waiting());
+        check("Explore is ready to present", dock.keep(true,10) && !dock.waiting());
+        check("Contribute: native actions disappear for a frame, then rebind after a deferred layout",
+                dock.keep(false,25) && dock.waiting() && dock.keep(false,205) && dock.keep(true,221) && !dock.waiting());
+        check("a second switch has its own grace period",
+                dock.keep(false,280) && dock.keep(false,280+HomeTabs.Handoff.GRACE_MS-1));
+        check("partial layouts cannot keep unsupported navigation hidden indefinitely",
+                !dock.keep(false,280+HomeTabs.Handoff.GRACE_MS) && !dock.waiting() && !dock.keep(false,900));
+        check("recovery accepts the next complete menu", dock.keep(true,910) && dock.keep(false,925));
+        dock.reset();
+        check("leaving the window drops the last row", !dock.keep(false,930));
         int active=HomeTabs.selected(1,1,-1);
         check("home starts on Explore", active==0);
         active=HomeTabs.selected(0,0,active);

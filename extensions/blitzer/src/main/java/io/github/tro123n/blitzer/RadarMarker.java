@@ -5,6 +5,7 @@ import android.graphics.Paint;
 
 /** A projected historical point. Only its optional caption can move to avoid a live pin. */
 final class RadarMarker {
+    private static final float DOT = 6.5f, PAD = 8, RADIUS = 10;
     final RadarFeed.Point point;
     final float x, y, left, right;
     private final String label;
@@ -53,17 +54,20 @@ final class RadarMarker {
         return null;
     }
 
-    float distanceSquared(float tx, float ty) {
-        float dx = Math.max(0, Math.max(left - tx, tx - right)), dy = ty - y;
-        return dx*dx + dy*dy;
+    /** Match the visible dot or capsule, including the rounded ends, at the same density as draw(). */
+    boolean contains(float tx, float ty, float d) {
+        float radius = (label.isEmpty() ? DOT : RADIUS) * d;
+        float inset = label.isEmpty() ? 0 : (RADIUS - PAD) * d;
+        float dx = Math.max(0, Math.max(left + inset - tx, tx - (right - inset))), dy = ty - y;
+        return dx*dx + dy*dy <= radius*radius;
     }
 
     void draw(Canvas canvas, Paint ink, float d) {
         ink.setColor(0xf01b2029);
         if (label.isEmpty()) {
-            canvas.drawCircle(x, y, 6.5f*d, ink);
+            canvas.drawCircle(x, y, DOT*d, ink);
         } else {
-            canvas.drawRoundRect(left - 8*d, y - 10*d, right + 8*d, y + 10*d, 10*d, 10*d, ink);
+            canvas.drawRoundRect(left - PAD*d, y - RADIUS*d, right + PAD*d, y + RADIUS*d, RADIUS*d, RADIUS*d, ink);
             ink.setColor(0xffffffff);
             float middle = (left + right) / 2 + (left == x ? 5*d : -5*d);
             canvas.drawText(label, middle, y + 4*d, ink);

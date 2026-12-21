@@ -338,31 +338,28 @@ final class PinTaps implements Window.Callback {
         downX = e.getRawX();
         downY = e.getRawY();
         Object overlay = NavPins.pinAt(x, y);
-        if (overlay != null || NavPins.drawing()) {
-            Object what = overlay;
-            if (what == null) {
-                // A traffic layer's symbol is not one of the overlay's pins: take the nearest known point, as on
-                // the map above, instead of leaving the tap to Maps' coordinate sheet.
-                try {
-                    what = projected(surfaceAt[0], surfaceAt[1], surfaceAt[2], surfaceAt[3], 55 * density, x, y);
-                } catch (Throwable ignored) {
-                }
-            }
-            if (what == null) return false;
+        if (overlay != null) {
             held = MotionEvent.obtain(e);
-            heldWhat = what;
+            heldWhat = overlay;
             BlitzerDe.MAIN.postDelayed(longHeld, longPress);
             return true;
         }
+        // While navigating, only the overlay draws pins. Its miss is final: a nearby report might
+        // have been hidden by another pin or be absent altogether. Maps gets the touch immediately.
+        if (NavPins.drawing()) return false;
+        BlitzerDe.View view = BlitzerDe.viewNow();
+        float zoom = view == null ? Float.NaN : view.zoom;
+        final float r = PinHit.nativeRadius(zoom, BlitzerDe.pinZoomHooked() ? BlitzerDe.minPinZoom() : 14, density);
+        final float other = WazeAlerts.MAP ? PinHit.nativeRadius(zoom, 14, density) : 0;
+        if ((!BlitzerDe.MAP || r == 0) && other == 0) return false;
         final int id = ++checkId, left = surfaceAt[0], top = surfaceAt[1], sw = surfaceAt[2], sh = surfaceAt[3];
-        final float r = 22 * density;
         checking = true;
         kept.add(MotionEvent.obtain(e));
         BlitzerDe.MAIN.postDelayed(checkLate, 150);
         NavPins.onWorker(() -> {
             Object what = null;
             try {
-                what = projected(left, top, sw, sh, r, x, y);
+                what = projected(left, top, sw, sh, r, other, x, y);
             } catch (Throwable ignored) {
                 // Maps' camera not there (yet): no pin.
             }
@@ -506,7 +503,7 @@ final class PinTaps implements Window.Callback {
      * The overlay's thread: the pin Maps draws nearest to window point [x], [y] (within [r] pixels), found by projecting
      * ours with Maps' camera onto the map's surface ([left], [top], [sw] x [sh] in the window); or null.
      */
-    private static Object projected(int left, int top, int sw, int sh, float r, float x, float y) {
+    private static Object projected(int left, int top, int sw, int sh, float r, float other, float x, float y) {
         Object cam = NavPins.cameraNow();
         Object proj = cam == null ? null : Pins.projection(cam);
         if (proj == null) return null;
@@ -518,9 +515,10 @@ final class PinTaps implements Window.Callback {
         double shape = (double) sw / sh;
         float pw, ph;
         if (Math.abs(a / b - shape) <= Math.abs(b / a - shape)) { pw = a; ph = b; } else { pw = b; ph = a; }
-        float sx = sw / pw, sy = sh / ph, best = r * r;
+        float sx = sw / pw, sy = sh / ph, best = Float.MAX_VALUE;
         Object found = null;
-        if (BlitzerDe.MAP) {
+        if (BlitzerDe.MAP && r > 0) {
+            best = r * r;
             for (BlitzerDe.Cam c : BlitzerDe.pinnedCams()) {
                 if (!Pins.screen(proj, c.lat, c.lng, POINT)) continue;
                 float dx = left + POINT[0] * sx - x, dy = top + POINT[1] * sy - y, dd = dx * dx + dy * dy;
@@ -530,8 +528,9 @@ final class PinTaps implements Window.Callback {
                 }
             }
         }
-        if (WazeAlerts.MAP) {
+        if (WazeAlerts.MAP && other > 0) {
             try {
+                best = Math.min(best, other * other);
                 for (WazeAlerts.Alert w : WazeAlerts.current()) {
                     if (BlitzerDe.ON && BlitzerDe.blitzerFor(w.lat, w.lng, w.kind) != null) continue;
                     if (!Pins.screen(proj, w.lat, w.lng, POINT)) continue;
@@ -543,20 +542,6 @@ final class PinTaps implements Window.Callback {
                 }
             } catch (Throwable ignored) {
                 // Waze's list changed while read: its pins are not tapped this time.
-            }
-        }
-        if (found == null && BlitzerDe.MAP) {
-            // A tap on a traffic layer's end (a jam, a closure) is not one of our drawn pins, but Maps' own symbol
-            // sits there. Take the nearest known point within a wider radius, so its sheet opens instead of Maps'
-            // coordinate sheet. The exact pin still wins above; this only fills the gap.
-            float wide = r * 2.5f, wbest = wide * wide;
-            for (BlitzerDe.Cam c : BlitzerDe.mapCams()) {
-                if (!Pins.screen(proj, c.lat, c.lng, POINT)) continue;
-                float dx = left + POINT[0] * sx - x, dy = top + POINT[1] * sy - y, dd = dx * dx + dy * dy;
-                if (dd < wbest) {
-                    wbest = dd;
-                    found = c;
-                }
             }
         }
         return found;

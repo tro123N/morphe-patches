@@ -1389,6 +1389,7 @@ final class Fr {
         M.put("Android-Einstellungen", "Paramètres Android");
         M.put("Standort, Benachrichtigungen und Akku", "Localisation, notifications et batterie");
         M.put("Aktive Quelle", "Source active");
+        M.put("Bevorzugte Datenquelle", "Source de données préférée");
         M.put("App-Quelle verwenden", "Utiliser les données de l’appli");
         M.put("Datenbanken und ergänzende Kartendaten der App. Aus wählt die Website.", "Bases de données et carte de l’appli. Désactivez pour utiliser le site.");
         M.put("Website als Ersatz", "Site web de secours");

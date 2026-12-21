@@ -2156,10 +2156,25 @@ public final class BlitzerSettings extends Activity {
                 }));
     }
 
+    /** The row shows the live source. During a temporary fallback the preferred source is still the app. */
+    private void chooseSource() {
+        String[] labels = {BlitzerDe.t("Blitzer.de-App", "Blitzer.de app"), BlitzerDe.t("Website", "Website")};
+        choose(BlitzerDe.t("Bevorzugte Datenquelle", "Preferred data source"), labels,
+                BlitzerDe.pref(this, BlitzerDe.KEY_APP) ? 0 : 1, which -> setAppSource(which == 0));
+    }
+
+    private void setAppSource(boolean app) {
+        if (BlitzerDe.pref(this, BlitzerDe.KEY_APP) == app) return;
+        BlitzerDe.setNow(this, BlitzerDe.KEY_APP, app);
+        // Refresh the status, switch and conditional fallback row, including when opened from search.
+        scrollOffsets.putInt(currentPage, scroll.getScrollY());
+        showPage(currentPage, false);
+    }
+
     /** All data-source settings on one page, so the app source, its risk and the fallback are easy to find. */
     private void buildSource(LinearLayout body) {
         TextView actual = blitzerAction(body, BlitzerDe.t("Aktive Quelle", "Active source"), BlitzerDe.sourceLabel(),
-                () -> open(this, PAGE_BLITZER_DIAG));
+                this::chooseSource);
         if (searching == 0) {
             sourceRow = actual;
             live(2000L, this::refreshSummary);
@@ -2167,7 +2182,7 @@ public final class BlitzerSettings extends Activity {
         blitzerSwitch(body, BlitzerDe.KEY_APP, BlitzerDe.t("App-Quelle verwenden", "Use app source"),
                 BlitzerDe.t("Datenbanken und ergänzende Kartendaten der App. Aus wählt die Website.",
                         "App databases and supplementary map data. Switch off to use the website."))
-                .setOnCheckedChangeListener((v, on) -> { BlitzerDe.setNow(this, BlitzerDe.KEY_APP, on); recreate(); });
+                .setOnCheckedChangeListener((v, on) -> setAppSource(on));
         if (BlitzerDe.pref(this, BlitzerDe.KEY_APP))
             blitzerSwitch(body, BlitzerDe.KEY_FALLBACK, BlitzerDe.t("Website als Ersatz", "Website fallback"),
                     BlitzerDe.t("Nur bei Fehlern. Serverpausen gelten für beide Quellen.", "Only on failure. Server pauses apply to both sources."));
