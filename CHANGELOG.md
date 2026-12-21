@@ -1,3 +1,9 @@
+## [2.54.1](https://github.com/tro123N/morphe-patches/compare/v2.54.0...v2.54.1) (2026-12-21)
+
+### 🐛 Bug Fixes
+
+* **maps:** Startleiste wie in den Einstellungen und Messradar-Abruf über Mitternacht ([0a1a1cd](https://github.com/tro123N/morphe-patches/commit/0a1a1cdd2f69c69e07e1dadc0cbf1737bcd2d7c2))
+
 ## [2.54.0](https://github.com/tro123N/morphe-patches/compare/v2.53.0...v2.54.0) (2026-12-20)
 
 ### ✨ New Features

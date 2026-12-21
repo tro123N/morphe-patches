@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-20T23:48:54",
-  "description": "## [2.54.0](https://github.com/tro123N/morphe-patches/compare/v2.53.0...v2.54.0) (2026-12-20)\n\n### ✨ New Features\n\n* **maps:** BitChord-Design für Maps und Einstellungen mit präziserer Tab-Auswahl ([93c8274](https://github.com/tro123N/morphe-patches/commit/93c82744db014e746c5b132f0fa831b2b4ca60bd))",
-  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.54.0/patches-2.54.0.mpp",
+  "created_at": "2026-12-21T06:26:15",
+  "description": "## [2.54.1](https://github.com/tro123N/morphe-patches/compare/v2.54.0...v2.54.1) (2026-12-21)\n\n### 🐛 Bug Fixes\n\n* **maps:** Startleiste wie in den Einstellungen und Messradar-Abruf über Mitternacht ([0a1a1cd](https://github.com/tro123N/morphe-patches/commit/0a1a1cdd2f69c69e07e1dadc0cbf1737bcd2d7c2))",
+  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.54.1/patches-2.54.1.mpp",
   "signature_download_url": "",
-  "version": "2.54.0"
+  "version": "2.54.1"
 }
