@@ -440,6 +440,26 @@ final class CardBrain {
         return Math.max(Math.max(1, least), want);
     }
 
+    /** Only the notice currently on the card can make it small. A preview must never shrink another warning. */
+    static boolean worksBadge(boolean navigating, int glyph, boolean actions, boolean reporting) {
+        return navigating && glyph == Icons.ROADWORKS && !actions && !reporting;
+    }
+
+    /** Keep the route down the middle clear, including at the largest card setting. */
+    static int worksWidth(int screen, float density, float scale) {
+        int want = Math.round(density * Math.max(112f, Math.min(132f, 124f * scale)));
+        return screen > 0 ? Math.min(want, Math.round(screen * 0.38f)) : want;
+    }
+
+    /** A badge must fit in full above the sheet, with room to read the metres even in a small window. */
+    static int worksTop(int home, int width, int height, int bar, int sheet, int screenHeight, float density, List<int[]> spans) {
+        if (width < Math.round(100 * density)) return NOWHERE;
+        int gap = Math.round(8 * density);
+        int start = Math.max(bar, Math.round(24 * density)) + gap;
+        int end = (sheet > 0 ? sheet : screenHeight - Math.round(96 * density)) - gap;
+        return clearTop(home, height, start, end, spans, gap);
+    }
+
     /** A small window (split screen, a pop-up): narrower than 360 dp or lower than 400 dp. */
     static boolean compact(int w, int h, float density) {
         return w < 360 * density || h < 400 * density;

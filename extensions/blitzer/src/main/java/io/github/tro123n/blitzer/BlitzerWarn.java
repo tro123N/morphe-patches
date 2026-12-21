@@ -251,7 +251,8 @@ final class BlitzerWarn {
         // One fix off the route or without a heading (the GPS wanders): what is shown stays, unless it was just passed.
         if (hit == null && lastCam != null && lastMetres >= 80 && !lastBehind && ++missed < 3) return;
         missed = 0;
-        if (lastCam != null && (hit == null || hit.cam.id != lastCam.id) && (lastMetres < 80 || lastBehind)) passed(lastCam);
+        if (lastCam != null && (hit == null || hit.cam.id != lastCam.id) && (lastMetres < 80 || lastBehind)
+                && !priorityChangeAhead(lastCam, hit)) passed(lastCam);
         if (hit == null) {
             lastCam = null;
             lastMetres = Double.MAX_VALUE;
@@ -268,8 +269,7 @@ final class BlitzerWarn {
         String icon = BlitzerDe.emojiOf(cam), what = BlitzerDe.title(cam);
         int color = color(cam);
         // Only when speeding: under the limit (plus the tolerance), no card, no sound -- and no glowing edges either.
-        int tolerance = BlitzerDe.SPEEDING_TOLERANCE[BlitzerDe.SPEEDING];
-        boolean underLimit = tolerance >= 0 && !cam.hazard() && cam.vmax > 0 && speedKmh <= cam.vmax + tolerance;
+        boolean underLimit = underLimit(cam);
         // Its warning showing already: it stays until passed (see alertFor).
         boolean held = cam.id == alertFor;
         badge(cam, icon, hit, color, loud && (!underLimit || held));
@@ -418,9 +418,7 @@ final class BlitzerWarn {
      */
     static int color(BlitzerDe.Cam cam) {
         if (cam.hazard()) return 0xFF4285F4;
-        boolean moves = BlitzerDe.BY_KIND
-                ? cam.group == BlitzerDe.G_MOBILE || cam.group == BlitzerDe.G_TRAILER || cam.group == BlitzerDe.G_POLICE
-                : !BlitzerDe.fixed(cam);
+        boolean moves = BlitzerDe.BY_KIND ? mobile(cam) : !BlitzerDe.fixed(cam);
         return moves ? 0xFFEA4335 : 0xFFFBBC04;
     }
 
@@ -645,7 +643,49 @@ final class BlitzerWarn {
             best = first.cams.get(e.getKey());
             bestAhead = e.getValue();
         }
+        // Only in foreground navigation: a stretch of works must not hide a mobile warning. Use the same
+        // route intersection as above. A preview or a suppressed warning cannot displace the works.
+        if (best != null && roadworks(best) && ahead.size() > 1 && Gps.navigatingNow()
+                && Gps.resumedCount() > 0 && !QuickRide.running()) {
+            BlitzerDe.Cam next = null;
+            double distance = Double.MAX_VALUE;
+            for (Map.Entry<Long, Double> e : ahead.entrySet()) {
+                double d = e.getValue();
+                if (d > distance) continue;
+                BlitzerDe.Cam c = first.cams.get(e.getKey());
+                if (roadworks(c)) continue;
+                if (!c.hazard() && c.id != alertFor && (d > BlitzerDe.zoneMetres(c) || underLimit(c))) continue;
+                // Never jump over an intervening hazard or another camera. Hazards also win ties.
+                if (d == distance && !c.hazard()) continue;
+                next = c;
+                distance = d;
+            }
+            if (next != null && mobile(next) && (BlitzerDe.warnable(next) || !BlitzerDe.warnable(best))) {
+                return new Hit(next, distance, true);
+            }
+        }
         return best == null ? null : new Hit(best, bestAhead, true);
+    }
+
+    private static boolean underLimit(BlitzerDe.Cam cam) {
+        int tolerance = BlitzerDe.SPEEDING_TOLERANCE[BlitzerDe.SPEEDING];
+        return tolerance >= 0 && !cam.hazard() && cam.vmax > 0 && speedKmh <= cam.vmax + tolerance;
+    }
+
+    private static boolean mobile(BlitzerDe.Cam cam) {
+        return cam.group == BlitzerDe.G_MOBILE || cam.group == BlitzerDe.G_TRAILER || cam.group == BlitzerDe.G_POLICE;
+    }
+
+    private static boolean roadworks(BlitzerDe.Cam cam) {
+        return cam.hazard() && CardBrain.glyphOf(cam) == Icons.ROADWORKS;
+    }
+
+    /** Switching priority (also when Maps goes into the background) is not passing a spot still ahead. */
+    private static boolean priorityChangeAhead(BlitzerDe.Cam previous, Hit hit) {
+        if (hit == null || !hit.onRoute || hit.onWay || progressOn == null) return false;
+        if (!(roadworks(previous) && mobile(hit.cam) || mobile(previous) && roadworks(hit.cam))) return false;
+        Double metres = progressOn.along.get(previous.id);
+        return metres != null && metres - progress > 5;
     }
 
     /** The cameras and hazards warned about on [r] ahead of [here] within reach (plus [slack] metres): id -> metres. */

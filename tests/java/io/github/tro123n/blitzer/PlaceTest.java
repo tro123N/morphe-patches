@@ -9,6 +9,8 @@ public class PlaceTest {
     public static void main(String[] args) {
         android.util.Log.QUIET = true;
 
+        worksBadge();
+
         // The navigation screen from the report: green banner down to 395, Maps' column of six round buttons on the
         // right from 1060 down, the card at 35 % (850) -- with the dot's explanation open it is 510 px high.
         List<int[]> column = spans(1060, 1205, 1265, 1420, 1475, 1625, 1685, 1835, 1890, 2045, 2100, 2255);
@@ -91,6 +93,38 @@ public class PlaceTest {
             System.exit(1);
         }
         System.out.println("PlaceTest passed");
+    }
+
+    private static void worksBadge() {
+        for (int kind : new int[]{102, 106}) {
+            int glyph = CardBrain.glyphOf(new BlitzerDe.Cam(123, 51.45, 6.7, kind == 102 ? "22" : "26", 0, 0, true, "", kind));
+            DownloadTest.check("works: one row while navigating " + kind, CardBrain.worksBadge(true, glyph, false, false));
+            DownloadTest.check("works: normal map, open actions and reporting keep the whole card",
+                    !CardBrain.worksBadge(false, glyph, false, false) && !CardBrain.worksBadge(true, glyph, true, false)
+                            && !CardBrain.worksBadge(true, glyph, false, true));
+        }
+        for (int glyph : new int[]{Icons.CAMERA_MOBILE, Icons.TRAILER, Icons.POLICE, Icons.CLOSURE, Icons.CRASH, Icons.SECTION}) {
+            DownloadTest.check("other warnings stay full size " + glyph, !CardBrain.worksBadge(true, glyph, false, false));
+        }
+        // Portrait from the report: green banner and lanes end at 512, sound button starts at 1164,
+        // route near x=460. The old 528 by 684 card reached both the route and the sound button.
+        float density = 2.25f;
+        int width = CardBrain.worksWidth(940, density, 1f), height = Math.round(48 * density);
+        List<int[]> buttons = spans(1164, 1293, 1337, 1460, 1502, 1629, 1671, 1794);
+        int top = CardBrain.worksTop(519, width, height, 512, 1848, 2048, density, buttons);
+        DownloadTest.check("badge stays right of the route, under lanes and above sound",
+                906 - width > 510 && top == 530 && top + height <= 1164 - 18);
+        DownloadTest.check("badge covers less than one tenth of the previous area", width * height * 10 < 528 * 684);
+        DownloadTest.check("right side occupied at home: move up with the full height",
+                CardBrain.worksTop(1164, width, height, 512, 1848, 2048, density, buttons) == 1164 - 18 - height);
+        DownloadTest.check("no jump into the route when a sheet leaves one pixel too little",
+                CardBrain.worksTop(519, width, height, 512, 530 + height + 17, 2048, density, buttons) == CardBrain.NOWHERE);
+        DownloadTest.check("sheet lowered: badge fits again",
+                CardBrain.worksTop(519, width, height, 512, 530 + height + 18, 2048, density, buttons) == 530);
+        DownloadTest.check("split screen: no unreadable badge",
+                CardBrain.worksTop(100, CardBrain.worksWidth(240, 1f, 1f), 48, 100, 0, 400, 1f, buttons) == CardBrain.NOWHERE);
+        DownloadTest.check("large setting still keeps the middle free",
+                CardBrain.worksWidth(320, 1f, 1.5f) <= 122 && CardBrain.worksWidth(800, 1f, 1.5f) == 132);
     }
 
     private static List<int[]> spans(int... v) {

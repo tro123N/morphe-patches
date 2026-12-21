@@ -1,6 +1,7 @@
 package io.github.tro123n.blitzer;
 
-import java.net.*;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.*;
 
 public class RouteTest {
@@ -54,7 +55,88 @@ public class RouteTest {
         DownloadTest.main(() -> unknown[0] = BlitzerDe.routeFreshness(none, 0, true));
         DownloadTest.check("a route not loaded is not fresh: " + java.util.Arrays.toString(unknown[0]),
                 !BlitzerDe.green(unknown[0], System.currentTimeMillis()));
+        roadworksPriority(r);
         System.out.println(DownloadTest.fails == 0 ? "ALL PASSED" : DownloadTest.fails + " FAILED");
         System.exit(DownloadTest.fails == 0 ? 0 : 1);
+    }
+
+    private static Field field(Class<?> owner, String name) throws Exception {
+        Field field = owner.getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
+    }
+
+    private static BlitzerDe.Cam selected(Method routeHit) throws Exception {
+        Object hit = routeHit.invoke(null, new android.location.Location(51.45, 6.70), 1000.0);
+        return hit == null ? null : (BlitzerDe.Cam) field(hit.getClass(), "cam").get(hit);
+    }
+
+    private static void roadworksPriority(BlitzerDe.Route r) throws Exception {
+        Method hit = BlitzerWarn.class.getDeclaredMethod("routeHit", android.location.Location.class, double.class);
+        hit.setAccessible(true);
+        Map<Long, Double> along = new HashMap<>();
+        Map<Long, BlitzerDe.Cam> cams = new HashMap<>();
+        BlitzerDe.Route route = new BlitzerDe.Route(r.line, r.cum, r.segments, along, cams);
+        BlitzerDe.ROUTES = Collections.singletonList(route);
+        BlitzerDe.routesNavigated = false;
+        BlitzerDe.routeAt = System.currentTimeMillis();
+        BlitzerDe.WARN = 2;  // 300 m, the preview goes to 1000 m
+        BlitzerDe.Cam works = new BlitzerDe.Cam(11, 51.45, 6.702, "26", 0, 0, true, "", 106);
+        BlitzerDe.Cam mobile = new BlitzerDe.Cam(12, 51.45, 6.704, "1", 50, 0, true, "", BlitzerDe.G_MOBILE);
+        cams.put(works.id, works);
+        cams.put(mobile.id, mobile);
+        along.put(works.id, 130.0);
+        along.put(mobile.id, 300.0);
+        field(Gps.class, "resumed").setInt(null, 1);
+        DownloadTest.check("route planning keeps distance order", selected(hit) == works);
+        field(Gps.class, "navigating").setBoolean(null, true);
+        DownloadTest.check("mobile at the warning boundary outranks works", selected(hit) == mobile);
+        along.put(mobile.id, 301.0);
+        DownloadTest.check("a mobile preview alone never hides works", selected(hit) == works);
+        along.put(mobile.id, 270.0);
+        BlitzerDe.SPEEDING = 1;
+        DownloadTest.check("speed filter leaves the works visible", selected(hit) == works);
+        field(BlitzerWarn.class, "alertFor").setLong(null, mobile.id);
+        DownloadTest.check("a held warning remains visible after slowing", selected(hit) == mobile);
+        field(BlitzerWarn.class, "alertFor").setLong(null, Long.MIN_VALUE);
+        BlitzerDe.SPEEDING = 0;
+        BlitzerDe.MUTED = Collections.singleton("51.4500,6.7040");
+        DownloadTest.check("a muted mobile stays out", selected(hit) == works);
+        BlitzerDe.MUTED = Collections.emptySet();
+        BlitzerDe.CARD_KINDS &= ~(1 << BlitzerDe.G_MOBILE);
+        DownloadTest.check("a disabled mobile stays out", selected(hit) == works);
+        BlitzerDe.CARD_KINDS |= 1 << BlitzerDe.G_MOBILE;
+        BlitzerDe.WARN_KINDS &= ~(1 << BlitzerDe.G_MOBILE);
+        BlitzerDe.WARN_HAZARDS = 1 << 6;
+        DownloadTest.check("a silent mobile cannot suppress an audible works warning", selected(hit) == works);
+        BlitzerDe.WARN_HAZARDS = 0;
+        DownloadTest.check("a silent mobile still outranks silent works", selected(hit) == mobile);
+        BlitzerDe.WARN_KINDS |= 1 << BlitzerDe.G_MOBILE;
+        field(Gps.class, "resumed").setInt(null, 0);
+        DownloadTest.check("background keeps distance order", selected(hit) == works);
+        field(Gps.class, "resumed").setInt(null, 1);
+        cams.put(13L, new BlitzerDe.Cam(13, 51.45, 6.703, "closure", 0, 0, true, "", 108));
+        along.put(13L, 220.0);
+        DownloadTest.check("never jump over a nearer closure", selected(hit) == works);
+        along.put(13L, 70.0);
+        DownloadTest.check("the nearest closure stays first", selected(hit) == cams.get(13L));
+        along.remove(13L);
+        BlitzerDe.ROUTES = Arrays.asList(route, new BlitzerDe.Route(r.line.clone(), r.cum, r.segments,
+                Collections.singletonMap(works.id, 130.0), cams));
+        DownloadTest.check("no priority on an unconfirmed branch", selected(hit) == works);
+        BlitzerDe.ROUTES = Collections.singletonList(route);
+        along.put(mobile.id, 5.0);
+        DownloadTest.check("a passed mobile stays out", selected(hit) == works);
+        along.put(mobile.id, 270.0);
+        cams.put(works.id, new BlitzerDe.Cam(works.id, 51.45, 6.702, "22", 0, 0, true, "", 102));
+        cams.put(mobile.id, new BlitzerDe.Cam(mobile.id, 51.45, 6.704, "ts", 50, 0, true, "", BlitzerDe.G_TRAILER));
+        DownloadTest.check("a trailer outranks temporary works", selected(hit) == cams.get(mobile.id));
+        cams.put(mobile.id, new BlitzerDe.Cam(mobile.id, 51.45, 6.704, "4", 0, 0, true, "", BlitzerDe.G_POLICE));
+        DownloadTest.check("a police check outranks temporary works", selected(hit) == cams.get(mobile.id));
+        cams.put(mobile.id, mobile);
+        cams.put(works.id, new BlitzerDe.Cam(works.id, 51.45, 6.702, "vwd", 0, 0, true, "", 109, "Bauarbeiten"));
+        DownloadTest.check("roadworks from a traffic message use the same priority", selected(hit) == mobile);
+        cams.put(works.id, new BlitzerDe.Cam(works.id, 51.45, 6.702, "vwd", 0, 0, true, "", 109, "Unfall an der Baustelle"));
+        DownloadTest.check("a crash at roadworks is still a crash", selected(hit) == cams.get(works.id));
     }
 }
