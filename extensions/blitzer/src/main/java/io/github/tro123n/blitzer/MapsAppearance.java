@@ -168,6 +168,8 @@ public final class MapsAppearance {
                     String type=item.getClass().getName();
                     if(type.startsWith("io.github.tro123n.blitzer.") || type.startsWith("android.webkit.")) continue;
                     String key=key(item,type);
+                    // Maps may inflate or replace the entire footer after the binder runs.
+                    if("bottom_nav".equals(key) && HomeDock.bind(item,Look.of(dark(item)))) continue;
                     if("search_omnibox_container".equals(key)) shade.update(item,dark(item));
                     // Child trees are populated asynchronously and change even if the outer
                     // container and its own background are reused.
@@ -474,6 +476,8 @@ public final class MapsAppearance {
             if (w < Glass.dp(strip.getContext(), 270) || h > Glass.dp(strip.getContext(), 145)
                     || h < Glass.dp(strip.getContext(), 44)) return;
             Look.Palette p = Look.of(dark(strip));
+            if (HomeDock.bind(strip,p)) return;
+            if (strip instanceof FrameLayout && ((FrameLayout)strip).getChildCount()==0) return;
             if (strip.getBackground() instanceof MapsTabs) {
                 ((MapsTabs)strip.getBackground()).theme(p);
                 return;

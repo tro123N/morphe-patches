@@ -22,7 +22,10 @@ $JAVAC -cp "$OUT/fakes:$OUT/main:$ANDROID_JAR" -d "$OUT/tests" $(find tests/java
 mkdir -p "$OUT/loading" "$OUT/storage"
 $JAVAC -cp "$OUT/fakes:$OUT/main:$ANDROID_JAR" -d "$OUT/loading" $(find tests/loading -name '*.java')
 # The private publisher must write a file understood by the Android estimator.
-if [ "$#" -eq 0 ]; then python3 tests/radar_publisher.py; fi
+if [ "$#" -eq 0 ]; then
+    python3 -B tests/radar_due.py
+    python3 tests/radar_publisher.py
+fi
 TESTS=("$@")
 [ ${#TESTS[@]} -eq 0 ] && TESTS=(DownloadTest RouteTest BudgetTest Step2Test WazeTest TimesTest TextTest ReportTest DirectReportTest CardTest HorizonTest LevelTest SpeedTest LookTest TabGestureTest AppDataTest PlaceTest MotionTest AdaptiveTest RadarTest RadarMarkerTest LoadingTest SchedulerTest AppLoadingTest)
 failed=()

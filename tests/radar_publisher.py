@@ -251,6 +251,21 @@ def main():
         marker, last_sample, sites = struct.unpack_from(">Iqi", enriched, 12+struct.calcsize(">BiihhQQhhBBB"))
         assert marker==0x4d525332 and last_sample>0 and sites==1
         assert enriched[-18*9:]==bytes(18*9), "short history cannot validate a percentage"
+        joint=gzip.decompress((root/"forecast-v3.mr.gz").read_bytes())
+        version,issue,sampled,sites,day=struct.unpack_from(">Iqqii",joint)
+        local=datetime.fromtimestamp(issue/1000,ZoneInfo("Europe/Berlin"))
+        assert version==0x4d524603 and sampled==last_sample<=issue and sites==1
+        assert day==(local.date()-datetime(1970,1,1).date()).days
+        # The first day must be identical to v2, including its validation table.
+        row=struct.Struct(">BiihhQQhhBBB")
+        audit=enriched[-18*9:]
+        assert joint[28:28+len(audit)+row.size]==audit+enriched[12:12+row.size]
+        pos=28+len(audit)+row.size
+        assert struct.unpack_from(">i",joint,pos)==(day+1,)
+        assert joint[pos+4:pos+4+len(audit)]==audit
+        windows=11+(datetime.fromtimestamp(sampled/1000,ZoneInfo("Europe/Berlin")).hour//4==3)
+        assert row.unpack(joint[pos+4+len(audit):])==(
+            8,5145000,675000,90,13,8191,8191,windows,windows,3,0,0)
         history=gzip.decompress((root/"history.csv.gz").read_bytes()).decode()
         assert "Teststr." not in history and "Police" not in history
         monthly=list(csv.DictReader(history.splitlines()))
@@ -270,10 +285,10 @@ def main():
         saved=gzip.decompress(private.read_bytes())
         assert "snapshots_added=0 " in run(root)
         assert saved==gzip.decompress(private.read_bytes())
-        public=(root/"forecast.mr.gz").read_bytes()
+        public={file:file.read_bytes() for file in root.glob("forecast*.mr.gz")}
         private.write_bytes(b"damaged")
         assert "ZipException" in run(root,False)
-        assert private.read_bytes()==b"damaged" and public==(root/"forecast.mr.gz").read_bytes()
+        assert private.read_bytes()==b"damaged" and all(p.read_bytes()==b for p,b in public.items())
         print("PASS row integrity, historical times, private SQLite import, public binary, replay protection, corrupt checkpoint")
 
 

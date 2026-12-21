@@ -27,21 +27,35 @@ public final class AppLoadingTest {
     private static volatile String body = "{\"pois\":[]}";
     private static final List<String> boxes = new CopyOnWriteArrayList<>();
 
-    private static volatile int radarStatus = 200, radarRequests;
-    private static volatile byte[] radarResponse;
+    private static volatile int radarStatus = 200, radarRequests, legacyRequests, apiRequests, apiStatus=404;
+    private static volatile byte[] radarResponse, apiResponse;
 
     private static final class Connection extends HttpURLConnection {
         Connection(URL url) { super(url); }
         public void connect() {}
         public void disconnect() {}
         public boolean usingProxy() { return false; }
-        public int getResponseCode() {
+        public int getResponseCode() throws java.io.IOException {
             if ("raw.githubusercontent.com".equals(url.getHost()) && !getUseCaches() && url.getQuery()==null) {
                 if (url.toString().equals(Messradar.DAYS)) return 404;
-                if (url.getPath().equals("/tro123N/morphe-patches/messradar-data/forecast-v2.mr.gz")) {
+                if (url.getPath().equals("/tro123N/morphe-patches/messradar-data/forecast-v3.mr.gz")
+                        && !getInstanceFollowRedirects() && "identity".equals(getRequestProperty("Accept-Encoding"))) {
                     radarRequests++;
+                    if(radarStatus<0) throw new java.io.IOException("offline");
                     return radarStatus;
                 }
+                if (url.getPath().equals("/tro123N/morphe-patches/messradar-data/forecast-v2.mr.gz")) {
+                    legacyRequests++;
+                    return 200;
+                }
+            }
+            if(url.toString().equals("https://api.github.com/repos/tro123N/morphe-patches/contents/forecast-v3.mr.gz?ref=messradar-data")
+                    && "application/vnd.github.raw+json".equals(getRequestProperty("Accept"))
+                    && "identity".equals(getRequestProperty("Accept-Encoding"))
+                    && !getUseCaches() && !getInstanceFollowRedirects() && getRequestProperty("Authorization")==null) {
+                apiRequests++;
+                if(apiStatus<0) throw new java.io.IOException("offline");
+                return apiStatus;
             }
             if (!url.getPath().endsWith("/markers")) {
                 unexpected++;
@@ -53,6 +67,7 @@ public final class AppLoadingTest {
         public String getHeaderField(String name) { return "Retry-After".equals(name) ? "123" : null; }
         public InputStream getInputStream() {
             if ("raw.githubusercontent.com".equals(url.getHost())) return new ByteArrayInputStream(radarResponse);
+            if ("api.github.com".equals(url.getHost())) return new ByteArrayInputStream(apiResponse);
             String reply = body;
             if (clusters > 0) {
                 clusters--;
@@ -302,15 +317,16 @@ public final class AppLoadingTest {
         forecastUpdates(ctx,centre);
     }
 
-    private static byte[] forecast(long at, double lat) throws Exception {
+    private static byte[] forecast(long at, double lat, boolean range) throws Exception {
         RadarModel model=new RadarModel(100);
         java.time.ZonedDateTime end=java.time.Instant.ofEpochMilli(at).atZone(RadarModel.ZONE);
-        for(int i=12;i>0;i--) {
+        for(int i=12;lat!=0 && i>0;i--) {
             model.ingest(end.minusDays(i).toInstant().toEpochMilli(),51.5,6.7,
                     Collections.singletonList(new RadarModel.Hit(lat,6.75,i,1,-1,true)),true);
         }
         java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
-        RadarFeed.exportEvidence(model,at,at,out);
+        if(range) RadarFeed.exportRange(model,at,at,out);
+        else RadarFeed.exportEvidence(model,at,at,out);
         return out.toByteArray();
     }
 
@@ -321,21 +337,59 @@ public final class AppLoadingTest {
         check("manual update respects opt-out",!Messradar.request(true));
         prefs(ctx).edit().putBoolean(Messradar.SHARE,true).apply();
         Messradar.read(ctx);
-        long at=System.currentTimeMillis();
-        byte[] initial=forecast(at,51.45);
+        long at=System.currentTimeMillis()-1000;
+        long yesterday=java.time.Instant.ofEpochMilli(at).atZone(RadarModel.ZONE).minusDays(1).toInstant().toEpochMilli();
+        radarStatus=404;
+        radarResponse=forecast(yesterday,51.45,false);
+        check("legacy update starts",Messradar.request(true));
+        await(()->!busy.get());
+        check("expired legacy HTTP 200 reports a pending edition with date",legacyRequests==1 && apiRequests==1 &&
+                Messradar.source().contains("Nächste Prognose steht aus") && Messradar.source().contains("(Berlin)") &&
+                Messradar.nearby(centre).isEmpty() && !Messradar.request(false));
+        apiStatus=200;
+        apiResponse=forecast(yesterday,51.45,true);
+        radarStatus=200;
+        radarResponse=forecast(yesterday-2*RadarModel.DAY,51.45,true);
+        check("retry stale raw file",Messradar.request(true));
+        await(()->!busy.get());
+        check("one API retry supplies yesterday's second forecast day",apiRequests==2 && legacyRequests==1 &&
+                Messradar.nearby(centre).size()==1 && Messradar.nearby(centre).get(0).day==RadarModel.day(at) &&
+                Messradar.source().contains("Geprüft"));
+        prefs(ctx).edit().putBoolean(Messradar.SHARE,false).apply();
+        Messradar.read(ctx);
+        check("revoking shared data hides the downloaded forecast",Messradar.nearby(centre).isEmpty());
+        prefs(ctx).edit().putBoolean(Messradar.SHARE,true).apply();
+        Messradar.read(ctx);
+        await(Messradar::wanted);
+        check("offline restart restores the correct day from disk",radarRequests==2 && apiRequests==2 &&
+                Messradar.nearby(centre).get(0).day==RadarModel.day(at));
+        radarStatus=apiStatus=-1;
+        check("network failure starts",Messradar.request(true));
+        await(()->!busy.get());
+        check("both hosts offline preserves valid cache",apiRequests==3 && Messradar.nearby(centre).size()==1 &&
+                Messradar.source().contains("Keine Verbindung"));
+        radarStatus=200;
+        radarResponse=forecast(at-1,0,true);
+        check("download during learning starts",Messradar.request(true));
+        await(()->!busy.get());
+        check("valid learning edition with no dots is a successful check",Messradar.source().contains("Geprüft") &&
+                Messradar.source().contains("0 Punkte") && !Messradar.source().contains("Keine Verbindung") &&
+                Messradar.nearby(centre).isEmpty());
+        byte[] initial=forecast(at,51.45,true);
         radarResponse=initial;
-        check("first shared download starts",Messradar.request(true));
+        int before=radarRequests;
+        check("shared download starts",Messradar.request(true));
         await(()->!busy.get());
         List<RadarFeed.Point> loaded=Messradar.nearby(centre);
-        check("empty installation gets shared dots and history",loaded.size()==1 && loaded.get(0).shared &&
-                loaded.get(0).recent()==12 && loaded.get(0).observed()==12 && radarRequests==1);
+        check("installation gets shared dots and history",loaded.size()==1 && loaded.get(0).shared &&
+                loaded.get(0).recent()==12 && loaded.get(0).observed()==12 && radarRequests==before+1);
         check("automatic updates wait an hour",!Messradar.request(false));
         prefs(ctx).edit().putBoolean(Messradar.MAP,false).putBoolean(Messradar.NAV,true).apply();
         Messradar.read(ctx);
         check("map can hide forecasts",Messradar.nearby(centre).isEmpty());
         field(Gps.class,"navigating").setBoolean(null,true);
         check("navigation independently shows an unreported site",Messradar.nearby(centre).size()==1);
-        radarResponse=forecast(at+1,51.451);
+        radarResponse=forecast(at+1,51.451,true);
         check("manual refresh bypasses hourly timer",Messradar.request(true));
         await(()->!busy.get());
         RadarFeed.Point latest=Messradar.nearby(centre).get(0);
@@ -344,13 +398,37 @@ public final class AppLoadingTest {
             radarResponse=bytes;
             check("repeat request runs",Messradar.request(true));
             await(()->!busy.get());
-            check("older or broken data cannot overwrite current dots",Messradar.displayed(latest));
+            check("older or broken data cannot overwrite current dots",Messradar.displayed(latest) &&
+                    Messradar.source().contains(bytes==initial?"Ältere Prognose":"Prognosedatei ungültig"));
         }
+        radarStatus=502;
+        check("server error request starts",Messradar.request(true));
+        await(()->!busy.get());
+        check("HTTP error is visible without a retry",apiRequests==3 && Messradar.source().contains("HTTP 502"));
+        radarStatus=200;
+        radarResponse=forecast(at+2,51.452,true);
+        java.io.File tmp=new java.io.File(ctx.getNoBackupFilesDir(),"messradar-fetch.gz");
+        check("simulate an unwritable temporary file",tmp.mkdir() && Messradar.request(true));
+        await(()->!busy.get());
+        check("storage failure preserves current forecast",Messradar.source().contains("Speicherfehler") &&
+                Messradar.displayed(latest));
         radarStatus=429;
         check("rate-limited request starts",Messradar.request(true));
         await(()->!busy.get());
         check("manual retry honours server pause and retains data",!Messradar.request(true) &&
-                Messradar.displayed(latest) && radarRequests==5);
+                Messradar.displayed(latest) && radarRequests==before+7 && apiRequests==3 &&
+                Messradar.source().contains("Serverlimit"));
+        // Simulate reaching the sample age limit while a shared pin and a local pin are on screen.
+        RadarFeed.Point local=new RadarFeed.Point(51.45,6.75,-1,12,11,2,0,latest.day,latest.slot,11,1,1,false);
+        java.lang.reflect.Method publish=Messradar.class.getDeclaredMethod("publish",int.class,long.class,List.class);
+        publish.setAccessible(true);
+        publish.invoke(null,field(Messradar.class,"epoch").getInt(null),System.currentTimeMillis(),
+                new java.util.ArrayList<>(Collections.singletonList(local)));
+        int revision=Messradar.revision();
+        check("both forecasts visible before sample expiry",Messradar.displayed(local) && Messradar.displayed(latest));
+        field(Messradar.class,"sharedUntil").setLong(null,System.currentTimeMillis());
+        check("mid-slot timeout invalidates held shared taps but keeps local points",
+                Messradar.revision()!=revision && Messradar.displayed(local) && !Messradar.displayed(latest));
         field(Gps.class,"navigating").setBoolean(null,false);
         MAP=false;
         Messradar.clear();

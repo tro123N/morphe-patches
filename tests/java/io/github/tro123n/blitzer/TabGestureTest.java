@@ -116,7 +116,31 @@ public final class TabGestureTest {
         check(hz + " Hz cancellation leaves no held state", flat(p, 360) && !frame(p, hz));
     }
 
+    private static void home() {
+        check("bind only the three home actions", HomeTabs.button("explore_tab_strip_button")
+                && HomeTabs.button("saved_tab_strip_button") && HomeTabs.button("contribute_tab_strip_button")
+                && !HomeTabs.button("other_tab_strip_button") && !HomeTabs.button("bottom_nav"));
+        int active=HomeTabs.selected(1,1,-1);
+        check("home starts on Explore", active==0);
+        active=HomeTabs.selected(0,0,active);
+        check("cleared and double selection during rebind preserve the last valid tab",
+                active==0 && HomeTabs.selected(5,0,active)==0);
+        active=HomeTabs.selected(5,4,active);
+        check("Contribute wins once it is the only active, non-clickable action", active==2);
+        check("bound page stays on Contribute when the menu is rebuilt", HomeTabs.selected(0,0,active)==2
+                && HomeTabs.selected(4,0,active)==2 && HomeTabs.selected(0,4,-1)==2);
+        check("back to Saved or Explore follows Maps, no guessed selection",
+                HomeTabs.selected(2,4,active)==1 && HomeTabs.selected(1,0,active)==0
+                && HomeTabs.selected(0,0,-1)==-1 && HomeTabs.selected(0,7,-1)==-1);
+        check("centre the full settings row inside a 169 px footer and exclude the system inset",
+                HomeTabs.top(169,164,0)==2 && HomeTabs.top(232,164,63)==2
+                && HomeTabs.top(169,164,80)==0 && HomeTabs.top(62,62,0)==0);
+        check("match the compact and regular settings margins",
+                HomeTabs.side(719,2)==20 && HomeTabs.side(720,2)==38 && HomeTabs.side(1080,2.625f)==50);
+    }
+
     public static void main(String[] args) {
+        home();
         gestures();
         for (int hz : new int[]{30, 60, 90, 120, 240}) motion(hz);
         System.out.println("ALL PASSED");

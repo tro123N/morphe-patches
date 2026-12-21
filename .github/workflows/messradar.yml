@@ -5,7 +5,9 @@ on:
     paths: ['.github/workflows/messradar.yml', 'tools/messradar/**']
   workflow_dispatch:
   schedule:
-    - cron: '12 * * * *'
+    # GitHub can delay or drop scheduled events. Check for a missing publication
+    # four times per hour, without querying the source on every check.
+    - cron: '12,27,42,57 * * * *'
 permissions:
   contents: read
 concurrency:
@@ -13,10 +15,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  freshness:
+    if: github.repository_id == '1476605349' && github.ref_name == 'main' && vars.MESSRADAR_PAUSE != 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      due: ${{ steps.check.outputs.due }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/messradar/due.py
+          sparse-checkout-cone-mode: false
+      - name: Check last publication
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/messradar/due.py
   collect:
+    needs: freshness
     permissions:
       contents: write
-    if: github.repository_id == '1476605349' && github.ref_name == 'main'
+    if: needs.freshness.outputs.due == 'true' && vars.MESSRADAR_PAUSE != 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -54,6 +74,7 @@ jobs:
           path: |
             ${{ runner.temp }}/radar/forecast.mr.gz
             ${{ runner.temp }}/radar/forecast-v2.mr.gz
+            ${{ runner.temp }}/radar/forecast-v3.mr.gz
             ${{ runner.temp }}/radar/history.csv.gz
             ${{ runner.temp }}/radar/days.csv
           if-no-files-found: error
@@ -82,7 +103,7 @@ jobs:
           fi
           # Deliberate allowlist. No raw database, collector state or credential can be
           # included by introducing a new file to the artifact.
-          files=(days.csv forecast.mr.gz forecast-v2.mr.gz history.csv.gz)
+          files=(days.csv forecast.mr.gz forecast-v2.mr.gz forecast-v3.mr.gz history.csv.gz)
           for name in "${files[@]}"; do
             test -s "forecast/$name"
             blob=$(git hash-object -w "forecast/$name")

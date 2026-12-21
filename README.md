@@ -24,6 +24,7 @@ Ein Patch-Bundle für [Morphe](https://morphe.software), das **Blitzer.de** in G
 
 **BitChord for Maps** passt die hellen und dunklen Oberflächen von Maps an. Dazu gehören die untere Leiste, das Suchfeld, Ortsseiten, Routenwahl, Navigation, Menüs und Dialoge. Die Kartendarstellung, die Verkehrsfarben und die Bedeutung der Warnfarben bleiben erhalten. Welche Bedienelemente sich gestalten lassen, hängt von der Maps-Version ab. Das separate AMOLED-Design ist optional. Bei einer vorhandenen Einstellung zum Ausblenden der Navigationstasten bleibt die Leiste verborgen.
 
+- **Erkunden, Meine Maps und Beitragen** verwenden auf der Startseite dieselbe Leiste wie die Patch-Einstellungen. Die Tasten übernehmen die Symbole und Beschriftungen von Maps. Die Leiste bleibt beim Seitenwechsel bestehen und hat wie in den Einstellungen einen festen Hintergrund.
 - **Tippen** öffnet die angetippte Seite mit der ursprünglichen Maps-Taste. Beim **horizontalen Ziehen** folgt die Markierung dem Finger. Loslassen wählt die Taste an dieser Position. Vertikale Bewegungen und ein zweiter Finger brechen die Tab-Auswahl ab.
 - Die Patch-Einstellungen haben vier Bereiche mit eigener Scrollposition. Ein erneuter Tipp auf den aktiven Tab scrollt nach oben. Zurück führt von einem über die Leiste geöffneten Bereich zur Übersicht. Der Suchtext bleibt beim Wechsel erhalten.
 - **Blitzer.de → Kästchen oben rechts → Maps-Leiste und Suchfeld** enthält **Liquid Glass** und **Progressive Blur** ab Android 12. Der Linseneffekt ab Android 13 verzerrt nur den Kartenhintergrund. Symbole und Text bleiben scharf. Bei fehlender Kartenfläche bleibt die Oberfläche deckend.
@@ -64,7 +65,7 @@ Unter **Blitzer.de → Blitzer.me im Hintergrund** lassen sich Warnabstand, Ton 
 
 **Blitzer.de → Messradar** zeigt auf der Karte und in der Navigation kleine Punkte an Stellen, an denen zu ähnlichen Zeiten wiederholt mobile Blitzer gemeldet wurden. Gelb, Orange und Rot stehen für eine steigende Meldechance. Ein Tipp auf den Punkt zeigt den Verlauf. So bedeutet **10/60** zehn erkannte Einsatztage in den letzten 60 abgeschlossenen Tagen. Eine aktuelle Blitzermeldung in der Nähe hat Vorrang. Prognosen lösen keinen Alarm aus.
 
-Ein zentraler Sammler wertet Meldungen für Deutschland aus, auch wenn Maps geschlossen ist. Der Patch lädt die gemeinsame Prognose standardmäßig von GitHub. Unter **Messradar → Prognose jetzt aktualisieren** lässt sich der neueste Stand ohne erneutes Patchen abrufen. GitHub sieht die IP-Adresse. Der Download lässt sich abschalten. In der Lernphase können trotz vieler Meldungen noch alle Punkte fehlen. [Anzeige, Datenbasis und Grenzen der Prognose](docs/messradar.md)
+Ein zentraler Sammler wertet Meldungen für Deutschland aus, auch wenn Maps geschlossen ist. Ziel ist eine Sammlung pro Stunde. GitHub kann Läufe verzögern oder auslassen. Der Patch lädt die gemeinsame Prognose standardmäßig von GitHub. Unter **Messradar → Prognose jetzt aktualisieren** lässt sich der neueste Stand ohne erneutes Patchen abrufen. Die Prognose enthält getrennte Werte für den Veröffentlichungstag und den Folgetag. GitHub sieht die IP-Adresse. Der Download lässt sich abschalten. In der Lernphase können trotz vieler Meldungen noch alle Punkte fehlen. [Anzeige, Datenbasis und Grenzen der Prognose](docs/messradar.md)
 
 ## Was der Patch kann
 

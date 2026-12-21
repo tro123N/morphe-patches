@@ -1,10 +1,10 @@
 # Messradar zentral betreiben
 
-Der Sammler baut den Lernstand aus freigegebenen App-Snapshots auf. Er arbeitet ohne Telemetrie von den Handys. Der stündliche Lauf ist im Originalrepository für Deutschland mit Schwerpunkt Duisburg eingerichtet. Die Variable MESSRADAR_PAUSE=yes pausiert ihn. Die Berechtigung für automatisierten Abruf, Speicherung und Veröffentlichung der abgeleiteten Standortwerte vor der Aktivierung klären. Der Sammler enthält keine Zugangsdaten.
+Der Sammler baut den Lernstand aus freigegebenen App-Snapshots auf. Er arbeitet ohne Telemetrie von den Handys. Der Zeitplan ist im Originalrepository für Deutschland mit Schwerpunkt Duisburg eingerichtet. Die Variable MESSRADAR_PAUSE=yes pausiert ihn. Die Berechtigung für automatisierten Abruf, Speicherung und Veröffentlichung der abgeleiteten Standortwerte vor der Aktivierung klären. Der Sammler enthält keine Zugangsdaten.
 
 ## Ablauf ohne Smartphone
 
-Der Zeitplan läuft auf GitHub unabhängig von der App. Die Vorgabe ist ein Lauf pro Stunde. GitHub kann Starts verzögern oder auslassen. Der nächste Gebietsteil folgt im Standardbetrieb dem letzten gespeicherten Stand. Vier erfolgreiche Durchläufe bilden eine Deutschlandrunde. Duisburg ist bei jedem Teil dabei. Der Datenstand in der Prognose trennt den Zeitpunkt der Veröffentlichung vom letzten erfassten Messwert.
+Der Zeitplan läuft auf GitHub unabhängig von der App. Ziel ist eine Sammlung pro Stunde. GitHub kann Starts verzögern oder auslassen. Zur Minute 12, 27, 42 und 57 prüft der Workflow zunächst mit Leserechten den letzten Commit auf dem Datenzweig. Eine Veröffentlichung in der laufenden UTC-Stunde oder vor weniger als 45 Minuten überspringt die Sammlung. Bei einem Fehler der Prüfung stoppt der Lauf. Manuelle Starts und Änderungen an Sammler oder Workflow können sofort eine Sammlung auslösen. Der nächste Gebietsteil folgt im Standardbetrieb dem letzten gespeicherten Stand. Vier erfolgreiche Durchläufe bilden eine Deutschlandrunde. Duisburg ist bei jedem Teil dabei. Der Datenstand in der Prognose trennt den Zeitpunkt der Veröffentlichung vom letzten erfassten Messwert.
 
 Je Meldeort zählt die erste verwertbare Stichprobe pro Berliner Vierstundenfenster. Eine fehlende Stichprobe geht nicht als leere Straße ein. Meldungen in bis zu 20 Metern Abstand können zum selben Ort gehören. Auf einem eindeutig zugeordneten Straßenabschnitt derselben Rasterzelle sind bis zu 60 Meter Versatz in Fahrtrichtung möglich. Bei fehlender Richtung gelten bis zu 40 Meter und ein übereinstimmender Straßenname. Hausnummern hinter gängigen Straßenbezeichnungen sind dabei unerheblich. Ohne Straßenname bleibt es bei 20 Metern. Die Achsen dürfen höchstens 20 Grad abweichen und beide seitlichen Abstände höchstens neun Meter betragen. Gleichzeitige Aufstellungen am alten Ort und weiter entlang der Straße bleiben getrennt.
 
@@ -18,12 +18,13 @@ Für einen ersten echten Import einen privaten Ordner außerhalb des Git-Verzeic
 python3 tools/messradar/collect.py /srv/messradar --archive /srv/exports/mobile.zip
 ```
 
-Der Sammler sperrt den Ordner während der Verarbeitung. **private.gz** enthält den Lernstand und muss privat gesichert werden. Der öffentliche Zweig erhält ausschließlich vier abgeleitete Dateien. Keine Rohdaten, Tokens oder Testdateien veröffentlichen.
+Der Sammler sperrt den Ordner während der Verarbeitung. **private.gz** enthält den Lernstand und muss privat gesichert werden. Der öffentliche Zweig erhält ausschließlich fünf abgeleitete Dateien. Keine Rohdaten, Tokens oder Testdateien veröffentlichen.
 
 | Datei | Inhalt |
 | --- | --- |
 | `forecast.mr.gz` | Tagesprognosen im bisherigen Format für ältere Clients |
 | `forecast-v2.mr.gz` | Sechs Vierstundenfenster je Standort mit Trefferzahlen, 60-Tage-Verlauf, Zeitpunkt der jüngsten Stichprobe und aggregierten Prüfwerten |
+| `forecast-v3.mr.gz` | Getrennte Werte für heute und morgen (Berlin), mit eigenem Verlauf und Prüfwerten für jeden Tag. Gültig für höchstens 36 Stunden ab der letzten Stichprobe und längstens bis zum Ende des Folgetags. |
 | `history.csv.gz` | Monatswerte wiederkehrender Standorte über bis zu 730 abgeschlossene Tage |
 | `days.csv` | Tagesstatistik für alle Gebiete und Duisburg plus 20 km |
 
@@ -72,7 +73,7 @@ Die Antwort muss für den angegebenen Radius vollständig sein und den Aufnahmez
 
 ## Zeitplan und Veröffentlichung
 
-Der GitHub-Actions-Workflow `messradar.yml` gehört in `.github/workflows/`. Er läuft auf dem Hauptzweig stündlich, sofern MESSRADAR_PAUSE nicht auf yes steht. Ein manueller Lauf ist ebenfalls möglich. Die Zugangsdaten als Repository-Secrets hinterlegen.
+Der GitHub-Actions-Workflow `messradar.yml` gehört in `.github/workflows/`. Er läuft auf dem Hauptzweig, sofern MESSRADAR_PAUSE nicht auf yes steht. Ein manueller Lauf ist ebenfalls möglich. Die Zugangsdaten als Repository-Secrets hinterlegen.
 
 | Name | Bedeutung |
 | --- | --- |
@@ -93,4 +94,4 @@ Der Lauf meldet Anzahl neuer Stichproben, Standorte, aktuell qualifizierte Punkt
 
 Das Raster in germany.json basiert auf den [Bundeslandgrenzen](https://github.com/isellsoap/deutschlandGeoJSON/blob/main/2_bundeslaender/4_niedrig.geo.json) von deutschlandGeoJSON, Quelle GIS-DATA / DIVA-GIS. Einbezogen sind Rasterzellen von 0,2 Grad mit Schnitt zur um 0,015 Grad erweiterten Geometrie aller 16 Länder. Bis zu vier Zellen teilen sich eine Abfrage. Für fehlende Meldungen reduziert der Sammler die geschätzte Reichweite um den Versatz des Zellenzentrums und 100 Meter Reserve.
 
-Der jüngste gespeicherte Dateiname legt den nächsten Teil fest. Bei einem Abruffehler können einzelne Abfragen fehlen. Bei Drosselung wird der Lauf abgebrochen. Die stündliche GitHub-Planung kann sich verzögern. Jeder Lauf plant 93 bis 94 Anfragen mit mindestens 5,2 Sekunden Abstand.
+Der jüngste gespeicherte Dateiname legt den nächsten Teil fest. Bei einem Abruffehler können einzelne Abfragen fehlen. Bei Drosselung wird der Lauf abgebrochen. Jeder Sammellauf plant 93 bis 94 Anfragen mit mindestens 5,2 Sekunden Abstand.

@@ -22,7 +22,7 @@ public final class RadarPublisher {
                 long at=in.readLong();
                 if(at==0) break;
                 double lat=in.readDouble(),lon=in.readDouble(),range=in.readDouble();
-                if(!RadarModel.valid(lat,lon) || at>now+300000 || at<now-RadarModel.DAY*RadarModel.RETAIN
+                if(!RadarModel.valid(lat,lon) || at>now || at<now-RadarModel.DAY*RadarModel.RETAIN
                         || !(range>=0 && range<=50000)) throw new IOException("invalid coverage");
                 int n=RadarModel.count(in,50000);
                 if(n==0 && range==0) throw new IOException("missing observations");
@@ -49,16 +49,29 @@ public final class RadarPublisher {
         try(OutputStream out=Files.newOutputStream(next)){m.save(out);}
         Files.move(next,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
         if(now-newest>RadarModel.DAY) throw new IOException("stale source; state saved but forecast not published");
-        // Older installed clients still need v1. Round-trip both formats before publishing.
-        RadarFeed.Batch result=null;
-        for(boolean withHistory:new boolean[]{false,true}) {
-            Path forecast=dir.resolve(withHistory?"forecast-v2.mr.gz":"forecast.mr.gz");
+        // Keep both single-day formats for installed clients. Verify every
+        // file with the same reader as the app before allowing publication.
+        int[] counts=new int[6];
+        for(int version=1;version<=3;version++) {
+            Path forecast=dir.resolve(version==1?"forecast.mr.gz":"forecast-v"+version+".mr.gz");
             try(OutputStream out=Files.newOutputStream(next)) {
-                if(withHistory) RadarFeed.exportEvidence(m,now,newest,out);
+                if(version==3) RadarFeed.exportRange(m,now,newest,out);
+                else if(version==2) RadarFeed.exportEvidence(m,now,newest,out);
                 else RadarFeed.export(m,now,out);
             }
-            if(Files.size(next)>4*1024*1024) throw new IOException("forecast exceeds client limit");
-            try(InputStream in=Files.newInputStream(next)){result=RadarFeed.parse(in,now);}
+            long limit=version==3?RadarFeed.MAX_RANGE_BYTES:4*1024*1024;
+            if(Files.size(next)>limit) throw new IOException("forecast exceeds client limit");
+            try(InputStream in=Files.newInputStream(next)){
+                RadarFeed.Batch result=RadarFeed.parse(in,now);
+                if(result.at!=now || result.multiDay()!=(version==3) ||
+                        version>1 && (result.sampledAt!=newest || result.sites!=m.sites))
+                    throw new IOException("inconsistent forecast");
+                for(int slot=0;slot<6;slot++) {
+                    int count=result.slots.get(slot).size();
+                    if(version==1) counts[slot]=count;
+                    else if(count!=counts[slot]) throw new IOException("inconsistent forecast slot");
+                }
+            }
             Files.move(next,forecast,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
         }
         try(OutputStream out=Files.newOutputStream(next)) {
@@ -75,7 +88,7 @@ public final class RadarPublisher {
             }
         }
         System.out.printf(Locale.ROOT,"snapshots_added=%d sites=%d dots_now=%d checks=%d brier=%s calibration=%s%n",
-                added,m.sites,result.current(now).size(),m.evaluations,m.evaluations==0?"n/a":m.actualLoss/m.evaluations,
+                added,m.sites,counts[RadarModel.slot(now)],m.evaluations,m.evaluations==0?"n/a":m.actualLoss/m.evaluations,
                 m.evaluations==0?"n/a":m.calibrationError());
     }
 }

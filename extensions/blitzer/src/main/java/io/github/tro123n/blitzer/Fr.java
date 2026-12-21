@@ -1228,7 +1228,14 @@ final class Fr {
         M.put("Monatsdaten je Standort als CSV.gz", "Données mensuelles par site au format CSV.gz");
         M.put("Kein Browser verfügbar", "Aucun navigateur disponible");
         M.put("Abruf pausiert · Serverlimit", "Téléchargement suspendu · limite du serveur");
-        M.put("Abruf fehlgeschlagen", "Échec du téléchargement");
+        M.put("Prognosedatei auf GitHub nicht gefunden", "Fichier de prévisions introuvable sur GitHub");
+        M.put("Keine Verbindung zu GitHub", "Connexion à GitHub impossible");
+        M.put("GitHub antwortet mit HTTP %d", "GitHub a renvoyé le code HTTP %d");
+        M.put("Prognosedatei ungültig", "Fichier de prévisions invalide");
+        M.put("Ältere Prognose verworfen", "Prévisions plus anciennes ignorées");
+        M.put("Speicherfehler bei der Prognosedatei", "Erreur de stockage du fichier de prévisions");
+        M.put("GitHub liefert eine abgelaufene Prognose", "Les prévisions reçues de GitHub ont expiré");
+        M.put("Nächste Prognose steht aus · letzter Stand %s Uhr (Berlin)", "Prévisions en attente · dernière mise à jour le %s (Berlin)");
         M.put("%d Punkte · Stand %s Uhr (Berlin)", "%d points · mise à jour %s (Berlin)");
         M.put("Letzte Stichprobe %s Uhr (Berlin) · %d Standorte im Bestand", "Dernier échantillon %s (Berlin) · %d sites dans l’historique");
         M.put("Seit mindestens vier Stunden keine neue Stichprobe.", "Aucun nouvel échantillon depuis au moins quatre heures.");
@@ -1260,7 +1267,6 @@ final class Fr {
         M.put("Lernphase · zu wenige unabhängige Prüfungen", "Apprentissage · trop peu d’évaluations indépendantes");
         M.put("Brier %.3f · Basis %.3f · Kalibrierfehler %.1f %% · Zeitmodell %.0f %%", "Brier %.3f · référence %.3f · erreur d’étalonnage %.1f %% · modèle temporel %.0f %%");
         M.put("Nur lokale Beobachtungen", "Observations locales uniquement");
-        M.put("Noch keine zentrale Prognosedatei", "Aucune prévision partagée publiée");
         M.put("Zentrale Punkte %d", "Points partagés %d");
         M.put("Keine aktuelle zentrale Prognose", "Aucune prévision partagée actuelle");
         M.put("Sprachassistent des Handys", "Assistant vocal du téléphone");

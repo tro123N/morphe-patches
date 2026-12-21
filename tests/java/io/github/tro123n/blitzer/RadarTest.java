@@ -21,6 +21,65 @@ public final class RadarTest {
         try {RadarFeed.parse(new ByteArrayInputStream(data),now);check(label,false);}
         catch(IOException expected){check(label,true);}
     }
+    private static void expired(byte[] data,long now,long issue) throws IOException {
+        try {
+            RadarFeed.parse(new ByteArrayInputStream(data),now);
+            check("out-of-date forecast accepted",false);
+        } catch(RadarFeed.Expired e) {
+            check("expiry keeps the actual issue time",e.at==issue);
+        }
+    }
+
+    private static void range() throws IOException {
+        ByteArrayOutputStream data=new ByteArrayOutputStream();
+        for(int d:new int[]{89,299}) { // Saturdays before Berlin's March and October clock changes.
+            RadarModel m=new RadarModel();
+            for(int i=d-13;i<=d;i++) scan(m,i,0,true);
+            scan(m,d,23,true);
+            long midnight=DATE.plusDays(d+1).atStartOfDay(RadarModel.ZONE).toInstant().toEpochMilli();
+            long until=DATE.plusDays(d+2).atStartOfDay(RadarModel.ZONE).toInstant().toEpochMilli();
+            long issue=midnight-60000L, sample=at(d,23);
+            data.reset();
+            RadarFeed.exportRange(m,issue,sample,data);
+            byte[] raw=data.toByteArray();
+            RadarFeed.Batch b=RadarFeed.parse(new ByteArrayInputStream(raw),issue);
+            check("two Berlin dates with the original sample, including the clock change",
+                    b.multiDay() && b.evidence && b.at==issue && b.sampledAt==sample && b.sites==1 &&
+                    b.expiresAt()==until && b.covers(until-1) && !b.covers(until));
+            RadarFeed.Point point=b.current(midnight).get(0);
+            check("offline rollover selects tomorrow's own evidence",b.current(midnight-1).isEmpty()
+                    && point.current(midnight) && point.events==14 && point.windows==13 && point.lastDeployment()==RadarModel.day(issue));
+            check("the first slot ends at local 04:00 even on DST days",b.current(at(d+1,3)).get(0)==point
+                    && b.current(at(d+1,4)).isEmpty());
+            RadarFeed.Batch reread=RadarFeed.parse(new ByteArrayInputStream(raw),midnight);
+            check("next-day cache restore keeps the right audit and slot",
+                    reread.verification.day==point.day && reread.current(midnight).get(0).deployments==point.deployments);
+            expired(raw,until,issue);
+            reject(raw,issue-1,"future multi-day forecast rejected");
+            reject(Arrays.copyOf(raw,raw.length-1),issue,"truncated second date rejected");
+        }
+        // A successful collection can yield no eligible dots. Expiry is tied to
+        // the sample, even if it falls in the middle of a four-hour period.
+        long sample=at(30,1),issue=at(30,9),end=sample+36*3600000L;
+        data.reset();
+        RadarFeed.exportRange(new RadarModel(),issue,sample,data);
+        byte[] empty=data.toByteArray();
+        RadarFeed.Batch b=RadarFeed.parse(new ByteArrayInputStream(empty),end-1);
+        check("empty v3 succeeds until exactly 36 hours after sampling",b.covers(end-1)
+                && b.current(end-1).isEmpty() && b.expiresAt()==end && !b.covers(end));
+        expired(empty,end,issue);
+        reject(Arrays.copyOf(empty,RadarFeed.MAX_RANGE_BYTES+1),issue,"extra compressed input rejected");
+        byte[] raw=new java.util.zip.GZIPInputStream(new ByteArrayInputStream(empty)).readAllBytes();
+        // Corrupt the sample time, inventory size, first or second target date in isolation.
+        for(int pos:new int[]{12,20,24,24+4+18*9+1}) {
+            byte[] damaged=raw.clone();
+            damaged[pos]=(byte)0xff;
+            data.reset();
+            try(OutputStream gzip=new java.util.zip.GZIPOutputStream(data)){gzip.write(damaged);}
+            reject(data.toByteArray(),issue,"corrupt multi-day forecast field rejected at "+pos);
+        }
+    }
+
     private static String table(RadarHistory h) throws IOException {
         ByteArrayOutputStream data=new ByteArrayOutputStream();
         h.write(data);
@@ -127,6 +186,7 @@ public final class RadarTest {
     }
 
     public static void main(String[] args) throws Exception {
+        range();
         pastYears();
         export();
         longHistory();
@@ -236,7 +296,7 @@ public final class RadarTest {
                 history.shared && history.current(at(365,11)) && !history.current(at(365,12)));
         check("no evening forecasts added by v2",decoded.current(at(365,17)).isEmpty());
         reject(Arrays.copyOf(detailed,detailed.length-4),at(365,8),"truncated v2 rejected");
-        reject(detailed,at(366,8),"stale v2 rejected");
+        expired(detailed,at(366,8),at(365,8));
         for(int pos:new int[]{12,25,33,43}) {
             byte[] raw=new java.util.zip.GZIPInputStream(new ByteArrayInputStream(detailed)).readAllBytes();
             raw[pos]=(byte)0xff;
@@ -305,6 +365,17 @@ public final class RadarTest {
         data.reset();
         try(OutputStream gzip=new java.util.zip.GZIPOutputStream(data)){gzip.write(manipulated);}
         reject(data.toByteArray(),at(60,9),"a numerical claim without supporting checks is rejected");
+        data.reset();
+        RadarFeed.exportRange(stored,at(60,8),at(60,8),data);
+        byte[] twoDays=data.toByteArray();
+        RadarFeed.Batch range=RadarFeed.parse(new ByteArrayInputStream(twoDays),at(60,9));
+        check("a validated percentage cannot carry into an unqualified day",
+                range.current(at(60,9)).get(0).percent==95 && range.current(at(61,9)).get(0).percent==0);
+        byte[] rows=new java.util.zip.GZIPInputStream(new ByteArrayInputStream(twoDays)).readAllBytes();
+        rows[rows.length-2]=95; // last point in tomorrow's rows, followed by the zero terminator
+        data.reset();
+        try(OutputStream gzip=new java.util.zip.GZIPOutputStream(data)){gzip.write(rows);}
+        reject(data.toByteArray(),at(60,9),"both days must be validated before caching the first");
         // Construct an original schema-1 checkpoint, without the newer validation table.
         data.reset();
         cold.save(data);
