@@ -1,3 +1,9 @@
+## [2.54.4](https://github.com/tro123N/morphe-patches/compare/v2.54.3...v2.54.4) (2026-12-21)
+
+### 🐛 Bug Fixes
+
+* **maps:** Flackern bei Hinzufügen, Quellenauswahl und Pin-Treffer korrigieren ([1ee4f50](https://github.com/tro123N/morphe-patches/commit/1ee4f5094a7dde9bfcbc3547b5f7a7dd8d50cff3))
+
 ## [2.54.3](https://github.com/tro123N/morphe-patches/compare/v2.54.2...v2.54.3) (2026-12-21)
 
 ### 🐛 Bug Fixes

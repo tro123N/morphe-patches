@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-21T11:38:48",
-  "description": "## [2.54.3](https://github.com/tro123N/morphe-patches/compare/v2.54.2...v2.54.3) (2026-12-21)\n\n### 🐛 Bug Fixes\n\n* **maps:** Baustellen in der Navigation kompakt am Rand anzeigen ([378d473](https://github.com/tro123N/morphe-patches/commit/378d47359b9fa0376464f7061b96cf72d2f946b4))",
-  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.54.3/patches-2.54.3.mpp",
+  "created_at": "2026-12-21T12:17:22",
+  "description": "## [2.54.4](https://github.com/tro123N/morphe-patches/compare/v2.54.3...v2.54.4) (2026-12-21)\n\n### 🐛 Bug Fixes\n\n* **maps:** Flackern bei Hinzufügen, Quellenauswahl und Pin-Treffer korrigieren ([1ee4f50](https://github.com/tro123N/morphe-patches/commit/1ee4f5094a7dde9bfcbc3547b5f7a7dd8d50cff3))",
+  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.54.4/patches-2.54.4.mpp",
   "signature_download_url": "",
-  "version": "2.54.3"
+  "version": "2.54.4"
 }
