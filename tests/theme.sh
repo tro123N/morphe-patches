@@ -98,7 +98,7 @@ d8 --release --min-api 29 --lib "$ANDROID_JAR" --output dex fixture.jar
 aapt2 compile --dir res -o resources.zip
 aapt2 link -I "$ANDROID_JAR" --manifest AndroidManifest.xml resources.zip -o maps-fixture.apk
 jar uf maps-fixture.apk -C dex classes.dex
-if ! java -Xmx2g -jar "$CLI_JAR" patch -p "$OURS_MPP" --exclusive -e "BitChord for Maps" -f \
+if ! java -Xmx2g -jar "$CLI_JAR" patch -p "$OURS_MPP" --exclusive -e "modern Design" -f \
     -o patched-fixture.apk --unsigned maps-fixture.apk > patch.log 2>&1; then
     cat patch.log
     exit 1

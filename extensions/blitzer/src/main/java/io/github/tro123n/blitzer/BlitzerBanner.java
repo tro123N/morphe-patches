@@ -619,7 +619,7 @@ final class BlitzerBanner {
             pip.setVisibility(GONE);
             idle.addView(pip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             // Small, while there is nothing to tell: a button as Maps' own, with the symbol, a tick or a wait, the dot.
-            face = new CardParts.MiniFace(a, dp(a, 52), big);
+            face = new CardParts.MiniFace(a, dp(a, 48), big);
             face.setVisibility(GONE);
             idle.addView(face, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             addView(idle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1772,6 +1772,7 @@ final class BlitzerBanner {
         activity();
         if (panelOpen) setPanel(false);
         if (mini) setMini(b, false);
+        resetColumn();
         if (now != M_NAV && now != M_DRIVE) quiet = false;
         nightAt = 0;   // navigating or not: day or night looked at again
         touchSizes(a, b, now == M_NAV || now == M_DRIVE);
@@ -2914,11 +2915,11 @@ final class BlitzerBanner {
         }
     }
 
-    /** The small card's size: as Maps' own buttons on the right (measured on its screen), else 52 dp. */
+    /** The small card's size: as Maps' own buttons on the right, else the usual 48 dp touch target. */
     private static int miniSize(Context c) {
         int px = mapsButton;
         int least = dp(c, 44), most = dp(c, 64);
-        return px >= least && px <= most ? px : dp(c, 52);
+        return px >= least && px <= most ? px : dp(c, 48);
     }
 
     /** The width of Maps' square buttons at the right edge, as last seen (pixels; 0: none seen yet). */
@@ -3741,10 +3742,11 @@ final class BlitzerBanner {
             }
         }
         if (tuck) return;
-        dx = at.left - home.left;
+        // While folding, the left edge still moves. The right edge is fixed throughout the animation.
+        dx = slot != null ? slot.right - home.right : at.left - home.left;
         dy = at.top - home.top;
-        // A few pixels are no reason to move.
-        int still = dp(a, 6);
+        // Keep hysteresis for large cards, but settle exactly on a measured button centre.
+        int still = slot != null ? 1 : dp(a, 6);
         if (Math.abs(dx - evadeX) < still && Math.abs(dy - evadeY) < still) {
             evadeSeen = 0;
             return;
@@ -3810,7 +3812,7 @@ final class BlitzerBanner {
             int homeLeft = pw - lp.rightMargin - b.getWidth();
             slot = columnSlot(a, things, ph, new android.graphics.Rect(homeLeft, lp.topMargin, homeLeft + b.getWidth(), lp.topMargin + h));
             if (slot != null) {
-                dx = slot.left - homeLeft;
+                dx = slot.right - (pw - lp.rightMargin);
                 dy = slot.top - lp.topMargin;
             }
         }
@@ -3887,7 +3889,7 @@ final class BlitzerBanner {
             }
         }
         if (tuck) return;
-        int still = dp(a, 6);
+        int still = slot != null ? 1 : dp(a, 6);
         if (Math.abs(dx - evadeX) < still && Math.abs(dy - evadeY) < still) {
             evadeSeen = 0;
             return;
@@ -4027,7 +4029,7 @@ final class BlitzerBanner {
         if (evading != null) evading.cancel();
         evadeX = evadeY = 0;
         evadeSeen = 0;
-        fitAt = 0;
+        fitAt = slotAt = 0;
         b.setTranslationX(0);
         b.setTranslationY(0);
     }
@@ -4042,10 +4044,14 @@ final class BlitzerBanner {
         sheetView = new WeakReference<>(null);
         buttonsSeen = 0;
         COLUMN.clear();
+        colMembers.clear();
+        colSize = colCenterX = colStep = 0;
+        controlsRight = compassTop = 0;
         lastTopBar = 0;
         lastSheetAt = SystemClock.uptimeMillis();
         walkW = pw;
         walkH = ph;
+        readInsets(a, pw, ph);
         View s = NavPins.mapSurface(a);
         if (s == null) return out;
         long screen = (long) pw * ph;
@@ -4058,14 +4064,22 @@ final class BlitzerBanner {
             child = g;
             p = g.getParent();
         }
+        if (controlsRight > 0 && compassTop > 0 && !Gps.navigatingNow()) {
+            int[] layers = addLayers(COLUMN, Math.min(controlsRight, safeRight), compassTop,
+                    lastSheet > 0 ? Math.min(lastSheet, safeBottom) : safeBottom,
+                    a.getResources().getDisplayMetrics().density);
+            // If there is no free slot, the usual collision check must still see Layers.
+            if (layers != null && mini) out.add(new android.graphics.Rect(layers[0], layers[1], layers[2], layers[3]));
+        }
         columnStats(a);
         // The round buttons' own size (the most common one, as they show), not the widest touch frame at the edge.
         if (colSize > 0) buttonsSeen = colSize;
-        if (buttonsSeen > 0 && buttonsSeen != mapsButton) {
+        if (buttonsSeen > 0) {
             mapsButton = buttonsSeen;
             CardView b = box.get();
-            if (b != null && mini && b.face.size() != miniSize(a)) {
+            if (b != null && mini && morphing == null && b.face.size() != miniSize(a)) {
                 b.face.setSize(miniSize(a));
+                corners(b, miniSize(a) / 2f);
                 widthTo(b, miniSize(a));
             }
         }
@@ -4074,6 +4088,79 @@ final class BlitzerBanner {
 
     /** Maps' square buttons at the right edge seen in this look (the widest), 0: none. */
     private static int buttonsSeen;
+
+    /** Positions in window coordinates, measured again on each look (also in split screen and landscape). */
+    private static int controlsRight, compassTop, safeLeft, safeTop, safeRight, safeBottom;
+
+    private static void readInsets(Activity a, int w, int h) {
+        safeLeft = safeTop = 0;
+        safeRight = w;
+        safeBottom = h;
+        android.view.WindowInsets in = a.getWindow().getDecorView().getRootWindowInsets();
+        if (in == null) return;
+        safeLeft = in.getSystemWindowInsetLeft();
+        safeTop = in.getSystemWindowInsetTop();
+        safeRight -= in.getSystemWindowInsetRight();
+        safeBottom -= in.getSystemWindowInsetBottom();
+        if (android.os.Build.VERSION.SDK_INT >= 28 && in.getDisplayCutout() != null) {
+            android.view.DisplayCutout cut = in.getDisplayCutout();
+            safeLeft = Math.max(safeLeft, cut.getSafeInsetLeft());
+            safeTop = Math.max(safeTop, cut.getSafeInsetTop());
+            safeRight = Math.min(safeRight, w - cut.getSafeInsetRight());
+            safeBottom = Math.min(safeBottom, h - cut.getSafeInsetBottom());
+        }
+    }
+
+    private static void resetColumn() {
+        mapsButton = 0;
+        edgeMargin = -1;
+        slotAt = 0;
+    }
+
+    /**
+     * Maps draws Layers and the lower buttons in a single Compose view. Its individual touch targets
+     * are absent from the ViewGroup walk. The upper row starts at compass_container, which moves with
+     * the omnibox and route header. Only use this geometry for the full-width Compose controls layer.
+     */
+    private static void measureControls(View v) {
+        if (v.getId() == View.NO_ID || !(v instanceof ViewGroup)) return;
+        String name;
+        try {
+            name = v.getResources().getResourceEntryName(v.getId());
+        } catch (android.content.res.Resources.NotFoundException ignored) {
+            return;
+        }
+        if ("compass_container".equals(name)) {
+            v.getLocationInWindow(XY);
+            compassTop = XY[1];
+        } else if ("map_controls_container".equals(name)) {
+            ViewGroup group = (ViewGroup) v;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View child = group.getChildAt(i);
+                if (child.getVisibility() != View.VISIBLE || child.getAlpha() < 0.5f
+                        || child.getWidth() < walkW * 0.85f || !child.getClass().getName().contains("Compose")) continue;
+                child.getLocationInWindow(XY);
+                controlsRight = XY[0] + child.getWidth();
+                break;
+            }
+        }
+    }
+
+    /** The Layers touch frame is 48 dp, centred 33 dp from both edges of the controls area.
+     * Prefer real buttons near it. A sheet's close button or the lower location controls belong
+     * to other groups and must not shift this column, but still block a candidate in columnSlot. */
+    static int[] addLayers(List<int[]> seen, int right, int top, int bottom, float density) {
+        int size = Math.round(48 * density), inset = Math.round(9 * density);
+        int x = right - inset - size, y = top + inset;
+        if (x < 0 || top <= 0 || y + size > bottom || size <= 0) return null;
+        seen.removeIf(m -> m[1] < top || m[3] > bottom || m[1] > y + 2 * size);
+        for (int[] m : seen) {
+            if (Math.abs(mid(m) - (y + size / 2)) <= size / 2) return null;
+        }
+        int[] layers = {x, y, x + size, y + size, x, y, x + size, y + size};
+        seen.add(layers);
+        return layers;
+    }
 
     /**
      * Maps' buttons at the right edge in this look: {left, top, right, bottom} of what shows (shownPart), then the same
@@ -4149,7 +4236,7 @@ final class BlitzerBanner {
         int rightmost = 0;
         for (int[] m : colMembers) rightmost = Math.max(rightmost, m[2]);
         int margin = walkW - rightmost;
-        if (rightmost > 0 && margin >= 0 && margin <= dp(c, 40)) edgeMargin = margin;
+        if (rightmost > 0 && rightmost <= safeRight && safeRight - rightmost <= dp(c, 40)) edgeMargin = margin;
         String key = colMembers.size() + "/" + colSize + "/" + colStep;
         if (!key.equals(colLogged)) {
             colLogged = key;
@@ -4212,8 +4299,18 @@ final class BlitzerBanner {
      */
     private static android.graphics.Rect columnSlot(Context c, List<android.graphics.Rect> things, int ph,
                                                     android.graphics.Rect home) {
-        if (colSize <= 0 || colStep <= 0 || colMembers.isEmpty()) return null;
         int size = miniSize(c);   // the small card's own size (theirs, where it is in range)
+        int gap = dp(c, 8), top = Math.max(safeTop, Math.max(lastTopBar, dp(c, 24))) + gap;
+        int bottom = Math.min(safeBottom, lastSheet > 0 ? lastSheet : ph) - gap;
+        if (colSize <= 0 || colStep <= 0 || colMembers.isEmpty()) {
+            // No measurable column. Keep the saved height, clear of the cutout and system bars.
+            int right = Math.min(home.right, safeRight - gap);
+            int y = Math.max(top, Math.min(home.top, bottom - size));
+            if ((right == home.right && y == home.top) || right - size < safeLeft || y + size > bottom) return null;
+            android.graphics.Rect fallback = new android.graphics.Rect(right - size, y, right, y + size);
+            for (android.graphics.Rect t : things) if (android.graphics.Rect.intersects(fallback, t)) return null;
+            return fallback;
+        }
         List<int[]> blockers = new ArrayList<>();
         outer:
         for (android.graphics.Rect t : things) {
@@ -4222,10 +4319,9 @@ final class BlitzerBanner {
             }
             blockers.add(new int[]{t.left, t.top, t.right, t.bottom});
         }
-        int[] r = slot(colMembers, size, colCenterX, colStep, home.top + Math.min(home.height(), size) / 2,
-                Math.max(lastTopBar, dp(c, 24)) + dp(c, 8), (lastSheet > 0 ? lastSheet : ph) - dp(c, 8),
+        int[] r = slot(colMembers, size, colCenterX, colStep, home.top + size / 2, top, bottom,
                 Math.round(ph * 0.3f), blockers, Math.max(colStep - colSize, dp(c, 8)) / 2);
-        return r == null ? null : new android.graphics.Rect(r[0], r[1], r[2], r[3]);
+        return r == null || r[0] < safeLeft || r[2] > safeRight ? null : new android.graphics.Rect(r[0], r[1], r[2], r[3]);
     }
 
     /**
@@ -4331,6 +4427,7 @@ final class BlitzerBanner {
         if (v == box.get() || v == searchButton.get() || v == edge.get() || v == driveButton.get()) return;
         int w = v.getWidth(), h = v.getHeight();
         if (w <= 0 || h <= 0) return;
+        if (w >= walkW * 0.85f) measureControls(v);
         long area = (long) w * h;
         android.graphics.drawable.Drawable bg = v.getBackground();
         boolean painted = bg != null && bg.getOpacity() != android.graphics.PixelFormat.TRANSPARENT
@@ -4367,12 +4464,12 @@ final class BlitzerBanner {
             out.add(new android.graphics.Rect(XY[0], XY[1], XY[0] + w, XY[1] + h));
             // One of Maps' square buttons at the right edge (layers, compass, sound ...): the small card takes its size.
             android.content.Context c = v.getContext();
-            if (takes && XY[0] + w >= walkW - dp(c, 40) && Math.abs(w - h) <= dp(c, 6) && w >= dp(c, 40) && w <= dp(c, 72)) {
+            if (takes && XY[0] + w >= safeRight - dp(c, 40) && Math.abs(w - h) <= dp(c, 6) && w >= dp(c, 40) && w <= dp(c, 72)) {
                 buttonsSeen = buttonsSeen == 0 ? w : Math.max(buttonsSeen, w);
             }
             // Maps' column on the right (round buttons and pills such as "Melden"): what of each shows, for the card's
             // place among them (columnSlot).
-            if (takes && XY[0] + w >= walkW - dp(c, 40) && h >= dp(c, 36) && h <= dp(c, 72) && w <= h * 9 / 2 && w <= walkW / 2
+            if (takes && XY[0] + w >= safeRight - dp(c, 40) && h >= dp(c, 36) && h <= dp(c, 72) && w <= h * 9 / 2 && w <= walkW / 2
                     && COLUMN.size() < 24) {
                 int[] seen = shownPart(v, XY[0], XY[1], w, h);
                 COLUMN.add(new int[]{seen[0], seen[1], seen[2], seen[3], XY[0], XY[1], XY[0] + w, XY[1] + h});
@@ -5710,6 +5807,7 @@ final class BlitzerBanner {
         View parent = (View) b.getParent();
         int w = parent.getWidth(), h = parent.getHeight();
         if (w == 0 || h == 0) return;
+        resetColumn();
         // The window got small (split screen) or big again: the card built anew for it.
         boolean compact = CardBrain.compact(w, h, b.getResources().getDisplayMetrics().density);
         Activity ha = host.get();
@@ -5753,6 +5851,7 @@ final class BlitzerBanner {
                 builtCompact = decor.getWidth() > 0 && CardBrain.compact(screenW, screenH, dm.density);
                 if (builtCompact) scale = Math.min(scale, 0.85f);
                 CardView c = new CardView(a, scale);
+                resetColumn();
                 edgeDefault = dp(a, 10);
                 // One width, always: it never creeps across the screen as its texts change.
                 cardWidth = widthFor(a, scale, screenW, screenH);

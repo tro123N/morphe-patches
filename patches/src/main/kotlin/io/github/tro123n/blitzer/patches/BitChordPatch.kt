@@ -24,7 +24,7 @@ import java.util.logging.Logger
 import org.ungoogled.patches.shared.addInstructionsAtLabel
 import org.w3c.dom.Element
 
-private val log = Logger.getLogger("BitChord")
+private val log = Logger.getLogger("modern Design")
 
 // Shared bytecode only. Selecting just the theme does not install a location service or start Blitzer.de.
 internal val mapsViews = bytecodePatch(description = "Platform views for the Maps theme and card.") {
@@ -33,7 +33,7 @@ internal val mapsViews = bytecodePatch(description = "Platform views for the Map
 
 private var themeApplication: String? = null
 
-private val bitChordSurfaces = resourcePatch(description = "BitChord surfaces, shapes and typography.") {
+private val bitChordSurfaces = resourcePatch(description = "modern Design surfaces, shapes and typography.") {
     execute {
         document("AndroidManifest.xml").use { manifest ->
             val app = manifest.getElementsByTagName("application").item(0) as Element
@@ -44,15 +44,15 @@ private val bitChordSurfaces = resourcePatch(description = "BitChord surfaces, s
         decode("res/values*/colors.xml", "res/values*/dimens.xml", "res/values*/styles.xml",
             "res/drawable*", "res/color*", "res/layout*")
         val changed = BitChordResources.apply(this["res"])
-        if (changed > 0) log.info("BitChord: updated $changed Maps resource files")
-        else log.warning("BitChord: no matching resources in this Maps build")
+        if (changed > 0) log.info("modern Design: updated $changed Maps resource files")
+        else log.warning("modern Design: no matching resources in this Maps build")
     }
 }
 
 @Suppress("unused")
 val bitChordPatch = bytecodePatch(
-    name = "BitChord for Maps",
-    description = "BitChord für Google Maps in Hell und Dunkel. Gestaltet Suche, Orte, Routenplanung, " +
+    name = "modern Design",
+    description = "modern Design für Google Maps in Hell und Dunkel. Gestaltet Suche, Orte, Routenplanung, " +
         "Navigation, Menüs und Dialoge mit abgestuften Flächen, Typografie und schwebender Startleiste. " +
         "Die verfügbaren Elemente hängen von der Maps-Version ab. Kartendaten und Verkehrsfarben bleiben erhalten.",
     default = true,
@@ -61,15 +61,15 @@ val bitChordPatch = bytecodePatch(
     dependsOn(mapsViews, bitChordSurfaces)
     execute {
         runCatching { hookStart(themeApplication, "${PKG}MapsAppearance;->install(Landroid/content/Context;)V") }
-            .onFailure { log.warning("BitChord: application styling unavailable: $it") }
+            .onFailure { log.warning("modern Design: application styling unavailable: $it") }
         // Treat the home bar independently. Its absence on tablets or a new Maps release must
         // never break patching or prevent the day and night resource passes.
-        runCatching { homeBar() }.onFailure { log.warning("BitChord: home bar unavailable: ${it.message}") }
+        runCatching { homeBar() }.onFailure { log.warning("modern Design: home bar unavailable: ${it.message}") }
     }
     finalize {
         // After optional AMOLED hooks have matched their own unmodified fingerprints.
-        runCatching { composePalette() }.onFailure { log.warning("BitChord: Compose palette unavailable: $it") }
-        runCatching { colourTokens() }.onFailure { log.warning("BitChord: dynamic colours unavailable: $it") }
+        runCatching { composePalette() }.onFailure { log.warning("modern Design: Compose palette unavailable: $it") }
+        runCatching { colourTokens() }.onFailure { log.warning("modern Design: dynamic colours unavailable: $it") }
     }
 }
 
@@ -148,7 +148,7 @@ private fun BytecodePatchContext.colourTokens() {
             sites++
         }
     }
-    log.info("BitChord: $sites dynamic palette hooks in ${owners.size} Maps resolvers")
+    log.info("modern Design: $sites dynamic palette hooks in ${owners.size} Maps resolvers")
 }
 
 
@@ -199,5 +199,5 @@ private fun BytecodePatchContext.composePalette() {
             sites++
         }
     }
-    log.info("BitChord: $sites colour literals in ${palettes.size} Maps palette tables")
+    log.info("modern Design: $sites colour literals in ${palettes.size} Maps palette tables")
 }

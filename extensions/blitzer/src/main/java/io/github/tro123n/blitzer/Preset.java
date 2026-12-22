@@ -1,111 +1,79 @@
 package io.github.tro123n.blitzer;
 
-import android.content.Context;
 import android.content.SharedPreferences;
 
 /**
- * The settings a skipped setup starts with: what the patch's author drives with (his settings file of 6 Dec 2026) --
- * Blitzer.de and Waze on, cameras and police everywhere, hazards on the map only, no chime but vibration, the drive
- * mode by itself from 20 km/h as a navigation, the card light or dark as Maps and 60 % opaque at the right edge, no
- * speed limit of OpenStreetMap's, the last 300 m before a camera in the fourth colour -- the preview's reach by itself
- * (by the speed, as everyone's since 2.33). Only what was not chosen yet is set: a setup
- * skipped later again changes nothing chosen before. Its own state (crash guards, migrations, the last view, what
- * Waze's other patch had) is not part of it.
+ * User choices for a new installation. App.migrate writes them once, before the first settings read and
+ * the setup wizard. Session identifiers, download state and migration markers belong to the device.
  */
 final class Preset {
     private Preset() {}
 
-    /** Key, type ("b", "i", "f"), value. */
-    private static final String[][] SKIPPED = {
-            {BlitzerDe.KEY_ON, "b", "true"},
-            {BlitzerDe.KEY_SHOW, "i", "63"},
-            {BlitzerDe.KEY_CARD_KINDS, "i", "63"},
-            {BlitzerDe.KEY_WARN_KINDS, "i", "63"},
-            {BlitzerDe.KEY_HAZARDS, "i", "1023"},
-            {BlitzerDe.KEY_CARD_HAZARDS, "i", "0"},
-            {BlitzerDe.KEY_WARN_HAZARDS, "i", "0"},
-            {BlitzerDe.KEY_CHIME, "b", "false"},
-            {BlitzerDe.KEY_VIBRATE, "b", "true"},
-            {BlitzerDe.KEY_FLASH, "b", "false"},
-            {BlitzerDe.KEY_GLOW, "b", "false"},
-            {BlitzerDe.KEY_BADGE, "b", "true"},
-            {BlitzerDe.KEY_LEAD, "i", "0"},
-            {BlitzerDe.KEY_STRETCH, "i", "3"},
-            {BlitzerDe.KEY_STRETCH_COLOR, "i", "3"},
-            {BlitzerDe.KEY_AVOID_CLOSURES, "b", "false"},
-            {BlitzerDe.KEY_CLOSURE_LINES, "b", "true"},
-            {BlitzerDe.KEY_PERF, "b", "true"},
-            {BlitzerDe.KEY_CARD_LOOK, "i", "0"},
-            {BlitzerDe.KEY_CARD_ALPHA, "i", "3"},
-            {BlitzerDe.KEY_CHIP_X, "f", "1"},
-            {BlitzerDe.KEY_CHIP_Y, "f", "0.23520924"},
-            {BlitzerDe.KEY_CHIP_NAV_X, "f", "1"},
-            {BlitzerDe.KEY_CHIP_NAV_Y, "f", "0.16414142"},
-            {BlitzerDe.KEY_DRIVE_HOW, "i", "2"},
-            {BlitzerDe.KEY_DRIVE_STYLE, "i", "1"},
-            {SpeedLimit.KEY_SHOW, "b", "false"},
-            {SpeedLimit.KEY_TONE, "i", "3"},
-            {SpeedLimit.KEY_X, "f", "0.03616352"},
-            {SpeedLimit.KEY_Y, "f", "0.75144303"},
-            {WazeAlerts.KEY_ON, "b", "true"},
-            {WazeAlerts.KEY_MAP, "b", "true"},
-            {WazeHost.KEY_ONLY, "b", "true"},
-    };
-
-    /** The setup skipped: the settings above wherever nothing was chosen yet; Waze as they say. Returns how many were set. */
-    static int skipped(Context c) {
-        SharedPreferences p = BlitzerDe.prefs(c);
-        SharedPreferences.Editor e = p.edit();
-        int n = 0;
-        for (String[] s : SKIPPED) {
-            if (p.contains(s[0])) continue;
-            switch (s[1]) {
-                case "b": e.putBoolean(s[0], Boolean.parseBoolean(s[2])); break;
-                case "i": e.putInt(s[0], Integer.parseInt(s[2])); break;
-                default: e.putFloat(s[0], Float.parseFloat(s[2])); break;
-            }
-            n++;
-        }
-        e.apply();
-        BlitzerDe.log("setup skipped: " + n + " settings from the preset");
-        try {
-            WazeHost.apply(c);   // Waze's alerts by Blitzer.de alone: the other patch's Waze switches off (kept to come back)
-        } catch (Throwable t) {
-            BlitzerDe.log("preset waze: " + t);
-        }
-        BlitzerDe.settingsChanged(c);
-        // The speed limit sign at the preset's place now (it is put on Maps once and stays where it was).
-        BlitzerDe.MAIN.post(SpeedLimit::forget);
-        return n;
+    static void install(SharedPreferences.Editor e) {
+        e.putBoolean(BlitzerDe.KEY_ON, true)
+                .putBoolean(BlitzerDe.KEY_MAP, true)
+                .putInt(BlitzerDe.KEY_SHOW, BlitzerDe.SHOW_ALL)
+                .putInt(BlitzerDe.KEY_CARD_KINDS, BlitzerDe.SHOW_ALL)
+                .putInt(BlitzerDe.KEY_WARN_KINDS, BlitzerDe.SHOW_ALL)
+                .putInt(BlitzerDe.KEY_HAZARDS, BlitzerDe.H_ALL)
+                .putInt(BlitzerDe.KEY_CARD_HAZARDS, BlitzerDe.H_ALL)
+                .putInt(BlitzerDe.KEY_WARN_HAZARDS, 0)
+                .putBoolean(BlitzerDe.KEY_CHIME, false)
+                .putBoolean(BlitzerDe.KEY_VOICE, true)
+                .putBoolean(BlitzerDe.KEY_VIBRATE, true)
+                .putBoolean(BlitzerDe.KEY_FLASH, false)
+                .putBoolean(BlitzerDe.KEY_GLOW, false)
+                .putBoolean(BlitzerDe.KEY_BADGE, true)
+                .putInt(BlitzerDe.KEY_LEAD, 0)
+                .putInt(BlitzerDe.KEY_STRETCH, 3)
+                .putInt(BlitzerDe.KEY_STRETCH_COLOR, 3)
+                .putBoolean(BlitzerDe.KEY_AVOID_CLOSURES, false)
+                .putBoolean(BlitzerDe.KEY_AVOID_BUTTON, false)
+                .putBoolean(BlitzerDe.KEY_CLOSURE_LINES, true)
+                .putBoolean(BlitzerDe.KEY_SEARCH_BUTTON, true)
+                .putInt(Notices.KEY, Notices.ALL)
+                .putString(Notices.CUSTOM, "")
+                .putBoolean(BlitzerDe.KEY_CARD_BURST, false)
+                .putInt(BlitzerDe.KEY_CARD_LOOK, 1)
+                .putInt(BlitzerDe.KEY_CARD_ALPHA, 3)
+                .putInt(BlitzerDe.KEY_DRIVE_HOW, 0)
+                .putInt(BlitzerDe.KEY_DRIVE_STYLE, 1)
+                .putInt(BlitzerDe.KEY_DRIVE_BUTTON_AT, 3)
+                .putBoolean(BlitzerDe.KEY_BACKGROUND, true)
+                .putBoolean(BlitzerDe.KEY_SERVICE, true)
+                .putBoolean(BlitzerDe.KEY_POCKET, false)
+                .putBoolean(BlitzerDe.KEY_PERF, true)
+                .putBoolean(BlitzerDe.KEY_LIVE, true)
+                .putBoolean(BlitzerDe.KEY_APP, true)
+                .putBoolean(BlitzerDe.KEY_FALLBACK, true)
+                .putBoolean(BlitzerDe.KEY_COMMENTS, true)
+                .putBoolean(Messradar.SHARE, true)
+                .putBoolean(Messradar.NUMBERS, true)
+                .putBoolean(SpeedLimit.KEY_SHOW, false)
+                .putBoolean(SpeedLimit.KEY_MAPS, false)
+                .putInt(SpeedLimit.KEY_TONE, 3)
+                .putBoolean(WazeAlerts.KEY_ON, false)
+                .putBoolean(WazeAlerts.KEY_MAP, true)
+                .putBoolean(WazeAlerts.KEY_START, false)
+                .putBoolean(WazeHost.KEY_ONLY, false);
+        positions(e);
     }
 
-    /** Kept while the setup is open: still there at a start, it was left open and Maps ended (no ✕, no skip). */
-    static final String KEY_PENDING = "blitzer_setup_pending";
+    private static final float MAP_TOP = 0.29545453f, NAV_TOP = 0.2579365f;
 
-    static void opened(Context c) {
-        BlitzerDe.prefs(c).edit().putBoolean(KEY_PENDING, true).apply();
+    /** Expanded card in map and guidance mode, and the optional speed limit sign. */
+    static void positions(SharedPreferences.Editor e) {
+        cardPosition(e);
+        e.putFloat(SpeedLimit.KEY_X, 0.018081762f).putFloat(SpeedLimit.KEY_Y, 0.8322511f);
     }
 
-    static void closed(Context c) {
-        BlitzerDe.prefs(c).edit().remove(KEY_PENDING).apply();
+    static void cardPosition(SharedPreferences.Editor e) {
+        e.putFloat(BlitzerDe.KEY_CHIP_X, 1f).putFloat(BlitzerDe.KEY_CHIP_Y, MAP_TOP)
+                .putFloat(BlitzerDe.KEY_CHIP_NAV_X, 1f).putFloat(BlitzerDe.KEY_CHIP_NAV_Y, NAV_TOP);
     }
 
-    /** At Maps' start: a setup left open last time (gone home, Maps ended) counts as skipped -- the preset then. */
-    static void leftOpen(Context c) {
-        try {
-            if (!BlitzerDe.prefs(c).getBoolean(KEY_PENDING, false)) return;
-            closed(c);
-            BlitzerDe.log("setup: left open last time, taken as skipped");
-            skipped(c);
-        } catch (Throwable t) {
-            BlitzerDe.log("preset: " + t);
-        }
-    }
-
-    /** For the tests: the preset's keys. */
-    static String[] keys() {
-        String[] k = new String[SKIPPED.length];
-        for (int i = 0; i < k.length; i++) k[i] = SKIPPED[i][0];
-        return k;
+    static boolean defaultCardPosition(SharedPreferences p) {
+        return p.getFloat(BlitzerDe.KEY_CHIP_X, -1) == 1f && p.getFloat(BlitzerDe.KEY_CHIP_Y, -1) == MAP_TOP
+                && p.getFloat(BlitzerDe.KEY_CHIP_NAV_X, -1) == 1f && p.getFloat(BlitzerDe.KEY_CHIP_NAV_Y, -1) == NAV_TOP;
     }
 }

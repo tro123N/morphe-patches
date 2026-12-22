@@ -140,13 +140,13 @@ val microgSupportPatch = bytecodePatch(
     name = "Add microG-RE support",
     description = "Builds microG Maps, a separate app that signs in to your Google account through microG-RE " +
         "(MicroG-RE or ReVanced GmsCore). Not for root installs; for original microG, use Add original microG support.",
-    default = false,
+    default = true,
 ) {
     compatibleWith(COMPATIBILITY_MAPS)
     category("microG-RE")
     // A mount install keeps stock Maps' manifest, so microG never learns whom to vouch for.
     availability(AvailabilityResolver { installer, _ ->
-        if (installer == InstallerType.MOUNT) PatchAvailability.UNAVAILABLE else PatchAvailability.DISABLED
+        if (installer == InstallerType.MOUNT) PatchAvailability.UNAVAILABLE else PatchAvailability.ENABLED
     })
     // Shapes.wrap starts the microG notice (missing, or keeping the account from Maps), the
     // location-source switch reads microgPatched(), and Shapes.processStart decides where Play

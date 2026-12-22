@@ -10,6 +10,7 @@ public class PlaceTest {
         android.util.Log.QUIET = true;
 
         worksBadge();
+        composeColumn();
 
         // The navigation screen from the report: green banner down to 395, Maps' column of six round buttons on the
         // right from 1060 down, the card at 35 % (850) -- with the dot's explanation open it is 510 px high.
@@ -93,6 +94,43 @@ public class PlaceTest {
             System.exit(1);
         }
         System.out.println("PlaceTest passed");
+    }
+
+    private static void composeColumn() {
+        // Maps 26.44, 1080 x 2400, 420 dpi. The Layers touch target in the emulator UI dumps
+        // starts at (930,330) on the map and (930,446) in route preview. Its enclosing View is
+        // the size of the whole map and exposes none of those buttons to getChildAt().
+        for (int header : new int[]{307, 423}) {
+            List<int[]> seen = new ArrayList<>();
+            seen.add(new int[]{911, 1093, 1038, 1220}); // the lower cluster is on a different axis
+            seen.add(new int[]{923, 1293, 1049, 1419}); // close in the sheet
+            BlitzerBanner.addLayers(seen, 1080, header, 1262, 2.625f);
+            List<int[]> kept = new ArrayList<>();
+            int[] col = BlitzerBanner.column(seen, kept, 32, 16, 42);
+            int y = header == 307 ? 330 : 446;
+            DownloadTest.check("Layers, measured from header " + header, col != null && kept.size() == 1
+                    && col[0] == 126 && col[1] == 993 && col[2] == 168 && Math.abs(kept.get(0)[1] - y) <= 1);
+            int[] place = BlitzerBanner.slot(kept, col[0], col[1], col[2], 772, header + 21, 1241, 720,
+                    new ArrayList<>(), 21);
+            DownloadTest.check("folded at Layers' x, exactly one step below it", place != null
+                    && place[0] == 930 && place[2] == 1056 && Math.abs(place[1] - y - 168) <= 1);
+            DownloadTest.check("a raised sheet leaves no room for that button",
+                    BlitzerBanner.slot(kept, col[0], col[1], col[2], 772, header + 21, place[3] - 1, 720,
+                            new ArrayList<>(), 21) == null);
+        }
+        List<int[]> nativeSeen = new ArrayList<>();
+        nativeSeen.add(new int[]{322, 108, 368, 154});
+        BlitzerBanner.addLayers(nativeSeen, 384, 100, 520, 1f);
+        DownloadTest.check("a real control is never doubled", nativeSeen.size() == 1 && nativeSeen.get(0)[0] == 322);
+        List<int[]> landscape = new ArrayList<>();
+        // The safe right edge of a landscape window is inset from its physical right edge.
+        BlitzerBanner.addLayers(landscape, 760, 54, 350, 1f);
+        DownloadTest.check("landscape: measure from the safe edge", landscape.size() == 1
+                && landscape.get(0)[2] == 751 && landscape.get(0)[1] == 63);
+        List<int[]> none = new ArrayList<>();
+        BlitzerBanner.addLayers(none, 360, 0, 540, 1f);
+        BlitzerBanner.addLayers(none, 360, 80, 110, 1f);
+        DownloadTest.check("no anchor for a missing header or a covered map", none.isEmpty());
     }
 
     private static void worksBadge() {

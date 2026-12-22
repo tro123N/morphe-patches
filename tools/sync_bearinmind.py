@@ -3,8 +3,8 @@
 
 Usage: tools/sync_bearinmind.py <bearinmind checkout> <tag>
 
-What is taken, each time anew (the copies here are replaced whole, with two design defaults applied on import):
-  - patches/src/main/kotlin/org/ungoogled/patches/maps and .../shared, whole;
+What is taken, each time anew (the copies here are replaced whole, with this bundle’s exclusions and defaults):
+  - patches/src/main/kotlin/org/ungoogled/patches/maps and .../shared, except the excluded features below;
   - from other packages, what those import: the file declaring each imported name, and in turn the files of its
     package declaring the names it uses without an import;
   - extensions/extension (the Maps extension, with its compile-only stub), whole.
@@ -55,9 +55,35 @@ def in_roots(p):
     return any(str(p).startswith(str(src_pkg / r) + '/') for r in ROOTS)
 
 
+# Only remove the public zoom patch. Power saving still needs NavigationCameraHook.
+# The separate speed integrations (including their two private hooks) are not shipped.
+EXCLUDED = {
+    'maps/ui/rectangle/RectangleShapesPatch.kt',
+    'maps/ui/navzoom/NavigationZoomControlsPatch.kt',
+    'maps/ui/speed/FlockAvoidPatch.kt',
+    'maps/ui/speed/FlockCamerasPatch.kt',
+    'maps/ui/speed/SpeedCamerasPatch.kt',
+    'maps/ui/speed/SpeedingChimePatch.kt',
+    'maps/ui/speed/WazeAlertsPatch.kt',
+    'maps/ui/speed/WazeFeaturesRowPatch.kt',
+    'maps/ui/speed/NavigationMuteHook.kt',
+}
+DEFAULTS = {
+    'maps/ui/black/BlackThemePatch.kt': True,
+    'maps/ui/lightmap/LightMapPatch.kt': False,
+    'maps/network/ProxyPatch.kt': False,
+    'maps/microg/MicrogSupportPatch.kt': True,
+}
+
+
 chosen = set()
 for root in ROOTS:
-    chosen |= {p for p in (src_pkg / root).rglob('*.kt')}
+    chosen.update((src_pkg / root).rglob('*.kt'))
+excluded = {src_pkg / path for path in EXCLUDED}
+chosen -= excluded
+for path in DEFAULTS:
+    if src_pkg / path not in chosen:
+        sys.exit(f'Missing Maps patch: {path}. Check the upstream selection before syncing.')
 todo = list(chosen)
 while todo:
     f = todo.pop()
@@ -82,7 +108,7 @@ while todo:
         words = set(WORD.findall(text))
         wanted += [p for p in sorted(f.parent.glob('*.kt')) if p != f and decls(p) & words]
     for p in wanted:
-        if p not in chosen:
+        if p not in chosen and p not in excluded:
             if is_patch_file(p) and not in_roots(p):
                 print(f'note: {p.relative_to(src_pkg)} declares patches')
             chosen.add(p)
@@ -95,10 +121,19 @@ def tree(base, files):
 
 def bundle_file(p):
     data = p.read_bytes()
-    # The BitChord theme follows Maps' appearance and needs its tab row.
-    # Only alter defaults. A user's explicit settings always take priority.
-    if p.as_posix().endswith('/maps/ui/black/BlackThemePatch.kt'):
-        return data.replace(b'default = true,', b'default = false,', 1)
+    if p.is_relative_to(src_pkg) and (path := p.relative_to(src_pkg).as_posix()) in DEFAULTS:
+        # Fail before copying if upstream changed the declaration. Newer Manager versions
+        # prefer the availability resolver over the static default. Keep root mount excluded.
+        if len(re.findall(rb'(?m)^    default = (?:true|false),', data)) != 1:
+            sys.exit(f'Unknown patch default in {path}')
+        default = b'true' if DEFAULTS[path] else b'false'
+        data = re.sub(rb'(?m)^    default = (?:true|false),', b'    default = ' + default + b',', data)
+        if path == 'maps/microg/MicrogSupportPatch.kt':
+            mount = b'if (installer == InstallerType.MOUNT) PatchAvailability.UNAVAILABLE else PatchAvailability.'
+            if data.count(mount) != 1:
+                sys.exit(f'Unknown microG availability in {path}')
+            data = data.replace(mount + b'DISABLED', mount + b'ENABLED')
+        return data
     if p.as_posix().endswith('/org/ungoogled/ui/Shapes.java'):
         data = data.replace(b"// Shown by default in microG Maps: the You and Contribute tabs hold the account's\n"
                             b"        // saved lists and contributions.",
@@ -122,8 +157,6 @@ def copy_set(src_base, dst_base, files):
     return changed
 
 
-# This bundle keeps Maps' round controls, including after daily sync.
-chosen.discard(src_pkg / 'maps/ui/rectangle/RectangleShapesPatch.kt')
 changed = copy_set(src_pkg, DST / PKG, chosen)
 ext_src = SRC / 'extensions/extension'
 ext_files = [p for p in ext_src.rglob('*') if p.is_file() and 'build' not in p.relative_to(ext_src).parts
@@ -136,9 +169,9 @@ info.parent.mkdir(exist_ok=True)
 text = (f'bearinmind patches {TAG} ({commit})\n'
         'Source: https://github.com/bearinmindcat/morphe-patches -- GPLv3, by bearinmindcat.\n'
         'Copied by tools/sync_bearinmind.py: patches/src/main/kotlin/org/ungoogled/patches/{maps,shared} (and what they '
-        'import), extensions/extension. Theme and tab defaults adapted during import.\n')
+        'import), extensions/extension. Patch exclusions, selection and tab defaults applied during import.\n')
 old = info.read_text() if info.exists() else ''
-if old.splitlines()[:1] != text.splitlines()[:1]:
+if old != text:
     info.write_text(text)
     changed = True
 print(f'{len(chosen)} patch files, {len(ext_files)} extension files')

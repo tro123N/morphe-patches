@@ -18,10 +18,18 @@ final class Backup {
     private Backup() {}
 
     /** Kept for the patch itself, not a choice: never written into nor read from a file. */
-    private static boolean internal(String key) {
+    static boolean internal(String key) {
         // What bearinmind's Waze switches were before ours took them over: this phone's own, never another's.
-        return key.startsWith("blitzer_stats") || key.contains("guard") || key.contains("crash") || key.contains("_last")
-                || key.startsWith("waze_their_") || key.equals(Preset.KEY_PENDING) || key.equals("blitzer_learn_later")
+        return key.startsWith("blitzer_stats") || key.contains("guard") || key.contains("crash")
+                || (key.contains("_last") && !key.equals(BlitzerDe.KEY_LAST_AGAIN))
+                || key.startsWith("waze_their_") || key.equals("blitzer_setup_pending") || key.equals("blitzer_learn_later")
+                || key.equals("blitzer_app_session") || key.equals("blitzer_app_identity") || key.startsWith("blitzer_app_static_")
+                || key.startsWith("blitzer_offline_") || key.startsWith("blitzer_view_") || key.startsWith("blitzer_fps_")
+                || key.equals("blitzer_migrated") || key.equals("blitzer_card_maps_look") || key.equals("blitzer_lines_back")
+                || key.equals("blitzer_one_warning") || key.equals("blitzer_avoid_on_demand") || key.equals("waze_alerts_from")
+                // Old preview range and the retired floating trip button have no controls anymore.
+                || key.equals("blitzer_badge_range") || key.equals("blitzer_trip_button")
+                || key.equals("blitzer_trip_x") || key.equals("blitzer_trip_y")
                 || key.contains("cache") || key.equals(BlitzerSettings.KEY_SETUP_DONE) || key.contains("muted_until")
                 || key.startsWith("blitzer_update_") && !key.equals(Update.KEY_CHECK);
     }
@@ -82,6 +90,7 @@ final class Backup {
         } catch (Throwable t) {
             BlitzerDe.log("backup waze: " + t);
         }
+        if (prefs.has(SpeedLimit.KEY_X) || prefs.has(SpeedLimit.KEY_Y)) SpeedLimit.forget();
         BlitzerDe.settingsChanged(c);
         return n;
     }

@@ -443,17 +443,14 @@ public final class BlitzerDe {
     /** The screen-off guard (Pocket): on, its pattern, and when (0: screen off or locked, 1: always). */
     static volatile boolean POCKET;
     static volatile int POCKET_PATTERN, POCKET_WHEN;
-    /** The card's look: 0 as Maps is (dark in Maps' dark mode and, navigating, after sunset where you drive; the default),
-     *  1 dark, 2 light, 3 dark while navigating. */
+    /** The card's look: 0 as Maps is (dark in Maps' dark mode and, navigating, after sunset where you drive),
+     *  1 dark (new installs), 2 light, 3 dark while navigating. */
     static volatile int CARD_LOOK;
     /** Until when closures are steered around though the setting is off: the card's button was tapped. */
     static volatile long closuresForcedUntil;
     /** Whether the data comes from Blitzer.de's own app (its key and servers) instead of the website's map API. */
     static volatile boolean APP = true;
-    /**
-     * Optional: after the app's servers fail, the website answers instead. Off unless switched on: the website's grouped
-     * answers load slowly -- the reason for the app source in the first place.
-     */
+    /** Optional website fallback after the app's servers fail. Enabled on new installs. */
     static volatile boolean FALLBACK;
     /** After the app's servers fail, the website answers for this long before the app is tried again. */
     private static final long APP_FALLBACK_MS = 5 * 60_000L;
@@ -757,7 +754,7 @@ public final class BlitzerDe {
         NavPins.CAMERA_SCALE = NavPins.CAMERA_SCALES[choice(c, KEY_NAV_CAM_SIZE, NavPins.CAMERA_SCALES.length, 1)];
         if (!p.getBoolean("blitzer_card_maps_look", false)) {
             // 2.29: the card looks like Maps' own -- once, for who had the patch before: its look as Maps is and opaque
-            // (both can be set again). A new install only notes it: its setup (or the preset, skipped) decides.
+            // (both can be set again). A new install keeps its preset.
             SharedPreferences.Editor e = p.edit().putBoolean("blitzer_card_maps_look", true);
             if (p.getBoolean(BlitzerSettings.KEY_SETUP_DONE, false)) e.putInt(KEY_CARD_LOOK, 0).putInt(KEY_CARD_ALPHA, 0);
             e.apply();
@@ -801,7 +798,7 @@ public final class BlitzerDe {
         POCKET = pref(c, KEY_POCKET);
         POCKET_PATTERN = choice(c, KEY_POCKET_PATTERN, 3, 0);
         POCKET_WHEN = choice(c, KEY_POCKET_WHEN, 2, 0);
-        CARD_LOOK = choice(c, KEY_CARD_LOOK, 3, 0);
+        CARD_LOOK = choice(c, KEY_CARD_LOOK, 4, 0);
         if (!p.getBoolean("blitzer_lines_back", false)) {
             // Up to 2.4.1 the crash guard switched the lines off for good when Maps closed while drawing: once on again.
             p.edit().putBoolean(KEY_CLOSURE_LINES, true).putBoolean("blitzer_lines_back", true).apply();

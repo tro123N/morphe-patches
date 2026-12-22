@@ -1188,8 +1188,8 @@ final class Fr {
         M.put("Seit dem Start %s Mal eine Warnung der Gegenrichtung weggelassen", "Depuis le démarrage, %s avertissements du sens opposé ignorés");
         M.put("Datenquelle: Blitzer.de-App", "Source des données : application Blitzer.de");
         M.put("Kommentare anzeigen und schreiben", "Afficher et écrire des commentaires");
-        M.put("Lädt die Kommentare zu einer Meldung und erlaubt, direkt aus Maps zu kommentieren. Kommentare sind öffentlich bei Blitzer.de. Standard: aus.",
-                "Charge les commentaires d’un signalement et permet de commenter directement depuis Maps. Les commentaires sont publics sur Blitzer.de. Par défaut : désactivé.");
+        M.put("Lädt die Kommentare zu einer Meldung und erlaubt, direkt aus Maps zu kommentieren. Kommentare sind öffentlich bei Blitzer.de.",
+                "Charge les commentaires d’un signalement et permet de commenter directement depuis Maps. Les commentaires sont publics sur Blitzer.de.");
         M.put("Kommentare", "Commentaires");
         M.put("Kommentare werden geladen …", "Chargement des commentaires …");
         M.put("Was siehst du vor Ort?", "Que vois-tu sur place ?");

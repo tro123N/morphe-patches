@@ -2,8 +2,8 @@ group = "io.github.tro123n"
 
 patches {
     about {
-        name = "Blitzer.de for Google Maps + bearinmind"
-        description = "BitChord-Design und Blitzer.de in Google Maps mit Messradar, Live-Blitzern, Gefahren, Staus und Sperrungen auf der Karte, Warnungen auf der Route, Sperrungen umfahren, Fahrmodus, optional Waze-Meldungen. Enthaelt alle Google-Maps-Patches von bearinmind (GPLv3, github.com/bearinmindcat/morphe-patches), taeglich automatisch aktuell gehalten - den bearinmind-Bundle dann nicht zusaetzlich fuer Maps auswaehlen."
+        name = "Blitzer.de and modern Design for Google Maps"
+        description = "Blitzer.de und modern Design für Google Maps mit Messradar, Kartenpins, Routenwarnungen und Fahrmodus. Enthält ausgewählte Google-Maps-Patches von bearinmind (GPLv3, github.com/bearinmindcat/morphe-patches). Für Maps nur diese Quelle auswählen."
         source = "git@github.com:tro123N/morphe-patches.git"
         author = "tro123N"
         contact = "https://github.com/tro123N/morphe-patches/issues"

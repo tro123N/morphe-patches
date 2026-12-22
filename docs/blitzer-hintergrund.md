@@ -18,9 +18,9 @@ In den Blitzer.de-Einstellungen von Maps unter **Blitzer.me im Hintergrund → W
 | Auswahl | Was bei einem App-Wechsel oder gesperrtem Bildschirm passiert |
 | --- | --- |
 | Nur bei sichtbarer Karte | Die Warnungen pausieren, sobald Maps den Vordergrund verlässt oder das Display gesperrt ist. |
-| Auch bei laufender Navigation | Die Warnungen begleiten eine von Maps erkannte Zielführung. Dies ist die Voreinstellung bei einer Neuinstallation. |
+| Auch bei laufender Navigation | Die Warnungen begleiten eine von Maps erkannte Zielführung. |
 | Navigation und gesperrter Bildschirm | Beim Sperren aus Maps bleibt der Standortdienst auch ohne Route aktiv. Beim Wechsel in eine andere App ohne Navigation beendet er sich nach einer kurzen Übergangszeit. |
-| Auch ohne Route und in anderen Apps | Einmal Maps öffnen. Der Standortdienst bleibt beim Sperren und beim Wechsel in andere Apps aktiv. Dazu ist keine Route nötig. |
+| Auch ohne Route und in anderen Apps | Einmal Maps öffnen. Der Standortdienst bleibt beim Sperren und beim Wechsel in andere Apps aktiv. Dazu ist keine Route nötig. Dies ist die Voreinstellung bei einer Neuinstallation. |
 
 Für die letzten beiden Modi startet Maps einen sichtbaren Android-Standortdienst. Ausdrücklich gespeicherte Einstellungen für Hintergrunddienst, Vibration und Benachrichtigungen bleiben beim Update erhalten. Wer den früheren voreingestellten Wächter ohne eigene Auswahl verwendet hat, muss den gewünschten Modus einmal auswählen.
 
@@ -37,7 +37,7 @@ Ohne Navigation im Hintergrund sinkt die GPS-Abfragerate nach zehn Minuten Still
 
 ## Daten und Anzeige
 
-**Datenquelle → App-Quelle verwenden** wählt die App-Datenbanken mit ergänzenden Kartendaten. **Website als Ersatz** ist optional und standardmäßig aus. Bei einem Ausfall zeigt **Aktive Quelle** den Ersatz und die verbleibende Zeit bis zum nächsten App-Versuch. Serverpausen bleiben wirksam. Die Quelle gibt den Weg für neue Anfragen an. Bereits geladene Meldungen können weiterhin sichtbar sein.
+**Datenquelle → App-Quelle verwenden** wählt die App-Datenbanken mit ergänzenden Kartendaten. **Website als Ersatz** ist bei einer Neuinstallation eingeschaltet. Bei einem Ausfall zeigt **Aktive Quelle** den Ersatz und die verbleibende Zeit bis zum nächsten App-Versuch. Serverpausen bleiben wirksam. Die Quelle gibt den Weg für neue Anfragen an. Bereits geladene Meldungen können weiterhin sichtbar sein.
 
 Beim Routenvergleich setzt der Haken aktuelle Daten für die ganze gewählte Route voraus. Während der Fahrt bezieht sich eine Kilometerangabe nur auf den geprüften Abschnitt. Auch vollständige Daten können Meldungen vermissen. Verbindungsfehler werden kurz erklärt, ohne das Kästchen bei jedem Standortwechsel neu zu öffnen.
 

@@ -53,7 +53,6 @@ final class App {
         try {
             Gps.refresh(a);
             WazeHost.apply(a);
-            Preset.leftOpen(a);
         } catch (Throwable t) {
             android.util.Log.w(TAG, "start", t);
         }
@@ -103,7 +102,7 @@ final class App {
      * The first start after updating from the bundle this patch came from: its Blitzer.de and Waze settings move
      * over, so nothing has to be set again.
      */
-    private static void migrate(Context c) {
+    static void migrate(Context c) {
         SharedPreferences mine = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (mine.getBoolean(KEY_MIGRATED, false)) return;
         SharedPreferences.Editor e = mine.edit();
@@ -125,6 +124,9 @@ final class App {
                 } else continue;
                 copied++;
             }
+            // Write the preset and the migration marker atomically. An upgrade keeps its existing
+            // values, including the old defaults for options the user never touched.
+            if (copied == 0) Preset.install(e);
         }
         e.putBoolean(KEY_MIGRATED, true).apply();
         if (copied > 0) android.util.Log.i(TAG, copied + " settings copied over");

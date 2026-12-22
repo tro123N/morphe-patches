@@ -132,30 +132,6 @@ public final class BlitzerSettings extends Activity {
         if (androidRow != null) updateText(androidRow, systemSummary());
     }
 
-    /** On the setup page, and whether it was gone through to its end ("Los geht's"). */
-    private boolean onSetup, setupFinished;
-
-    /**
-     * Leaving the setup before its end -- "Überspringen", the ✕, the back gesture: the preset wherever nothing was
-     * chosen yet (Preset); what was chosen on the pages gone through stays.
-     */
-    @Override
-    public void finish() {
-        if (onSetup) {
-            boolean skipped = !setupFinished;
-            onSetup = false;
-            Preset.closed(this);
-            if (skipped) {
-                try {
-                    Preset.skipped(this);
-                } catch (Throwable t) {
-                    BlitzerDe.log("preset: " + t);
-                }
-            }
-        }
-        super.finish();
-    }
-
     @Override
     protected void onPause() {
         super.onPause();
@@ -211,9 +187,6 @@ public final class BlitzerSettings extends Activity {
         headerTitle = title;
         // The setup comes once: shown is enough (skipped or finished); it can be started again on the main page.
         if (PAGE_BLITZER_SETUP.equals(page)) BlitzerDe.prefs(this).edit().putBoolean(KEY_SETUP_DONE, true).apply();
-        onSetup = PAGE_BLITZER_SETUP.equals(page);
-        // Left open and never closed (Maps ended meanwhile): the next start counts it as skipped (Preset.leftOpen).
-        if (onSetup) Preset.opened(this);
         header.addView(title, new FrameLayout.LayoutParams(-2, -2, Gravity.START | Gravity.CENTER_VERTICAL));
         View close = Glass.symbol(this, Icons.CLOSE, text(), 23);
         close.setBackground(new android.graphics.drawable.RippleDrawable(
@@ -608,20 +581,27 @@ public final class BlitzerSettings extends Activity {
         body.addView(row);
     }
 
-    /** A position choice; choosing one forgets where the view was moved to ([keyX], [keyY]). */
-    private void positionChoice(LinearLayout body, String key, String label, String[] labels, int fallback, String keyX, String keyY) {
-        boolean moved = BlitzerDe.prefs(this).getFloat(keyX, -1) >= 0;
-        LinearLayout row = rowBase(label, moved ? BlitzerDe.t("Selbst verschoben", "Moved by you") : labels[BlitzerDe.choice(this, key, labels.length, fallback)]);
+    /** Preset positions apply to both the map and navigation. A manual drag can override either. */
+    private TextView cardPositionChoice(LinearLayout body) {
+        SharedPreferences p = BlitzerDe.prefs(this);
+        String label = BlitzerDe.t("Position des Kästchens", "Card position");
+        String[] labels = BlitzerDe.badgePositionLabels();
+        String key = BlitzerDe.KEY_BADGE_POS;
+        boolean moved = (p.getFloat(BlitzerDe.KEY_CHIP_X, -1) >= 0 || p.getFloat(BlitzerDe.KEY_CHIP_NAV_X, -1) >= 0)
+                && !Preset.defaultCardPosition(p);
+        LinearLayout row = rowBase(label, moved ? BlitzerDe.t("Selbst verschoben", "Moved by you") : labels[BlitzerDe.choice(this, key, labels.length, 0)]);
         TextView sub = (TextView) ((LinearLayout) row.getChildAt(0)).getChildAt(1);
-        row.setOnClickListener(v -> choose(label, labels, BlitzerDe.choice(this, key, labels.length, fallback), which -> {
-            SharedPreferences.Editor e = BlitzerDe.prefs(this).edit().remove(keyX).remove(keyY);
-            // The card's own place while navigating (moved there apart) goes too: the place chosen counts everywhere.
-            if (BlitzerDe.KEY_CHIP_X.equals(keyX)) e.remove(BlitzerDe.KEY_CHIP_NAV_X).remove(BlitzerDe.KEY_CHIP_NAV_Y);
+        row.setOnClickListener(v -> choose(label, labels, BlitzerDe.choice(this, key, labels.length, 0), which -> {
+            SharedPreferences.Editor e = p.edit().putInt(key, which);
+            if (which == 0) Preset.cardPosition(e);
+            else e.remove(BlitzerDe.KEY_CHIP_X).remove(BlitzerDe.KEY_CHIP_Y)
+                    .remove(BlitzerDe.KEY_CHIP_NAV_X).remove(BlitzerDe.KEY_CHIP_NAV_Y);
             e.apply();
-            BlitzerDe.setChoice(this, key, which);
+            BlitzerDe.settingsChanged(this);
             sub.setText(labels[which]);
         }));
         body.addView(row);
+        return sub;
     }
 
     private TextView blitzerAction(LinearLayout body, String label, String sub, Runnable action) {
@@ -1282,7 +1262,7 @@ public final class BlitzerSettings extends Activity {
         back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         back.setPadding(dp(8), dp(12), dp(8), dp(12));
         back.setOnClickListener(v -> {
-            if (step == 0) finish();   // skipped: the preset (see finish)
+            if (step == 0) finish();   // Setup edits apply immediately. Skipping keeps the current choices.
             else setupGo(body, step - 1);
         });
         nav.addView(back, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -1298,7 +1278,6 @@ public final class BlitzerSettings extends Activity {
         next.setBackground(nb);
         next.setOnClickListener(v -> {
             if (last) {
-                setupFinished = true;
                 finish();
             } else {
                 setupGo(body, step + 1);
@@ -1757,8 +1736,7 @@ public final class BlitzerSettings extends Activity {
         distancesLink(body);
 
         heading(body, BlitzerDe.t("Wo und wie groß", "Where and how big"));
-        positionChoice(body, BlitzerDe.KEY_BADGE_POS, BlitzerDe.t("Position des Kästchens", "Card position"), BlitzerDe.badgePositionLabels(), 0,
-                BlitzerDe.KEY_CHIP_X, BlitzerDe.KEY_CHIP_Y);
+        TextView position = cardPositionChoice(body);
         blitzerChoice(body, BlitzerDe.KEY_CHIP_VERTICAL, BlitzerDe.t("Zeile", "Line"), BlitzerDe.orientationLabels(), 0);
         blitzerSwitch(body, BlitzerDe.KEY_DRAG, BlitzerDe.t("Kästchen verschieben", "Move the card"),
                 BlitzerDe.t("Mit dem Finger an eine andere Stelle ziehen; die Stelle bleibt gespeichert – für die Karte und für die Navigation je eine. Liegen Knöpfe von Maps darunter, weicht es von selbst aus",
@@ -1768,12 +1746,13 @@ public final class BlitzerSettings extends Activity {
         blitzerChoice(body, BlitzerDe.KEY_CARD_LOOK, BlitzerDe.t("Aussehen des Kästchens", "Look of the card"), BlitzerDe.cardLookLabels(), 0);
         blitzerAction(body, BlitzerDe.t("Positionen zurücksetzen", "Reset the positions"),
                 BlitzerDe.t("Kästchen und Knöpfe wieder an ihre Standardstelle", "Card and buttons back where they start"), () -> {
-                    BlitzerDe.prefs(this).edit().remove(BlitzerDe.KEY_CHIP_X).remove(BlitzerDe.KEY_CHIP_Y)
-                            .remove(BlitzerDe.KEY_CHIP_NAV_X).remove(BlitzerDe.KEY_CHIP_NAV_Y)
+                    SharedPreferences.Editor e = BlitzerDe.prefs(this).edit().remove(BlitzerDe.KEY_BADGE_POS)
                             .remove(BlitzerDe.KEY_BADGE_X).remove(BlitzerDe.KEY_BADGE_Y)
                             .remove(BlitzerDe.KEY_SEARCH_X).remove(BlitzerDe.KEY_SEARCH_Y)
-                            .remove(BlitzerDe.KEY_DRIVE_X).remove(BlitzerDe.KEY_DRIVE_Y)
-                            .remove(SpeedLimit.KEY_X).remove(SpeedLimit.KEY_Y).apply();
+                            .remove(BlitzerDe.KEY_DRIVE_X).remove(BlitzerDe.KEY_DRIVE_Y);
+                    Preset.positions(e);
+                    e.apply();
+                    position.setText(BlitzerDe.badgePositionLabels()[0]);
                     SpeedLimit.forget();   // the speed limit sign too (it can be dragged as well)
                     BlitzerDe.settingsChanged(this);
                     android.widget.Toast.makeText(this, BlitzerDe.t("Zurückgesetzt", "Reset"), android.widget.Toast.LENGTH_SHORT).show();
@@ -2255,8 +2234,8 @@ public final class BlitzerSettings extends Activity {
                 });
 
         blitzerSwitch(body, BlitzerDe.KEY_COMMENTS, BlitzerDe.t("Kommentare anzeigen und schreiben", "Show and write comments"),
-                BlitzerDe.agent(BlitzerDe.t("Lädt die Kommentare zu einer Meldung und erlaubt, direkt aus Maps zu kommentieren. Kommentare sind öffentlich bei Blitzer.de. Standard: aus.",
-                        "Loads a report's comments and lets you comment straight from Maps. Comments are public on Blitzer.de. Default: off.")));
+                BlitzerDe.agent(BlitzerDe.t("Lädt die Kommentare zu einer Meldung und erlaubt, direkt aus Maps zu kommentieren. Kommentare sind öffentlich bei Blitzer.de.",
+                        "Loads a report's comments and lets you comment straight from Maps. Comments are public on Blitzer.de.")));
 
         heading(body, BlitzerDe.t("Offline", "Offline"));
         LinearLayout offline = rowBase(BlitzerDe.t("Feste Blitzer offline", "Fixed cameras offline"), BlitzerDe.offlineStatus(this));

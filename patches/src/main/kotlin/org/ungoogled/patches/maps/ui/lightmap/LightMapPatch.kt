@@ -73,7 +73,7 @@ private fun MutableMethod.isBooleanValueResult(index: Int): Boolean {
 val lightMapPatch = bytecodePatch(
     name = "Light map",
     description = "Adds a Customization switch that keeps the map light while Maps' menus are dark.",
-    default = true,
+    default = false,
 ) {
     compatibleWith(COMPATIBILITY_MAPS)
     // LIGHT_MAP is read at process start and at every Activity attach.

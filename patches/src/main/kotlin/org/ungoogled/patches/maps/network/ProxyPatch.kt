@@ -52,7 +52,7 @@ val proxyPatch = bytecodePatch(
         "through an HTTP proxy -- for example Orbot's (127.0.0.1:8118) to use Tor. Map data never falls " +
         "back to a direct connection: if the proxy stops, Maps stops loading. Needs a recent Play services " +
         "network engine (Cronet); Maps warns when it cannot take the proxy.",
-    default = true,
+    default = false,
 ) {
     compatibleWith(COMPATIBILITY_MAPS)
     dependsOn(sharedExtensionPatch, applicationStartHookPatch, activityContextHookPatch, screenHostPatch, customizationScreenPatch, proxyManifestPatch)
