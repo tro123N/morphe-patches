@@ -240,8 +240,8 @@ if (out / 'waze-page-start.txt').exists():
         must.append('bearinmind\'s "Waze & external data source" page does not show Blitzer.de\'s rows')
     else:
         info.append('bearinmind\'s Waze page shows Blitzer.de\'s rows')
-        theirs = (out / 'their-prefs.xml').read_text(errors='replace') if (out / 'their-prefs.xml').exists() else ''
-        ours_p = (out / 'our-prefs.xml').read_text(errors='replace') if (out / 'our-prefs.xml').exists() else ''
+        theirs = (out / 'their-prefs.txt').read_text(errors='replace') if (out / 'their-prefs.txt').exists() else ''
+        ours_p = (out / 'our-prefs.txt').read_text(errors='replace') if (out / 'our-prefs.txt').exists() else ''
         off = all(re.search(rf'name="{k}" value="false"', theirs) for k in ('waze_alerts_map', 'waze_alerts_chime'))
         if 'name="waze_only_blitzer" value="true"' in ours_p and off:
             info.append('"Waze-Meldungen nur über Blitzer.de" turned bearinmind\'s Waze pins and chime off')

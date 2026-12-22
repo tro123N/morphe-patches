@@ -455,8 +455,11 @@ EOF3
     fi
     shot 13-waze-page-only
     dump 13-waze-page-only
-    adb shell cat "/data/data/$PKG/shared_prefs/ungoogled_ui.xml" > "$OUT/their-prefs.xml" 2>&1
-    adb shell cat "/data/data/$PKG/shared_prefs/blitzer_de.xml" > "$OUT/our-prefs.xml" 2>&1
+    # Keep only the three flags the check needs. Raw preferences include per-install identifiers.
+    adb shell cat "/data/data/$PKG/shared_prefs/ungoogled_ui.xml" \
+        | grep -Eo 'name="waze_alerts_(map|chime)" value="(true|false)"' > "$OUT/their-prefs.txt"
+    adb shell cat "/data/data/$PKG/shared_prefs/blitzer_de.xml" \
+        | grep -Eo 'name="waze_only_blitzer" value="(true|false)"' > "$OUT/our-prefs.txt"
     adb logcat -d -v threadtime > "$OUT/waze-page-logcat.txt" 2>&1
     adb shell am force-stop "$PKG"
 fi

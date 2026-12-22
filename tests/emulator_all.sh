@@ -25,6 +25,15 @@ ours_pkg=$([ -f emulator-apks/ours.apk ] && "$AAPT2" dump packagename emulator-a
 if [ -f emulator-apks/ours.apk ] && [ -n "$ours_pkg" ] && [ "$ours_pkg" != com.google.android.apps.maps ]; then
     # This bundle renames Maps by itself now (bearinmind's package name change is in it): it installs beside the
     # emulator's own Maps as it is -- mounting it over Google's Maps of another name cannot work.
+    # Match the default Manager install. Pin the universal MicroG-RE release for the x86_64 emulator.
+    if [[ "$ours_pkg" == *.microg ]]; then
+        companion=$(mktemp -d)/microg.apk
+        curl -fsSL --retry 3 -o "$companion" \
+            https://github.com/MorpheApp/MicroG-RE/releases/download/7.6.2/microg-7.6.2.apk || exit 1
+        echo "98a720b1cea6e1b507b2de634627be574993c3b92ec13bcaa411346678ea73a6  $companion" | sha256sum --check || exit 1
+        adb install -r "$companion" || exit 1
+        adb shell pm path app.revanced.android.gms | grep -q '^package:' || exit 1
+    fi
     echo "===== ours ($ours_pkg) ====="
     bash tests/emulator.sh emulator-apks/ours.apk emulator-results/ours || echo "emulator run ours ended with $?"
 elif [ -f emulator-apks/ours.apk ] && [ -n "$apkm" ]; then
