@@ -66,7 +66,10 @@ for m in re.finditer(r'<node [^>]*>', xml):
     if b:
         nodes.append((html.unescape(t.group(1)) if t else '', html.unescape(d.group(1)) if d else '', b))
 want = sys.argv[2]
-hit = next((n for n in nodes if want in (n[0], n[1])), None) or next((n for n in nodes if want in n[0] or want in n[1]), None)
+# Android renders some dialog labels in all caps, e.g. NOT NOW on the microG-RE notice.
+hit = next((n for n in nodes if want.casefold() in (n[0].casefold(), n[1].casefold())), None)
+if not hit:
+    hit = next((n for n in nodes if want in n[0] or want in n[1]), None)
 if hit:
     x1, y1, x2, y2 = map(int, hit[2].groups())
     print((x1 + x2) // 2, (y1 + y2) // 2)
@@ -347,6 +350,10 @@ dump 07-diagnose
 adb shell input swipe 500 1600 500 600 400
 sleep 2
 dump 07-diagnose-2
+# The new installation can have additional service and source details above the hooks.
+adb shell input swipe 500 1600 500 650 500
+sleep 2
+dump 07-diagnose-3
 
 step "settings toggle"
 settings blitzer_map
@@ -386,6 +393,10 @@ if [ "$(basename "$OUT")" = ours ] && [ -z "${MOUNT_APKM:-}" ]; then
     sleep 4
     dump 11-background
     shot 11-background
+    # With a long source status, the probe is under the floating bottom tabs. Scroll it clear.
+    adb shell input swipe 500 1550 500 950 600
+    sleep 2
+    dump 11-probe-button
     tap_text "Hintergrund testen"
     # The launcher is disabled on this emulator. Put another app in front before locking.
     adb shell am start -a android.settings.SETTINGS > /dev/null

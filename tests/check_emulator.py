@@ -76,7 +76,7 @@ elif not any('Blitzer' in t and '📷' in t for t in settings) or not any('Sperr
     must.append('the settings opened without their feature pages ("📷 Blitzer", "⛔ Sperrungen …")')
 else:
     info.append(f'settings: {len(settings)} texts on screen')
-diag = texts('07-diagnose') + texts('07-diagnose-2')   # its rows go on below the screen: scrolled once
+diag = texts('07-diagnose') + texts('07-diagnose-2') + texts('07-diagnose-3')
 (info if any('Aufnahme starten' in t for t in diag) else must).append(
     'Diagnose offers the troubleshooting recording' if any('Aufnahme starten' in t for t in diag) else 'Diagnose has no recording button')
 if not any('Pins auf der Karte' in t for t in diag):
@@ -144,6 +144,23 @@ else:
 card = any(t.startswith('Blitzer.de') for t in texts('02-map') + texts('03-map-moved'))
 (info if card else may).append('the card is on the map' if card else 'no card on the map (Maps\' map screen not reached?)')
 if card:
+    # On a clear map, compare the folded control to the native Layers touch target.
+    # An expanded warning has a different layout. Other map versions may expose no Layers label.
+    from ui_facts import nodes
+    items = list(nodes(xml('02-map')))
+    layers = next((n['box'] for n in items if n['desc'] in ('Layers', 'Ebenen')), None)
+    if layers:
+        x, y = (layers[0]+layers[2])/2, (layers[1]+layers[3])/2
+        target = next((n['box'] for n in items if n['click'] and n['box'][0] <= x < n['box'][2]
+                       and n['box'][1] <= y < n['box'][3] and abs(n['box'][2]-n['box'][0]-n['box'][3]+n['box'][1]) <= 2), None)
+        small = next((n['box'] for n in items if n['desc'].startswith('Blitzer.de:')
+                      and abs(n['box'][2]-n['box'][0]-n['box'][3]+n['box'][1]) <= 2), None)
+        if target and small:
+            dx = (small[0]+small[2]-target[0]-target[2])/2
+            dy = (small[1]+small[3]-target[1]-target[3])/2
+            size = target[2]-target[0]
+            aligned = abs(dx) <= 1 and abs(dy-size*4/3) <= 2 and abs(small[2]-small[0]-size) <= 1
+            (info if aligned else must).append(f'folded card vs Layers: dx={dx} px, dy={dy} px, width {small[2]-small[0]} vs {size} px')
     # Small on the map with nothing to tell (a button like Maps' own): its switch and refresh show once it is tapped.
     opened = texts('02-map') + texts('03-map-moved') + texts('04-card-tap')
     # The quick switch for the pins: "📍 Pins" in the card's actions ("Pins: an" / "Pins: aus" to a screen reader).
@@ -172,7 +189,7 @@ if out.name == 'ours':
     source = texts('11-source')
     if 'App-Quelle verwenden' not in source or not any('Blitzer.de-App' in s for s in source):
         must.append('app source is not shown as active on a new install')
-    screen = texts('11-background')
+    screen = texts('11-background') + texts('11-probe-button')
     if not all(name in screen for name in ('Dienststatus', 'Hintergrund testen', 'Auch ohne Route und in anderen Apps')):
         must.append('independent background mode could not be selected in settings')
     if not re.search('mWakefulness=(Asleep|Dozing)', state('11-screen')):
