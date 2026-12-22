@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.54.4",
+  "version": "2.55.0",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -66,7 +66,7 @@
     {
       "name": "Add microG-RE support",
       "description": "Builds microG Maps, a separate app that signs in to your Google account through microG-RE (MicroG-RE or ReVanced GmsCore). Not for root installs; for original microG, use Add original microG support.",
-      "default": false,
+      "default": true,
       "category": "microG-RE",
       "dependencies": [
         "BytecodePatch",
@@ -156,36 +156,6 @@
       "options": []
     },
     {
-      "name": "Avoid Flock cameras",
-      "description": "Steers driving directions around Flock cameras: when Google's route passes one, a camera-free way is worked out with BRouter, an OpenStreetMap router, and Maps asks Google again for a route through it, so Google still times and navigates the trip, and keeps it through reroutes. A detour longer than half again the distance is dropped. Off until turned on in Waze & external data source, with Flock cameras; your route's start and end go to brouter.de. Trips with stops are left as they are.",
-      "default": true,
-      "category": null,
-      "dependencies": [
-        "BytecodePatch",
-        "BytecodePatch"
-      ],
-      "compatiblePackages": [
-        {
-          "packageName": "com.google.android.apps.maps",
-          "name": "Google Maps",
-          "description": null,
-          "apkFileType": "APKM",
-          "appIconColor": "#FFFFFF",
-          "signatures": null,
-          "targets": [
-            {
-              "version": "26.44.06.1006895251",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
       "name": "Better offline maps",
       "description": "Reworks the offline area picker: zooming out really selects more instead of being shrunk to Google's size cap, the box can be resized by dragging its edges and corners, a large area is split into several downloads whose true total size is shown, and areas already downloaded are drawn on the map. Can be turned off on the Customization screen.",
       "default": true,
@@ -216,56 +186,9 @@
       "options": []
     },
     {
-      "name": "BitChord for Maps",
-      "description": "BitChord für Google Maps in Hell und Dunkel. Gestaltet Suche, Orte, Routenplanung, Navigation, Menüs und Dialoge mit abgestuften Flächen, Typografie und schwebender Startleiste. Die verfügbaren Elemente hängen von der Maps-Version ab. Kartendaten und Verkehrsfarben bleiben erhalten.",
-      "default": true,
-      "category": null,
-      "dependencies": [
-        "BytecodePatch",
-        "ResourcePatch"
-      ],
-      "compatiblePackages": [
-        {
-          "packageName": "com.google.android.apps.maps",
-          "name": "Google Maps",
-          "description": null,
-          "apkFileType": "APKM",
-          "appIconColor": "#FFFFFF",
-          "signatures": null,
-          "targets": [
-            {
-              "version": null,
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        },
-        {
-          "packageName": "org.ungoogled.android.apps.maps",
-          "name": "Ungoogled Maps",
-          "description": null,
-          "apkFileType": "APK",
-          "appIconColor": "#FFFFFF",
-          "signatures": null,
-          "targets": [
-            {
-              "version": null,
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
       "name": "Black theme",
       "description": "AMOLED-black theme. Pins Maps' own dark mode and its separate navigation colour scheme, and remaps colour resources, drawable fills and draw-time paints so no surface is left grey.",
-      "default": false,
+      "default": true,
       "category": null,
       "dependencies": [
         "BytecodePatch",
@@ -297,7 +220,7 @@
     },
     {
       "name": "Blitzer.de Morphe patch",
-      "description": "Blitzer.de in Google Maps: Live-Blitzer, Kontrollen, feste Blitzer, Staus, Baustellen und Gefahren als Pins auf Maps' eigener Karte, standardmäßig direkt aus den Servern der Blitzer.de-App (deren Schlüssel und SQLite-Datenbanken; Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte), optional von der Website (bei Ausfall der App-Quelle automatisch), Stau mit Zeitverlust und Länge, Gefahren mit dem genauen Namen der App (Pannenfahrzeug statt Hindernis), Kommentare optional direkt aus Maps lesen und schreiben, Kästchen wahlweise dunkel während der Navigation, Detailfenster mit Zieh-Griff (nach unten ziehen, unten schließen, halbwegs zurückfedern), Warnungen auf der Route (Kästchen oben rechts mit Countdown, Ton, Ansage, Vibration), Fahrmodus ohne Route (warnt auf dem Weg, den du wahrscheinlich fährst), Sperrungen umfahren, optional Waze-Meldungen (blau markiert). Alles in den eigenen Einstellungen schaltbar (Deutsch, Englisch, Französisch). Für die Google-Maps-Patches von bearinmind (github.com/bearinmindcat/morphe-patches): zusammen mit ihnen patchen. Ohne feste Versionsliste: was eine Maps-Version nicht hergibt, fällt einzeln weg (Einstellungen > Diagnose). · aus openhands agent",
+      "description": "Zeigt Blitzer.de-Meldungen in Google Maps und warnt auf der Route oder im Fahrmodus. Enthält Messradar, Gefahren, Staus und Sperrungen. Bei der Ersteinrichtung sind Hintergrundwarnungen aktiviert und 14 Gruppen von Routenhinweisen ausgeblendet. In den Blitzer.de-Einstellungen anpassbar. Welche Funktionen verfügbar sind, hängt von der Maps-Version ab.",
       "default": true,
       "category": null,
       "dependencies": [
@@ -509,35 +432,6 @@
       "options": []
     },
     {
-      "name": "Flock cameras",
-      "description": "Puts Flock and other license plate reader cameras on the map, from OpenStreetMap -- the cameras DeFlock's volunteers map -- and chimes and shows a note when one is coming up ahead. Off until turned on in Waze & external data source, a row on the account sheet, because it downloads the ones near you from an OpenStreetMap server, over the same area as the speed cameras.",
-      "default": true,
-      "category": null,
-      "dependencies": [
-        "BytecodePatch"
-      ],
-      "compatiblePackages": [
-        {
-          "packageName": "com.google.android.apps.maps",
-          "name": "Google Maps",
-          "description": null,
-          "apkFileType": "APKM",
-          "appIconColor": "#FFFFFF",
-          "signatures": null,
-          "targets": [
-            {
-              "version": "26.44.06.1006895251",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
       "name": "Follow playing media",
       "description": "Navigation's media controls show what any app is playing (needs notification access).",
       "default": true,
@@ -631,7 +525,7 @@
     {
       "name": "Light map",
       "description": "Adds a Customization switch that keeps the map light while Maps' menus are dark.",
-      "default": true,
+      "default": false,
       "category": null,
       "dependencies": [
         "BytecodePatch",
@@ -830,7 +724,7 @@
     {
       "name": "Proxy",
       "description": "Adds a Proxy screen to Customization that sends Maps' own traffic, map data included, through an HTTP proxy -- for example Orbot's (127.0.0.1:8118) to use Tor. Map data never falls back to a direct connection: if the proxy stops, Maps stops loading. Needs a recent Play services network engine (Cronet); Maps warns when it cannot take the proxy.",
-      "default": true,
+      "default": false,
       "category": null,
       "dependencies": [
         "BytecodePatch",
@@ -981,72 +875,6 @@
       "options": []
     },
     {
-      "name": "Speed cameras",
-      "description": "Chimes and shows a note when a speed or red light camera is coming up ahead, and puts the cameras on the map, from OpenStreetMap. Off until turned on in Waze & external data source, a row on the account sheet, because it downloads the cameras near you from an OpenStreetMap server -- an area you choose there, about 25 to 175 km across.",
-      "default": true,
-      "category": null,
-      "dependencies": [
-        "BytecodePatch",
-        "BytecodePatch",
-        "BytecodePatch",
-        "BytecodePatch",
-        "BytecodePatch",
-        "BytecodePatch"
-      ],
-      "compatiblePackages": [
-        {
-          "packageName": "com.google.android.apps.maps",
-          "name": "Google Maps",
-          "description": null,
-          "apkFileType": "APKM",
-          "appIconColor": "#FFFFFF",
-          "signatures": null,
-          "targets": [
-            {
-              "version": "26.44.06.1006895251",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Speeding chime",
-      "description": "Plays a chime when your speed passes the speed limit during navigation, as Waze does. Maps itself only turns its speedometer red. When it chimes is chosen in Waze & external data source, a row on the account sheet.",
-      "default": true,
-      "category": null,
-      "dependencies": [
-        "BytecodePatch",
-        "BytecodePatch",
-        "BytecodePatch",
-        "BytecodePatch"
-      ],
-      "compatiblePackages": [
-        {
-          "packageName": "com.google.android.apps.maps",
-          "name": "Google Maps",
-          "description": null,
-          "apkFileType": "APKM",
-          "appIconColor": "#FFFFFF",
-          "signatures": null,
-          "targets": [
-            {
-              "version": "26.44.06.1006895251",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
       "name": "Trim account menu",
       "description": "Removes Your Timeline, Location sharing, Your data in Maps and Help & feedback from the account sheet. Left out with Add microG-RE support, whose account features need them.",
       "default": true,
@@ -1074,16 +902,11 @@
       "options": []
     },
     {
-      "name": "Waze alerts",
-      "description": "Shows the alerts a Waze on the same phone is tracking -- police to begin with, and any of crashes, hazards, traffic jams, closures and speed cameras -- as pins on the map, with a chime and a note as one comes up ahead. Off until turned on in Waze & external data source. Waze has to be patched with Share alerts with Maps, signed in and open; in the background is enough.",
+      "name": "modern Design",
+      "description": "modern Design für Google Maps in Hell und Dunkel. Gestaltet Suche, Orte, Routenplanung, Navigation, Menüs und Dialoge mit abgestuften Flächen, Typografie und schwebender Startleiste. Die verfügbaren Elemente hängen von der Maps-Version ab. Kartendaten und Verkehrsfarben bleiben erhalten.",
       "default": true,
       "category": null,
       "dependencies": [
-        "BytecodePatch",
-        "BytecodePatch",
-        "BytecodePatch",
-        "BytecodePatch",
-        "BytecodePatch",
         "BytecodePatch",
         "ResourcePatch"
       ],
@@ -1097,41 +920,27 @@
           "signatures": null,
           "targets": [
             {
-              "version": "26.44.06.1006895251",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": 29,
+              "minSdk": null,
               "description": null
             }
           ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Zoom controls in navigation",
-      "description": "Adds +, − and reset tiles during turn-by-turn that change the navigation zoom while the camera keeps following the car.",
-      "default": true,
-      "category": null,
-      "dependencies": [
-        "BytecodePatch",
-        "BytecodePatch",
-        "BytecodePatch"
-      ],
-      "compatiblePackages": [
+        },
         {
-          "packageName": "com.google.android.apps.maps",
-          "name": "Google Maps",
+          "packageName": "org.ungoogled.android.apps.maps",
+          "name": "Ungoogled Maps",
           "description": null,
-          "apkFileType": "APKM",
+          "apkFileType": "APK",
           "appIconColor": "#FFFFFF",
           "signatures": null,
           "targets": [
             {
-              "version": "26.44.06.1006895251",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": 29,
+              "minSdk": null,
               "description": null
             }
           ]

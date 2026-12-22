@@ -1,3 +1,9 @@
+## [2.55.0](https://github.com/tro123N/morphe-patches/compare/v2.54.4...v2.55.0) (2026-12-22)
+
+### ✨ New Features
+
+* **maps:** Blitzer.de and modern Design for Google Maps ([dbbd63f](https://github.com/tro123N/morphe-patches/commit/dbbd63f873a84450db0d09f42099050b8e980605))
+
 ## [2.54.4](https://github.com/tro123N/morphe-patches/compare/v2.54.3...v2.54.4) (2026-12-21)
 
 ### 🐛 Bug Fixes
