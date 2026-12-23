@@ -1,5 +1,13 @@
 # Blitzer.me im Hintergrund
 
+## Akkuprofil und GPS-Dauerbetrieb
+
+Das **Akkuprofil** ist ab Werk aktiv. Es erfordert keinen Import. Blitzer.de warnt bei sichtbarer Karte und begleitet eine laufende Maps-Navigation im Hintergrund. Ohne Navigation endet die eigene GPS-Abfrage beim Verlassen von Maps. Eine manuell gestartete Fahrt ohne Ziel läuft bis zum Ende dieser Fahrt weiter.
+
+Mit **Blitzer.de → Blitzer.me im Hintergrund → GPS-Dauerbetrieb** kannst du auch ohne Route beim App-Wechsel oder bei gesperrtem Display gewarnt werden. Der Schalter aktiviert unter **Wann warnen?** die Auswahl **Auch ohne Route und in anderen Apps**. Ausschalten stellt das Akkuprofil **Auch bei laufender Navigation** wieder her.
+
+Beim ersten Update wechselt der bisherige Standard mit aktivem GPS-Dauerbetrieb, eingeschalteten Benachrichtigungen und ausgeschaltetem eigenem Vibrationsmuster einmalig zum Akkuprofil. Das gilt auch, wenn du diese Kombination selbst gewählt hast. Andere Kombinationen bleiben erhalten. Spätere Änderungen und importierte Einstellungen überdauern einen Neustart.
+
 ## Eine Fahrt ohne Ziel
 
 1. Im Stand das Menü im Kästchen öffnen. Direkt über **Einstellungen** den Schalter **Blitzer.me im Hintergrund** einschalten. Er ist auch während der Navigation verfügbar.
@@ -18,11 +26,11 @@ In den Blitzer.de-Einstellungen von Maps unter **Blitzer.me im Hintergrund → W
 | Auswahl | Was bei einem App-Wechsel oder gesperrtem Bildschirm passiert |
 | --- | --- |
 | Nur bei sichtbarer Karte | Die Warnungen pausieren, sobald Maps den Vordergrund verlässt oder das Display gesperrt ist. |
-| Auch bei laufender Navigation | Die Warnungen begleiten eine von Maps erkannte Zielführung. |
+| Auch bei laufender Navigation | Das voreingestellte Akkuprofil begleitet eine von Maps erkannte Zielführung. |
 | Navigation und gesperrter Bildschirm | Beim Sperren aus Maps bleibt der Standortdienst auch ohne Route aktiv. Beim Wechsel in eine andere App ohne Navigation beendet er sich nach einer kurzen Übergangszeit. |
-| Auch ohne Route und in anderen Apps | Einmal Maps öffnen. Der Standortdienst bleibt beim Sperren und beim Wechsel in andere Apps aktiv. Dazu ist keine Route nötig. Dies ist die Voreinstellung bei einer Neuinstallation. |
+| Auch ohne Route und in anderen Apps | Einmal Maps öffnen. Der Standortdienst bleibt beim Sperren und beim Wechsel in andere Apps aktiv. Dazu ist keine Route nötig. |
 
-Für die letzten beiden Modi startet Maps einen sichtbaren Android-Standortdienst. Ausdrücklich gespeicherte Einstellungen für Hintergrunddienst, Vibration und Benachrichtigungen bleiben beim Update erhalten. Wer den früheren voreingestellten Wächter ohne eigene Auswahl verwendet hat, muss den gewünschten Modus einmal auswählen.
+Für die letzten beiden Modi startet Maps einen sichtbaren Android-Standortdienst.
 
 ## Im Stand prüfen
 
@@ -33,7 +41,7 @@ Für die letzten beiden Modi startet Maps einen sichtbaren Android-Standortdiens
 
 Über die laufende Benachrichtigung lassen sich Warnungen für 15 Minuten stummschalten, wieder aktivieren oder der Dienst beenden. Nach manuellem Stopp zum Neustart den **Dienststatus** antippen. Wegwischen von Maps beendet die Sitzung. Der Dienst startet weder beim Hochfahren noch nach einem erzwungenen Stopp von selbst.
 
-Bei sichtbarer Karte, während der Navigation und in Bewegung fordert der Patch jede Sekunde eine GPS-Position an. Im Hintergrund ohne Navigation wechselt er nach zwei Minuten Stillstand auf drei Sekunden und nach zehn Minuten auf zehn Sekunden. Dann fragt er den Netzwerkstandort höchstens einmal pro Minute an. Der erste verlässliche Hinweis auf Bewegung schaltet wieder auf eine Sekunde um. Auch eine frische GPS-Position, die Android bereits für eine andere App ermittelt hat, kann den Wechsel auslösen.
+Bei sichtbarer Karte oder laufender Navigation fordert der Patch jede Sekunde eine GPS-Position an. Läuft ein separater Standortdienst, gilt dies auch in Bewegung. Im Hintergrund ohne Navigation wechselt der Dienst nach zwei Minuten Stillstand auf drei Sekunden und nach zehn Minuten auf zehn Sekunden. Dann fragt er den Netzwerkstandort höchstens einmal pro Minute an. Der erste verlässliche Hinweis auf Bewegung schaltet wieder auf eine Sekunde um. Auch eine frische GPS-Position, die Android bereits für eine andere App ermittelt hat, kann den Wechsel auslösen.
 
 Bei ausgeschaltetem Display hält der Dienst den Prozessor während der Navigation und bis zu zwei Minuten nach der letzten erkannten Bewegung wach. Ohne Navigation pausiert der Dienst nach drei Stunden Stillstand im Hintergrund. Android und herstellerspezifische Energiesparfunktionen können die Ausführung verzögern oder früher beenden. Dauerhaftes GPS verbraucht Akku.
 

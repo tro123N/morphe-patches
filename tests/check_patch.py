@@ -19,7 +19,7 @@ import sys
 
 OURS = 'Blitzer.de Morphe patch'
 THEME = 'modern Design'
-OPTIONAL = {'Light map', 'Proxy', 'Add original microG support'}
+OPTIONAL = {"Don't duck media for voice guidance", 'Light map', 'Proxy', 'Add original microG support'}
 REMOVED = {'Avoid Flock cameras', 'Flock cameras', 'Speed cameras', 'Speeding chime',
            'Waze alerts', 'Zoom controls in navigation', 'Rectangle shapes', 'BitChord for Maps'}
 REFERENCE = os.environ.get('REFERENCE', '26.44.06')

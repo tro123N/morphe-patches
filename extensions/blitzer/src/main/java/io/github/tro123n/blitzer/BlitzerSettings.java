@@ -1295,7 +1295,8 @@ public final class BlitzerSettings extends Activity {
     private static String backgroundHint(int mode) {
         switch (mode) {
             case BackgroundMode.MAP: return BlitzerDe.t("Kein eigener GPS-Dienst", "No separate GPS service");
-            case BackgroundMode.NAV: return BlitzerDe.t("Bei aktiver Zielführung auch in anderen Apps", "Also in other apps during guidance");
+            case BackgroundMode.NAV: return BlitzerDe.t("Akkuprofil · Im Hintergrund nur während der Navigation warnen.",
+                    "Battery profile · Background warnings only during navigation.");
             case BackgroundMode.LOCK: return BlitzerDe.t("Maps öffnen und das Handy sperren. Ohne Navigation endet der Dienst beim App-Wechsel.",
                     "Open Maps and lock the phone. Without guidance, switching apps ends the service.");
             default: return BlitzerDe.t("Maps einmal öffnen. GPS und Warnungen bleiben beim Sperren und beim App-Wechsel aktiv.",
@@ -1304,13 +1305,10 @@ public final class BlitzerSettings extends Activity {
     }
 
     private void setBackgroundMode(int mode) {
-        boolean notify = mode != BackgroundMode.MAP;
-        boolean pattern = mode == BackgroundMode.LOCK || (mode == BackgroundMode.ALWAYS && BlitzerDe.pref(this, BlitzerDe.KEY_POCKET));
         BlitzerService.stopped = false;
-        BlitzerDe.prefs(this).edit().putBoolean(BlitzerDe.KEY_BACKGROUND, notify)
-                .putBoolean(BlitzerDe.KEY_POCKET, pattern).putBoolean(BlitzerDe.KEY_SERVICE, mode == BackgroundMode.ALWAYS).apply();
+        BackgroundMode.select(this, mode);
         BlitzerDe.settingsChanged(this);
-        if (notify && android.os.Build.VERSION.SDK_INT >= 33
+        if (mode != BackgroundMode.MAP && android.os.Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2);
         } else if (setupBody == null) recreate();
@@ -1631,6 +1629,10 @@ public final class BlitzerSettings extends Activity {
         String title = BlitzerDe.t("Wann warnen?", "When to warn?");
         blitzerAction(body, title, labels[mode], () -> choose(title, labels, mode, this::setBackgroundMode));
         note(body, backgroundHint(mode));
+        blitzerSwitch(body, BlitzerDe.KEY_SERVICE, BlitzerDe.t("GPS-Dauerbetrieb", "Continuous GPS"),
+                BlitzerDe.t("Auch ohne Route in anderen Apps warnen. Das verbraucht mehr Akku. Ausschalten aktiviert das Akkuprofil.",
+                        "Warn in other apps even without a route. This uses more battery. Turn off to restore the battery profile."))
+                .setOnCheckedChangeListener((v, on) -> setBackgroundMode(on ? BackgroundMode.ALWAYS : BackgroundMode.NAV));
         if (!BlitzerDe.ALERT) {
             blitzerAction(body, BlitzerDe.t("Warnungen deaktiviert", "Warnings disabled"),
                     blitzerTitle(PAGE_BLITZER_WARN), () -> open(this, PAGE_BLITZER_WARN));

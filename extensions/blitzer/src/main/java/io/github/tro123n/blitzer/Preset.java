@@ -40,7 +40,7 @@ final class Preset {
                 .putInt(BlitzerDe.KEY_DRIVE_STYLE, 1)
                 .putInt(BlitzerDe.KEY_DRIVE_BUTTON_AT, 3)
                 .putBoolean(BlitzerDe.KEY_BACKGROUND, true)
-                .putBoolean(BlitzerDe.KEY_SERVICE, true)
+                .putBoolean(BlitzerDe.KEY_SERVICE, false)
                 .putBoolean(BlitzerDe.KEY_POCKET, false)
                 .putBoolean(BlitzerDe.KEY_LIVE, true)
                 .putBoolean(BlitzerDe.KEY_APP, true)
@@ -69,6 +69,10 @@ final class Preset {
     static void cardPosition(SharedPreferences.Editor e) {
         e.putFloat(BlitzerDe.KEY_CHIP_X, 1f).putFloat(BlitzerDe.KEY_CHIP_Y, MAP_TOP)
                 .putFloat(BlitzerDe.KEY_CHIP_NAV_X, 1f).putFloat(BlitzerDe.KEY_CHIP_NAV_Y, NAV_TOP);
+    }
+
+    static boolean autoPosition(float x, float y, boolean navigation) {
+        return x < 0 || y < 0 || (x == 1f && y == (navigation ? NAV_TOP : MAP_TOP));
     }
 
     static boolean defaultCardPosition(SharedPreferences p) {

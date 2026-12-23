@@ -2,6 +2,7 @@
 """What a UI dump of Maps says about the card, in a few lines for the CI log (where screenshots cannot be looked at).
 
     tests/ui_facts.py <ui dump .xml> [label]
+    tests/ui_facts.py <ui dump .xml> --drag    # print x, start y and end y if a free drop site exists
 
 Prints the screen, the card (the view described as "Blitzer.de: ..."), Maps' buttons at the right edge, and whether the
 card covers one of them or stands away from the right edge (in the middle of the screen). Never fails the run.
@@ -27,15 +28,59 @@ def nodes(xml):
         }
 
 
+def folded_card(items):
+    for n in items:
+        x1, y1, x2, y2 = n['box']
+        if (n['desc'].startswith('Blitzer.de:') and n['click'] and x2 > x1
+                and abs((x2 - x1) - (y2 - y1)) <= 2):
+            return n['box']
+
+
+def map_buttons(items, size):
+    # Compose exposes the clickable target above the smaller labelled image.
+    # Some compass implementations expose only the image.
+    for n in items:
+        if n['desc'].startswith('Blitzer.de:'):
+            continue
+        x1, y1, x2, y2 = n['box']
+        w, h = x2 - x1, y2 - y1
+        if (n['click'] or re.search('compass|kompass', n['desc'], re.I)) and (
+                size / 3 <= min(w, h) <= max(w, h) <= 1.6 * size):
+            yield n['box']
+
+
+def clearance(a, b):
+    return max(a[0] - b[2], b[0] - a[2], a[1] - b[3], b[1] - a[3])
+
+
+def drag_target(items):
+    """Move one 64 dp row down on an unobstructed map, starting from the 48 dp button."""
+    small = folded_card(items)
+    if not small:
+        return
+    x1, y1, x2, y2 = small
+    size = x2 - x1
+    step = round(size * 4 / 3)
+    target = (x1, y1 + step, x2, y2 + step)
+    if target[3] < max(n['box'][3] for n in items) * 0.6 and all(
+            clearance(target, b) >= size / 6 for b in map_buttons(items, size)):
+        return (x1 + x2) // 2, (y1 + y2) // 2, (y1 + y2) // 2 + step
+
+
 def main():
     path = sys.argv[1]
     label = sys.argv[2] if len(sys.argv) > 2 else path
     try:
         xml = open(path, encoding='utf-8', errors='replace').read()
     except OSError:
-        print(f"facts {label}: no dump")
+        print(f"facts {label}: no dump", file=sys.stderr)
         return
     all_nodes = list(nodes(xml))
+    if label == '--drag':
+        target = drag_target(all_nodes)
+        if target:
+            print(*target)
+        return
     if not all_nodes:
         print(f"facts {label}: empty dump")
         return
@@ -71,4 +116,4 @@ if __name__ == '__main__':
     try:
         main()
     except Exception as e:  # never fails the run
-        print(f"facts: {e}")
+        print(f"facts: {e}", file=sys.stderr)

@@ -268,6 +268,15 @@ adb shell input swipe 500 1200 500 1400 300 2>/dev/null
 adb shell input keyevent KEYCODE_ZOOM_OUT 2>/dev/null
 sleep 10
 shot 03-map-moved
+dump 03-map-moved
+if [ "$(basename "$OUT")" = ours ] && read -r x y target < <(python3 tests/ui_facts.py "$OUT/03-map-moved.xml" --drag); then
+    step "drag folded card down one row"
+    adb shell input swipe "$x" "$y" "$x" "$target" 450
+    # Allow Maps' collision checks to run several times after the finger is released.
+    sleep 4
+    dump 03-card-dragged
+    shot 03-card-dragged
+fi
 
 step "animated card tap"
 # The card itself (described "Blitzer.de: ..."), not the first text that merely contains the name (a pin's label).
@@ -405,18 +414,29 @@ sleep 10
 # The stock manifest in a root mount cannot declare our location service. Exercise the
 # normal Morphe install via its actual settings and observe Android, not internal flags.
 if [ "$(basename "$OUT")" = ours ] && [ -z "${MOUNT_APKM:-}" ]; then
+    location_service() {
+        # A successful query with no matching service is expected in the battery profile.
+        # Keep a failed adb query distinct from this valid empty result.
+        adb shell dumpsys activity services "$PKG/io.github.tro123n.blitzer.BlitzerService" \
+            | awk '/ServiceRecord|isForeground=|foregroundId=/ { print substr($0,1,200) }' > "$OUT/$1.txt" \
+            || echo 'query failed' > "$OUT/$1.txt"
+    }
+
     step "app source and screen-off warning"
     settings blitzer_source
     sleep 3
     dump 11-source
     settings blitzer_background_mode
     sleep 3
-    tap_text "Wann warnen?" && sleep 1 && tap_text "Auch ohne Route und in anderen Apps"
+    dump 11-default
+    shot 11-default
+    location_service 11-default-service
+    tap_text "GPS-Dauerbetrieb"
     sleep 4
     dump 11-background
     shot 11-background
     # With a long source status, the probe is under the floating bottom tabs. Scroll it clear.
-    adb shell input swipe 500 1550 500 950 600
+    adb shell input swipe 500 1550 500 650 650
     sleep 2
     dump 11-probe-button
     tap_text "Hintergrund testen"
@@ -427,8 +447,7 @@ if [ "$(basename "$OUT")" = ours ] && [ -z "${MOUNT_APKM:-}" ]; then
     sleep 2
     adb shell dumpsys power | grep -m1 'mWakefulness=' > "$OUT/11-screen.txt"
     sleep 9
-    adb shell dumpsys activity services "$PKG/io.github.tro123n.blitzer.BlitzerService" \
-        | grep -E 'ServiceRecord|isForeground=|foregroundId=' | cut -c1-200 > "$OUT/11-service.txt"
+    location_service 11-service
     # Only the probe's active key, never the contents of other notifications.
     adb shell cmd notification list | grep -F "|$PKG|23322|" > "$OUT/11-probe.txt"
     adb shell input keyevent KEYCODE_WAKEUP
@@ -436,11 +455,14 @@ if [ "$(basename "$OUT")" = ours ] && [ -z "${MOUNT_APKM:-}" ]; then
     sleep 2
     settings blitzer_background_mode
     sleep 3
+    tap_text "GPS-Dauerbetrieb"
+    sleep 4
+    dump 11-restored
+    location_service 11-restored-service
     tap_text "Wann warnen?" && sleep 1 && tap_text "Nur bei sichtbarer Karte"
     sleep 4
     dump 11-map-only
-    adb shell dumpsys activity services "$PKG/io.github.tro123n.blitzer.BlitzerService" \
-        | grep -E 'ServiceRecord|isForeground=|foregroundId=' | cut -c1-200 > "$OUT/11-stopped.txt"
+    location_service 11-stopped
 fi
 
 step "end"

@@ -59,6 +59,14 @@ public final class BackupTest {
         SharedPreferences p = prefs(c);
         String preset = Backup.export(c);
         check("all preset choices portable", new JSONObject(preset).optJSONObject("prefs").length() == 51);
+        check("battery migration flag is local", !preset.contains("blitzer_nav_default_applied"));
+        String continuous = file(field(KEY_BACKGROUND, "b", "true") + "," + field(KEY_POCKET, "b", "false")
+                + "," + field(KEY_SERVICE, "b", "true"));
+        check("explicit continuous GPS backup accepted", Backup.restore(c, continuous) == 3);
+        App.migrate(c);
+        check("explicit import survives restart", BackgroundMode.selected(c) == BackgroundMode.ALWAYS);
+        check("new preset restores battery profile", Backup.restore(c, preset) == 51
+                && BackgroundMode.selected(c) == BackgroundMode.NAV);
         p.edit().putString("blitzer_app_session", "PRIVATE").putString("blitzer_app_identity", "PRIVATE")
                 .putBoolean("blitzer_performance", true).putString("unknown", "PRIVATE")
                 .putBoolean(KEY_LAST_AGAIN, true).putBoolean(SpeedLimit.KEY_BACKUP, false)

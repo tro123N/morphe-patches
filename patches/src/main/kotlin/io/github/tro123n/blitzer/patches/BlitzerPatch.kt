@@ -221,8 +221,8 @@ private fun BytecodePatchContext.hookScreen() {
 val blitzerPatch = bytecodePatch(
     name = "Blitzer.de Morphe patch",
     description = "Zeigt Blitzer.de-Meldungen in Google Maps und warnt auf der Route oder im Fahrmodus. " +
-        "Enthält Messradar, Gefahren, Staus und Sperrungen. Bei der Ersteinrichtung sind Hintergrundwarnungen " +
-        "aktiviert und 14 Gruppen von Routenhinweisen ausgeblendet. In den Blitzer.de-Einstellungen anpassbar. " +
+        "Enthält Messradar, Gefahren, Staus und Sperrungen. Bei der Ersteinrichtung sind Warnungen bei sichtbarer Karte " +
+        "und während der Navigation aktiv, GPS-Dauerbetrieb aus und 14 Gruppen von Routenhinweisen ausgeblendet. In den Blitzer.de-Einstellungen anpassbar. " +
         "Welche Funktionen verfügbar sind, hängt von der Maps-Version ab.",
     default = true,
 ) {
@@ -256,6 +256,7 @@ val blitzerPatch = bytecodePatch(
         hook("trip") { hookPrimaryTrip() }
         hook("limits") { hookSpeedLimits() }
         hook("buildings") { hookBuildings() }
+        hook("controls") { hookControls() }
         hook("route") {
             val segments = try {
                 hookRouteColour()

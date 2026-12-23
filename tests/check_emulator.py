@@ -146,21 +146,42 @@ card = any(t.startswith('Blitzer.de') for t in texts('02-map') + texts('03-map-m
 if card:
     # On a clear map, compare the folded control to the native Layers touch target.
     # An expanded warning has a different layout. Other map versions may expose no Layers label.
-    from ui_facts import nodes
+    from ui_facts import clearance, drag_target, folded_card, map_buttons, nodes
     items = list(nodes(xml('02-map')))
     layers = next((n['box'] for n in items if n['desc'] in ('Layers', 'Ebenen')), None)
     if layers:
         x, y = (layers[0]+layers[2])/2, (layers[1]+layers[3])/2
-        target = next((n['box'] for n in items if n['click'] and n['box'][0] <= x < n['box'][2]
+        target = next((n['box'] for n in items if n['click'] and not n['desc'].startswith('Blitzer.de:')
+                       and n['box'][0] <= x < n['box'][2]
                        and n['box'][1] <= y < n['box'][3] and abs(n['box'][2]-n['box'][0]-n['box'][3]+n['box'][1]) <= 2), None)
-        small = next((n['box'] for n in items if n['desc'].startswith('Blitzer.de:')
-                      and abs(n['box'][2]-n['box'][0]-n['box'][3]+n['box'][1]) <= 2), None)
+        small = folded_card(items)
         if target and small:
             dx = (small[0]+small[2]-target[0]-target[2])/2
             dy = (small[1]+small[3]-target[1]-target[3])/2
             size = target[2]-target[0]
-            aligned = abs(dx) <= 1 and abs(dy-size*4/3) <= 2 and abs(small[2]-small[0]-size) <= 1
+            # Maps may reserve the next one or two rows for its compass and other controls.
+            on_grid = any(abs(dy - rows * size * 4 / 3) <= 3 for rows in (1, 2, 3))
+            aligned = abs(dx) <= 1 and on_grid and abs(small[2]-small[0]-size) <= 1
             (info if aligned else must).append(f'folded card vs Layers: dx={dx} px, dy={dy} px, width {small[2]-small[0]} vs {size} px')
+    for step in ('02-map', '03-map-moved', '03-card-dragged', '09-navigation', '10-driving'):
+        items = list(nodes(xml(step)))
+        small = folded_card(items)
+        if small:
+            size = small[2] - small[0]
+            gaps = [clearance(small, button) for button in map_buttons(items, size)]
+            if gaps:
+                # At least 4 dp clearance on a 48 dp button, allowing a pixel for rounding.
+                (info if min(gaps) >= size / 12 - 1 else must).append(
+                    f'{step}: folded card {small}, nearest Maps control {min(gaps)} px away')
+    if out.name == 'ours':
+        drag = drag_target(list(nodes(xml('03-map-moved'))))
+        if drag:
+            moved = folded_card(list(nodes(xml('03-card-dragged'))))
+            # Last ACTION_MOVE can be a few pixels short of ACTION_UP.
+            held = moved and abs((moved[1] + moved[3]) / 2 - drag[2]) < (drag[2] - drag[1]) / 4
+            (info if held else must).append(f'folded card four seconds after drag to y={drag[2]}: {moved}')
+        else:
+            may.append('no free drop target below a folded card for the drag test')
     # Small on the map with nothing to tell (a button like Maps' own): its switch and refresh show once it is tapped.
     opened = texts('02-map') + texts('03-map-moved') + texts('04-card-tap')
     # The quick switch for the pins: "📍 Pins" in the card's actions ("Pins: an" / "Pins: aus" to a screen reader).
@@ -185,12 +206,19 @@ def state(name):
 
 if out.name == 'ours':
     import xml.etree.ElementTree as ET
+
+    def switches_on(page):
+        return {v.get('content-desc'): v.get('checked') for v in ET.fromstring(xml(page) or '<empty/>').iter('node')
+                if v.get('class') == 'android.widget.Switch'}
+
+    def service_off(name):
+        service = out / (name + '.txt')
+        return service.exists() and not re.search('isForeground=true|query failed', service.read_text())
+
     for step, expected in (('default', ('true', 'true')), ('tolls', ('false', 'true')),
                            ('reopen', ('false', 'false')), ('restrictions', ('true', 'false')),
                            ('reset', ('true', 'true'))):
-        snapshot = xml('08-notices-' + step)
-        switches = {v.get('content-desc'): v.get('checked') for v in ET.fromstring(snapshot or '<empty/>').iter('node')
-                    if v.get('class') == 'android.widget.Switch'}
+        switches = switches_on('08-notices-' + step)
         actual = (switches.get('Maut und Vignetten ausblenden'), switches.get('Zufahrtsbeschränkungen ausblenden'))
         (info if actual == expected else must).append(f'route notice switches {step}: {actual}, expected {expected}')
     if state('04-animation') not in ('1', '1.0') or not (out / '04-card-open.png').is_file():
@@ -198,8 +226,14 @@ if out.name == 'ours':
     source = texts('11-source')
     if 'App-Quelle verwenden' not in source or not any('Blitzer.de-App' in s for s in source):
         must.append('app source is not shown as active on a new install')
+    for page in ('11-default', '11-restored'):
+        nav_only = ('Auch bei laufender Navigation' in texts(page)
+                    and switches_on(page).get('GPS-Dauerbetrieb') == 'false'
+                    and service_off(page + '-service'))
+        (info if nav_only else must).append(f'{page}: navigation mode without a permanent GPS service = {nav_only}')
     screen = texts('11-background') + texts('11-probe-button')
-    if not all(name in screen for name in ('Dienststatus', 'Hintergrund testen', 'Auch ohne Route und in anderen Apps')):
+    if (switches_on('11-background').get('GPS-Dauerbetrieb') != 'true'
+            or not all(name in screen for name in ('Dienststatus', 'Hintergrund testen', 'Auch ohne Route und in anderen Apps'))):
         must.append('independent background mode could not be selected in settings')
     if not re.search('mWakefulness=(Asleep|Dozing)', state('11-screen')):
         must.append('screen did not go to sleep before the probe')
@@ -210,8 +244,7 @@ if out.name == 'ours':
         info.append('Android posted the delayed test warning after leaving Maps and switching the screen off')
     else:
         must.append('no active test warning while locked')
-    stopped = out / '11-stopped.txt'
-    if 'Nur bei sichtbarer Karte' not in texts('11-map-only') or not stopped.exists() or 'isForeground=true' in stopped.read_text():
+    if 'Nur bei sichtbarer Karte' not in texts('11-map-only') or not service_off('11-stopped'):
         must.append('switching back to map-only did not stop the foreground service')
     else:
         info.append('map-only mode ends the independent service')

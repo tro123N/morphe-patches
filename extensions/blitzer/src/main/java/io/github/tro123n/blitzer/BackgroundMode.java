@@ -15,6 +15,13 @@ final class BackgroundMode {
                 BlitzerDe.pref(c, BlitzerDe.KEY_SERVICE));
     }
 
+    /** The setup page, mode picker and continuous GPS switch edit the same three options. */
+    static void select(android.content.Context c, int mode) {
+        boolean pattern = mode == LOCK || (mode == ALWAYS && BlitzerDe.pref(c, BlitzerDe.KEY_POCKET));
+        BlitzerDe.prefs(c).edit().putBoolean(BlitzerDe.KEY_BACKGROUND, mode != MAP)
+                .putBoolean(BlitzerDe.KEY_POCKET, pattern).putBoolean(BlitzerDe.KEY_SERVICE, mode == ALWAYS).apply();
+    }
+
     static String[] labels() {
         return new String[]{BlitzerDe.t("Nur bei sichtbarer Karte", "Only while Maps is visible"),
                 BlitzerDe.t("Auch bei laufender Navigation", "Also during navigation"),

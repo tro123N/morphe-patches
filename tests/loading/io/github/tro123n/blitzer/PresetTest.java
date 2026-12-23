@@ -20,7 +20,8 @@ public final class PresetTest {
                 .filter(key -> !Backup.internal(key)).count() == 51 && !p.contains(BlitzerSettings.KEY_SETUP_DONE));
         check("no Waze startup or alerts", !p.getBoolean(WazeAlerts.KEY_ON, true) && !p.getBoolean(WazeAlerts.KEY_START, true)
                 && p.getBoolean(WazeAlerts.KEY_MAP, false) && !p.getBoolean(WazeHost.KEY_ONLY, true));
-        check("background and comments", BackgroundMode.selected(c) == BackgroundMode.ALWAYS && pref(c, KEY_COMMENTS));
+        check("battery profile before setup", BackgroundMode.selected(c) == BackgroundMode.NAV && pref(c, KEY_COMMENTS)
+                && p.getBoolean(KEY_BACKGROUND, false) && !p.getBoolean(KEY_POCKET, true) && !p.getBoolean(KEY_SERVICE, true));
         check("Messradar download and counts", pref(c, Messradar.SHARE) && pref(c, Messradar.NUMBERS));
         for (String key : new String[]{"blitzer_app_session", "blitzer_app_identity", "blitzer_app_static_etag",
                 "blitzer_view_0", "blitzer_offline_queue", "blitzer_fps_saver_day"}) {
@@ -36,7 +37,16 @@ public final class PresetTest {
         read.invoke(null, c);
         check("cameras and silent hazards", ON && MAP && ALERT && SHOW == 63 && CARD_KINDS == 63 && WARN_KINDS == 63
                 && HAZARDS == 1023 && CARD_HAZARDS == 1023 && WARN_HAZARDS == 0);
-        check("voice and vibration", VOICE && VIBRATE && !CHIME && !FLASH && !GLOW && !POCKET && BACKGROUND && SERVICE);
+        check("voice and vibration without persistent GPS", VOICE && VIBRATE && !CHIME && !FLASH && !GLOW
+                && !POCKET && BACKGROUND && !SERVICE);
+        BackgroundMode.select(c, BackgroundMode.ALWAYS);
+        App.migrate(c);
+        read.invoke(null, c);
+        check("continuous GPS can be enabled and survives restart", BackgroundMode.selected(c) == BackgroundMode.ALWAYS
+                && BACKGROUND && SERVICE && !POCKET);
+        BackgroundMode.select(c, BackgroundMode.NAV);
+        read.invoke(null, c);
+        check("turning continuous GPS off restores battery profile", !SERVICE && !POCKET && BACKGROUND);
         check("app source and fallback", APP && FALLBACK && LIVE);
         check("retired mode absent from defaults and backups", !p.contains("blitzer_performance")
                 && Backup.internal("blitzer_performance"));
@@ -82,5 +92,25 @@ public final class PresetTest {
         App.migrate(upgrade);
         check("migration preserves previous preferences and implicit defaults", !pref(upgrade, KEY_VOICE)
                 && pref(upgrade, KEY_CHIME) && !prefs(upgrade).contains(KEY_SERVICE));
+
+        for (int flags = 0; flags < 8; flags++) {
+            Context existing = new Context();
+            boolean notify = (flags & 1) != 0, pocket = (flags & 2) != 0, service = (flags & 4) != 0;
+            SharedPreferences stored = prefs(existing);
+            stored.edit().putBoolean("blitzer_migrated", true).putBoolean(KEY_BACKGROUND, notify)
+                    .putBoolean(KEY_POCKET, pocket).putBoolean(KEY_SERVICE, service).putBoolean(KEY_VOICE, false).apply();
+            App.migrate(existing);
+            check("upgrade changes only the previous GPS preset, combination " + flags,
+                    stored.getBoolean(KEY_BACKGROUND, !notify) == notify && stored.getBoolean(KEY_POCKET, !pocket) == pocket
+                    && stored.getBoolean(KEY_SERVICE, true) == (service && (!notify || pocket)) && !pref(existing, KEY_VOICE));
+            BackgroundMode.select(existing, BackgroundMode.NAV);
+            BackgroundMode.select(existing, BackgroundMode.ALWAYS);
+            App.migrate(existing);
+            check("upgraded installation respects later choice " + flags, BackgroundMode.selected(existing) == BackgroundMode.ALWAYS);
+        }
+        Context partial = new Context();
+        prefs(partial).edit().putBoolean(KEY_BACKGROUND, true).putBoolean(KEY_SERVICE, true).apply();
+        App.migrate(partial);
+        check("partial settings remain unchanged", pref(partial, KEY_SERVICE) && !prefs(partial).contains(KEY_POCKET));
     }
 }

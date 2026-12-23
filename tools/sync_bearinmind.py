@@ -69,6 +69,7 @@ EXCLUDED = {
     'maps/ui/speed/NavigationMuteHook.kt',
 }
 DEFAULTS = {
+    'maps/ui/speed/NavVoiceFocusPatch.kt': False,
     'maps/ui/black/BlackThemePatch.kt': True,
     'maps/ui/lightmap/LightMapPatch.kt': False,
     'maps/network/ProxyPatch.kt': False,
@@ -128,6 +129,10 @@ def bundle_file(p):
             sys.exit(f'Unknown patch default in {path}')
         default = b'true' if DEFAULTS[path] else b'false'
         data = re.sub(rb'(?m)^    default = (?:true|false),', b'    default = ' + default + b',', data)
+        if path == 'maps/ui/speed/NavVoiceFocusPatch.kt':
+            # Chime and BlitzerVoice make their own audio focus requests in this bundle.
+            data = data.replace(b'if (c.type.startsWith("Lorg/ungoogled/"))',
+                                b'if (c.type.startsWith("Lorg/ungoogled/") || c.type.startsWith("Lio/github/tro123n/blitzer/"))')
         if path == 'maps/microg/MicrogSupportPatch.kt':
             mount = b'if (installer == InstallerType.MOUNT) PatchAvailability.UNAVAILABLE else PatchAvailability.'
             if data.count(mount) != 1:

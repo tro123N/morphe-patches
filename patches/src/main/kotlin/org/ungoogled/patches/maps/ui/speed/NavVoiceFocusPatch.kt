@@ -65,7 +65,7 @@ val navVoiceFocusPatch = bytecodePatch(
     name = "Don't duck media for voice guidance",
     description = "Navigation's spoken prompts no longer take audio focus, so music and podcasts keep their " +
         "volume instead of being ducked or paused. Off by default.",
-    default = true,
+    default = false,
 ) {
     compatibleWith(COMPATIBILITY_MAPS)
     // NAV_VOICE_NO_DUCK is refreshed from the Customization switch at every Activity attach.
@@ -77,7 +77,7 @@ val navVoiceFocusPatch = bytecodePatch(
         with(AudioFocusFilters) {
             val candidates = mutableListOf<Pair<String, Method>>()
             classDefForEach { c ->
-                if (c.type.startsWith("Lorg/ungoogled/")) return@classDefForEach
+                if (c.type.startsWith("Lorg/ungoogled/") || c.type.startsWith("Lio/github/tro123n/blitzer/")) return@classDefForEach
                 for (m in c.methods) {
                     if (m.buildsFocusRequest() && m.requestsFocus()) candidates += c.type to m
                 }

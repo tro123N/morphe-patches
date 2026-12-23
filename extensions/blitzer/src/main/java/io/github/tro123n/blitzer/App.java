@@ -31,6 +31,7 @@ final class App {
     /** The settings of the bundle this patch came from (before it stood on its own), copied over once. */
     private static final String OLD_PREFS = "ungoogled_ui";
     private static final String KEY_MIGRATED = "blitzer_migrated";
+    private static final String KEY_NAV_DEFAULT = "blitzer_nav_default_applied";
     private static final String SHORTCUT_ID = "tro123n_blitzer_settings";
 
     private static volatile Context app;
@@ -109,11 +110,15 @@ final class App {
         if (mine.contains("blitzer_performance")) {
             retireBoost(c, mine);
         }
-        if (mine.getBoolean(KEY_MIGRATED, false)) return;
+        boolean migrated = mine.getBoolean(KEY_MIGRATED, false);
+        boolean navApplied = mine.getBoolean(KEY_NAV_DEFAULT, false);
+        if (migrated && navApplied) return;
         SharedPreferences.Editor e = mine.edit();
         int copied = 0;
-        if (mine.getAll().isEmpty()) {
-            for (Map.Entry<String, ?> entry : c.getSharedPreferences(OLD_PREFS, Context.MODE_PRIVATE).getAll().entrySet()) {
+        Map<String, ?> previous = mine.getAll();
+        if (!migrated && previous.isEmpty()) {
+            previous = c.getSharedPreferences(OLD_PREFS, Context.MODE_PRIVATE).getAll();
+            for (Map.Entry<String, ?> entry : previous.entrySet()) {
                 String k = entry.getKey();
                 if ("blitzer_performance".equals(k)) continue;
                 if (!k.startsWith("blitzer_") && !k.startsWith("waze_alerts")) continue;
@@ -130,11 +135,17 @@ final class App {
                 } else continue;
                 copied++;
             }
-            // Write the preset and the migration marker atomically. An upgrade keeps its existing
-            // values, including the old defaults for options the user never touched.
             if (copied == 0) Preset.install(e);
         }
-        e.putBoolean(KEY_MIGRATED, true).apply();
+        // Only the exact previous preset switches to navigation. Missing keys and custom
+        // notification or vibration choices stay intact. Mark this atomically so an explicit
+        // choice of continuous GPS (including a later backup import) survives every restart.
+        if (!navApplied && Boolean.TRUE.equals(previous.get(BlitzerDe.KEY_SERVICE))
+                && Boolean.TRUE.equals(previous.get(BlitzerDe.KEY_BACKGROUND))
+                && Boolean.FALSE.equals(previous.get(BlitzerDe.KEY_POCKET))) {
+            e.putBoolean(BlitzerDe.KEY_SERVICE, false);
+        }
+        e.putBoolean(KEY_MIGRATED, true).putBoolean(KEY_NAV_DEFAULT, true).apply();
         if (copied > 0) android.util.Log.i(TAG, copied + " settings copied over");
     }
 

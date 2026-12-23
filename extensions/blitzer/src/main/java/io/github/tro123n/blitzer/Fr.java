@@ -1369,7 +1369,9 @@ final class Fr {
         M.put("Karte und Fahrt", "Carte et conduite");
         M.put("Daten und Hilfe", "Données et aide");
         M.put("Kein eigener GPS-Dienst", "Pas de service GPS distinct");
-        M.put("Bei aktiver Zielführung auch in anderen Apps", "Aussi dans les autres applis pendant le guidage");
+        M.put("Akkuprofil · Im Hintergrund nur während der Navigation warnen.", "Économie de batterie · Alertes en arrière-plan uniquement pendant le guidage.");
+        M.put("GPS-Dauerbetrieb", "GPS en continu");
+        M.put("Auch ohne Route in anderen Apps warnen. Das verbraucht mehr Akku. Ausschalten aktiviert das Akkuprofil.", "Recevez des alertes dans les autres applis même sans itinéraire. Cela consomme plus de batterie. Désactivez cette option pour rétablir le profil économie de batterie.");
         M.put("Maps öffnen und das Handy sperren. Ohne Navigation endet der Dienst beim App-Wechsel.", "Ouvrez Maps puis verrouillez le téléphone. Sans guidage, le service s’arrête en changeant d’appli.");
         M.put("Maps einmal öffnen. GPS und Warnungen bleiben beim Sperren und beim App-Wechsel aktiv.", "Ouvrez Maps une fois. Le GPS et les alertes restent actifs quand l’écran est verrouillé ou si vous changez d’appli.");
         M.put("Wann warnen?", "Quand avertir ?");
