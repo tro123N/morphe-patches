@@ -701,7 +701,9 @@ final class BlitzerBanner {
         @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
             int action = e.getActionMasked();
             if (action == android.view.MotionEvent.ACTION_DOWN) {
-                cardTouched();
+                // Only a completed tap opens the button. Starting a drag must not restart
+                // the time during which the expanded card is kept open.
+                if (!mini) cardTouched();
                 swipeX = e.getRawX();
                 swipeY = e.getRawY();
                 folding = false;
@@ -2802,6 +2804,7 @@ final class BlitzerBanner {
         BlitzerDe.MAIN.removeCallbacks(FOLD_WHEN_QUIET);
         CardView b = box.get();
         if (b == null || b.getParent() == null) return;
+        if (mini && dragging && !alertOn && !aheadOn) return;
         if (mini && BlitzerDe.CHIP && BlitzerDe.ON && holdFold()) {
             miniFace(b);
             return;
@@ -3590,7 +3593,7 @@ final class BlitzerBanner {
     private static android.animation.AnimatorSet evading;
     private static boolean dragging;
     private static long placedAt;
-    private static boolean needsPlacement;
+    private static boolean needsPlacement, deferredPlacement;
 
     /** Browsing, route preview and guidance use the same obstacles. Never store a temporary
      * displacement in preferences. Always solve from the saved coordinates, not the last dodge. */
@@ -3602,7 +3605,7 @@ final class BlitzerBanner {
         if (pw <= 0 || ph <= 0 || w <= 0 || h <= 0 || parent.getWindowVisibility() != View.VISIBLE) return;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) b.getLayoutParams();
         if ((lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) != Gravity.RIGHT) return;
-        needsPlacement = false;
+        needsPlacement = deferredPlacement = false;
         placedAt = SystemClock.uptimeMillis();
         List<android.graphics.Rect> things = obstacles(a, pw, ph);
         int gap = dp(a, 8);
@@ -5242,7 +5245,11 @@ final class BlitzerBanner {
         coverSoon = false;
         Activity a = host.get();
         try {
-            if (a != null && box.get() != null) checkCovered(a);
+            if (a != null && box.get() != null) {
+                checkCovered(a);
+                CardView b = box.get();
+                if (b != null && mini && deferredPlacement) evade(a, b);
+            }
         } catch (Throwable t) {
             BlitzerDe.log("card cover: " + t);
         }
@@ -5257,6 +5264,9 @@ final class BlitzerBanner {
             if (a != null && b != null) {
                 try { evade(a, b); } catch (Throwable t) { BlitzerDe.log("card layout: " + t); }
             }
+        } else if (mini) {
+            // A control may appear on the last layout of a burst. Recheck that layout too.
+            deferredPlacement = true;
         }
         if (coverSoon) return;
         coverSoon = true;
@@ -6144,6 +6154,9 @@ final class BlitzerBanner {
                         View parent = (View) view.getParent();
                         if (parent != null && parent.getWidth() > 0 && parent.getHeight() > 0) {
                             boolean card = view == box.get();
+                            // The final sample can be newer than the last delivered MOVE.
+                            if (card && mini) moveTo(view, startX + Math.round(e.getRawX() - downX),
+                                    startY + Math.round(e.getRawY() - downY));
                             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) view.getLayoutParams();
                             // The card keeps its right edge: it grows to the left and down, never off its place.
                             int left = lp.leftMargin, top = lp.topMargin;
@@ -6192,7 +6205,19 @@ final class BlitzerBanner {
                     case android.view.MotionEvent.ACTION_CANCEL:
                         view.setPressed(false);
                         if (pending != null) view.removeCallbacks(pending);
-                        if (view == box.get()) dragging = false;
+                        if (view == box.get() && dragging) {
+                            dragging = false;
+                            // Android can interrupt a drag with an edge gesture. Undo moveTo's
+                            // temporary LEFT gravity and check the saved position before drawing.
+                            if (view.getParent() instanceof View) {
+                                View container = (View) view.getParent();
+                                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) view.getLayoutParams();
+                                if (!placeCard(lp, container.getWidth(), container.getHeight(), chipX(), chipY()))
+                                    placeDefault(a, lp, container.getHeight());
+                                needsPlacement = true;
+                                view.setLayoutParams(lp);
+                            }
+                        }
                         press(view, false, 1.2f);
                         return true;
                     default:
