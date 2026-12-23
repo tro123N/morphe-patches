@@ -1,3 +1,9 @@
+## [2.55.1](https://github.com/tro123N/morphe-patches/compare/v2.55.0...v2.55.1) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* **maps:** Restore route notice controls, retire performance boost and reduce background battery use ([486c738](https://github.com/tro123N/morphe-patches/commit/486c738730dc5179c2bf0d12de9039c2538eb787))
+
 ## [2.55.0](https://github.com/tro123N/morphe-patches/compare/v2.54.4...v2.55.0) (2026-12-22)
 
 ### ✨ New Features
