@@ -4,94 +4,166 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.util.HashSet;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * The settings as a file and back: after patching Maps anew, or on a new phone, everything as it was. Counters,
- * caches and what the patch keeps for itself (crash guards, statistics, the last position) are not part of it.
- */
+/** Versioned, portable user choices. Device identifiers, caches and temporary state stay on the phone. */
 final class Backup {
     private Backup() {}
 
-    /** Kept for the patch itself, not a choice: never written into nor read from a file. */
+    private static final String APP = "Blitzer.de for Maps";
+    private static final int VERSION = 1;
+    static final int MAX_BYTES = 1 << 20;
+
+    /** Only safe, localized messages reach the UI. A JSON parser error can contain the entire file. */
+    static final class Invalid extends IOException {
+        Invalid() {
+            this(BlitzerDe.t("Ungültige Blitzer.de-Sicherung. Bitte eine JSON-Datei der Version 1 wählen.",
+                    "Invalid Blitzer.de backup. Choose a version 1 JSON file."));
+        }
+        Invalid(String message) { super(message); }
+    }
+
+    private static Invalid tooLarge() {
+        return new Invalid(BlitzerDe.t("Die Sicherung ist größer als 1 MiB.", "The backup exceeds 1 MiB."));
+    }
+
     static boolean internal(String key) {
-        // What bearinmind's Waze switches were before ours took them over: this phone's own, never another's.
-        return key.startsWith("blitzer_stats") || key.contains("guard") || key.contains("crash")
-                || (key.contains("_last") && !key.equals(BlitzerDe.KEY_LAST_AGAIN))
-                || key.startsWith("waze_their_") || key.equals("blitzer_setup_pending") || key.equals("blitzer_learn_later")
-                || key.equals("blitzer_app_session") || key.equals("blitzer_app_identity") || key.startsWith("blitzer_app_static_")
-                || key.startsWith("blitzer_offline_") || key.startsWith("blitzer_view_") || key.startsWith("blitzer_fps_")
-                || key.equals("blitzer_migrated") || key.equals("blitzer_card_maps_look") || key.equals("blitzer_lines_back")
-                || key.equals("blitzer_one_warning") || key.equals("blitzer_avoid_on_demand") || key.equals("waze_alerts_from")
-                // Old preview range and the retired floating trip button have no controls anymore.
-                || key.equals("blitzer_badge_range") || key.equals("blitzer_trip_button")
-                || key.equals("blitzer_trip_x") || key.equals("blitzer_trip_y")
-                || key.contains("cache") || key.equals(BlitzerSettings.KEY_SETUP_DONE) || key.contains("muted_until")
-                || key.startsWith("blitzer_update_") && !key.equals(Update.KEY_CHECK);
+        return BackupSchema.type(key) == null;
+    }
+
+    /** Test for EOF past the limit. A valid-looking prefix of a larger file must never be applied. */
+    static String read(InputStream in) throws IOException {
+        if (in == null) throw new IOException();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        for (int n; (n = in.read(buffer, 0, Math.min(buffer.length, MAX_BYTES + 1 - out.size()))) != -1; ) {
+            if (n == 0) throw new IOException();
+            if (out.size() + n > MAX_BYTES) throw tooLarge();
+            out.write(buffer, 0, n);
+        }
+        try {
+            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(out.toByteArray())).toString();
+        } catch (CharacterCodingException e) {
+            throw new Invalid();
+        }
     }
 
     static String export(Context c) throws Exception {
         JSONObject prefs = new JSONObject();
-        for (Map.Entry<String, ?> e : BlitzerDe.prefs(c).getAll().entrySet()) {
-            if (internal(e.getKey()) || e.getValue() == null) continue;
-            Object v = e.getValue();
-            JSONObject o = new JSONObject();
-            if (v instanceof Boolean) o.put("t", "b");
-            else if (v instanceof Integer) o.put("t", "i");
-            else if (v instanceof Long) o.put("t", "l");
-            else if (v instanceof Float) o.put("t", "f");
-            else if (v instanceof String) o.put("t", "s");
-            else if (v instanceof Set) {
-                o.put("t", "set");
-                v = new JSONArray((Set<?>) v);
-            } else continue;
-            o.put("v", v instanceof Float ? (double) (Float) v : v);
-            prefs.put(e.getKey(), o);
+        for (Map.Entry<String, ?> entry : BlitzerDe.prefs(c).getAll().entrySet()) {
+            String key = entry.getKey(), type = BackupSchema.type(key);
+            if (type == null) continue;
+            Object value = entry.getValue();
+            if (value instanceof Set) {
+                JSONArray list = new JSONArray();
+                for (Object member : (Set<?>) value) list.put(member);
+                value = list;
+            }
+            BackupSchema.checked(key, type, value);
+            if (value instanceof Float) value = ((Float) value).doubleValue();
+            prefs.put(key, new JSONObject().put("t", type).put("v", value));
         }
-        return new JSONObject().put("app", "Blitzer.de for Maps").put("version", 1).put("prefs", prefs).toString(2);
+        String json = new JSONObject().put("app", APP).put("version", Integer.valueOf(VERSION))
+                .put("prefs", prefs).toString(2);
+        if (json.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) throw tooLarge();
+        return json;
     }
 
-    /** Reads [json] in; returns how many settings. Throws on a file that is no backup of these settings. */
-    static int restore(Context c, String json) throws Exception {
-        JSONObject root = new JSONObject(json);
-        JSONObject prefs = root.getJSONObject("prefs");
-        if (!"Blitzer.de for Maps".equals(root.optString("app"))) throw new IllegalArgumentException("not a Blitzer.de backup");
-        SharedPreferences.Editor e = BlitzerDe.prefs(c).edit();
-        int n = 0;
-        for (java.util.Iterator<String> it = prefs.keys(); it.hasNext(); ) {
-            String k = it.next();
-            if (internal(k)) continue;
-            JSONObject o = prefs.getJSONObject(k);
-            switch (o.getString("t")) {
-                case "b": e.putBoolean(k, o.getBoolean("v")); break;
-                case "i": e.putInt(k, o.getInt("v")); break;
-                case "l": e.putLong(k, o.getLong("v")); break;
-                case "f": e.putFloat(k, (float) o.getDouble("v")); break;
-                case "s": e.putString(k, o.getString("v")); break;
-                case "set": {
-                    JSONArray a = o.getJSONArray("v");
-                    Set<String> s = new HashSet<>();
-                    for (int i = 0; i < a.length(); i++) s.add(a.getString(i));
-                    e.putStringSet(k, s);
-                    break;
-                }
-                default: continue;
+    /** Bound recursion before Android's recursive parser, and detect ignored suffixes and duplicate fields. */
+    private static int checkStructure(String json) throws Invalid {
+        if (json == null) throw new Invalid();
+        if (json.length() > MAX_BYTES || json.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) throw tooLarge();
+        int depth = 0, fields = 0;
+        boolean quoted = false, complete = false;
+        for (int i = 0; i < json.length(); i++) {
+            char ch = json.charAt(i);
+            if (quoted) {
+                if (ch == '\\') i++;
+                else if (ch == '"') quoted = false;
+                else if (ch < 32) throw new Invalid();
+                continue;
             }
-            n++;
+            if (ch == ' ' || ch == '\r' || ch == '\n' || ch == '\t') continue;
+            if (complete || (depth == 0 && ch != '{')) throw new Invalid();
+            if (ch == '"') quoted = true;
+            else if (ch == '{' || ch == '[') {
+                if (++depth > 4) throw new Invalid(); // root, prefs, typed setting, optional string array
+            } else if (ch == '}' || ch == ']') {
+                complete = --depth == 0;
+            } else if (ch == ':') fields++;
+            else if (ch == '/' || ch == '#' || ch == '\'' || ch == '=' || ch == ';') throw new Invalid();
         }
-        e.commit();
-        // "bearinmind's Waze off" from the file: its switches go off now too (else only at Maps' next start).
+        if (!complete) throw new Invalid();
+        return fields;
+    }
+
+    private static Map<String, Object> parse(String json) throws Invalid {
+        int fields = checkStructure(json);
+        Map<String, Object> values = new HashMap<>();
+        try {
+            JSONObject root = new JSONObject(json);
+            Object version = root.opt("version");
+            JSONObject prefs = root.optJSONObject("prefs");
+            if (root.length() != 3 || !APP.equals(root.opt("app")) || prefs == null
+                    || !(version instanceof Integer || version instanceof Long)
+                    || ((Number) version).longValue() != VERSION) throw new Invalid();
+            fields -= root.length() + prefs.length();
+            for (Iterator<String> it = prefs.keys(); it.hasNext(); ) {
+                String key = it.next();
+                JSONObject field = prefs.optJSONObject(key);
+                if (field == null || field.length() != 2) throw new Invalid();
+                fields -= field.length();
+                if (internal(key) && BackupSchema.legacy(key)) continue;
+                values.put(key, BackupSchema.checked(key, field.opt("t"), field.opt("v")));
+            }
+        } catch (JSONException | RuntimeException e) {
+            throw new Invalid();
+        }
+        if (fields != 0 || values.isEmpty()) throw new Invalid();
+        return values;
+    }
+
+    /** Validate every field before touching preferences. Apply all approved choices in one editor transaction. */
+    @SuppressWarnings("unchecked")
+    static int restore(Context c, String json) throws Exception {
+        Map<String, Object> values = parse(json);
+        SharedPreferences.Editor editor = BlitzerDe.prefs(c).edit();
+        for (Map.Entry<String, Object> entry : values.entrySet()) {
+            String key = entry.getKey();
+            Object value = entry.getValue();
+            if (value instanceof Boolean) editor.putBoolean(key, (Boolean) value);
+            else if (value instanceof Integer) editor.putInt(key, (Integer) value);
+            else if (value instanceof Float) editor.putFloat(key, (Float) value);
+            else if (value instanceof String) editor.putString(key, (String) value);
+            else if (value instanceof Set) editor.putStringSet(key, (Set<String>) value);
+        }
+        if (!editor.commit()) throw new Invalid(BlitzerDe.t("Die Einstellungen konnten nicht gespeichert werden.",
+                "Could not save the settings."));
+        boolean moved = values.containsKey(SpeedLimit.KEY_X) || values.containsKey(SpeedLimit.KEY_Y);
+        BlitzerDe.MAIN.post(() -> afterRestore(c, moved));
+        return values.size();
+    }
+
+    /** Settings have been committed on the file worker. UI-related changes run on the main looper. */
+    private static void afterRestore(Context c, boolean moved) {
         try {
             WazeHost.apply(c);
         } catch (Throwable t) {
-            BlitzerDe.log("backup waze: " + t);
+            BlitzerDe.log("backup waze: " + t.getClass().getSimpleName());
         }
-        if (prefs.has(SpeedLimit.KEY_X) || prefs.has(SpeedLimit.KEY_Y)) SpeedLimit.forget();
+        if (moved) SpeedLimit.forget();
         BlitzerDe.settingsChanged(c);
-        return n;
     }
 }

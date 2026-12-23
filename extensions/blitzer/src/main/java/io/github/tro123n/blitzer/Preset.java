@@ -42,7 +42,6 @@ final class Preset {
                 .putBoolean(BlitzerDe.KEY_BACKGROUND, true)
                 .putBoolean(BlitzerDe.KEY_SERVICE, true)
                 .putBoolean(BlitzerDe.KEY_POCKET, false)
-                .putBoolean(BlitzerDe.KEY_PERF, true)
                 .putBoolean(BlitzerDe.KEY_LIVE, true)
                 .putBoolean(BlitzerDe.KEY_APP, true)
                 .putBoolean(BlitzerDe.KEY_FALLBACK, true)

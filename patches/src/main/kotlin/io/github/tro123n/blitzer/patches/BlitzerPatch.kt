@@ -254,7 +254,6 @@ val blitzerPatch = bytecodePatch(
         hook("mute") { hookMute() }
         hook("follow") { hookFollow() }
         hook("trip") { hookPrimaryTrip() }
-        hook("powersave") { hookPowerSave() }
         hook("limits") { hookSpeedLimits() }
         hook("buildings") { hookBuildings() }
         hook("route") {

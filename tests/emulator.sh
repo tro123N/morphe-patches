@@ -355,6 +355,28 @@ adb shell input swipe 500 1600 500 650 500
 sleep 2
 dump 07-diagnose-3
 
+if [ "$(basename "$OUT")" = ours ]; then
+    step "independent route notice controls"
+    settings blitzer_route
+    sleep 3
+    dump 08-notices-default
+    shot 08-notices-default
+    tap_text "Maut und Vignetten ausblenden"
+    sleep 1
+    dump 08-notices-tolls
+    tap_text "Zufahrtsbeschränkungen ausblenden"
+    sleep 1
+    settings blitzer_route
+    sleep 3
+    dump 08-notices-reopen
+    tap_text "Maut und Vignetten ausblenden"
+    sleep 1
+    dump 08-notices-restrictions
+    tap_text "Zufahrtsbeschränkungen ausblenden"
+    sleep 1
+    dump 08-notices-reset
+fi
+
 step "settings toggle"
 settings blitzer_map
 sleep 4

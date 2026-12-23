@@ -182,8 +182,8 @@ public final class WazeHost {
             boolean dark = (a.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                     == Configuration.UI_MODE_NIGHT_YES;
             LinearLayout open = row(a, dark, "📷 Blitzer.de", BlitzerDe.t(
-                    "Blitzer, Polizei, Gefahren, Warnungen, Kästchen, Fahrmodus, Höchstleistung – alle Einstellungen",
-                    "Cameras, police, hazards, warnings, card, drive mode, top performance -- all settings"));
+                    "Blitzer, Polizei, Gefahren, Warnungen, Kästchen, Fahrmodus – alle Einstellungen",
+                    "Cameras, police, hazards, warnings, card, drive mode -- all settings"));
             open.setOnClickListener(v -> BlitzerSettings.open(a, null));
             body.addView(open);
         } catch (Throwable t) {

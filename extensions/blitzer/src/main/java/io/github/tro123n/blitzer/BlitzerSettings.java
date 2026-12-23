@@ -361,7 +361,6 @@ public final class BlitzerSettings extends Activity {
                 {"mute", BlitzerDe.t("Stumm wie die Navigation", "Muted with navigation")},
                 {"follow", BlitzerDe.t("Karte folgt im Fahrmodus", "Map follows in the drive mode")},
                 {"trip", BlitzerDe.t("Angetippte Route erkennen", "Knowing the route you tapped")},
-                {"powersave", BlitzerDe.t("Höchstleistung trotz Energiesparmodus", "Top performance despite battery saver")},
                 {"limits", BlitzerDe.t("Tempolimit von Maps (Diagnose)", "Maps' speed limit (diagnosis)")},
                 {"buildings", BlitzerDe.t("Gebäudekubaturen beim Start", "3D buildings at startup")},
                 {"route", BlitzerDe.t("Route einfärben", "Route colour")},
@@ -416,7 +415,7 @@ public final class BlitzerSettings extends Activity {
 
     /**
      * How smoothly the navigation is drawn: what the last navigation measured, what decides it (Maps' 30, its 10 in the
-     * battery saver, bearinmind's 120 Hz, heat), and the way to lift what holds it back.
+     * battery saver, the optional refresh rate setting and heat).
      */
     private TextView buildFrameRate(LinearLayout body) {
         heading(body, BlitzerDe.t("Bildrate in der Navigation", "Frame rate in navigation"));
@@ -424,7 +423,6 @@ public final class BlitzerSettings extends Activity {
         body.addView(rowBase(BlitzerDe.t("Zuletzt gemessen", "Last measured"), drive != null ? drive
                 : BlitzerDe.t("Noch nichts – gemessen wird beim Fahren, solange Blitzer über die Navigationskarte gezeichnet werden",
                 "Nothing yet – measured while driving, as long as cameras are drawn over the navigation map")));
-        body.addView(rowBase("⚡ " + BlitzerDe.t("Höchstleistung", "Top performance"), Perf.state()));
         LinearLayout now = rowBase(BlitzerDe.t("Jetzt", "Now"), FrameRate.line(this));
         TextView nowSub = (TextView) ((LinearLayout) now.getChildAt(0)).getChildAt(1);
         body.addView(now);
@@ -436,19 +434,8 @@ public final class BlitzerSettings extends Activity {
                         + "bearinmind's \"120 refresh rate\" (account → Customization) lifts the 30 to the screen's full rate – not the 10. "
                         + "When the phone is hot, Android lowers the rate itself. This patch sets no frame rate; its views take no part in Android's choice.")));
         int limit = FrameRate.limit(this);
-        if (limit == FrameRate.LIMIT_SAVER || limit == FrameRate.LIMIT_120_OFF) {
-            blitzerAction(body, limit == FrameRate.LIMIT_SAVER ? BlitzerDe.t("🔋 Energiesparmodus ausschalten", "🔋 Switch the battery saver off")
-                            : BlitzerDe.t("⚡ „120 refresh rate“ einschalten", "⚡ Switch on \"120 refresh rate\""),
-                    FrameRate.limitText(limit), () -> {
-                        if (!FrameRate.openFix(this)) {
-                            android.widget.Toast.makeText(this, limit == FrameRate.LIMIT_SAVER
-                                    ? BlitzerDe.t("Einstellungen → Akku → Energiesparmodus", "Settings → Battery → Battery saver")
-                                    : BlitzerDe.t("In Maps: Konto → Customization → „120 refresh rate“", "In Maps: account → Customization → \"120 refresh rate\""),
-                                    android.widget.Toast.LENGTH_LONG).show();
-                        }
-                    });
-        } else if (limit == FrameRate.LIMIT_HOT) {
-            body.addView(rowBase("🌡️ " + BlitzerDe.t("Heiß", "Hot"), FrameRate.limitText(limit)));
+        if (limit != FrameRate.LIMIT_NONE) {
+            body.addView(rowBase(BlitzerDe.t("Bildrate begrenzt", "Frame rate limited"), FrameRate.limitText(limit)));
         }
         return nowSub;
     }
@@ -465,7 +452,6 @@ public final class BlitzerSettings extends Activity {
             case "follow": return BlitzerDe.t(" (sobald die Karte erscheint)", " (once the map shows)");
             case "trip": return BlitzerDe.t(" (mit der ersten Routenwahl)", " (with the first route choice)");
             case "limits": return BlitzerDe.t(" (sobald Maps navigiert)", " (once Maps navigates)");
-            case "powersave": return BlitzerDe.t(" (sobald Maps nach dem Energiesparmodus fragt)", " (once Maps asks about the battery saver)");
             default: return "";
         }
     }
@@ -677,7 +663,7 @@ public final class BlitzerSettings extends Activity {
             case PAGE_BLITZER_WARN: return BlitzerDe.t("Ton, Ansage, Vibration und Stummschaltung", "Chime, speech, vibration and mute");
             case PAGE_BLITZER_CARD: return BlitzerDe.t("Zeile, Streifen, Abschnittskontrolle, Position, Größe, Aussehen",
                     "Line, strip, section control, position, size, look");
-            case PAGE_BLITZER_ROUTE: return BlitzerDe.t("Liste der Route, Alternativrouten, Route einfärben", "The route's list, alternatives, route colour");
+            case PAGE_BLITZER_ROUTE: return BlitzerDe.t("Maut, Zufahrtsbeschränkungen, Alternativrouten und Routenfarbe", "Tolls, access restrictions, alternatives and route colour");
             case PAGE_BLITZER_FREE: return BlitzerDe.t("Knopf auf der Karte: warnt auf deinem Weg wie auf einer Route, Linie, Karte folgt, Bildschirm an",
                     "A button on the map: warns on your way as on a route, line, map follows, screen on");
             case PAGE_BLITZER_WAZE: return BlitzerDe.t("Waze-Meldungen blau dazu, nur hier", "Waze's alerts in blue, only here");
@@ -990,31 +976,50 @@ public final class BlitzerSettings extends Activity {
 
     private static final int REQ_EXPORT = 41, REQ_IMPORT = 42;
 
+    // Serialize file operations, including slow document providers. No idle worker remains after a backup.
+    private static final java.util.concurrent.Executor FILES = new java.util.concurrent.ThreadPoolExecutor(
+            0, 1, 10, java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>(),
+            work -> new Thread(work, "blitzer-settings-file"));
+
     @Override
     protected void onActivityResult(int request, int result, android.content.Intent data) {
         super.onActivityResult(request, result, data);
         if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (request != REQ_IMPORT && request != REQ_EXPORT) return;
+        Context c = getApplicationContext();
         android.net.Uri uri = data.getData();
-        try {
-            if (request == REQ_EXPORT) {
-                try (java.io.OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
-                    out.write(Backup.export(this).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        java.lang.ref.WeakReference<BlitzerSettings> activity = new java.lang.ref.WeakReference<>(this);
+        FILES.execute(() -> {
+            try {
+                String message;
+                if (request == REQ_EXPORT) {
+                    byte[] bytes = Backup.export(c).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    try (java.io.OutputStream out = c.getContentResolver().openOutputStream(uri, "wt")) {
+                        if (out == null) throw new java.io.IOException();
+                        out.write(bytes);
+                    }
+                    message = BlitzerDe.t("Einstellungen gesichert", "Settings backed up");
+                } else {
+                    String json;
+                    try (java.io.InputStream in = c.getContentResolver().openInputStream(uri)) {
+                        json = Backup.read(in);
+                    }
+                    int n = Backup.restore(c, json);
+                    message = BlitzerDe.f("%s Einstellungen eingelesen", "%s settings restored", n);
                 }
-                android.widget.Toast.makeText(this, BlitzerDe.t("Einstellungen gesichert", "Settings backed up"), android.widget.Toast.LENGTH_SHORT).show();
-            } else if (request == REQ_IMPORT) {
-                java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
-                try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
-                    byte[] b = new byte[8192];
-                    for (int n; (n = in.read(b)) > 0 && buf.size() < (1 << 20); ) buf.write(b, 0, n);
-                }
-                int n = Backup.restore(this, new String(buf.toByteArray(), java.nio.charset.StandardCharsets.UTF_8));
-                android.widget.Toast.makeText(this, BlitzerDe.f("%s Einstellungen eingelesen", "%s settings restored", n), android.widget.Toast.LENGTH_SHORT).show();
-                recreate();
+                BlitzerDe.MAIN.post(() -> {
+                    android.widget.Toast.makeText(c, message, android.widget.Toast.LENGTH_SHORT).show();
+                    BlitzerSettings screen = activity.get();
+                    if (request == REQ_IMPORT && screen != null && !screen.isFinishing() && !screen.isDestroyed()) screen.recreate();
+                });
+            } catch (Exception e) {
+                BlitzerDe.log("backup: " + e.getClass().getSimpleName());
+                String message = e instanceof Backup.Invalid ? e.getMessage()
+                        : request == REQ_IMPORT ? BlitzerDe.t("Die Sicherung konnte nicht gelesen werden.", "Could not read the backup.")
+                        : BlitzerDe.t("Die Einstellungen konnten nicht gespeichert werden.", "Could not save the settings.");
+                BlitzerDe.MAIN.post(() -> android.widget.Toast.makeText(c, message, android.widget.Toast.LENGTH_LONG).show());
             }
-        } catch (Throwable t) {
-            BlitzerDe.log("backup: " + t);
-            android.widget.Toast.makeText(this, BlitzerDe.t("Das ging nicht: ", "That did not work: ") + t.getMessage(), android.widget.Toast.LENGTH_LONG).show();
-        }
+        });
     }
 
     /** Kept once the setup was shown (it comes once, the first time Maps opens with the patch). */
@@ -1649,8 +1654,8 @@ public final class BlitzerSettings extends Activity {
             blitzerAction(body, BlitzerDe.t("Hintergrund testen", "Test background warnings"),
                     BlitzerDe.t("Im Stand antippen und innerhalb von 10 Sekunden sperren.", "Tap while parked and lock within 10 seconds."),
                     () -> BlitzerService.test(this));
-            note(body, BlitzerDe.t("Zum Neustart auf den Dienststatus tippen. GPS spart nach 10 Minuten Stillstand Akku. Nach 3 Stunden oder beim Wegwischen von Maps endet der Dienst.",
-                    "Tap service status to restart. GPS saves power after 10 minutes at rest. The service ends after 3 hours at rest or when Maps is swiped away."));
+            note(body, BlitzerDe.t("Zum Neustart auf den Dienststatus tippen. Im Hintergrund spart GPS nach 2 und 10 Minuten Stillstand stufenweise Akku. Nach 3 Stunden oder beim Wegwischen von Maps endet der Dienst.",
+                    "Tap service status to restart. Background GPS reduces power use in stages after 2 and 10 minutes at rest. The service ends after 3 hours at rest or when Maps is swiped away."));
         }
         if (mode == BackgroundMode.ALWAYS || mode == BackgroundMode.LOCK) {
             blitzerSwitch(body, BlitzerDe.KEY_BACKGROUND, BlitzerDe.t("Warnung als Benachrichtigung", "Show warning notification"),
@@ -2010,6 +2015,28 @@ public final class BlitzerSettings extends Activity {
         return Roads.stats() + " · " + BlitzerDe.f("%s MB auf dem Handy", "%s MB on the phone", mb) + (p.isEmpty() ? "" : "\n" + p);
     }
 
+    private int noticeMask() {
+        return BlitzerDe.mask(this, Notices.KEY, Notices.ALL, BlitzerDe.pref(this, Notices.KEY_NO_LEZ) ? 1 : 0);
+    }
+
+    private void saveNoticeMask(int mask) {
+        if (mask == noticeMask()) return;
+        BlitzerDe.setChoice(this, Notices.KEY, mask);
+        sync();
+    }
+
+    // One stored mask for the quick switches, the complete list and backups.
+    private void noticeSwitch(LinearLayout body, int kind, String title) {
+        Switch sw = new Switch(this);
+        sw.setChecked((noticeMask() & kind) != 0);
+        body.addView(toggleRow(title, null, sw));
+        sw.setOnCheckedChangeListener((button, checked) -> {
+            int mask = noticeMask();
+            saveNoticeMask(checked ? mask | kind : mask & ~kind);
+        });
+        syncers.add(() -> sw.setChecked((noticeMask() & kind) != 0));
+    }
+
     /** The route: its list, the alternatives, its colour before cameras. */
     private void buildRoute(LinearLayout body) {
         blitzerAction(body, BlitzerDe.t("Blitzer auf der aktuellen Route", "Cameras on the current route"),
@@ -2018,10 +2045,19 @@ public final class BlitzerSettings extends Activity {
         blitzerSwitch(body, BlitzerDe.KEY_ALTERNATIVES, BlitzerDe.t("Alternativrouten mitladen", "Load the alternative routes too"),
                 BlitzerDe.t("Bei der Routenplanung auch die anderen Routen laden: tippst du eine an, zählt das Kästchen sofort für sie, und ihre Pins sind schon da (ohne Zeile im Kästchen: Anzahl je Route als Hinweis)",
                         "When planning, load the other routes too: tap one and the card counts for it at once, its pins already there (without the card's line: each route's count in a note)"));
-        blitzerMask(body, Notices.KEY, BlitzerDe.t("Routenhinweise ausblenden", "Hide route notices"),
-                Notices.labels(), Notices.ALL, BlitzerDe.pref(this, Notices.KEY_NO_LEZ) ? 1 : 0);
-        note(body, BlitzerDe.t("Bei geschlossenen Geschäften „Ziel geschlossen oder bei Ankunft geschlossen“ wählen. Nur erkennbare Infofenster werden geschlossen.",
-                "Select Destination closed now or on arrival for closed shops. Only recognized information dialogs are dismissed."));
+        heading(body, BlitzerDe.t("Routenhinweise ausblenden", "Hide route notices"));
+        noticeSwitch(body, Notices.TOLLS, BlitzerDe.t("Maut und Vignetten ausblenden", "Hide tolls and vignettes"));
+        noticeSwitch(body, Notices.RESTRICTIONS, BlitzerDe.t("Zufahrtsbeschränkungen ausblenden", "Hide access restrictions"));
+        note(body, BlitzerDe.t("An blendet den Hinweis aus. Aus zeigt ihn wieder an. Die Routenwahl bleibt unverändert. Hinweise mit mehreren Entscheidungen bleiben sichtbar.",
+                "On hides the notice. Off shows it again. Route choices stay unchanged. Prompts with multiple choices remain visible."));
+        String[] groups = Notices.labels();
+        String groupTitle = BlitzerDe.t("Alle 14 Hinweisgruppen", "All 14 notice categories");
+        LinearLayout groupRow = rowBase(groupTitle, BlitzerDe.summary(noticeMask(), groups));
+        TextView summary = (TextView) ((LinearLayout) groupRow.getChildAt(0)).getChildAt(1);
+        syncers.add(() -> summary.setText(BlitzerDe.summary(noticeMask(), groups)));
+        groupRow.setOnClickListener(v -> chooseMany(BlitzerDe.t("Routenhinweise ausblenden", "Hide route notices"),
+                groups, noticeMask(), this::saveNoticeMask));
+        body.addView(groupRow);
         String custom = BlitzerDe.t("Weitere Hinweise ausblenden", "Hide additional notices");
         String help = BlitzerDe.t("Hinweistext pro Zeile, 8 bis 350 Zeichen. Für Infofenster mit „Weiter“, „OK“ oder „Verstanden“.",
                 "One notice per line, 8 to 350 characters. For dialogs with Continue, OK or Got it.");
@@ -2035,6 +2071,7 @@ public final class BlitzerSettings extends Activity {
                         String lines = input.getText().toString();
                         BlitzerDe.prefs(this).edit().putString(Notices.CUSTOM, lines).apply();
                         Notices.setPhrases(lines);
+                        Notices.refresh();
                     }).setNegativeButton(BlitzerDe.t("Abbrechen", "Cancel"), null).show();
         });
         heading(body, BlitzerDe.t("Route einfärben", "Route colour"));
@@ -2185,23 +2222,6 @@ public final class BlitzerSettings extends Activity {
     }
 
     private void buildData(LinearLayout body) {
-        heading(body, "⚡ " + BlitzerDe.t("Leistung", "Performance"));
-        int hz = FrameRate.fastestHz(this);
-        Switch perf = blitzerSwitch(body, BlitzerDe.KEY_PERF, BlitzerDe.t("Höchstleistung: Maps so flüssig wie möglich", "Top performance: Maps as smooth as possible"),
-                BlitzerDe.f("Alles, was eine App darf: bearinminds „120 refresh rate“ immer an (Karte und Navigation mit voller Bildrate statt 30/60), Bildschirm durchgehend mit %s Hz, Maps ignoriert den Energiesparmodus (sonst nur 10 Bilder/s), Maps' meistbeschäftigte Threads (Karten-Renderer, Oberfläche) mit der Priorität der Bildschirm-Threads, ab Android 12 ein Leistungshinweis an die CPU, der bei verspäteten Bildern hochtaktet, und weit herausgezoomt keine Hunderte Gefahren-Pins (Blitzer, Polizei und alles auf der Route bleiben). Braucht deutlich mehr Akku und wird wärmer. Nur Android selbst bremst noch: bei Hitze",
-                        "Everything an app may do: bearinmind's \"120 refresh rate\" always on (map and navigation at the full frame rate instead of 30/60), the screen at %s Hz throughout, Maps ignores the battery saver (else 10 fps only), Maps' busiest threads (map renderer, UI) at the display threads' priority, from Android 12 a performance hint that clocks the CPU up when frames come late, and no hundreds of hazard pins when zoomed far out (cameras, police and everything on the route stay). Uses clearly more battery and runs warmer. Only Android itself still holds back: when hot",
-                        hz > 0 ? hz : 120));
-        perf.setOnCheckedChangeListener((CompoundButton b, boolean on) -> {
-            BlitzerDe.set(this, BlitzerDe.KEY_PERF, on);
-            Activity maps = BlitzerBanner.mapsNow();
-            boolean restart = maps != null && FrameRate.performance(maps);
-            if (on) android.widget.Toast.makeText(this, restart || FrameRate.bearinmind() == FrameRate.BEARINMIND_ON
-                    ? BlitzerDe.t("Ganz wirksam nach einem Neustart von Maps", "Fully in effect after Maps restarts")
-                    : FrameRate.bearinmind() == FrameRate.BEARINMIND_MISSING || FrameRate.bearinmind() == FrameRate.BEARINMIND_NOT_PATCHED
-                    ? BlitzerDe.t("bearinminds „120 refresh rate“ ist in diesem Maps nicht gepatcht – nur Bildschirm und Pins", "bearinmind's \"120 refresh rate\" is not patched into this Maps -- screen and pins only")
-                    : BlitzerDe.t("An", "On"), android.widget.Toast.LENGTH_LONG).show();
-        });
-        if (BlitzerDe.PERF) body.addView(rowBase(BlitzerDe.t("Jetzt", "Now"), Perf.state()));
         heading(body, "🆕 " + BlitzerDe.t("Updates", "Updates"));
         Switch upd = new Switch(this);
         upd.setChecked(Update.enabled(this));

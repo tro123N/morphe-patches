@@ -1,8 +1,6 @@
 package io.github.tro123n.blitzer;
 
-import android.app.Activity;
 import android.content.Context;
-import android.content.Intent;
 import android.os.Build;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -12,8 +10,7 @@ import android.view.ViewGroup;
 import java.lang.reflect.Method;
 
 /**
- * How smoothly Maps draws the navigation, and what holds it back -- read only, unless "Höchstleistung" is on
- * (performance(): bearinmind's 120 Hz kept on, the window at the screen's fastest mode).
+ * Read-only diagnostics for navigation and Android display settings.
  *
  *  - Maps itself (26.44): navigating, the map is drawn at 30 frames a second; with the phone's battery saver on only at
  *    10 (NavigationFragment, PowerManager.isPowerSaveMode());
@@ -144,7 +141,7 @@ final class FrameRate {
 
     /** What holds Maps' navigation picture back: the battery saver, bearinmind's 120 Hz switched off, heat, or nothing. */
     static int limit(Context c) {
-        if (batterySaver(c) && !(BlitzerDe.PERF && Hooks.has("powersave"))) return LIMIT_SAVER;
+        if (batterySaver(c)) return LIMIT_SAVER;
         if (bearinmind() == BEARINMIND_OFF) return LIMIT_120_OFF;
         if (heat(c) >= 3) return LIMIT_HOT;
         return LIMIT_NONE;
@@ -163,99 +160,6 @@ final class FrameRate {
                 return BlitzerDe.t("Das Handy ist heiß: Android senkt die Bildrate", "The phone is hot: Android lowers the frame rate");
             default:
                 return null;
-        }
-    }
-
-    /** Opens where the limit is lifted: the battery saver's settings, or bearinmind's Customization screen. */
-    static boolean openFix(Activity a) {
-        try {
-            if (batterySaver(a)) {
-                a.startActivity(new Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS));
-                return true;
-            }
-            if (bearinmind() == BEARINMIND_OFF) {
-                Class<?> screen = Class.forName("org.ungoogled.ui.CustomizationActivity");
-                Intent i = null;
-                try {
-                    // bearinmind's own way in (also where a root install declares none of its screens).
-                    Method m = Class.forName("org.ungoogled.ui.Screens").getDeclaredMethod("intent", Context.class, Class.class);
-                    m.setAccessible(true);
-                    i = (Intent) m.invoke(null, a, screen);
-                } catch (Throwable ignored) {
-                    // Opened directly below.
-                }
-                if (i == null) i = new Intent().setClassName(a.getPackageName(), screen.getName());
-                a.startActivity(i);
-                return true;
-            }
-        } catch (Throwable t) {
-            BlitzerDe.log("frame rate fix: " + t);
-        }
-        return false;
-    }
-
-    // ---- Höchstleistung ------------------------------------------------------------------------
-
-    /** The display mode this patch asked Maps' window for (Höchstleistung), 0: none asked. */
-    private static int askedMode;
-
-    /**
-     * Höchstleistung on Maps' screen [a]: bearinmind's "120 refresh rate" switched on and kept on (it lifts Maps' own
-     * 30/60 limits on the map and the window), and the window asking for the screen's fastest mode at its resolution --
-     * so the phone does not drop to 60 Hz while the map is still. Off: the window's mode given back. Main thread.
-     * Returns true when bearinmind's switch was just turned on (it takes effect after Maps restarts).
-     */
-    static boolean performance(Activity a) {
-        boolean switched = false;
-        try {
-            Perf.check(a);   // the threads, the CPU hint (or given back)
-        } catch (Throwable t) {
-            BlitzerDe.log("performance: " + t);
-        }
-        try {
-            android.view.Window w = a.getWindow();
-            android.view.WindowManager.LayoutParams lp = w.getAttributes();
-            if (!BlitzerDe.PERF) {
-                if (askedMode != 0 && lp.preferredDisplayModeId == askedMode) {
-                    lp.preferredDisplayModeId = 0;
-                    w.setAttributes(lp);
-                }
-                askedMode = 0;
-                return false;
-            }
-            if (bearinmind() == BEARINMIND_OFF) {
-                Class.forName("org.ungoogled.ui.Shapes").getMethod("setHighRefreshEnabled", Context.class, boolean.class).invoke(null, a, true);
-                BlitzerDe.log("performance: bearinmind's 120 Hz switched on");
-                switched = true;
-            }
-            android.view.Display d = a.getWindowManager().getDefaultDisplay();
-            if (d == null) return switched;
-            android.view.Display.Mode cur = d.getMode(), best = cur;
-            for (android.view.Display.Mode m : d.getSupportedModes()) {
-                if (m.getPhysicalWidth() == cur.getPhysicalWidth() && m.getPhysicalHeight() == cur.getPhysicalHeight()
-                        && m.getRefreshRate() > best.getRefreshRate() + 0.5f) best = m;
-            }
-            if (lp.preferredDisplayModeId != best.getModeId()) {
-                lp.preferredDisplayModeId = best.getModeId();
-                w.setAttributes(lp);
-                BlitzerDe.log("performance: window asks for " + Math.round(best.getRefreshRate()) + " Hz");
-            }
-            askedMode = best.getModeId();
-        } catch (Throwable t) {
-            BlitzerDe.log("performance: " + t);
-        }
-        return switched;
-    }
-
-    /** The screen's fastest rate at its resolution, for the setting's text; 0 unknown. */
-    static int fastestHz(Activity a) {
-        try {
-            android.view.Display d = a.getWindowManager().getDefaultDisplay();
-            float best = 0;
-            for (android.view.Display.Mode m : d.getSupportedModes()) best = Math.max(best, m.getRefreshRate());
-            return Math.round(best);
-        } catch (Throwable t) {
-            return 0;
         }
     }
 

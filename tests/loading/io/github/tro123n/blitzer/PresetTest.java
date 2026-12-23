@@ -16,8 +16,8 @@ public final class PresetTest {
         Context c = new Context();
         App.migrate(c);
         SharedPreferences p = prefs(c);
-        check("all 52 user choices available before setup", p.getAll().keySet().stream()
-                .filter(key -> !Backup.internal(key)).count() == 52 && !p.contains(BlitzerSettings.KEY_SETUP_DONE));
+        check("all 51 user choices available before setup", p.getAll().keySet().stream()
+                .filter(key -> !Backup.internal(key)).count() == 51 && !p.contains(BlitzerSettings.KEY_SETUP_DONE));
         check("no Waze startup or alerts", !p.getBoolean(WazeAlerts.KEY_ON, true) && !p.getBoolean(WazeAlerts.KEY_START, true)
                 && p.getBoolean(WazeAlerts.KEY_MAP, false) && !p.getBoolean(WazeHost.KEY_ONLY, true));
         check("background and comments", BackgroundMode.selected(c) == BackgroundMode.ALWAYS && pref(c, KEY_COMMENTS));
@@ -37,7 +37,19 @@ public final class PresetTest {
         check("cameras and silent hazards", ON && MAP && ALERT && SHOW == 63 && CARD_KINDS == 63 && WARN_KINDS == 63
                 && HAZARDS == 1023 && CARD_HAZARDS == 1023 && WARN_HAZARDS == 0);
         check("voice and vibration", VOICE && VIBRATE && !CHIME && !FLASH && !GLOW && !POCKET && BACKGROUND && SERVICE);
-        check("app source, fallback and performance", APP && FALLBACK && LIVE && PERF);
+        check("app source and fallback", APP && FALLBACK && LIVE);
+        check("retired mode absent from defaults and backups", !p.contains("blitzer_performance")
+                && Backup.internal("blitzer_performance"));
+        p.edit().putBoolean("blitzer_performance", true).putBoolean("high_refresh", true).apply();
+        App.migrate(c);
+        check("upgrade releases old forced refresh", !p.contains("blitzer_performance")
+                && !p.getBoolean("high_refresh", false));
+        p.edit().putBoolean("high_refresh", true).apply();
+        App.migrate(c);
+        check("later manual refresh choice survives", p.getBoolean("high_refresh", false));
+        p.edit().putBoolean("blitzer_performance", false).apply();
+        App.migrate(c);
+        check("inactive legacy mode leaves independent refresh setting alone", p.getBoolean("high_refresh", false));
         check("route and display", LEAD == 0 && STRETCH == 3 && STRETCH_COLOR == 3 && BADGE && SEARCH_BUTTON
                 && !AVOID_BUTTON && !AVOID_CLOSURES && CLOSURE_LINES && Notices.hidden == 16383);
         check("dark 60% card", !CARD_BURST && CARD_LOOK == 1 && CARD_ALPHA_PERCENT[CARD_ALPHA] == 60);

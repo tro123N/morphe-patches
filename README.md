@@ -21,8 +21,16 @@ Die enthaltenen Maps-Patches von [bearinmindcat](https://github.com/bearinmindca
 Die Vorgaben gelten schon im Einrichtungsassistenten. Vorhandene Einstellungen bleiben beim Update im selben App-Paket erhalten. **Positionen zurücksetzen** stellt die Positionen von Kästchen und Knöpfen wieder her. Sitzungskennungen, Gerätekennung und Downloadstände sind vom Einstellungsexport und -import ausgenommen.
 
 - **Hintergrund** ist auf **Auch ohne Route und in anderen Apps** gestellt. Nach dem Öffnen von Maps kann der Standortdienst auch bei gesperrtem Bildschirm weiterlaufen. Das verbraucht Akku. Unter **Blitzer.me im Hintergrund → Wann warnen?** lässt sich der Betrieb einschränken.
-- **Routenhinweise** sind in allen 14 Gruppen ausgeblendet. Dazu gehören auch Hinweise auf Maut, Privatstraßen, Umweltzonen und Zufahrtsbeschränkungen. Bei Bedarf die entsprechenden Häkchen unter **Route → Routenhinweise ausblenden** entfernen.
+- **Routenhinweise** sind in allen 14 Gruppen ausgeblendet. Dazu gehören auch Hinweise auf Maut, Privatstraßen, Umweltzonen und Zufahrtsbeschränkungen. Die beiden Schalter **Maut und Vignetten ausblenden** und **Zufahrtsbeschränkungen ausblenden** unter **Blitzer.de → Route** können einzeln ausgeschaltet werden. Dann zeigt Maps diese Hinweise wieder.
 - **Warnungen** nutzen Sprache und Vibration. Signalton, Bildschirmblitz, Leuchtrand, automatischer Fahrmodus und die eigene Waze-Anbindung von Blitzer.de sind aus. Das Kästchen ist dunkel und zu 60 % deckend.
+
+## Akku und Sicherungen
+
+Der Hochleistungsmodus entfällt. Blitzer.de respektiert den Android-Energiesparmodus. War der alte Modus eingeschaltet, stellt das erste Update die bisher erzwungene 120-Hz-Option auf den Standard zurück. Sie lässt sich unter **Customization → 120 refresh rate** manuell einschalten.
+
+Ohne Navigation fordert der Hintergrunddienst nach zwei Minuten Stillstand alle drei Sekunden GPS an, nach zehn Minuten alle zehn Sekunden. Bei erkannter Bewegung, sichtbarer Karte oder Navigation kehrt er zum Sekundentakt zurück. [Betriebsarten und Test des Hintergrunddiensts](docs/blitzer-hintergrund.md)
+
+**Einstellungen einlesen** prüft die komplette Sicherung vor dem Speichern. Es werden nur von Blitzer.de unterstützte Einstellungen der Version 1 übernommen. Ungültige Datentypen, unzulässige Werte und Dateien über 1 MiB werden abgelehnt. Alte Sicherungen bleiben verwendbar. Die entfernte Leistungseinstellung wird ignoriert.
 
 ## modern Design
 
@@ -52,7 +60,7 @@ Ein **Wisch nach rechts** klappt das Kästchen auch während der Navigation zum 
 
 Unter **Wie gewarnt wird → Tempolimit** erscheint der aktuelle Maps-Wert unten links. Fehlt der Wert, kann **Gespeicherte Straßen als Ersatz** ein bekanntes Limit aus den bereits geladenen Straßendaten mit der Kennzeichnung „OSM“ anzeigen. Das Laden zusätzlicher Straßen lässt sich getrennt einschalten. Ohne verwertbaren Wert bleibt das Schild ausgeblendet.
 
-Unter **Route → Routenhinweise ausblenden** lassen sich 14 Gruppen von Hinweisen auswählen. Für geschlossene Geschäfte gibt es **Ziel geschlossen oder bei Ankunft geschlossen**. Die Erkennung umfasst Standarddialoge und lesbare Ankunftshinweise auf Ortsseiten. Unter **Weitere Hinweise ausblenden** lassen sich zusätzliche Meldungen mit ihrem genauen Text eintragen, eine pro Zeile.
+Unter **Route → Routenhinweise ausblenden → Alle 14 Hinweisgruppen** lässt sich die komplette Auswahl ändern. Beide Direktschalter übernehmen diese Auswahl. Enthält eine gemeinsame Meldung mehrere Kategorien, bleibt sie sichtbar, wenn eine davon angezeigt werden soll. Dialoge mit mehreren Entscheidungen bleiben offen. Die Schalter ändern weder die Routenberechnung noch die Option „Mautstraßen vermeiden“. Für geschlossene Geschäfte gibt es **Ziel geschlossen oder bei Ankunft geschlossen**. Die Erkennung umfasst Standarddialoge und lesbare Ankunftshinweise auf Ortsseiten. Unter **Weitere Hinweise ausblenden** lassen sich zusätzliche Meldungen mit ihrem genauen Text eintragen, eine pro Zeile.
 
 ## Sprache und Musik in der Navigation
 

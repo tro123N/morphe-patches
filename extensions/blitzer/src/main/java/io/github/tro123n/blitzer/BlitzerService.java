@@ -33,40 +33,65 @@ public final class BlitzerService extends Service {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock awake;
-    private long startedAt;
+    private final BackgroundMode.Motion motion = new BackgroundMode.Motion();
+    private long movedAt, checkedAt;
     private BroadcastReceiver screen;
 
     private final Runnable idle = new Runnable() {
         @Override public void run() {
+            handler.removeCallbacks(this);
             if (!running) return;
             try {
                 tick();
             } catch (Throwable t) {
                 BlitzerDe.log("background: " + t);
             }
-            if (running) handler.postDelayed(this, QuickRide.running() ? 15_000L : 60_000L);
+            if (running) handler.postDelayed(this, QuickRide.running() && !Gps.slowNow() ? 15_000L : 60_000L);
         }
     };
 
     /** Once a minute: still moving? The notification's line; GPS slower, or a pause, after long standing. */
     private void tick() {
-        // Crawling in a jam counts as moving (150 m on, however slowly).
-        long still = SystemClock.elapsedRealtime() - Math.max(Math.max(BlitzerWarn.movedAt(), BlitzerWarn.gotOnAt()), startedAt);
+        checkedAt = SystemClock.elapsedRealtime();
+        long still = checkedAt - movedAt;
         if (!BlitzerDe.ON || !BlitzerDe.ALERT || stopped ||
                 checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             stopSelf();
             return;
         }
-        boolean standby = Gps.resumedCount() == 0 && !Gps.navigatingNow();
-        if (standby && still >= Pocket.PAUSE_AFTER_MS) {
+        long interval = BackgroundMode.interval(Gps.resumedCount() > 0, Gps.navigatingNow(), still);
+        if (interval == 0) {
             notifyPaused();
             stopSelf();
             return;
         }
-        boolean slow = standby && still > Pocket.SLOW_AFTER_MS;
-        Gps.slow(slow);
-        keepAwake(!slow && (standby || Pocket.screenAway(this)));
+        Gps.pace(interval);
+        PowerManager pm = getSystemService(PowerManager.class);
+        keepAwake(BackgroundMode.needCpu(pm != null && pm.isInteractive(), Gps.navigatingNow(), still));
         show();
+    }
+
+    /** Re-evaluate the service on a mode change instead of waiting a minute for the timer. */
+    static void stateChanged() {
+        BlitzerService s = self.get();
+        if (s == null || !running || stopped) return;
+        s.handler.removeCallbacks(s.idle);
+        s.handler.post(s.idle);
+    }
+
+    /** A location delivery also runs after deep sleep, when Handler uptime has barely advanced.
+     * Resume on the first reliable movement and service the elapsed-time deadlines while parked. */
+    static void fix(android.location.Location l) {
+        BlitzerService s = self.get();
+        if (s == null || !running || stopped) return;
+        long now = SystemClock.elapsedRealtime();
+        boolean moving = s.motion.moving(l);
+        if (moving) s.movedAt = now;
+        // Both listeners deliver on the main thread. Acquire the short wake lock before
+        // returning the location callback to Android when the phone starts moving again.
+        boolean threshold = !Gps.foreground() && BackgroundMode.interval(false, false, now - s.movedAt)
+                != BackgroundMode.interval(false, false, s.checkedAt - s.movedAt);
+        if ((moving && Gps.slowNow()) || threshold || now - s.checkedAt >= 60_000L) s.idle.run();
     }
 
     /** From the lifecycle and the settings: running as the guard ([guard]) or as the background warnings. */
@@ -74,8 +99,6 @@ public final class BlitzerService extends Service {
         if (stopped || starting || !BlitzerDe.ON || !BlitzerDe.ALERT || Gps.resumedCount() == 0) return;
         if (running) {
             BlitzerService.guard = guard;
-            BlitzerService s = self.get();
-            if (s != null && !Pocket.screenAway(c)) s.keepAwake(false);
             Gps.slow(false);
             return;
         }
@@ -112,12 +135,17 @@ public final class BlitzerService extends Service {
             @Override public void onReceive(Context c, Intent i) {
                 if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) {
                     Pocket.screenOff();
-                    if (running && !Gps.slowNow()) keepAwake(true);
-                } else if (Gps.resumedCount() == 0) Pocket.mapsLeft();
+                    if (running && !stopped) keepAwake(BackgroundMode.needCpu(false, Gps.navigatingNow(),
+                            SystemClock.elapsedRealtime() - movedAt));
+                } else {
+                    keepAwake(false);
+                    if (Intent.ACTION_USER_PRESENT.equals(i.getAction()) && Gps.resumedCount() == 0) Pocket.mapsLeft();
+                }
             }
         };
         try {
             IntentFilter events = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+            events.addAction(Intent.ACTION_SCREEN_ON);
             events.addAction(Intent.ACTION_USER_PRESENT);
             registerReceiver(screen, events);
         } catch (Throwable t) {
@@ -154,13 +182,13 @@ public final class BlitzerService extends Service {
             return START_NOT_STICKY;
         }
         guard = !QuickRide.requested() && !BlitzerDe.SERVICE && BlitzerDe.POCKET;
-        if (!running) startedAt = SystemClock.elapsedRealtime();
+        if (!running) movedAt = checkedAt = SystemClock.elapsedRealtime();
         try {
             BlitzerVoice.channels(this);
             // The type is Android 10's; before it the two-argument call (the other one does not exist there: the
             // service would stop at once and Android end Maps for not having started it in the foreground).
-            if (android.os.Build.VERSION.SDK_INT >= 29) startForeground(NOTIFY_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
-            else startForeground(NOTIFY_ID, notification());
+            if (android.os.Build.VERSION.SDK_INT >= 29) startForeground(NOTIFY_ID, notification(false), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            else startForeground(NOTIFY_ID, notification(false));
         } catch (Throwable t) {
             BlitzerDe.log("background: " + t);
             stopSelf();
@@ -172,7 +200,9 @@ public final class BlitzerService extends Service {
         if (!was) Gps.relisten();
         QuickRide.started();
         Gps.slow(false);
-        keepAwake(Pocket.screenAway(this) || Gps.resumedCount() == 0);
+        PowerManager pm = getSystemService(PowerManager.class);
+        keepAwake(BackgroundMode.needCpu(pm != null && pm.isInteractive(), Gps.navigatingNow(),
+                SystemClock.elapsedRealtime() - movedAt));
         BlitzerDe.foreground();
         if (Gps.resumedCount() == 0) Pocket.mapsLeft();
         handler.removeCallbacks(idle);
@@ -221,10 +251,21 @@ public final class BlitzerService extends Service {
         android.widget.Toast.makeText(c, message, android.widget.Toast.LENGTH_LONG).show();
     }
 
-    private Notification notification() {
+    private String previousStatus;
+
+    private Notification notification(boolean onlyChanged) {
+        boolean muted = BlitzerDe.MUTED_UNTIL > System.currentTimeMillis();
+        String title = QuickRide.requested() || BlitzerDe.SERVICE ? BlitzerDe.t("Blitzer.me im Hintergrund", "Blitzer.me in the background")
+                : guard ? BlitzerDe.t("Blitzer.de bei Bildschirmsperre", "Blitzer.de when locked")
+                : BlitzerDe.t("Blitzer.de im Fahrmodus", "Blitzer.de in drive mode");
+        String line = BlitzerWarn.countryMuted() ? BlitzerDe.t("Warnungen in diesem Land aus", "Warnings off in this country")
+                : Pocket.statusLine();
+        String source = BlitzerDe.sourceLabel();
+        if (muted && !line.contains("🔇")) line += " · 🔇";
+        String status = title + "\n" + line + "\n" + source + "\n" + muted;
+        if (onlyChanged && status.equals(previousStatus)) return null;
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, BlitzerService.class).setAction(STOP),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        boolean muted = BlitzerDe.MUTED_UNTIL > System.currentTimeMillis();
         PendingIntent toggle = PendingIntent.getService(this, 2,
                 new Intent(this, BlitzerService.class).setAction(muted ? UNMUTE : MUTE),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -238,16 +279,12 @@ public final class BlitzerService extends Service {
                 .addAction(new Notification.Action.Builder(null, muted ? BlitzerDe.t("Ton wieder an", "Unmute")
                         : BlitzerDe.t("15 Min. stumm", "Mute 15 min"), toggle).build())
                 .addAction(new Notification.Action.Builder(null, BlitzerDe.t("Beenden", "Stop"), stop).build());
-        String line = Pocket.statusLine();
-        String source = BlitzerDe.sourceLabel();
-        if (BlitzerWarn.countryMuted()) line = BlitzerDe.t("Warnungen in diesem Land aus", "Warnings off in this country");
-        if (muted && !line.contains("🔇")) line += " · 🔇";
-        b.setContentTitle(QuickRide.requested() || BlitzerDe.SERVICE ? BlitzerDe.t("Blitzer.me im Hintergrund", "Blitzer.me in the background")
-                    : guard ? BlitzerDe.t("Blitzer.de bei Bildschirmsperre", "Blitzer.de when locked")
-                    : BlitzerDe.t("Blitzer.de im Fahrmodus", "Blitzer.de in drive mode"))
+        b.setContentTitle(title)
                 .setContentText(line)
                 .setStyle(new Notification.BigTextStyle().bigText(line + "\n" + source));
-        return b.build();
+        Notification n = b.build();
+        previousStatus = status;
+        return n;
     }
 
     /** Running: its notification written again now (muted or not, say). Main thread. */
@@ -267,8 +304,11 @@ public final class BlitzerService extends Service {
     private void show() {
         try {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm != null) nm.notify(NOTIFY_ID, notification());
+            if (nm == null) return;
+            Notification update = notification(true);
+            if (update != null) nm.notify(NOTIFY_ID, update);
         } catch (Throwable ignored) {
+            previousStatus = null;
         }
     }
 
@@ -298,8 +338,8 @@ public final class BlitzerService extends Service {
                     awake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Blitzer:guard");
                     awake.setReferenceCounted(false);
                 }
-                // Renewed every minute while it is wanted: it can never stay on by mistake for long.
-                awake.acquire(15 * 60_000L);
+                // One status interval plus 30 seconds for a delayed callback.
+                awake.acquire(90_000L);
             } else if (awake != null && awake.isHeld()) {
                 awake.release();
             }

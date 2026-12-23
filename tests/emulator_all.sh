@@ -8,6 +8,7 @@ set -u
 adb wait-for-device
 adb shell getprop ro.build.version.release
 adb shell getprop ro.product.cpu.abilist
+bash tests/notice-ui/run.sh || exit 1
 
 for v in renamed both seq; do
     apk="emulator-apks/$v.apk"

@@ -275,9 +275,10 @@ final class BlitzerBanner {
             attachMapViews(a);
             // A tap on a pin shows its details.
             if (isMaps(a) && BlitzerDe.ON) PinTaps.install(a);
-            // Maps' notice "Route geht durch: Umweltzone …" never shown (its setting).
+            // Route cards and informational prompts in Maps only.
             if (isMapsScreen(a)) Notices.install(a);
         } else if (host.get() == a) {
+            Notices.uninstall();
             removeAll();
             host = new WeakReference<>(null);
         }
@@ -1782,33 +1783,7 @@ final class BlitzerBanner {
             if (shownGlyph == Icons.ROADWORKS) renderSoon();
         }
         settleUntil = SystemClock.uptimeMillis() + 3000;   // out of Maps' way at the first look for a while
-        BlitzerDe.MAIN.removeCallbacks(FPS_CHECK);
-        if (now == M_NAV) BlitzerDe.MAIN.postDelayed(FPS_CHECK, 15_000);
     }
-
-    /**
-     * 15 s into a navigation: what holds Maps' picture back, told on the card -- the battery saver (Maps draws the
-     * navigation at 10 frames a second then) once a day, bearinmind's "120 refresh rate" switched off once only (it may
-     * be off on purpose), heat once per start of Maps. Tap: the diagnosis, with the way to lift it.
-     */
-    private static final Runnable FPS_CHECK = () -> {
-        Activity a = host.get();
-        if (a == null || !Gps.navigatingNow()) return;
-        try {
-            Trace.event("frame rate: " + FrameRate.line(a));
-            int limit = FrameRate.limit(a);
-            if (limit == FrameRate.LIMIT_NONE) return;
-            String key = limit == FrameRate.LIMIT_SAVER ? "blitzer_fps_saver_day" : limit == FrameRate.LIMIT_120_OFF ? "blitzer_fps_120_told" : null;
-            if (key != null) {
-                long mark = limit == FrameRate.LIMIT_SAVER ? System.currentTimeMillis() / 86_400_000L : 1;
-                if (BlitzerDe.prefs(a).getLong(key, -1) == mark) return;
-                BlitzerDe.prefs(a).edit().putLong(key, mark).apply();
-            }
-            hint(FrameRate.limitText(limit) + BlitzerDe.t(" (antippen)", " (tap)"));
-        } catch (Throwable t) {
-            BlitzerDe.log("frame rate check: " + t);
-        }
-    };
 
     /** The line of what matters and the freshness under it, written again (each only when it changed). */
     private static void line(CardView b) {
@@ -5837,7 +5812,6 @@ final class BlitzerBanner {
         if (!isMaps(a)) return;
         BlitzerSettings.maybeSetup(a);   // the first start with the patch: the setup, once
         BlitzerWarn.learnLater(a);       // a question learnt while driving, now that Maps shows its map standing
-        FrameRate.performance(a);        // Höchstleistung (or its window mode given back)
         Update.check(a);                 // a newer release of the patch
         if (!BlitzerDe.ON) return;
         try {
@@ -6694,7 +6668,6 @@ final class BlitzerBanner {
         BlitzerDe.MAIN.removeCallbacks(EXPLAIN_END);
         BlitzerDe.MAIN.removeCallbacks(HINT_END);
         BlitzerDe.MAIN.removeCallbacks(UNFADE);
-        BlitzerDe.MAIN.removeCallbacks(FPS_CHECK);
         BlitzerDe.MAIN.removeCallbacks(PASS_END);
         BlitzerDe.MAIN.removeCallbacks(SHEET_WATCH);
         BlitzerDe.MAIN.removeCallbacks(WAIT_TICK);

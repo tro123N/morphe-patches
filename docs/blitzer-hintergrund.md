@@ -33,7 +33,9 @@ Für die letzten beiden Modi startet Maps einen sichtbaren Android-Standortdiens
 
 Über die laufende Benachrichtigung lassen sich Warnungen für 15 Minuten stummschalten, wieder aktivieren oder der Dienst beenden. Nach manuellem Stopp zum Neustart den **Dienststatus** antippen. Wegwischen von Maps beendet die Sitzung. Der Dienst startet weder beim Hochfahren noch nach einem erzwungenen Stopp von selbst.
 
-Ohne Navigation im Hintergrund sinkt die GPS-Abfragerate nach zehn Minuten Stillstand auf eine Abfrage alle zehn Sekunden. Bewegung aktiviert wieder die normale Rate. Nach drei Stunden Stillstand pausiert der Dienst. Android und herstellerspezifische Energiesparfunktionen können die Ausführung früher beenden. Dauerhaftes GPS verbraucht Akku.
+Bei sichtbarer Karte, während der Navigation und in Bewegung fordert der Patch jede Sekunde eine GPS-Position an. Im Hintergrund ohne Navigation wechselt er nach zwei Minuten Stillstand auf drei Sekunden und nach zehn Minuten auf zehn Sekunden. Dann fragt er den Netzwerkstandort höchstens einmal pro Minute an. Der erste verlässliche Hinweis auf Bewegung schaltet wieder auf eine Sekunde um. Auch eine frische GPS-Position, die Android bereits für eine andere App ermittelt hat, kann den Wechsel auslösen.
+
+Bei ausgeschaltetem Display hält der Dienst den Prozessor während der Navigation und bis zu zwei Minuten nach der letzten erkannten Bewegung wach. Ohne Navigation pausiert der Dienst nach drei Stunden Stillstand im Hintergrund. Android und herstellerspezifische Energiesparfunktionen können die Ausführung verzögern oder früher beenden. Dauerhaftes GPS verbraucht Akku.
 
 ## Daten und Anzeige
 

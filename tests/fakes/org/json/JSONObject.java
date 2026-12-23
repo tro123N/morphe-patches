@@ -5,6 +5,9 @@ public class JSONObject {
     final LinkedHashMap<String, Object> map = new LinkedHashMap<>();
     public JSONObject() {}
     public JSONObject(String s) throws JSONException { Object o = new P(s).value(); if (!(o instanceof JSONObject)) throw new JSONException("not an object"); map.putAll(((JSONObject) o).map); }
+    public int length() { return map.size(); }
+    public Iterator<String> keys() { return map.keySet().iterator(); }
+    public String toString(int indentSpaces) { return toString(); }
     public Object opt(String k) { return map.get(k); }
     public JSONArray optJSONArray(String k) { Object o = map.get(k); return o instanceof JSONArray ? (JSONArray) o : null; }
     public JSONObject optJSONObject(String k) { Object o = map.get(k); return o instanceof JSONObject ? (JSONObject) o : null; }

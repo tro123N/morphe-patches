@@ -104,12 +104,18 @@ final class App {
      */
     static void migrate(Context c) {
         SharedPreferences mine = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        // Older versions forced the separate high-refresh switch on. Release it once on
+        // upgrade if the retired mode was active. Subsequent manual choices are untouched.
+        if (mine.contains("blitzer_performance")) {
+            retireBoost(c, mine);
+        }
         if (mine.getBoolean(KEY_MIGRATED, false)) return;
         SharedPreferences.Editor e = mine.edit();
         int copied = 0;
         if (mine.getAll().isEmpty()) {
             for (Map.Entry<String, ?> entry : c.getSharedPreferences(OLD_PREFS, Context.MODE_PRIVATE).getAll().entrySet()) {
                 String k = entry.getKey();
+                if ("blitzer_performance".equals(k)) continue;
                 if (!k.startsWith("blitzer_") && !k.startsWith("waze_alerts")) continue;
                 Object v = entry.getValue();
                 if (v instanceof Boolean) e.putBoolean(k, (Boolean) v);
@@ -130,6 +136,14 @@ final class App {
         }
         e.putBoolean(KEY_MIGRATED, true).apply();
         if (copied > 0) android.util.Log.i(TAG, copied + " settings copied over");
+    }
+
+    private static void retireBoost(Context c, SharedPreferences mine) {
+        if (Boolean.TRUE.equals(mine.getAll().get("blitzer_performance"))) {
+            SharedPreferences ui = c.getSharedPreferences(OLD_PREFS, Context.MODE_PRIVATE);
+            ui.edit().remove("high_refresh").apply();
+        }
+        mine.edit().remove("blitzer_performance").apply();
     }
 
     /** "Blitzer.de" on Maps' icon (long press): straight to the settings. Maps may drop it; every start puts it back. */

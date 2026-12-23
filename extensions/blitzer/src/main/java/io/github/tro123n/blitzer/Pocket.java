@@ -24,7 +24,7 @@ import java.util.List;
  * on the screen -- started while Maps is in front, Android allows it, location included -- and goes on when the screen
  * goes off, keeping GPS and the downloads around you going and the phone awake while you drive. The vibration is an
  * alarm's, which Android plays for an app in the background, in battery saver and with the ringer off. Standing still
- * for 10 minutes GPS slows down (back at full pace with the first fix that moves); after 3 hours it pauses until Maps
+ * for 2 and 10 minutes GPS slows in steps (back at full pace with the first fix that moves); after 3 hours it pauses until Maps
  * is opened again.
  */
 final class Pocket {
@@ -227,7 +227,7 @@ final class Pocket {
                 && BackgroundMode.keep(mode, visible, !visible && screenAway(c), Gps.navigatingNow());
         if (!keep) BlitzerService.stop(c);
         else if (visible) BlitzerService.start(c, mode == BackgroundMode.LOCK);
-        if (keep && BlitzerService.running) BlitzerService.refreshNotification(c);
+        if (keep && BlitzerService.running) BlitzerService.stateChanged();
     }
 
     static void mapsLeft() {

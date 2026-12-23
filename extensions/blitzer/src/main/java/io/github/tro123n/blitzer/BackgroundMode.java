@@ -43,6 +43,38 @@ final class BackgroundMode {
 
     static boolean stale(long nowNs, long fixNs, float accuracy) {
         return fixNs <= 0 || fixNs > nowNs || nowNs - fixNs > 30_000_000_000L
-                || !Float.isFinite(accuracy) || accuracy > 80f;
+                || !Float.isFinite(accuracy) || accuracy < 0 || accuracy > 80f;
+    }
+
+    static final long FAST_MS = 1000L, IDLE_MS = 3000L, PARKED_MS = 10_000L;
+    static final long IDLE_AFTER_MS = 120_000L;
+
+    /** Zero ends a parked service. A visible map or guidance always gets the full rate. */
+    static long interval(boolean visible, boolean navigation, long stillMs) {
+        if (visible || navigation || stillMs < IDLE_AFTER_MS) return FAST_MS;
+        if (stillMs >= Pocket.PAUSE_AFTER_MS) return 0;
+        return stillMs >= Pocket.SLOW_AFTER_MS ? PARKED_MS : IDLE_MS;
+    }
+
+    static boolean needCpu(boolean interactive, boolean navigation, long stillMs) {
+        return !interactive && (navigation || stillMs < IDLE_AFTER_MS);
+    }
+
+    /** Only fresh GPS fixes enter this tracker. Avoid treating the speed inferred from two noisy
+     * positions a second apart as motion. Keep an anchor for slow traffic and fixes without speed. */
+    static final class Motion {
+        private android.location.Location anchor;
+
+        boolean moving(android.location.Location fix) {
+            float accuracy = fix.hasAccuracy() ? fix.getAccuracy() : 0f;
+            if (accuracy > 40f) return false;
+            boolean moving = fix.hasSpeed() && Float.isFinite(fix.getSpeed()) && fix.getSpeed() >= 3f;
+            if (!moving && anchor != null) {
+                float margin = accuracy + (anchor.hasAccuracy() ? anchor.getAccuracy() : 0f);
+                moving = anchor.distanceTo(fix) >= Math.max(35f, 1.5f * margin);
+            }
+            if (moving || anchor == null) anchor = fix;
+            return moving;
+        }
     }
 }

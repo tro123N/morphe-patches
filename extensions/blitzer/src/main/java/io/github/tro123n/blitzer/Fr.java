@@ -17,6 +17,10 @@ final class Fr {
     static int size() { return M.size(); }
 
     static {
+        M.put("Ungültige Blitzer.de-Sicherung. Bitte eine JSON-Datei der Version 1 wählen.", "Sauvegarde Blitzer.de non valide. Choisis un fichier JSON de version 1.");
+        M.put("Die Sicherung ist größer als 1 MiB.", "La sauvegarde dépasse 1 Mio.");
+        M.put("Die Einstellungen konnten nicht gespeichert werden.", "Impossible d’enregistrer les paramètres.");
+        M.put("Die Sicherung konnte nicht gelesen werden.", "Impossible de lire la sauvegarde.");
         M.put("Suche löschen", "Effacer la recherche");
         M.put("Maps-Leiste und Suchfeld", "Barre de Maps et recherche");
         M.put("Glas über der Kartenfläche. Ab Android 13 mit Linseneffekt. Ohne passende Kartenfläche bleibt die Leiste deckend.", "Verre sur la carte avec effet de lentille à partir d’Android 13. Sans surface adaptée, la barre reste opaque.");
@@ -460,7 +464,7 @@ final class Fr {
         M.put("Limit ", "Limite ");
         M.put("Limit unbekannt", "Limite inconnue");
         M.put("Limit, weiter in ", "limite, reprise dans ");
-        M.put("Liste der Route, Alternativrouten, Route einfärben", "Liste de l’itinéraire, itinéraires alternatifs, colorer l’itinéraire");
+        M.put("Maut, Zufahrtsbeschränkungen, Alternativrouten und Routenfarbe", "Péages, restrictions d’accès, itinéraires alternatifs et couleur du trajet");
         M.put("Liste mit Entfernung; antippen zeigt den Blitzer auf der Karte", "Liste avec distances ; toucher montre le radar sur la carte");
         M.put("Live-Blitzer, Staus, Baustellen und Sperrungen von blitzer.de, auf der Karte und als Warnung", "Radars en direct, bouchons, travaux et fermetures de blitzer.de, sur la carte et en avertissement");
         M.put("Live: jede Minute abgleichen", "En direct : comparer chaque minute");
@@ -808,7 +812,6 @@ final class Fr {
         M.put("⚠ noch kein GPS", "⚠ pas encore de GPS");
         M.put("⚠️ Standort erlauben", "⚠️ Autoriser la position");
         M.put("⚠️ Staus, Unfälle und andere Gefahren", "⚠️ Bouchons, accidents et autres dangers");
-        M.put("⚡ „120 refresh rate“ einschalten", "⚡ Activer « 120 refresh rate »");
         M.put("⛔ Sperrungen und Baustellen", "⛔ Fermetures et travaux");
         M.put("✓ Bereit", "✓ Prêt");
         M.put("✓ wahrscheinlich", "✓ probable");
@@ -818,7 +821,6 @@ final class Fr {
         M.put("📷 Blitzer", "📷 Radars");
         M.put("🔄 Laden, offline und Sprache", "🔄 Chargement, hors ligne et langue");
         M.put("🔄 Offline, Updates und Sprache", "🔄 Hors ligne, mises à jour et langue");
-        M.put("🔋 Energiesparmodus ausschalten", "🔋 Désactiver l’économiseur de batterie");
         M.put("🔍 Einstellung suchen, z. B. Sperrung, Ton, Zoom", "🔍 Chercher un réglage, p. ex. fermeture, son, zoom");
         M.put("🔔 Wie gewarnt wird", "🔔 Comment avertir");
         M.put("🔴 Aufnahme starten", "🔴 Démarrer un enregistrement");
@@ -1016,22 +1018,9 @@ final class Fr {
         M.put("Tempo %s", "Limite %s");
         M.put("Straßen laden …", "Chargement des routes …");
         M.put("hier nicht eingetragen", "non renseignée ici");
-        M.put("Blitzer, Polizei, Gefahren, Warnungen, Kästchen, Fahrmodus, Höchstleistung – alle Einstellungen", "Radars, police, dangers, alertes, encadré, mode conduite, performances maximales – tous les réglages");
-        M.put("Höchstleistung trotz Energiesparmodus", "Performances maximales malgré l'économiseur de batterie");
-        M.put(" (sobald Maps nach dem Energiesparmodus fragt)", " (dès que Maps consulte l'économiseur de batterie)");
-        M.put("Alles, was eine App darf: bearinminds „120 refresh rate“ immer an (Karte und Navigation mit voller Bildrate statt 30/60), Bildschirm durchgehend mit %s Hz, Maps ignoriert den Energiesparmodus (sonst nur 10 Bilder/s), Maps' meistbeschäftigte Threads (Karten-Renderer, Oberfläche) mit der Priorität der Bildschirm-Threads, ab Android 12 ein Leistungshinweis an die CPU, der bei verspäteten Bildern hochtaktet, und weit herausgezoomt keine Hunderte Gefahren-Pins (Blitzer, Polizei und alles auf der Route bleiben). Braucht deutlich mehr Akku und wird wärmer. Nur Android selbst bremst noch: bei Hitze", "Tout ce qu'une appli peut faire : « 120 refresh rate » de bearinmind toujours activé (carte et navigation à pleine fréquence au lieu de 30/60), l'écran en continu à %s Hz, Maps ignore l'économiseur de batterie (sinon 10 images/s seulement), les threads les plus occupés de Maps (rendu de la carte, interface) à la priorité des threads d'affichage, à partir d'Android 12 une indication de performances qui accélère le CPU quand des images arrivent en retard, et plus de centaines de repères de dangers très dézoomé (radars, police et tout ce qui est sur l'itinéraire restent). Consomme nettement plus de batterie et chauffe davantage. Seul Android freine encore : en cas de chaleur");
-        M.put("%s Threads vorn", "%s threads prioritaires");
-        M.put("wartet auf Maps", "attend Maps");
-        M.put(" · CPU-Hinweis aktiv", " · indication CPU active");
-        M.put(" · Energiesparmodus übergangen", " · économiseur de batterie ignoré");
-        M.put("Höchstleistung", "Performances maximales");
+        M.put("Blitzer, Polizei, Gefahren, Warnungen, Kästchen, Fahrmodus – alle Einstellungen", "Radars, police, dangers, alertes, encadré, mode conduite – tous les réglages");
         M.put("In der Blitzer.de-App", "Dans l'appli Blitzer.de");
         M.put("Blitzer.de-Karte", "Carte Blitzer.de");
-        M.put("Leistung", "Performances");
-        M.put("Höchstleistung: Maps so flüssig wie möglich", "Performances maximales : Maps aussi fluide que possible");
-        M.put("Hält bearinminds „120 refresh rate“ immer an (Karte und Navigation mit voller Bildrate statt 30/60), lässt den Bildschirm durchgehend mit %s Hz laufen und blendet weit herausgezoomt die Hunderte Gefahren-Pins aus (Blitzer, Polizei und alles auf der Route bleiben). Braucht mehr Akku. Bremst trotzdem: Energiesparmodus (Maps dann nur 10 Bilder/s) und ein heißes Handy", "Garde « 120 refresh rate » de bearinmind toujours activé (carte et navigation à pleine fréquence au lieu de 30/60), fait tourner l'écran en continu à %s Hz et masque, très dézoomé, les centaines de repères de dangers (radars, police et tout ce qui est sur l'itinéraire restent). Consomme plus de batterie. Freinent quand même : l'économiseur de batterie (Maps alors 10 images/s) et un téléphone chaud");
-        M.put("Ganz wirksam nach einem Neustart von Maps", "Pleinement actif après un redémarrage de Maps");
-        M.put("bearinminds „120 refresh rate“ ist in diesem Maps nicht gepatcht – nur Bildschirm und Pins", "« 120 refresh rate » de bearinmind n'est pas intégré à ce Maps – seulement écran et repères");
         M.put("An", "Activé");
         M.put("Energiesparmodus ist an", "L'économiseur de batterie est activé");
         M.put("Kein extra Knopf – nur im Kästchen unter Aktionen (Standard)", "Pas de bouton en plus – seulement dans les actions de l'encadré (par défaut)");
@@ -1322,7 +1311,11 @@ final class Fr {
         M.put("Zufahrtsbeschränkungen", "Restrictions d’accès");
         M.put("Fahrplanänderungen", "Changements d’horaires");
         M.put("Sonstige Routeninformationen", "Autres informations sur l’itinéraire");
-        M.put("Bei geschlossenen Geschäften „Ziel geschlossen oder bei Ankunft geschlossen“ wählen. Nur erkennbare Infofenster werden geschlossen.", "Pour les commerces fermés, sélectionnez « Destination fermée maintenant ou à l’arrivée ». Seuls les messages d’information reconnus seront fermés.");
+        M.put("Bildrate begrenzt", "Fréquence d’images limitée");
+        M.put("Maut und Vignetten ausblenden", "Masquer les péages et les vignettes");
+        M.put("Zufahrtsbeschränkungen ausblenden", "Masquer les restrictions d’accès");
+        M.put("Alle 14 Hinweisgruppen", "Les 14 catégories d’avis");
+        M.put("An blendet den Hinweis aus. Aus zeigt ihn wieder an. Die Routenwahl bleibt unverändert. Hinweise mit mehreren Entscheidungen bleiben sichtbar.", "Activez pour masquer l’avis, désactivez pour le réafficher. Le choix du trajet reste inchangé. Les messages proposant plusieurs choix restent visibles.");
         M.put("Hinweistext pro Zeile, 8 bis 350 Zeichen. Für Infofenster mit „Weiter“, „OK“ oder „Verstanden“.", "Un message par ligne de 8 à 350 caractères. Pour les fenêtres avec « Continuer », « OK » ou « Compris ».");
 
         M.put("Automatisch klein, wenn in den nächsten 5 km oder der längeren Vorschau nichts ansteht. Ein Wisch nach rechts klappt das Kästchen jederzeit ein.", "Réduction automatique si rien n’est signalé sur 5 km ou dans votre aperçu plus long. Balayez vers la droite pour réduire à tout moment.");
@@ -1381,7 +1374,7 @@ final class Fr {
         M.put("Maps einmal öffnen. GPS und Warnungen bleiben beim Sperren und beim App-Wechsel aktiv.", "Ouvrez Maps une fois. Le GPS et les alertes restent actifs quand l’écran est verrouillé ou si vous changez d’appli.");
         M.put("Wann warnen?", "Quand avertir ?");
         M.put("Dienststatus", "État du service");
-        M.put("Zum Neustart auf den Dienststatus tippen. GPS spart nach 10 Minuten Stillstand Akku. Nach 3 Stunden oder beim Wegwischen von Maps endet der Dienst.", "Touchez l’état du service pour le relancer. Le GPS économise la batterie après 10 minutes à l’arrêt. Le service s’arrête après 3 heures d’immobilité ou si vous balayez Maps.");
+        M.put("Zum Neustart auf den Dienststatus tippen. Im Hintergrund spart GPS nach 2 und 10 Minuten Stillstand stufenweise Akku. Nach 3 Stunden oder beim Wegwischen von Maps endet der Dienst.", "Touchez l’état du service pour le relancer. En arrière-plan, le GPS réduit sa consommation après 2 puis 10 minutes à l’arrêt. Le service s’arrête après 3 heures d’immobilité ou si vous balayez Maps.");
         M.put("Eigenes Vibrationsmuster", "Vibration personnalisée");
         M.put("Ersetzt die normale Vibration bei Blitzern und Kontrollen.", "Remplace la vibration habituelle pour les radars et contrôles.");
         M.put("Genauen Standort erlauben", "Autoriser la position précise");

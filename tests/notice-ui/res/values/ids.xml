@@ -1,0 +1,9 @@
+<resources>
+    <item type="id" name="trip_card_toll_notice" />
+    <item type="id" name="trip_card_low_traffic_zone_notice" />
+    <item type="id" name="trip_card_generic_restricted_zone_notice" />
+    <item type="id" name="trip_card_full_width_notice" />
+    <item type="id" name="status_panel_navigation_icon_tolls" />
+    <item type="id" name="navigation_prompt" />
+    <item type="id" name="avoid_tolls" />
+</resources>

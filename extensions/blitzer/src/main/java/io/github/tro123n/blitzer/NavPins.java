@@ -62,7 +62,7 @@ final class NavPins {
     static void camera(Object c) {
         if (c == null) return;
         if (camera.get() != c) camera = new WeakReference<>(c);
-        if (!running && wanted()) kick();
+        if (!running && Gps.resumedCount() > 0 && wanted()) kick();
     }
 
     // ---- what goes on ---------------------------------------------------------------------
@@ -154,6 +154,8 @@ final class NavPins {
 
     /** Something changed (navigation, a setting, Maps came to the front): look again. Any thread. */
     static void kick() {
+        // A running layer needs one final tick to clear. A paused one is restarted by activity().
+        if (!running && Gps.resumedCount() == 0) return;
         try {
             ensureThread();
             worker.post(NavPins::schedule);
@@ -214,7 +216,7 @@ final class NavPins {
     private static long hostAskedAt, candidatesAt, failedAt, movedAt;
     private static int failedInRow;
 
-    /** Worker thread, once a frame while the map moves (ten times a second while it stands, once off the screen). */
+    /** Worker thread, once a frame while the map moves. No overlay polling with the activity paused. */
     private static void tick() {
         queued = false;
         long now = SystemClock.uptimeMillis();
@@ -222,15 +224,18 @@ final class NavPins {
         try {
             pins = wantPins();
             lines = wantLines();
-            boolean radar = Messradar.wanted();
-            want = (pins || lines || radar) && (failedAt == 0 || now - failedAt > 10_000);
+            boolean visible = Gps.resumedCount() > 0;
+            boolean radar = visible && Messradar.wanted();
+            want = visible && (pins || lines || radar) && (failedAt == 0 || now - failedAt > 10_000);
             if (want) {
                 if (now - hostAskedAt > 1000) {
                     hostAskedAt = now;
                     BlitzerDe.MAIN.post(NavPins::ensureHost);
                 }
-                if (radarRevision != Messradar.revision() || priorPins != pins || priorRadar != radar ||
-                        now - candidatesAt > 1000 || candidates.isEmpty() && closures.isEmpty() && !radar && now - candidatesAt > 250) {
+                // The surface can disappear while Maps is still resumed. Wait for the next host
+                // check before rebuilding the candidate lists or scanning the forecast database.
+                if (hostShown && (radarRevision != Messradar.revision() || priorPins != pins || priorRadar != radar ||
+                        now - candidatesAt > 1000 || candidates.isEmpty() && closures.isEmpty() && !radar && now - candidatesAt > 250)) {
                     priorPins = pins;
                     priorRadar = radar;
                     radarRevision = Messradar.revision();
@@ -288,12 +293,15 @@ final class NavPins {
         }
         if (!want) {
             radarRevision = -1;
+            candidatesAt = hostAskedAt = okAt = 0;
+            candidates = Collections.emptyList();
+            closures = Collections.emptyList();
             forecasts = Collections.emptyList();
             nativeLabels = Collections.emptyList();
             running = false;
             return;
         }
-        if (!hostShown) scheduleIn(1000);   // Maps not on the screen (navigating in the background): once a second
+        if (!hostShown) scheduleIn(1000);   // resumed but the surface is not available yet
         else if (pins || now - movedAt < 1500) schedule();
         else scheduleIn(100);
     }

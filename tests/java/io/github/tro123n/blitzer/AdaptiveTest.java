@@ -77,7 +77,51 @@ public final class AdaptiveTest {
                 && NavigationModels.yaw(359,1)==0 && NavigationModels.yaw(90,90)==0;
     }
 
+    private static void powerPolicy() {
+        long minute = 60_000L;
+        check("standby enters exactly at two and ten minutes",
+                interval(false, false, 2 * minute - 1) == 1000
+                        && interval(false, false, 2 * minute) == 3000
+                        && interval(false, false, 10 * minute - 1) == 3000
+                        && interval(false, false, 10 * minute) == 10_000);
+        check("only an unattended 3-hour stand pauses tracking",
+                interval(false, false, 180 * minute - 1) == 10_000
+                        && interval(false, false, 180 * minute) == 0
+                        && interval(true, false, 180 * minute) == 1000
+                        && interval(false, true, 180 * minute) == 1000);
+        check("screen on or parked releases CPU, locked navigation keeps it",
+                !needCpu(true, false, 0) && !needCpu(true, true, 0)
+                        && needCpu(false, false, 2 * minute - 1) && !needCpu(false, false, 2 * minute)
+                        && needCpu(false, true, 180 * minute));
+        Motion motion = new Motion();
+        android.location.Location parked = new android.location.Location(51.0, 7.0);
+        parked.speed = 0;
+        android.location.Location drift = new android.location.Location(51.00016, 7.0);
+        drift.speed = 0;
+        check("stationary GPS scatter does not keep the CPU awake", !motion.moving(parked) && !motion.moving(drift));
+        android.location.Location noisy = new android.location.Location(51.0004, 7.0);
+        noisy.accuracy = 60;
+        noisy.speed = 20;
+        check("an imprecise speed spike cannot wake full rate", !motion.moving(noisy));
+        android.location.Location crawl = new android.location.Location(51.00034, 7.0) {
+            @Override public boolean hasSpeed() { return false; }
+        };
+        check("slow traffic without speed advances the anchor only once", motion.moving(crawl) && !motion.moving(crawl));
+        android.location.Location start = new android.location.Location(51.00034, 7.0);
+        start.speed = 3;
+        check("the first moving fix resumes GPS and the CPU while locked",
+                motion.moving(start) && interval(false, false, 0) == 1000 && needCpu(false, false, 0));
+        long now = 90_000_000_000L;
+        check("passive GPS cannot replay old or duplicate positions",
+                Gps.acceptsGps(now, now, now - 1, 10f) && !Gps.acceptsGps(now, now, now, 10f)
+                        && !Gps.acceptsGps(now, now - 1, now, 10f)
+                        && !Gps.acceptsGps(now, now - 31_000_000_000L, 0, 10f)
+                        && !Gps.acceptsGps(now, now + 1, 0, 10f)
+                        && !Gps.acceptsGps(now, now, 0, -1f));
+    }
+
     public static void main(String[] args) {
+        powerPolicy();
         CardDynamics.DetailPeek peek = new CardDynamics.DetailPeek();
         check("four seconds per report, independent of GPS ticks", peek.remaining(42, 100) == 4000
                 && peek.remaining(42, 4099) == 1 && peek.remaining(42, 4100) == 0
@@ -103,6 +147,31 @@ public final class AdaptiveTest {
         check("short trip distances independent of normal settings", QuickRide.METRES[0]==0
                 && QuickRide.METRES[3]==500 && QuickRide.METRES[8]==3000 && !QuickRide.running());
         int previous = Notices.hidden;
+        Notices.hidden = Notices.TOLLS;
+        check("tolls without a route prefix and in the navigation status", Notices.selected("Mautstraßen")
+                && Notices.selected("Später fallen noch Mautgebühren an") && Notices.selected("Tolls remaining")
+                && Notices.selected("Péages restants") && !Notices.selected("Zone mit Verkehrsbeschränkung"));
+        check("avoid-tolls option, consent, route choice and mixed alerts remain visible",
+                !Notices.selected("Mautstraßen vermeiden") && !Notices.selected("Diese Route hat Mautgebühren und eingeschränkte Zufahrt")
+                && !Notices.selected("Ausgewählte Route: über A4, mit Mautgebühren")
+                && !Notices.selected("Mautgebühren jetzt bezahlen?"));
+        Notices.hidden = Notices.RESTRICTIONS;
+        check("access restrictions work independently in all three languages",
+                Notices.selected("Route führt durch Zone mit Verkehrsbeschränkung")
+                && Notices.selected("Limited Traffic Zone on route")
+                && Notices.selected("Zone à trafic limité sur l'itinéraire")
+                && Notices.selected("Zufahrtsbeschränkungen") && !Notices.selected("Mautstraßen"));
+        check("stable native resource names work across builds",
+                Notices.role("trip_card_toll_notice") == Notices.TOLLS
+                && Notices.role("status_panel_navigation_icon_tolls") == Notices.TOLLS
+                && Notices.role("trip_card_low_traffic_zone_notice") == Notices.RESTRICTIONS
+                && Notices.role("trip_card_generic_restricted_zone_notice") == Notices.RESTRICTIONS
+                && Notices.role("trip_card_unknown_restricted_zone_notice") == Notices.RESTRICTIONS
+                && Notices.role("avoid_tolls") == 0 && Notices.role("trip_card_trip_summary") == 0);
+        Notices.hidden = Notices.ALL & ~Notices.RESTRICTIONS;
+        check("other does not swallow a visible restriction", !Notices.selected("Diese Route enthält Zufahrtsbeschränkungen"));
+        Notices.hidden = Notices.TOLLS | Notices.RESTRICTIONS;
+        check("both kinds enabled", Notices.selected("Mautstraße mit eingeschränkter Zufahrt"));
         Notices.hidden = Notices.CLOSED;
         check("closed destination / arrival / English / French", Notices.selected("Der Laden hat geschlossen")
                 && Notices.selected("Das Ziel ist bei deiner\nAnkunft möglicherweise geschlossen.")

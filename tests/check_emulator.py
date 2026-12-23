@@ -184,6 +184,15 @@ def state(name):
 
 
 if out.name == 'ours':
+    import xml.etree.ElementTree as ET
+    for step, expected in (('default', ('true', 'true')), ('tolls', ('false', 'true')),
+                           ('reopen', ('false', 'false')), ('restrictions', ('true', 'false')),
+                           ('reset', ('true', 'true'))):
+        snapshot = xml('08-notices-' + step)
+        switches = {v.get('content-desc'): v.get('checked') for v in ET.fromstring(snapshot or '<empty/>').iter('node')
+                    if v.get('class') == 'android.widget.Switch'}
+        actual = (switches.get('Maut und Vignetten ausblenden'), switches.get('Zufahrtsbeschränkungen ausblenden'))
+        (info if actual == expected else must).append(f'route notice switches {step}: {actual}, expected {expected}')
     if state('04-animation') not in ('1', '1.0') or not (out / '04-card-open.png').is_file():
         must.append('card opening with Android animations enabled was not exercised')
     source = texts('11-source')

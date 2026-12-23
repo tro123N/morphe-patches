@@ -565,7 +565,7 @@ public final class Steer {
         MAIN.postDelayed(() -> {
             if (sessionAt == at && !answered) {
                 BlitzerDe.log("steer: no answer 12 s after the directions screen asked; steering " + on() + ", points "
-                        + (armed != null) + ", trip " + (current != null) + ", performance " + Perf.state()
+                        + (armed != null) + ", trip " + (current != null)
                         + ", requests built " + built + ", Maps' threads now:");
                 // Where Maps' threads stand while the route does not come: which one waits on what (for the log).
                 BlitzerDe.dumpThreads();

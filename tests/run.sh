@@ -27,14 +27,14 @@ if [ "$#" -eq 0 ]; then
     python3 tests/radar_publisher.py
 fi
 TESTS=("$@")
-[ ${#TESTS[@]} -eq 0 ] && TESTS=(DownloadTest RouteTest BudgetTest Step2Test WazeTest TimesTest TextTest ReportTest DirectReportTest CardTest HorizonTest LevelTest SpeedTest LookTest TabGestureTest AppDataTest PlaceTest MotionTest AdaptiveTest RadarTest RadarMarkerTest LoadingTest SchedulerTest PresetTest AppLoadingTest)
+[ ${#TESTS[@]} -eq 0 ] && TESTS=(DownloadTest RouteTest BudgetTest Step2Test WazeTest TimesTest TextTest ReportTest DirectReportTest CardTest HorizonTest LevelTest SpeedTest LookTest TabGestureTest AppDataTest PlaceTest MotionTest AdaptiveTest RadarTest RadarMarkerTest LoadingTest SchedulerTest PresetTest BackupTest AppLoadingTest)
 failed=()
 for t in "${TESTS[@]}"; do
     echo "== $t"
     set +e
     # In a zone other than Germany's by default: Blitzer.de's days and times must not depend on the phone's zone.
     extra=""
-    if [ "$t" = AppLoadingTest ] || [ "$t" = PresetTest ]; then extra="$OUT/loading:"; fi
+    if [ "$t" = AppLoadingTest ] || [ "$t" = PresetTest ] || [ "$t" = BackupTest ]; then extra="$OUT/loading:"; fi
     timeout 600 java -Duser.timezone="${TEST_TZ:-America/New_York}" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dloading.dir="$OUT/storage" -cp "${extra}$OUT/fakes:$OUT/tests:$OUT/main:$ANDROID_JAR" \
         "io.github.tro123n.blitzer.$t" > "$OUT/$t.log" 2>&1
     rc=$?
