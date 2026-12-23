@@ -1,3 +1,10 @@
+## [2.55.3](https://github.com/tro123N/morphe-patches/compare/v2.55.2...v2.55.3) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* **maps:** Keep the button folded while dragging and recover from interrupted gestures ([72c4973](https://github.com/tro123N/morphe-patches/commit/72c4973b5c0b416421556e26e8611a4360b3fd65))
+* **maps:** Keep the floating control clear of Maps buttons and default to navigation-only background alerts ([e26234b](https://github.com/tro123N/morphe-patches/commit/e26234b1f986777a82baaf5638c8491327885d32))
+
 ## [2.55.2](https://github.com/tro123N/morphe-patches/compare/v2.55.1...v2.55.2) (2026-12-23)
 
 ### 🐛 Bug Fixes

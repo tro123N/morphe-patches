@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.55.2",
+  "version": "2.55.3",
   "patches": [
     {
       "name": "120 refresh rate",
@@ -220,7 +220,7 @@
     },
     {
       "name": "Blitzer.de Morphe patch",
-      "description": "Zeigt Blitzer.de-Meldungen in Google Maps und warnt auf der Route oder im Fahrmodus. Enthält Messradar, Gefahren, Staus und Sperrungen. Bei der Ersteinrichtung sind Hintergrundwarnungen aktiviert und 14 Gruppen von Routenhinweisen ausgeblendet. In den Blitzer.de-Einstellungen anpassbar. Welche Funktionen verfügbar sind, hängt von der Maps-Version ab.",
+      "description": "Zeigt Blitzer.de-Meldungen in Google Maps und warnt auf der Route oder im Fahrmodus. Enthält Messradar, Gefahren, Staus und Sperrungen. Bei der Ersteinrichtung sind Warnungen bei sichtbarer Karte und während der Navigation aktiv, GPS-Dauerbetrieb aus und 14 Gruppen von Routenhinweisen ausgeblendet. In den Blitzer.de-Einstellungen anpassbar. Welche Funktionen verfügbar sind, hängt von der Maps-Version ab.",
       "default": true,
       "category": null,
       "dependencies": [
@@ -434,7 +434,7 @@
     {
       "name": "Don't duck media for voice guidance",
       "description": "Navigation's spoken prompts no longer take audio focus, so music and podcasts keep their volume instead of being ducked or paused. Off by default.",
-      "default": true,
+      "default": false,
       "category": null,
       "dependencies": [
         "BytecodePatch",
