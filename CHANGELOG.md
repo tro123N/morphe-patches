@@ -1,3 +1,9 @@
+## [2.55.2](https://github.com/tro123N/morphe-patches/compare/v2.55.1...v2.55.2) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* bearinmind-Patches für Google Maps auf v2.10.6 ([2660146](https://github.com/tro123N/morphe-patches/commit/2660146aa400fa56884ff6b140336bb0390787de))
+
 ## [2.55.1](https://github.com/tro123N/morphe-patches/compare/v2.55.0...v2.55.1) (2026-12-23)
 
 ### 🐛 Bug Fixes
