@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-27T11:15:34",
-  "description": "## [2.55.4](https://github.com/tro123N/morphe-patches/compare/v2.55.3...v2.55.4) (2026-12-27)\n\n### 🐛 Bug Fixes\n\n* bearinmind-Patches für Google Maps auf v2.10.7 ([1517117](https://github.com/tro123N/morphe-patches/commit/1517117d5c6f0d46fb1d9c83be5ae3807bde16ed))\n* bearinmind-Patches für Google Maps auf v2.10.8 ([ad2d1b4](https://github.com/tro123N/morphe-patches/commit/ad2d1b47529291daaa6de5c19708422ed3a1aebf))",
-  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.55.4/patches-2.55.4.mpp",
+  "created_at": "2026-12-28T09:56:25",
+  "description": "## [2.55.5](https://github.com/tro123N/morphe-patches/compare/v2.55.4...v2.55.5) (2026-12-28)\n\n### 🐛 Bug Fixes\n\n* **blitzer:** keep navigation warnings right and load comments ([cc3ba62](https://github.com/tro123N/morphe-patches/commit/cc3ba6290f9719af4fafd8c2041204cb8dac02f1))",
+  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.55.5/patches-2.55.5.mpp",
   "signature_download_url": "",
-  "version": "2.55.4"
+  "version": "2.55.5"
 }

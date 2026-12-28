@@ -1,3 +1,9 @@
+## [2.55.5](https://github.com/tro123N/morphe-patches/compare/v2.55.4...v2.55.5) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* **blitzer:** keep navigation warnings right and load comments ([cc3ba62](https://github.com/tro123N/morphe-patches/commit/cc3ba6290f9719af4fafd8c2041204cb8dac02f1))
+
 ## [2.55.4](https://github.com/tro123N/morphe-patches/compare/v2.55.3...v2.55.4) (2026-12-27)
 
 ### 🐛 Bug Fixes
