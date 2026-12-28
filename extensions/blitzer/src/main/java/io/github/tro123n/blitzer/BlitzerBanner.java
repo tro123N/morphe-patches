@@ -90,7 +90,7 @@ final class BlitzerBanner {
     private static long alertId, hId = Long.MIN_VALUE, aheadSeq;
     private static String aEmoji = "", aTitle = "", aSub = "", aSpeed, hEmoji = "";
     private static double aMetres, hMetres;
-    private static int aColor, hLimit, hStretch, hColor, hStretchColor;
+    private static int aColor, aLimit, hLimit, hStretch, hColor, hStretchColor;
     /** The warning's and what lies ahead's symbols (Icons; -1: none, their emoji then). */
     private static int aGlyph = -1, hGlyph = -1;
     /** The metres on the card, counting down smoothly between fixes. */
@@ -111,12 +111,22 @@ final class BlitzerBanner {
 
     /** As above; [loud] false: in the card only (not warned about) -- shown, but it does not spread over the screen. */
     static void show(long id, String emoji, String what, String details, String speedLine, boolean tooFast, double metres, int color, boolean loud) {
-        show(id, emoji, CardBrain.glyphOf(emoji), what, details, speedLine, tooFast, metres, color, loud);
+        show(id, emoji, CardBrain.glyphOf(emoji), what, details, speedLine, tooFast, metres, color, loud, 0);
+    }
+
+    static void show(long id, String emoji, String what, String details, String speedLine, boolean tooFast, double metres,
+                     int color, boolean loud, int limit) {
+        show(id, emoji, CardBrain.glyphOf(emoji), what, details, speedLine, tooFast, metres, color, loud, limit);
     }
 
     /** As above, with the symbol drawn for it ([glyph], Icons; -1: its [emoji]). */
     static void show(long id, String emoji, int glyph, String what, String details, String speedLine, boolean tooFast, double metres,
                      int color, boolean loud) {
+        show(id, emoji, glyph, what, details, speedLine, tooFast, metres, color, loud, 0);
+    }
+
+    static void show(long id, String emoji, int glyph, String what, String details, String speedLine, boolean tooFast, double metres,
+                     int color, boolean loud, int limit) {
         aLoud = loud;
         alertOn = true;
         alertId = id;
@@ -125,6 +135,7 @@ final class BlitzerBanner {
         aTitle = what == null ? "" : what;
         aSub = details == null ? "" : details;
         aSpeed = speedLine;
+        aLimit = Math.max(0, Math.min(300, limit));
         aTooFast = tooFast;
         aMetres = metres;
         aColor = color;
@@ -1209,7 +1220,8 @@ final class BlitzerBanner {
         show(b.sub, !badge && alert && !aSub.isEmpty() && !highway ? View.VISIBLE : View.GONE);
         put(b.speed, alert && aSpeed != null ? aSpeed : "");
         show(b.speed, !badge && alert && aSpeed != null ? View.VISIBLE : View.GONE);
-        int vmax = !badge && ahead && (!alert || same) && BlitzerDe.BADGE_LIMIT ? hLimit : 0;
+        int vmax = badge && alert ? aLimit
+                : !badge && ahead && (!alert || same) && BlitzerDe.BADGE_LIMIT ? hLimit : 0;
         b.sign.setValue(vmax);
         show(b.sign, vmax > 0 ? View.VISIBLE : View.GONE);
         // The section control: your average against its limit, as a gauge.
@@ -1228,7 +1240,7 @@ final class BlitzerBanner {
             b.ring.setNight(b.dark);
             b.ring.flash(b.dark ? 0.5f : 1f);   // at night softer: a white flash dazzles in a dark car
         }
-        b.ring.setUrgent(last && !badge, highway);
+        b.ring.setUrgent((last && !badge) || (badge && alert && aTooFast), highway);
         int shade;
         if (last) {
             int ink = Look.on(hStretchColor);

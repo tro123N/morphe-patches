@@ -440,9 +440,9 @@ final class CardBrain {
         return Math.max(Math.max(1, least), want);
     }
 
-    /** Only the notice currently on the card can make it small. A preview must never shrink another warning. */
+    /** Navigation warnings use a compact right-edge strip. A preview must never shrink another warning. */
     static boolean worksBadge(boolean navigating, int glyph, boolean actions, boolean reporting) {
-        return navigating && glyph == Icons.ROADWORKS && !actions && !reporting;
+        return navigating && glyph != Icons.SECTION && !actions && !reporting;
     }
 
     /** Keep the route down the middle clear, including at the largest card setting. */

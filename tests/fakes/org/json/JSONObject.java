@@ -17,6 +17,7 @@ public class JSONObject {
     public int optInt(String k, int d) { Double v = num(map.get(k)); return v == null ? d : v.intValue(); }
     public long optLong(String k, long d) { Double v = num(map.get(k)); return v == null ? d : v.longValue(); }
     public double optDouble(String k, double d) { Double v = num(map.get(k)); return v == null ? d : v; }
+    public boolean optBoolean(String k, boolean d) { Object o = map.get(k); if (o instanceof Boolean) return (Boolean)o; if (o instanceof String) { if ("true".equalsIgnoreCase((String)o)) return true; if ("false".equalsIgnoreCase((String)o)) return false; } return d; }
     static Double num(Object o) { if (o instanceof Number) return ((Number) o).doubleValue(); if (o instanceof String) { try { return Double.parseDouble(((String) o).trim()); } catch (NumberFormatException e) { return null; } } return null; }
     public JSONObject put(String k, Object v) { map.put(k, v); return this; }
     public String toString() { StringBuilder b = new StringBuilder("{"); boolean f = true; for (Map.Entry<String, Object> e : map.entrySet()) { if (!f) b.append(','); f = false; b.append(JSONArray.q(e.getKey())).append(':').append(JSONArray.w(e.getValue())); } return b.append('}').toString(); }

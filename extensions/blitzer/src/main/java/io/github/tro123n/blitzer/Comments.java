@@ -33,6 +33,7 @@ final class Comments {
     private static final String AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
     private static final String REFERER = "https://www.blitzer.de/karte/";
     private static final int LIMIT = 20;
+    private static final int MAX_PAGES = 20;
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "blitzer-comments");
         t.setDaemon(true);
@@ -76,16 +77,25 @@ final class Comments {
                             "Comments are not available for this report"));
                     return;
                 }
-                JSONObject root = new JSONObject(get(url(cam, 0)));
-                JSONArray array = root.optJSONArray("comments");
                 List<Comment> out = new ArrayList<>();
-                if (array != null) {
-                    for (int i = 0; i < array.length(); i++) {
-                        Comment c = comment(array.optJSONObject(i));
-                        if (c != null && !c.editorial) out.add(c);
+                int total = 0;
+                boolean more = true;
+                for (int page = 0; page < MAX_PAGES && more; page++) {
+                    JSONObject root = new JSONObject(get(url(cam, page * LIMIT)));
+                    JSONArray array = root.optJSONArray("comments");
+                    if (array != null) {
+                        for (int i = 0; i < array.length(); i++) {
+                            Comment c = comment(array.optJSONObject(i));
+                            if (c != null && !c.editorial) out.add(c);
+                        }
                     }
+                    total = Math.max(total, total(root, out.size()));
+                    more = root.optBoolean("more", array != null && array.length() >= LIMIT);
+                    // A page containing only editorial entries is still a real page. Do not stop before the user's
+                    // comments on the next offset.
+                    if (array == null || array.length() == 0) more = false;
                 }
-                main(cb, out, total(root, out.size()), null);
+                main(cb, out, Math.max(total, out.size()), null);
             } catch (Throwable t) {
                 main(cb, null, 0, error(t));
             }
@@ -128,13 +138,15 @@ final class Comments {
      * the sheet's details).
      */
     private static boolean resolve(BlitzerDe.Cam cam) throws Exception {
-        if (!cam.key.isEmpty()) return true;
+        // A UUID alone is accepted but can return only a partial list. Complete it with the map's backend/content tuple.
+        if (!cam.key.isEmpty() && !cam.backend.isEmpty() && !cam.content.isEmpty()) return true;
         BlitzerDe.Cam twin = BlitzerDe.twin(cam);
-        if (twin == null || twin.key.isEmpty()) return false;
-        cam.key = twin.key;
-        cam.backend = twin.backend;
-        cam.content = twin.content;
-        return true;
+        if (twin != null) {
+            if (cam.key.isEmpty()) cam.key = twin.key;
+            if (cam.backend.isEmpty()) cam.backend = twin.backend;
+            if (cam.content.isEmpty()) cam.content = twin.content;
+        }
+        return !cam.key.isEmpty();
     }
 
     private static String url(BlitzerDe.Cam cam, int offset) {
@@ -149,10 +161,19 @@ final class Comments {
 
     private static Comment comment(JSONObject o) {
         if (o == null) return null;
-        String text = o.optString("text", "").trim();
+        String text = first(o, "text", "comment", "body", "content").trim();
         if (text.isEmpty()) return null;
-        return new Comment(o.optString("uuid", ""), text, o.optString("created", ""),
-                o.optBoolean("editorial", false));
+        String created = first(o, "created", "created_at", "date", "timestamp");
+        return new Comment(first(o, "uuid", "id"), text, created,
+                o.optBoolean("editorial", false) || o.optBoolean("is_editorial", false));
+    }
+
+    private static String first(JSONObject o, String... keys) {
+        for (String key : keys) {
+            String value = o.optString(key, "").trim();
+            if (!value.isEmpty()) return value;
+        }
+        return "";
     }
 
     private static String get(String url) throws Exception {

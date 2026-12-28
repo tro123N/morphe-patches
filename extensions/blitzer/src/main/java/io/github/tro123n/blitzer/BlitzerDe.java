@@ -108,7 +108,8 @@ public final class BlitzerDe {
                 QuickRide.SOUND, QuickRide.BUZZ,
                 KEY_NAV_PINS, KEY_NAV_MODELS, KEY_BUILDINGS, KEY_AVOID_BUTTON, KEY_PIN_DETAILS, KEY_REPORT_HOLD, KEY_CARD_MINI,
                 KEY_CARD_BAND, KEY_CARD_QUIET, Notices.KEY_NO_LEZ, SpeedLimit.KEY_MAPS, SpeedLimit.KEY_BACKUP,
-                KEY_DRIVE_LINE, KEY_DRIVE_FOLLOW, KEY_DRIVE_AWAKE, KEY_DIRECTION, KEY_DIRECTION_OSM, KEY_APP};
+                KEY_DRIVE_LINE, KEY_DRIVE_FOLLOW, KEY_DRIVE_AWAKE, KEY_DIRECTION, KEY_DIRECTION_OSM, KEY_APP,
+                KEY_COMMENTS};
         for (String k : on) DEFAULTS.put(k, Boolean.TRUE);
     }
 

@@ -190,9 +190,11 @@ public class PlaceTest {
                     !CardBrain.worksBadge(false, glyph, false, false) && !CardBrain.worksBadge(true, glyph, true, false)
                             && !CardBrain.worksBadge(true, glyph, false, true));
         }
-        for (int glyph : new int[]{Icons.CAMERA_MOBILE, Icons.TRAILER, Icons.POLICE, Icons.CLOSURE, Icons.CRASH, Icons.SECTION}) {
-            DownloadTest.check("other warnings stay full size " + glyph, !CardBrain.worksBadge(true, glyph, false, false));
+        for (int glyph : new int[]{Icons.CAMERA_MOBILE, Icons.TRAILER, Icons.POLICE, Icons.CLOSURE, Icons.CRASH, Icons.JAM,
+                Icons.HAZARD, Icons.ICE, Icons.FOG, Icons.BREAKDOWN}) {
+            DownloadTest.check("warning uses the compact right strip " + glyph, CardBrain.worksBadge(true, glyph, false, false));
         }
+        DownloadTest.check("section control keeps its gauge", !CardBrain.worksBadge(true, Icons.SECTION, false, false));
         // Portrait from the report: green banner and lanes end at 512, sound button starts at 1164,
         // route near x=460. The old 528 by 684 card reached both the route and the sound button.
         float density = 2.25f;

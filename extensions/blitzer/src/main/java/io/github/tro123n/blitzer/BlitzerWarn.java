@@ -305,7 +305,8 @@ final class BlitzerWarn {
             tooFast = cam.vmax > 0 && speedKmh > cam.vmax;
         }
         if (Trace.on()) Trace.event(String.format(java.util.Locale.ROOT, "warning: %s %.0f m, on route %s", what, hit.metres, hit.onRoute));
-        BlitzerBanner.show(cam.id, icon, CardBrain.glyphOf(cam), what, more.toString(), speedLine, tooFast, hit.metres, color, loud);
+        BlitzerBanner.show(cam.id, icon, CardBrain.glyphOf(cam), what, more.toString(), speedLine, tooFast, hit.metres, color,
+                loud, cam.vmax);
         // The card only -- or slowed under its limit since its warning came: nothing more to say (no second warning).
         if (!loud || underLimit) {
             BlitzerVoice.cancel();
