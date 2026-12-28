@@ -94,7 +94,8 @@ public final class BlitzerDe {
             KEY_CARD_BAND = "blitzer_card_band", KEY_CARD_QUIET = "blitzer_card_quiet",
             KEY_HAZARD_NOWARN = "blitzer_hazard_nowarn", KEY_MENU_FR = "blitzer_menu_fr",
             KEY_DRIVE = "blitzer_drive_mode", KEY_DRIVE_HOW = "blitzer_drive_how2", KEY_DRIVE_BUTTON_AT = "blitzer_drive_button_at2", KEY_DRIVE_LINE = "blitzer_drive_line", KEY_DRIVE_FOLLOW = "blitzer_drive_follow", KEY_DRIVE_STYLE = "blitzer_drive_style",
-            KEY_DRIVE_AWAKE = "blitzer_drive_awake", KEY_DIRECTION = "blitzer_direction_filter", KEY_DIRECTION_OSM = "blitzer_direction_osm", KEY_DRIVE_X = "blitzer_drive_x", KEY_DRIVE_Y = "blitzer_drive_y";
+            KEY_DRIVE_AWAKE = "blitzer_drive_awake", KEY_DIRECTION = "blitzer_direction_filter", KEY_DIRECTION_OSM = "blitzer_direction_osm", KEY_DRIVE_X = "blitzer_drive_x", KEY_DRIVE_Y = "blitzer_drive_y",
+            KEY_APP = "blitzer_app_source", KEY_COMMENTS = "blitzer_comments", KEY_FALLBACK = "blitzer_app_fallback";
 
     private static final Map<String, Boolean> DEFAULTS = new HashMap<>();
 
@@ -104,7 +105,7 @@ public final class BlitzerDe {
                 KEY_BADGE_FREE, KEY_GLOW, KEY_CARD, KEY_DRAG, KEY_SEARCH_BUTTON, KEY_LIVE, KEY_ONLY, KEY_CLOSURE_LINES,
                 KEY_NAV_PINS, KEY_AVOID_BUTTON, KEY_PIN_DETAILS, KEY_REPORT_HOLD, KEY_POCKET, KEY_CARD_MINI,
                 KEY_CARD_BAND, KEY_CARD_QUIET, Notices.KEY_NO_LEZ,
-                KEY_DRIVE_LINE, KEY_DRIVE_FOLLOW, KEY_DRIVE_AWAKE, KEY_DIRECTION, KEY_DIRECTION_OSM};
+                KEY_DRIVE_LINE, KEY_DRIVE_FOLLOW, KEY_DRIVE_AWAKE, KEY_DIRECTION, KEY_DIRECTION_OSM, KEY_APP};
         for (String k : on) DEFAULTS.put(k, Boolean.TRUE);
     }
 
@@ -222,7 +223,8 @@ public final class BlitzerDe {
     }
 
     static String[] cardLookLabels() {
-        return new String[]{t("Wie Maps (hell, dunkel, nachts dunkel)", "Like Maps (light, dark, dark at night)"), t("Dunkel", "Dark"), t("Hell", "Light")};
+        return new String[]{t("Wie Maps (hell, dunkel, nachts dunkel)", "Like Maps (light, dark, dark at night)"), t("Dunkel", "Dark"),
+                t("Hell", "Light"), t("Dunkel während der Navigation", "Dark while navigating")};
     }
 
     /** Which messenger a report goes to Blitzer.de's traffic desk through (0: ask each time, with both buttons). */
@@ -396,10 +398,19 @@ public final class BlitzerDe {
     /** The screen-off guard (Pocket): on, its pattern, and when (0: screen off or locked, 1: always). */
     static volatile boolean POCKET = true;
     static volatile int POCKET_PATTERN, POCKET_WHEN;
-    /** The card's look: 0 as Maps is (dark in Maps' dark mode and, navigating, after sunset where you drive; the default), 1 dark, 2 light. */
+    /** The card's look: 0 as Maps is (dark in Maps' dark mode and, navigating, after sunset where you drive; the default),
+     *  1 dark, 2 light, 3 dark while navigating. */
     static volatile int CARD_LOOK;
     /** Until when closures are steered around though the setting is off: the card's button was tapped. */
     static volatile long closuresForcedUntil;
+    /** Whether the data comes from Blitzer.de's own app (its key and servers) instead of the website's map API. */
+    static volatile boolean APP = true;
+    /** Optional: after the app's servers fail, the website answers instead (default off, as every new setting). */
+    static volatile boolean FALLBACK;
+    /** After the app's servers fail, the website answers for this long before the app is tried again. */
+    private static final long APP_FALLBACK_MS = 5 * 60_000L;
+    private static volatile long appFailedAt;
+    private static volatile int appFailures;
     static volatile boolean ON, MAP, ALERT, FOLLOW, CONFIRMED_ONLY, FLASH, HAZARD_WARN, VOICE, CHIME, VIBRATE, SPEED_CARD,
             SECTION, BACKGROUND, SERVICE, CHIP, NEW, MERGE, ALTERNATIVES, AVOID, AVOID_ALL, SAVER, BY_KIND, DRAG = true,
             BADGE_VERTICAL, CHIP_VERTICAL, SEARCH_BUTTON = true, LIVE = true, SPEED_PINS = true, AVOID_CLOSURES, CLOSURE_LINES = true;
@@ -425,7 +436,7 @@ public final class BlitzerDe {
     /** Counts every change of the data or the settings (BlitzerRoute works its cameras out again). */
     static volatile int DATA;
     static volatile String EMOJI_FIXED = SYMBOL_FIXED, EMOJI_MOBILE = SYMBOL_MOBILE;
-    static volatile long TTL = 5 * 60_000L, MUTED_UNTIL;
+    static volatile long TTL = 2 * 60_000L, MUTED_UNTIL;
     /** The live refresh: cameras around you and on the route just ahead this fresh. */
     static final long LIVE_MS = 60_000L;
     static volatile Set<String> COUNTRIES = Collections.emptySet();
@@ -440,6 +451,21 @@ public final class BlitzerDe {
     /** On unless switched off: whoever patches Maps with this wants it. */
     public static boolean enabled(Context c) {
         return prefs(c).getBoolean(KEY_ON, true);
+    }
+
+    /** Whether this request should use the app source (not the temporary website fallback). */
+    static boolean appSource() {
+        return APP && System.currentTimeMillis() >= appFailedAt;
+    }
+
+    /** App source selected, but its last failure still routes requests to the website. */
+    static boolean appFallback() {
+        return APP && FALLBACK && !appSource();
+    }
+
+    /** Marks descriptions added by the agent; deliberately not translated. */
+    static String agent(String text) {
+        return text + " · aus openhands agent";
     }
 
     static boolean pref(Context c, String key) {
@@ -560,6 +586,11 @@ public final class BlitzerDe {
     }
 
     static void settingsChanged(Context c) {
+        boolean wasApp = APP;
+        APP = pref(c, KEY_APP);
+        boolean wasFallback = FALLBACK;
+        FALLBACK = pref(c, KEY_FALLBACK);
+        if (wasApp != APP || (wasFallback && !FALLBACK)) sourceChanged();
         Gps.refresh(c);
         try {
             Pocket.settingsChanged(c.getApplicationContext() != null ? c.getApplicationContext() : c);
@@ -601,6 +632,15 @@ public final class BlitzerDe {
         SharedPreferences p = prefs(c);
         GERMAN = pref(c, KEY_GERMAN);
         Fr.ON = pref(c, KEY_MENU_FR);
+        boolean wasApp = APP;
+        APP = pref(c, KEY_APP);
+        boolean wasFallback = FALLBACK;
+        FALLBACK = pref(c, KEY_FALLBACK);
+        if (wasApp != APP && cleaned) sourceChanged();
+        else if (wasFallback && !FALLBACK && appFailedAt != 0) {
+            appFailedAt = 0;
+            appFailures = 0;
+        }
         ON = enabled(c);
         MAP = ON && pref(c, KEY_MAP);
         NAV_PINS = pref(c, KEY_NAV_PINS);
@@ -639,9 +679,10 @@ public final class BlitzerDe {
             WHOLE_LIVE.clear();
             PART_ALL.clear();
             PART_LIVE.clear();
+            INCOMPLETE.clear();
         }
         HAZARDS = hazards;
-        TTL = INTERVAL_MINUTES[choice(c, KEY_INTERVAL, INTERVAL_MINUTES.length, 2)] * 60_000L;
+        TTL = INTERVAL_MINUTES[choice(c, KEY_INTERVAL, INTERVAL_MINUTES.length, 0)] * 60_000L;
         WARN = choice(c, KEY_WARN, WARN_METRES.length, 0);
         CLOSURE_REACH = choice(c, KEY_CLOSURE_REACH, HAZARD_METRES.length, 0);
         HAZARD_REACH = choice(c, KEY_HAZARD_REACH, HAZARD_METRES.length, 0);
@@ -764,11 +805,46 @@ public final class BlitzerDe {
             NET.execute(() -> sweep(app));
         }
         foreground();
+        if (ON && APP) AppData.prefetch(c);
+    }
+
+    /** Another source chosen: what the other one loaded goes (each keeps its own files on the phone). */
+    private static void sourceChanged() {
+        Context c = App.context();
+        if (c != null) stopOffline(c);   // the rest of a running download would land in the other source's files
+        dropAll();
+        TILES.clear();
+        HTILES.clear();
+        FTILES.clear();
+        FETCHED.clear();
+        CELLS.clear();
+        WHOLE_ALL.clear();
+        WHOLE_LIVE.clear();
+        PART_ALL.clear();
+        PART_LIVE.clear();
+        INCOMPLETE.clear();
+        ALL_WANTED.clear();
+        TILE_WANTED.clear();
+        RESTORED.clear();
+        RESTORE.clear();
+        EMPTY_SEEN.clear();
+        DIRTY.clear();
+        GROUPED_LEFT.set(0);
+        lastSuccess = 0;
+        lastError = null;
+        failures = 0;
+        retryAt = 0;
+        appFailedAt = 0;
+        appFailures = 0;
+        AppData.sourceChanged();
+        ROUTE_WORK.execute(BlitzerDe::rematchRoute);
+        redraw();
+        log("source: " + (APP ? "Blitzer.de app" : "website"));
     }
 
     // ---- the data ----------------------------------------------------------------------------------
 
-    private static final String API = "https://www.blitzer.de/karte/api/markers";
+    static final String API = "https://www.blitzer.de/karte/api/markers";
     private static final String REFERER = "https://www.blitzer.de/karte/";
     private static final String AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
     private static final String CAMERA_TYPES = "0,1,2,3,4,5,6,7,ts,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,117";
@@ -799,7 +875,7 @@ public final class BlitzerDe {
     private static final long BUDGET_WINDOW = 5 * 60_000L;
     /** Not final: the tests ask faster and without a limit. */
     private static int BUDGET = 160;
-    private static long GAP_MS = 1500;
+    static long GAP_MS = 1500;
     static final float MIN_LOAD_ZOOM = 8f;
     /** From this zoom (a city, a bit more) the box the map shows is asked for itself, first, then the squares around. */
     static final float LIVE_ZOOM = 11f;
@@ -809,7 +885,7 @@ public final class BlitzerDe {
     /** A camera or hazard this close to the route counts as on it (a closure: when the route drives along it). */
     private static final double ROUTE_MATCH_M = 50;
     /** Our ids: never an OpenStreetMap node id in SpeedCameras' alert bookkeeping. */
-    private static final long FLAG = 1L << 62;
+    static final long FLAG = 1L << 62;
 
     static final class Cam {
         final long id;
@@ -821,7 +897,7 @@ public final class BlitzerDe {
         /** SpeedCameras' kind (for its labels and the alerts' bookkeeping); -1 for a hazard. */
         final int kind;
         /** When it was reported (System.currentTimeMillis()); 0 when blitzer.de did not say. */
-        final long reported;
+        long reported;
         final boolean confirmed;
         final String where;
         /** Blitzer.de's own words: a closure's reason and until when, a traffic message; "" for none. */
@@ -843,6 +919,8 @@ public final class BlitzerDe {
         String desc = "";
         /** A traffic message's symbol, worked out once from its words. */
         String symbol;
+        /** The website POI's key, backend and content, for its comments; "" when not known yet. */
+        String key = "", backend = "", content = "";
 
         Cam(long id, double lat, double lng, String code, int vmax, long reported, boolean confirmed, String where, int group) {
             this(id, lat, lng, code, vmax, reported, confirmed, where, group, "");
@@ -854,6 +932,24 @@ public final class BlitzerDe {
             this.group = group;
             this.kind = group >= 100 ? -1 : kindOf(group);
             this.note = note == null ? "" : note;
+        }
+
+        Cam(Cam c) {
+            this(c.id, c.lat, c.lng, c.code, c.vmax, c.reported, c.confirmed, c.where, c.group, c.note);
+            this.line = c.line;
+            this.delay = c.delay;
+            this.km = c.km;
+            this.from = c.from;
+            this.until = c.until;
+            this.dayFrom = c.dayFrom;
+            this.dayUntil = c.dayUntil;
+            this.confirmedAt = c.confirmedAt;
+            this.confirmations = c.confirmations;
+            this.desc = c.desc;
+            this.symbol = c.symbol;
+            this.key = c.key;
+            this.backend = c.backend;
+            this.content = c.content;
         }
 
         boolean hazard() {
@@ -882,6 +978,12 @@ public final class BlitzerDe {
      */
     private static final ExecutorService ROUTE_WORK = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "blitzer-route");
+        t.setDaemon(true);
+        return t;
+    });
+    /** A pin's detail fields (the app's databases do not carry them), fetched when its sheet opens. */
+    private static final ExecutorService DETAIL_WORK = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "blitzer-detail");
         t.setDaemon(true);
         return t;
     });
@@ -1479,6 +1581,8 @@ public final class BlitzerDe {
      * then (counted as "in groups") -- not by a whole download of half an hour ago, as if the refresh had not happened.
      */
     private static final Map<Long, Long> PART_ALL = new ConcurrentHashMap<>(), PART_LIVE = new ConcurrentHashMap<>();
+    /** Cells whose last app answer was incomplete (a category missing): never "aktuell" until a complete answer. */
+    private static final Map<Long, Long> INCOMPLETE = new ConcurrentHashMap<>();
     /**
      * Per cell / per square: everything there wanted again from this time on (the refresh button): until answered
      * after it, the cell is not fresh -- not even by its square's download, which may be minutes old.
@@ -1497,14 +1601,25 @@ public final class BlitzerDe {
             WHOLE_LIVE.clear();
             PART_ALL.clear();
             PART_LIVE.clear();
+            INCOMPLETE.clear();
         }
         long at = j.firstAnswerAt;
+        if (INCOMPLETE.size() > 200_000) INCOMPLETE.clear();
         for (long y = y0; y <= y1; y++) {
             for (long x = x0; x <= x1; x++) {
                 // Only cells the download covered entirely.
                 double s = y * CELL - 90, w = x * CELL - 180;
                 if (s < r[0] - 1e-9 || w < r[1] - 1e-9 || s + CELL > r[2] + 1e-9 || w + CELL > r[3] + 1e-9) continue;
                 long key = cellKey(y, x);
+                if (!j.complete) {
+                    INCOMPLETE.put(key, at);
+                    PART_LIVE.merge(key, at, Math::max);
+                    if (j.family == F_ALL) PART_ALL.merge(key, at, Math::max);
+                    continue;
+                }
+                // Only a complete F_ALL answer covers every category; an F_LIVE answer does not ask for long-term
+                // roadworks and must not clear an F_ALL answer's missing-hazard mark.
+                if (j.complete && j.family == F_ALL) INCOMPLETE.remove(key);
                 if (j.partCells.contains(key)) {
                     PART_LIVE.merge(key, at, Math::max);
                     if (j.family == F_ALL) PART_ALL.merge(key, at, Math::max);
@@ -1513,6 +1628,23 @@ public final class BlitzerDe {
                 WHOLE_LIVE.merge(key, at, Math::max);
                 if (j.family == F_ALL) WHOLE_ALL.merge(key, at, Math::max);
             }
+        }
+    }
+
+    /** The cells [r] touches (an incomplete app answer): not current until a complete answer comes. */
+    private static void markIncomplete(double[] r, long at) {
+        long a = tile(r[0], r[1]), b = tile(r[2] - 1e-9, r[3] - 1e-9);
+        if (((b >>> 32) - (a >>> 32) + 1) * ((b & 0xffffffffL) - (a & 0xffffffffL) + 1) > 20_000) return;
+        for (long y = a >>> 32; y <= b >>> 32; y++) {
+            for (long x = a & 0xffffffffL; x <= (b & 0xffffffffL); x++) INCOMPLETE.put(y << 32 | x, at);
+        }
+    }
+
+    private static void clearIncomplete(double[] r) {
+        long a = tile(r[0], r[1]), b = tile(r[2] - 1e-9, r[3] - 1e-9);
+        if (((b >>> 32) - (a >>> 32) + 1) * ((b & 0xffffffffL) - (a & 0xffffffffL) + 1) > 20_000) return;
+        for (long y = a >>> 32; y <= b >>> 32; y++) {
+            for (long x = a & 0xffffffffL; x <= (b & 0xffffffffL); x++) INCOMPLETE.remove(y << 32 | x);
         }
     }
 
@@ -1615,11 +1747,11 @@ public final class BlitzerDe {
     // ---- downloading: one queue, the most urgent first ---------------------------------------------
 
     /** What a download is for, and how urgent it is (lower first). */
-    private static final int K_VIEW = 0, K_GPS = 1, K_AHEAD = 2, K_STEER = 3, K_ROUTE = 4, K_TILES = 5, K_OFFLINE = 6;
+    static final int K_VIEW = 0, K_GPS = 1, K_AHEAD = 2, K_STEER = 3, K_ROUTE = 4, K_TILES = 5, K_OFFLINE = 6;
     private static final int P_VIEW = 0, P_GPS = 1, P_AHEAD = 2, P_STEER = 2, P_ROUTE = 3, P_TILES = 4, P_ROUTE_TILES = 5, P_OFFLINE = 9;
 
     /** One download: a box and what of it; done when every grouped quarter it led to is answered too. */
-    private static final class Job {
+    static final class Job {
         final int family, prio, kind, maxDepth;
         final double[] box;
         /** Its 2 x 2 squares (K_TILES, K_STEER), marked downloaded whole when done; -1 for none. */
@@ -1634,13 +1766,18 @@ public final class BlitzerDe {
         /** The cells an answer of it left with groups in (not whole), and when it was first answered. */
         final Set<Long> partCells = Collections.synchronizedSet(new HashSet<>());
         volatile long firstAnswerAt;
+        /**
+         * App source only: whether the map API's hazards for this job arrived completely, and whether every category
+         * the job asked for (fixed/mobile cameras, hazards) is there. The website's own jobs leave both true.
+         */
+        volatile boolean hazardsComplete = true, complete = true, hazardsClosureOnly;
 
         Job(int family, int prio, int kind, double[] box, int maxDepth, long block) {
             this.family = family; this.prio = prio; this.kind = kind; this.box = box; this.maxDepth = maxDepth; this.block = block;
         }
     }
 
-    private static final class Work {
+    static final class Work {
         final Job job;
         final double s, w, n, e;
         final int depth;
@@ -1769,6 +1906,7 @@ public final class BlitzerDe {
     private static volatile long tilesNotBefore, routeNotBefore;
 
     private static boolean held(Job j) {
+        if (appSource()) return false;   // the app's data is local: no request limit to keep for what is near
         long now = System.currentTimeMillis();
         if (j.family == F_FIXED) return now < offlineNotBefore;
         if (j.prio == P_ROUTE) return now < routeNotBefore;
@@ -1820,7 +1958,8 @@ public final class BlitzerDe {
                 }
                 Set<Long> touched = new HashSet<>();
                 try {
-                    asking = wk.job.family == F_FIXED ? "www.blitzer.de (offline)" : "www.blitzer.de";
+                    asking = appSource() ? "Blitzer.de-App" : APP ? "www.blitzer.de (Fallback)"
+                            : wk.job.family == F_FIXED ? "www.blitzer.de (offline)" : "www.blitzer.de";
                     answer(wk, touched);
                     lastSuccess = System.currentTimeMillis();
                     failures = 0;
@@ -1909,7 +2048,8 @@ public final class BlitzerDe {
             if (j.block >= 0) {
                 if (answered) {
                     long now = System.currentTimeMillis();
-                    for (long key : blockTiles(j.block)) FETCHED.put(key, now);
+                    long at = j.complete ? now : Math.max(0, now - Math.max(60_000L, TTL) + 60_000L);
+                    for (long key : blockTiles(j.block)) FETCHED.put(key, at);
                 }
                 if (j.kind == K_TILES) QUEUED_BLOCKS.remove(j.block);
             }
@@ -1932,6 +2072,7 @@ public final class BlitzerDe {
 
     /** How long to wait before a request of [j] stays within its share of the budget; 0: none. */
     private static long budgetWait(Job j) {
+        if (appSource()) return 0;   // the app's own downloads keep their own, small limit (AppData)
         long now = System.currentTimeMillis();
         while (!SENT.isEmpty() && now - SENT.peekFirst() > BUDGET_WINDOW) SENT.pollFirst();
         int cap = j.family == F_FIXED ? BUDGET - OFFLINE_HEADROOM : j.prio >= P_TILES ? BUDGET - TILES_HEADROOM
@@ -1957,7 +2098,7 @@ public final class BlitzerDe {
     }
 
     /** Blitzer.de asked us to wait ([waitMs]), or we stopped ourselves to stay under its limit. */
-    private static final class Wait extends IOException {
+    static final class Wait extends IOException {
         final long waitMs;
         final boolean ours;
 
@@ -1968,6 +2109,17 @@ public final class BlitzerDe {
         }
     }
 
+    /** The app source failed and the optional fallback is on: the website answers, with an exponential pause. */
+    private static void fallbackAfter(Exception cause) {
+        appFailures = Math.min(8, appFailures + 1);
+        long wait = Math.min(30 * 60_000L, APP_FALLBACK_MS << Math.min(3, appFailures - 1));
+        appFailedAt = System.currentTimeMillis() + wait;
+        asking = "www.blitzer.de (Fallback)";
+        String key = AppData.keyError();
+        log("app source failed" + (key != null ? " (" + key + ")" : "") + ", website fallback for "
+                + wait / 60_000 + " min: " + cause);
+    }
+
     /**
      * One box of a job (network thread): one request. Blitzer.de answers at most a few dozen points a box: where more
      * lie close together it sends one grouped point instead (type 1000, "counter" points; once "cluster"). Whatever part
@@ -1976,6 +2128,22 @@ public final class BlitzerDe {
      * quarters on both sides (its points may lie on either). Squares that changed go into [touched].
      */
     private static void answer(Work wk, Set<Long> touched) throws Exception {
+        if (appSource()) {
+            try {
+                // AppData.answer shows the app's SQLite rows first, then merges the map's richer hazards and closures
+                // without ever dropping rows a partial map answer does not know.
+                AppData.answer(wk, touched);
+                appFailedAt = 0;
+                appFailures = 0;
+                return;
+            } catch (Wait w) {
+                if (!FALLBACK) throw w;
+                fallbackAfter(w);
+            } catch (Exception t) {
+                if (!FALLBACK) throw t;
+                fallbackAfter(t);
+            }
+        }
         Job j = wk.job;
         double s = wk.s, w = wk.w, n = wk.n, e = wk.e, mLat = (s + n) / 2, mLng = (w + e) / 2;
         double[][] quarters = {{s, w, mLat, mLng}, {s, mLng, mLat, e}, {mLat, w, n, mLng}, {mLat, mLng, n, e}};
@@ -2116,22 +2284,56 @@ public final class BlitzerDe {
     }
 
     /** An answer stored: [whole] boxes replace what was there ([keepOld]: only add, an empty answer not believed yet), [part] boxes only add. */
-    private static void store(Job j, List<double[]> whole, List<double[]> part, List<Cam> got, Set<Long> touched, boolean keepOld) {
+    static void store(Job j, List<double[]> whole, List<double[]> part, List<Cam> got, Set<Long> touched, boolean keepOld) {
         if (j.collect != null) {
             for (Cam cam : got) if (insideAny(whole, cam) || insideAny(part, cam)) j.collect.add(cam);
             return;
         }
         Set<String> codes = new HashSet<>(java.util.Arrays.asList(types(j.family).split(",")));
+        // An incomplete app answer must not remove the rich map hazards already stored: the app's SQLite rows are
+        // only a fallback when the map API could not answer. A large map box asks the map only for closures; its
+        // app database already holds every other hazard, so those rows must stay untouched.
+        if (!j.hazardsComplete) codes.removeAll(java.util.Arrays.asList(HAZARD_CODES));
+        else if (j.hazardsClosureOnly) {
+            codes.removeAll(java.util.Arrays.asList(HAZARD_CODES));
+            for (int i = 0; i < HAZARD_CODES.length; i++) {
+                if (("closure".equals(HAZARD_CODES[i]) || "vwd".equals(HAZARD_CODES[i])) && (HAZARDS & (1 << i)) != 0) {
+                    codes.add(HAZARD_CODES[i]);
+                }
+            }
+        }
         for (double[] r : whole) replace(r, codes, got, !keepOld, touched);
         for (double[] r : part) replace(r, codes, got, false, touched);
         long now = System.currentTimeMillis();
+        // Incomplete: ask again in about a minute, but do not call the cells whole in the freshness line.
+        long marked = j.complete ? now : Math.max(0, now - Math.max(60_000L, TTL) + 60_000L);
         if (j.kind != K_TILES && j.kind != K_STEER) {
-            for (double[] r : whole) markCells(r, j.family, now);
-            for (double[] r : part) markCells(r, j.family, now);
+            for (double[] r : whole) markCells(r, j.family, marked);
+            for (double[] r : part) markCells(r, j.family, marked);
+        }
+        // The first app store is deliberately incomplete while the map's hazards are fetched. Mark that at once,
+        // not only when the job finishes, so the card cannot call those cells current in between.
+        if (j.family == F_ALL || j.family == F_LIVE) {
+            for (double[] r : whole) {
+                if (j.complete && j.family == F_ALL) clearIncomplete(r);
+                else if (!j.complete) markIncomplete(r, marked);
+            }
+            for (double[] r : part) {
+                if (j.complete && j.family == F_ALL) clearIncomplete(r);
+                else if (!j.complete) markIncomplete(r, marked);
+            }
         }
         // For the card's freshness line: when the download first answered, and where groups were left.
         if (j.firstAnswerAt == 0) j.firstAnswerAt = now;
         for (double[] r : part) markPart(j, r);
+    }
+
+    /**
+     * Hazards, closures and traffic messages from the app's map: only those codes in [r] are replaced, cameras
+     * stay. The app's SQLite rows carry no delay, length, report times or precise hazard name; the map API does.
+     */
+    static void replaceHazards(double[] r, List<Cam> got, Set<Long> touched) {
+        replace(r, new HashSet<>(java.util.Arrays.asList(HAZARD_CODES)), got, true, touched);
     }
 
     private static boolean insideAny(List<double[]> rects, Cam cam) {
@@ -2167,7 +2369,8 @@ public final class BlitzerDe {
         List<Cam> base = old != null ? old : kind == CAMS && FTILES.containsKey(key) ? FTILES.get(key) : Collections.emptyList();
         Map<Long, Cam> fresh = new java.util.LinkedHashMap<>();
         for (Cam cam : got) {
-            if (cam.hazard() == (kind == HAZ) && tile(cam.lat, cam.lng) == key && inside(r, cam.lat, cam.lng)) fresh.put(cam.id, cam);
+            if (codes.contains(cam.code) && cam.hazard() == (kind == HAZ) && tile(cam.lat, cam.lng) == key
+                    && inside(r, cam.lat, cam.lng)) fresh.put(cam.id, cam);
         }
         if (old == null && fresh.isEmpty() && (!replaceOld || base.isEmpty())) return false;
         List<Cam> out = new ArrayList<>(base.size() + fresh.size());
@@ -2272,6 +2475,85 @@ public final class BlitzerDe {
     /** Type codes blitzer.de sent that are not known here, with how often. */
     static final Map<String, Integer> UNKNOWN_CODES = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /** Detail fields already fetched from the map, and points it did not know (no request twice). */
+    private static final Map<Long, Cam> DETAILS = new ConcurrentHashMap<>();
+    /** When the map did not know a point (no request again for a while). */
+    private static final Map<Long, Long> DETAIL_MISS = new ConcurrentHashMap<>();
+    private static final long DETAIL_MISS_MS = 10 * 60_000L;
+
+    /**
+     * The app's SQLite rows carry no report/confirmation time, description, delay/length or precise place. The app's
+     * own map gets them from Blitzer.de's map API, so ask there for the point under the sheet -- once, cached by id.
+     */
+    static void details(Cam cam, java.util.function.Consumer<Cam> done) {
+        if (!needsDetails(cam)) {
+            done.accept(cam);
+            return;
+        }
+        Cam cached = DETAILS.get(cam.id);
+        if (cached != null) {
+            done.accept(cached);
+            return;
+        }
+        DETAIL_WORK.execute(() -> {
+            Cam found = null;
+            try {
+                found = fetchDetails(cam);
+            } catch (Exception e) {
+                log("details: " + cam.code + " " + cam.id + ": " + e);
+            }
+            if (found == null) DETAIL_MISS.put(cam.id, System.currentTimeMillis());
+            else {
+                DETAILS.put(cam.id, found);
+                DETAIL_MISS.remove(cam.id);
+            }
+            Cam result = found == null ? cam : found;
+            MAIN.post(() -> done.accept(result));
+        });
+    }
+
+    private static Cam fetchDetails(Cam cam) throws Exception {
+        double pad = 0.004;
+        String box = String.format(Locale.ROOT, "%.6f,%.6f,%.6f,%.6f",
+                cam.lat - pad, cam.lng - pad, cam.lat + pad, cam.lng + pad);
+        String body = get(API + "?type=" + types(F_ALL) + "&z=18&box=" + box).trim();
+        if (!body.startsWith("{")) return null;
+        JSONArray pois = new JSONObject(body).optJSONArray("pois");
+        if (pois == null) return null;
+        List<Cam> got = new ArrayList<>();
+        parse(pois, F_ALL, got);
+        Cam best = null;
+        double nearest = 300 * 300;
+        for (Cam c : got) {
+            if (!c.code.equals(cam.code)) continue;
+            double d = metres(cam.lat, cam.lng, c.lat, c.lng);
+            if (d < nearest) {
+                nearest = d;
+                best = c;
+            }
+        }
+        if (best == null) return null;
+        Cam out = new Cam(cam.id, cam.lat, cam.lng, cam.code, cam.vmax, best.reported, cam.confirmed,
+                best.where.isEmpty() ? cam.where : best.where, cam.group,
+                best.note.isEmpty() ? cam.note : best.note);
+        out.reported = best.reported;
+        out.confirmedAt = best.confirmedAt;
+        out.confirmations = Math.max(cam.confirmations, best.confirmations);
+        out.delay = best.delay;
+        out.km = best.km;
+        out.line = best.line.isEmpty() ? cam.line : best.line;
+        out.from = best.from;
+        out.until = best.until;
+        out.dayFrom = best.dayFrom;
+        out.dayUntil = best.dayUntil;
+        if (!best.desc.isEmpty()) out.desc = best.desc;
+        out.symbol = best.symbol;
+        out.key = cam.key.isEmpty() ? best.key : cam.key;
+        out.backend = cam.backend.isEmpty() ? best.backend : cam.backend;
+        out.content = cam.content.isEmpty() ? best.content : cam.content;
+        return out;
+    }
+
     /**
      * Blitzer.de's points: id, lat, lng, type, vmax, info {confirmed, delay, length, desc, reason}, address,
      * create_date or age_minutes, confirm_date, counter; a closure's polyline and dates.
@@ -2327,6 +2609,10 @@ public final class BlitzerDe {
                 where = street.isEmpty() ? city : city.isEmpty() ? street : street + ", " + city;
             }
             Cam cam = new Cam(id, lat, lng, code, vmax, reported(p, now), confirmed, where, group, note(p, info));
+            cam.key = p.optString("key", "").trim();
+            cam.backend = p.optString("backend", "").trim();
+            cam.content = p.optString("content", "").trim();
+            if (cam.content.isEmpty()) cam.content = rawId;
             if ("closure".equals(code)) {
                 cam.line = p.optString("polyline", "").trim();
                 JSONObject closure = p.optJSONObject("closure");
@@ -2372,7 +2658,7 @@ public final class BlitzerDe {
     }
 
     /** The kind of [code] in a download of [family] (or a file of kind CAMS, HAZ, FIXED); -1 when it does not belong there. */
-    private static int groupFor(String code, int family) {
+    static int groupFor(String code, int family) {
         for (int i = 0; i < HAZARD_CODES.length; i++) {
             if (HAZARD_CODES[i].equals(code)) return family == HAZ || family == F_ALL || family == F_LIVE ? 100 + i : -1;
         }
@@ -2419,7 +2705,12 @@ public final class BlitzerDe {
     // ---- kept on the phone -----------------------------------------------------------------------
 
     private static File dir(Context c, int kind) {
-        File d = new File(c.getFilesDir(), kind == HAZ ? "blitzer_de_hazards" : kind == FIXED ? "blitzer_de_fixed" : "blitzer_de");
+        // Each source keeps its own squares: switching between them shows no point twice, and an old one is kept.
+        // The website keeps its old folder names, so an update does not throw away what was already downloaded.
+        String name = kind == HAZ ? (APP ? "blitzer_app_hazards" : "blitzer_de_hazards")
+                : kind == FIXED ? (APP ? "blitzer_app_fixed" : "blitzer_de_fixed")
+                : APP ? "blitzer_app_live" : "blitzer_de";
+        File d = new File(c.getFilesDir(), name);
         d.mkdirs();
         return d;
     }
@@ -2450,7 +2741,8 @@ public final class BlitzerDe {
                 a.put(new JSONArray().put(cam.id).put(cam.lat).put(cam.lng).put(cam.code).put(cam.vmax)
                         .put(cam.reported).put(cam.confirmed ? 1 : 0).put(cam.where).put(cam.note).put(cam.line)
                         .put(cam.delay).put(cam.km).put(cam.from).put(cam.until).put(cam.dayFrom).put(cam.dayUntil)
-                        .put(cam.confirmedAt).put(cam.confirmations).put(cam.desc));
+                        .put(cam.confirmedAt).put(cam.confirmations).put(cam.desc)
+                        .put(cam.key).put(cam.backend).put(cam.content));
             }
             // Written aside and then put in place: killed half way, the old file stays whole.
             File target = file(dir, key), tmp = new File(dir, target.getName() + ".tmp");
@@ -2488,6 +2780,9 @@ public final class BlitzerDe {
             cam.confirmedAt = x.optLong(16, 0);
             cam.confirmations = x.optInt(17, 0);
             cam.desc = x.optString(18, "");
+            cam.key = x.optString(19, "");
+            cam.backend = x.optString(20, "");
+            cam.content = x.optString(21, "");
             if ("vwd".equals(code) && x.length() <= 12) times(cam, BlitzerText.validity(cam.note));   // kept before 1.13
             cams.add(cam);
         }
@@ -2594,6 +2889,17 @@ public final class BlitzerDe {
     static List<Cam> hazardsOf(long key) {
         List<Cam> h = HTILES.get(key);
         return h != null ? h : Collections.emptyList();
+    }
+
+    /** Whether any hazard is stored in [r]: an incomplete app answer then keeps the old ones instead of adding rows. */
+    static boolean hasHazards(double[] r) {
+        long a = tile(r[0], r[1]), b = tile(r[2] - 1e-9, r[3] - 1e-9);
+        for (long y = a >>> 32; y <= b >>> 32; y++) {
+            for (long x = a & 0xffffffffL; x <= (b & 0xffffffffL); x++) {
+                for (Cam cam : hazardsOf(y << 32 | x)) if (inside(r, cam.lat, cam.lng)) return true;
+            }
+        }
+        return false;
     }
 
     /** Every square with something loaded, cameras and hazards. */
@@ -3997,7 +4303,15 @@ public final class BlitzerDe {
     }
 
     static String nameOf(Cam cam) {
-        if (cam.hazard()) return hazardLabels()[cam.group - 100];
+        if (cam.hazard()) {
+            String fallback = hazardLabels()[cam.group - 100];
+            // The website's generic obstacle/jam type often carries the app's precise kind only in its words.
+            if ("23".equals(cam.code) || "vwd".equals(cam.code)) {
+                String name = BlitzerText.trafficName(cam.desc + " " + cam.note, "");
+                if (!name.isEmpty()) return name;
+            }
+            return fallback;
+        }
         switch (cam.code) {
             case "2": case "11": return t("Rotlicht-Kontrolle", "Red light check");
             case "3": return t("Gewichtskontrolle", "Weight check");
@@ -4037,6 +4351,18 @@ public final class BlitzerDe {
         return !cam.hazard() && cam.code.length() == 3 && cam.code.charAt(0) == '1';
     }
 
+    /** Whether [cam] came from the app's SQLite databases (their ids carry a source bit). */
+    static boolean fromApp(Cam cam) {
+        return (cam.id & ((1L << 41) | (1L << 42))) != 0;
+    }
+
+    /** The app's databases have no report or confirmation times; fetch them from the map for the sheet. */
+    static boolean needsDetails(Cam cam) {
+        Long missed = DETAIL_MISS.get(cam.id);
+        return fromApp(cam) && !fixed(cam) && cam.reported <= 0 && cam.confirmedAt <= 0
+                && (missed == null || System.currentTimeMillis() - missed > DETAIL_MISS_MS);
+    }
+
     /** Unified: one symbol for fixed, one for mobile, so a glance tells them apart; or one per kind. */
     /**
      * The symbol in a map pin: as Blitzer.de's app shows its cameras, the speed limit ("50"; a red light
@@ -4055,7 +4381,15 @@ public final class BlitzerDe {
             if (symbol == null) cam.symbol = symbol = BlitzerText.trafficSymbol(cam.note);
             return symbol;
         }
-        if (cam.hazard()) return HAZARD_EMOJI[cam.group - 100];
+        if (cam.hazard()) {
+            // A generic obstacle that Blitzer.de's words name more precisely (a broken-down vehicle, an accident ...)
+            // gets that symbol too, as the app shows it.
+            if ("23".equals(cam.code)) {
+                String symbol = BlitzerText.trafficSymbol(cam.desc + " " + cam.note);
+                if (!"⚠️".equals(symbol)) return symbol;
+            }
+            return HAZARD_EMOJI[cam.group - 100];
+        }
         if (BY_KIND) return EMOJI[cam.group];
         return fixed(cam) ? EMOJI_FIXED : EMOJI_MOBILE;
     }
@@ -4317,6 +4651,11 @@ public final class BlitzerDe {
         // a tap again and again would only make longer.
         boolean told = lastError != null && lastError.startsWith("HTTP 429");
         if (!budgetPause && !told) retryAt = 0;
+        if (APP) {
+            AppData.retry();
+            appFailedAt = 0;
+            appFailures = 0;
+        }
         failures = 0;
         lastPump = 0;
         pump();
@@ -4464,6 +4803,7 @@ public final class BlitzerDe {
      */
     private static long[] freshnessOf(boolean anyway, boolean aroundYou) {
         if (!ON) return new long[]{FRESH_NONE, 0};
+        freshIncomplete = 0;
         long now = System.currentTimeMillis();
         if (retryAt > now && !anyway) {
             boolean limit = budgetPause || (lastError != null && lastError.startsWith("HTTP 429"));
@@ -4516,13 +4856,28 @@ public final class BlitzerDe {
                 }
             }
             if (never) return new long[]{loading || onItsWay ? FRESH_LOADING : FRESH_PARTLY, 0};
+            if (incompleteIn(box[0], box[1], box[2], box[3])) {
+                freshIncomplete = 1;
+                return new long[]{FRESH_PARTLY, oldest};
+            }
             return new long[]{loading ? FRESH_LOADING : FRESH_OLDER, oldest};
         }
         freshCells = n.nCells;
         freshNever = n.nNever;
         freshPartly = n.nPartly;
         freshPending = n.nPending;
+        freshIncomplete = n.nIncomplete;
         return judge(n, loading, v != null && SystemClock.uptimeMillis() - v.at < 2000, now);
+    }
+
+    /** Whether a cell inside [s,w,n,e] was left incomplete by an app answer (a category missing). */
+    private static boolean incompleteIn(double s, double w, double n, double e) {
+        for (Long key : INCOMPLETE.keySet()) {
+            long y = key >>> 32, x = key & 0xffffffffL;
+            double cs = y * CELL - 90, cw = x * CELL - 180;
+            if (cs < n && cs + CELL > s && cw < e && cw + CELL > w) return true;
+        }
+        return false;
     }
 
     /**
@@ -4533,19 +4888,19 @@ public final class BlitzerDe {
      */
     private static long[] judge(CellCount n, boolean loading, boolean justMoved, long now) {
         boolean fewGroups = n.partly && n.nPartly * 10 <= n.nCells;
-        boolean complete = !n.never && (!n.partly || fewGroups) && !n.onItsWay && n.oldest != Long.MAX_VALUE;
+        boolean complete = !n.never && !n.incomplete && (!n.partly || fewGroups) && !n.onItsWay && n.oldest != Long.MAX_VALUE;
         if (complete && now - n.oldest < FRESH_MS) return new long[]{FRESH_NOW, n.oldest};
         if (loading || n.onItsWay) return new long[]{FRESH_LOADING, 0};
         if (n.never && !n.partly && justMoved) return new long[]{FRESH_LOADING, 0};
-        if (n.never || (n.partly && !fewGroups)) return new long[]{FRESH_PARTLY, n.oldest == Long.MAX_VALUE ? 0 : n.oldest};
+        if (n.never || n.incomplete || (n.partly && !fewGroups)) return new long[]{FRESH_PARTLY, n.oldest == Long.MAX_VALUE ? 0 : n.oldest};
         return new long[]{FRESH_OLDER, n.oldest};
     }
 
     /** What the live grid's cells looked at say: never downloaded whole, only in groups, on their way, the oldest answer. */
     private static final class CellCount {
         long oldest = Long.MAX_VALUE;
-        boolean never, partly, onItsWay;
-        int nCells, nNever, nPartly, nPending;
+        boolean never, partly, onItsWay, incomplete;
+        int nCells, nNever, nPartly, nPending, nIncomplete;
     }
 
     /** Cell [y], [x] of the live grid counted into [n]. */
@@ -4563,6 +4918,10 @@ public final class BlitzerDe {
         }
         boolean pending = c != null && (c[2] > now || c[3] > now);
         n.nCells++;
+        if (INCOMPLETE.containsKey(key)) {
+            n.incomplete = true;
+            n.nIncomplete++;
+        }
         if (all <= 0) {
             // Never downloaded whole: on its way, answered with groups left, or not at all.
             boolean answered = any > 0 || (c != null && (c[0] > 0 || c[1] > 0)) || FETCHED.containsKey((y >> 4) << 32 | (x >> 4));
@@ -4598,6 +4957,7 @@ public final class BlitzerDe {
      */
     static long[] cardFreshness(boolean choosing, boolean driving) {
         if (!ON) return new long[]{FRESH_NONE, 0};
+        freshIncomplete = 0;
         long now = System.currentTimeMillis();
         long[] f;
         List<Route> offered = ROUTES;
@@ -4744,8 +5104,8 @@ public final class BlitzerDe {
         return Double.POSITIVE_INFINITY;
     }
 
-    /** The last freshness's parts of the view: all, never downloaded, only in groups, on their way (the card explains). */
-    private static volatile int freshCells, freshNever, freshPartly, freshPending;
+    /** The last freshness's parts of the view: all, never downloaded, only in groups, on their way, incomplete (the card explains). */
+    private static volatile int freshCells, freshNever, freshPartly, freshPending, freshIncomplete;
 
     /** Why the dot has its colour, in words (the card's status line, tapped). */
     static String freshnessWhy() {
@@ -4791,6 +5151,9 @@ public final class BlitzerDe {
                 if (freshPartly > 0) b.append(freshPartly).append(t(" von ", " of ")).append(freshCells)
                         .append(t(" Teilen gab Blitzer.de nur als Gruppe (zu weit herausgezoomt)", " parts Blitzer.de gave only as groups (zoomed out too far)"));
                 if (freshNever > 0) b.append(freshPartly > 0 ? "; " : "").append(freshNever).append(t(" Teile noch gar nicht", " parts not yet at all"));
+                if (freshIncomplete > 0) b.append(freshPartly > 0 || freshNever > 0 ? "; " : "").append(freshIncomplete)
+                        .append(t(" Teile unvollständig (die App-Quelle hatte sie noch nicht)",
+                                " parts incomplete (the app source did not have them yet)"));
                 return b.append(t(". Näher heranzoomen lädt sie einzeln.", ". Zoom in to load them one by one.")).toString();
             }
             case FRESH_FAR:
@@ -4822,6 +5185,7 @@ public final class BlitzerDe {
 
     /** The same in a line, for the Blitzer.de page. */
     static String loadLine() {
+        if (appFallback()) return "↩ " + t("Website-Ersatz", "website fallback");
         long[] f = freshness();
         long now = System.currentTimeMillis();
         switch ((int) f[0]) {
@@ -4871,6 +5235,8 @@ public final class BlitzerDe {
             }
         }
         StringBuilder b = new StringBuilder();
+        if (appFallback()) b.append(t("Website-Ersatz (App-Quelle ausgefallen)", "website fallback (app source failed)")).append(" · ");
+        else if (APP && AppData.keyExpired()) b.append(AppData.keyError()).append(" · ");
         if (cams == 0 && focus() == null) b.append(t("Wartet auf deinen Standort oder die Karte", "Waiting for your location or the map"));
         else b.append(cams).append(t(" Blitzer (", " cameras (")).append(cams - mobile).append(t(" fest, ", " fixed, ")).append(mobile)
                 .append(t(" mobil)", " mobile)")).append(hazards > 0 ? f(", %s Gefahren", ", %s hazards", hazards) : "")
@@ -4913,6 +5279,7 @@ public final class BlitzerDe {
         }
         if (FOLLOW) b.append('\n').append(t("Der Karte folgen: ", "Following the map: ")).append(viewState());
         if (!UNKNOWN_CODES.isEmpty()) b.append('\n').append(t("Unbekannte Typen von blitzer.de: ", "Unknown types from blitzer.de: ")).append(UNKNOWN_CODES);
+        if (APP && App.context() != null) b.append('\n').append(AppData.status(App.context()));
         return b.toString();
     }
 

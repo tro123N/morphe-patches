@@ -5,12 +5,20 @@ import android.app.Dialog;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.text.Editable;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -18,7 +26,8 @@ import android.widget.TextView;
 /**
  * Everything Blitzer.de gives about one camera or hazard, in a sheet at the bottom of the screen: what and where, the
  * limit, when it was reported and last confirmed (and how often), the description, a jam's delay and length, a
- * closure's days -- and a button to Blitzer.de's own app (comments and confirming are only there).
+ * closure's days -- and, when switched on, the report's comments and a box to write one. Confirming stays in
+ * Blitzer.de's own app.
  */
 final class Details {
     private Details() {}
@@ -39,6 +48,7 @@ final class Details {
             bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
             bg.setStroke(dp(a, 2), accent(cam));
             sheet.setBackground(bg);
+            sheet.addView(grabber(a, d));
 
             // What it is, with its symbol, and where.
             TextView kind = text(a, 13, true, accent(cam));
@@ -56,10 +66,10 @@ final class Details {
             java.util.List<String[]> facts = new java.util.ArrayList<>();
             if (cam.vmax > 0 && !cam.hazard()) facts.add(new String[]{BlitzerDe.t("Tempo", "Limit"), cam.vmax + " km/h"});
             if (BlitzerDe.fixed(cam)) facts.add(new String[]{BlitzerDe.t("Art", "Kind"), BlitzerDe.t("fest installiert", "fixed")});
-            else if (cam.reported > 0) facts.add(new String[]{BlitzerDe.t("Gemeldet", "Reported"), BlitzerDe.stamp(cam.reported) + BlitzerDe.t(" Uhr", "")});
+            if (cam.reported > 0) facts.add(new String[]{BlitzerDe.t("Gemeldet", "Reported"), BlitzerDe.stamp(cam.reported) + BlitzerDe.t(" Uhr", "")});
             if (cam.confirmedAt > 0 && !BlitzerDe.fixed(cam)) {
                 facts.add(new String[]{BlitzerDe.t("Zuletzt bestätigt", "Last confirmed"), BlitzerDe.stamp(cam.confirmedAt) + BlitzerDe.t(" Uhr", "")});
-            } else if (!BlitzerDe.fixed(cam) && !cam.hazard()) {
+            } else if (!BlitzerDe.fixed(cam)) {
                 facts.add(new String[]{BlitzerDe.t("Bestätigt", "Confirmed"), cam.confirmed ? BlitzerDe.t("ja", "yes") : BlitzerDe.t("noch nicht", "not yet")});
             }
             if (cam.confirmations > 0) facts.add(new String[]{BlitzerDe.t("Bestätigungen", "Confirmations"), String.valueOf(cam.confirmations)});
@@ -67,7 +77,7 @@ final class Details {
             if (!sure.isEmpty()) facts.add(new String[]{BlitzerDe.t("Verlässlichkeit", "Reliability"), sure});
             String way = cam.hazard() ? "" : BlitzerText.local(BlitzerText.direction(cam.desc + " " + cam.note));
             if (!way.isEmpty()) facts.add(new String[]{BlitzerDe.t("Misst", "Measures"), way});
-            if (cam.delay >= 60) facts.add(new String[]{BlitzerDe.t("Verzögerung", "Delay"), BlitzerText.delay(cam.delay, BlitzerDe.GERMAN)});
+            if (cam.delay >= 60) facts.add(new String[]{BlitzerDe.t("Zeitverlust", "Delay"), BlitzerText.delay(cam.delay, BlitzerDe.GERMAN)});
             if (cam.km > 0) facts.add(new String[]{BlitzerDe.t("Länge", "Length"), BlitzerDe.distance(cam.km * 1000)});
             if ("closure".equals(cam.code) && cam.from > 0) facts.add(new String[]{BlitzerDe.t("Gesperrt seit", "Closed since"), BlitzerDe.calendarDate("d.M.yyyy", cam.from)});
             if ("closure".equals(cam.code) && cam.until > 0) facts.add(new String[]{BlitzerDe.t("Bis", "Until"), BlitzerDe.calendarDate("d.M.yyyy", cam.until)});
@@ -98,9 +108,14 @@ final class Details {
                 sheet.addView(body);
             }
 
+            if (BlitzerDe.pref(a, BlitzerDe.KEY_COMMENTS)) addComments(a, sheet, d, cam);
+
             TextView src = text(a, 12, false, pal.onSurfaceVariant);
-            src.setText(BlitzerDe.t("Quelle: blitzer.de · Kommentare und Bestätigen gibt es in der Blitzer.de-App",
-                    "Source: blitzer.de · comments and confirming are in the Blitzer.de app"));
+            src.setText(BlitzerDe.pref(a, BlitzerDe.KEY_COMMENTS)
+                    ? BlitzerDe.t("Quelle: blitzer.de · Kommentare von der Blitzer.de-Karte",
+                    "Source: blitzer.de · comments from the Blitzer.de map")
+                    : BlitzerDe.t("Quelle: blitzer.de · Kommentare in den Einstellungen einschaltbar",
+                    "Source: blitzer.de · comments can be switched on in the settings"));
             src.setPadding(0, dp(a, 14), 0, dp(a, 12));
             sheet.addView(src);
 
@@ -134,6 +149,17 @@ final class Details {
                 w.setWindowAnimations(android.R.style.Animation_InputMethod);
             }
             d.show();
+            // The app's databases have no report or confirmation times. The app's map does; fetch them for this
+            // point and show the sheet again, now with "Gemeldet"/"Bestätigt" (cached, so only the first time).
+            if (BlitzerDe.needsDetails(cam)) {
+                BlitzerDe.details(cam, filled -> {
+                    if (filled.reported <= cam.reported && filled.confirmedAt <= cam.confirmedAt) return;
+                    if (d.isShowing()) {
+                        d.dismiss();
+                        show(a, filled);
+                    }
+                });
+            }
         } catch (Throwable t) {
             BlitzerDe.log("details: " + t);
         }
@@ -167,6 +193,7 @@ final class Details {
             float r = dp(a, 24);
             bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
             sheet.setBackground(bg);
+            sheet.addView(grabber(a, d));
             TextView head = text(a, 20, true, pal.onSurface);
             head.setText(title + " (" + route.size() + ")");
             head.setPadding(dp(a, 4), 0, 0, dp(a, 10));
@@ -252,6 +279,7 @@ final class Details {
             bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
             bg.setStroke(dp(a, 2), pal.primary);
             sheet.setBackground(bg);
+            sheet.addView(grabber(a, d));
             TextView kind = text(a, 13, true, pal.primary);
             kind.setText(WazeAlerts.emoji(w) + "  WAZE");
             sheet.addView(kind);
@@ -286,6 +314,222 @@ final class Details {
         }
     }
 
+    /** The comments under a report, and a box to write one -- only when the user switched them on. */
+    private static void addComments(Activity a, LinearLayout sheet, Dialog d, BlitzerDe.Cam cam) {
+        TextView head = text(a, 15, true, pal.onSurface);
+        head.setText(BlitzerDe.t("Kommentare", "Comments"));
+        head.setPadding(0, dp(a, 14), 0, dp(a, 6));
+        sheet.addView(head);
+
+        LinearLayout list = new LinearLayout(a);
+        list.setOrientation(LinearLayout.VERTICAL);
+        sheet.addView(list);
+
+        TextView status = text(a, 13, false, pal.onSurfaceVariant);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(0, dp(a, 8), 0, dp(a, 10));
+        status.setText(BlitzerDe.t("Kommentare werden geladen …", "Loading comments …"));
+        sheet.addView(status);
+
+        TextView write = text(a, 14, true, pal.onSurface);
+        write.setText(BlitzerDe.t("Kommentar schreiben", "Write a comment"));
+        write.setPadding(dp(a, 12), dp(a, 10), dp(a, 12), dp(a, 4));
+        sheet.addView(write);
+
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        EditText input = new EditText(a);
+        input.setHint(BlitzerDe.t("Was siehst du vor Ort?", "What do you see there?"));
+        input.setTextColor(pal.onSurface);
+        input.setHintTextColor(pal.onSurfaceVariant);
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        input.setTypeface(Look.text(a));
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setMaxLines(3);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(500)});
+        input.setPadding(dp(a, 12), dp(a, 8), dp(a, 12), dp(a, 8));
+        GradientDrawable field = new GradientDrawable();
+        field.setColor(pal.cardHigh);
+        field.setCornerRadius(dp(a, 18));
+        input.setBackground(field);
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        il.rightMargin = dp(a, 8);
+        row.addView(input, il);
+
+        TextView send = button(a, "➤", accent(cam), true);
+        send.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        send.setEnabled(false);
+        send.setAlpha(0.45f);
+        send.setOnClickListener(v -> sendComment(a, cam, input, send, status, list));
+        row.addView(send, new LinearLayout.LayoutParams(dp(a, 48), dp(a, 48)));
+        sheet.addView(row);
+
+        TextView note = text(a, 11, false, pal.onSurfaceVariant);
+        note.setText(BlitzerDe.t("Öffentlich bei Blitzer.de · max. 500 Zeichen",
+                "Public on Blitzer.de · max. 500 characters"));
+        note.setPadding(0, dp(a, 4), 0, dp(a, 10));
+        sheet.addView(note);
+
+        input.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                boolean ready = s != null && s.toString().trim().length() > 0;
+                send.setEnabled(ready);
+                send.setAlpha(ready ? 1f : 0.45f);
+            }
+        });
+
+        Comments.load(cam, (comments, error) -> {
+            if (a.isFinishing() || !d.isShowing()) return;
+            list.removeAllViews();
+            if (error != null) {
+                status.setText(error);
+                return;
+            }
+            if (comments.isEmpty()) {
+                status.setText(BlitzerDe.t("Was siehst du vor Ort? Schreib den ersten Kommentar.",
+                        "What do you see there? Write the first comment."));
+                return;
+            }
+            status.setText("");
+            for (Comments.Comment c : comments) addComment(a, list, c);
+        });
+    }
+
+    private static void sendComment(Activity a, BlitzerDe.Cam cam, EditText input, TextView send,
+                                    TextView status, LinearLayout list) {
+        String text = input.getText().toString().trim();
+        if (text.isEmpty() || !send.isEnabled()) return;
+        send.setEnabled(false);
+        send.setAlpha(0.45f);
+        status.setText(BlitzerDe.t("Wird gesendet …", "Sending …"));
+        Comments.post(cam, text, (comment, error) -> {
+            if (a.isFinishing()) return;
+            if (error != null) {
+                status.setText(error);
+                send.setEnabled(input.getText().toString().trim().length() > 0);
+                send.setAlpha(send.isEnabled() ? 1f : 0.45f);
+                return;
+            }
+            input.setText("");
+            if (list.getChildCount() == 0) status.setText("");
+            addComment(a, list, comment);
+            status.setText(BlitzerDe.t("Kommentar verschickt.", "Comment sent."));
+            send.setEnabled(false);
+            send.setAlpha(0.45f);
+        });
+    }
+
+    private static void addComment(Activity a, LinearLayout list, Comments.Comment c) {
+        LinearLayout bubble = new LinearLayout(a);
+        bubble.setOrientation(LinearLayout.VERTICAL);
+        bubble.setPadding(dp(a, 12), dp(a, 8), dp(a, 12), dp(a, 8));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(pal.cardHigh);
+        bg.setCornerRadius(dp(a, 14));
+        bubble.setBackground(bg);
+        TextView body = text(a, 14, false, pal.onSurface);
+        body.setText(c.text);
+        bubble.addView(body);
+        TextView meta = text(a, 11, false, pal.onSurfaceVariant);
+        meta.setText(Comments.when(c.created));
+        meta.setPadding(0, dp(a, 4), 0, 0);
+        bubble.addView(meta);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        bl.bottomMargin = dp(a, 6);
+        list.addView(bubble, bl);
+    }
+
+    /**
+     * The grabber at a sheet's top. Dragging it down moves the whole dialog with the finger; released past 60 % (or
+     * flicked down), it closes, otherwise it springs back. The content below keeps its own scrolling.
+     */
+    private static View grabber(Activity a, Dialog d) {
+        LinearLayout strip = new LinearLayout(a);
+        strip.setGravity(Gravity.CENTER);
+        strip.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(a, 28)));
+        View bar = new View(a);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(pal.outlineVariant);
+        g.setCornerRadius(dp(a, 2));
+        bar.setBackground(g);
+        strip.addView(bar, new LinearLayout.LayoutParams(dp(a, 36), dp(a, 4)));
+        strip.setContentDescription(BlitzerDe.t("Ziehen zum Schließen", "Drag to close"));
+        strip.setOnTouchListener((v, e) -> {
+            Window w = d.getWindow();
+            View decor = w == null ? null : w.getDecorView();
+            if (decor == null) return false;
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    startY = e.getRawY();
+                    draggedVelocity = 0;
+                    disallowIntercept(v, true);
+                    if (tracker != null) tracker.recycle();
+                    tracker = VelocityTracker.obtain();
+                    tracker.addMovement(e);
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (tracker != null) tracker.addMovement(e);
+                    decor.setTranslationY(Math.max(0, e.getRawY() - startY));
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    float dragged = Math.max(0, e.getRawY() - startY);
+                    if (tracker != null) {
+                        tracker.addMovement(e);
+                        tracker.computeCurrentVelocity(1000);
+                        draggedVelocity = tracker.getYVelocity();
+                        tracker.recycle();
+                        tracker = null;
+                    }
+                    disallowIntercept(v, false);
+                    if (closeSheet(dragged, decor.getHeight(), draggedVelocity)) {
+                        decor.animate().translationY(Math.max(1, decor.getHeight())).setDuration(180)
+                                .withEndAction(d::dismiss).start();
+                    } else {
+                        springBack(decor);
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    disallowIntercept(v, false);
+                    if (tracker != null) {
+                        tracker.recycle();
+                        tracker = null;
+                    }
+                    springBack(decor);
+                    return true;
+                default:
+                    return false;
+            }
+        });
+        return strip;
+    }
+
+    private static void springBack(View decor) {
+        decor.animate().translationY(0).setDuration(220)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(0.7f)).start();
+    }
+
+    /** Stops a ScrollView above the grabber from taking the drag for its own. */
+    private static void disallowIntercept(View v, boolean disallow) {
+        ViewParent p = v.getParent();
+        while (p != null) {
+            p.requestDisallowInterceptTouchEvent(disallow);
+            p = p.getParent();
+        }
+    }
+
+    private static float startY, draggedVelocity;
+    private static VelocityTracker tracker;
+
+    /** Whether a drag of [dragged] px on a [height] px sheet, with [velocity] px/s, closes it. */
+    static boolean closeSheet(float dragged, float height, float velocity) {
+        return dragged > Math.max(1, height) * 0.60f || velocity > 1000f;
+    }
+
     /** [d] shows [sheet] at the bottom of the screen, dimming the map a little. */
     private static void sheetWindow(Dialog d, View sheet) {
         d.setContentView(sheet);
@@ -312,8 +556,13 @@ final class Details {
     private static Look.Palette pal = Look.DARK;
 
     private static Look.Palette palette(Activity a) {
-        // As Maps looks now: dark in its dark mode, and navigating at night (its navigation turns dark then).
-        return Look.of(BlitzerBanner.mapsDark(a));
+        // As Maps looks now: dark in its dark mode, and during navigation the sheet stays dark as the card does.
+        return Look.of(dark(BlitzerBanner.mapsDark(a), Gps.navigatingNow()));
+    }
+
+    /** Whether the detail sheet is dark: Maps' own dark mode, or any navigation (the card's dark navigation look). */
+    static boolean dark(boolean mapsDark, boolean navigating) {
+        return mapsDark || navigating;
     }
 
     private static View fact(Activity a, String[] f) {

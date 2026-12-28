@@ -12,6 +12,7 @@ public class DownloadTest {
         try {
             set("GAP_MS", 20L);
             set("BUDGET", 100_000);
+            set("APP", false);   // these tests fake the website's JSON, not the app's SQLite databases
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -193,7 +194,52 @@ public class DownloadTest {
         BlitzerDe.Cam msg = null;
         for (List<BlitzerDe.Cam> l : ((Map<Long, List<BlitzerDe.Cam>>) get("HTILES")).values()) for (BlitzerDe.Cam c : l) if ("vwd".equals(c.code)) msg = c;
         check("traffic message stored, not shown before it applies", msg != null && !BlitzerDe.shown(msg) && msg.from > 0);
-        check("traffic message's name and symbol", msg != null && BlitzerDe.nameOf(msg).equals("Verkehrsmeldung") && BlitzerDe.emojiOf(msg).equals("🚧"));
+        check("traffic message's name and symbol", msg != null && BlitzerDe.nameOf(msg).equals("Baustelle") && BlitzerDe.emojiOf(msg).equals("🚧"));
+        check("generic obstacle with the app's words becomes a broken-down vehicle",
+                BlitzerText.trafficName("Pannenfahrzeug auf dem Standstreifen", "").equals("Pannenfahrzeug"));
+        check("comment time in Berlin", Comments.when("2026-12-09T07:49:30Z").equals("09.12., 08:49"));
+        set("APP", true);
+        set("FALLBACK", false);
+        set("appFailedAt", System.currentTimeMillis() + 60_000L);
+        check("fallback is off by default: no website answer", !BlitzerDe.appFallback() && !BlitzerDe.appSource());
+        set("FALLBACK", true);
+        check("app source falls back to the website when enabled", BlitzerDe.appFallback() && !BlitzerDe.appSource());
+        set("appFailedAt", 0L);
+        check("app source is tried again after the fallback", BlitzerDe.appSource());
+        set("FALLBACK", false);
+        set("APP", false);
+        check("detail sheet is dark while navigating", Details.dark(false, true) && Details.dark(true, false)
+                && !Details.dark(false, false));
+        long parsed = AppData.parseTime("2026-12-09 11:43:02", System.currentTimeMillis());
+        check("app timestamps: date and time parsed", parsed > 0);
+        check("app timestamps: epoch seconds parsed", AppData.parseTime("1765276982", System.currentTimeMillis()) > 0);
+        check("app numbers: decimal comma", AppData.number("50,0", 0) == 50 && AppData.number("80 km/h", 0) == 80);
+        check("card look has a dark-while-navigating choice", BlitzerDe.cardLookLabels().length == 4);
+        BlitzerDe.Cam appMobile = AppData.camera(77L, 51.4, 6.7, 1, "50", "Teststraße", 3, false);
+        BlitzerDe.Cam appFixed = AppData.camera(78L, 51.4, 6.7, 1, "50", "Teststraße", 0, true);
+        check("app mobile camera asks the map for its report time", appMobile != null && BlitzerDe.fromApp(appMobile) && BlitzerDe.needsDetails(appMobile));
+        check("app fixed camera needs no report time", appFixed != null && !BlitzerDe.needsDetails(appFixed));
+        check("agent description is marked", BlitzerDe.agent("x").endsWith(" · aus openhands agent"));
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("id", "7777"); detail.put("lat", "51.4001"); detail.put("lng", "6.7001"); detail.put("type", "1");
+        detail.put("vmax", "50"); detail.put("create_date", "2026-12-09 08:23:00");
+        detail.put("confirm_date", "2026-12-09 09:39:00"); detail.put("counter", 4);
+        detail.put("info", "{\"confirmed\":\"1\",\"desc\":\"Testbeschreibung\"}");
+        POINTS.add(detail);
+        try {
+            java.lang.reflect.Method fetch = BlitzerDe.class.getDeclaredMethod("fetchDetails", BlitzerDe.Cam.class);
+            fetch.setAccessible(true);
+            BlitzerDe.Cam filled = (BlitzerDe.Cam) fetch.invoke(null, appMobile);
+            check("app detail: report and confirmation times fetched", filled != null && filled.reported > 0 && filled.confirmedAt > 0);
+            check("app detail: counter and description fetched", filled != null && filled.confirmations == 4 && filled.desc.equals("Testbeschreibung"));
+            check("sheet: a short drag springs back", !Details.closeSheet(200, 1000, 0));
+            check("sheet: halfway springs back", !Details.closeSheet(500, 1000, 0));
+            check("sheet: near the bottom closes", Details.closeSheet(650, 1000, 0));
+            check("sheet: a fast downward flick closes", Details.closeSheet(50, 1000, 1200));
+            check("sheet: a slow short drag stays open", !Details.closeSheet(100, 1000, 300));
+        } finally {
+            POINTS.remove(detail);
+        }
 
         // Live: a mobile camera in view goes, a jam moves, a closure comes; one far away goes too (it must stay).
         Map<String, Object> goneCam = null, farCam = null, jam = null;

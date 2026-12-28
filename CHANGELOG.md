@@ -1,3 +1,59 @@
+## [2.38.4](https://github.com/tro123N/morphe-patches/compare/v2.38.3...v2.38.4) (2026-12-09)
+
+### 🐛 Bug Fixes
+
+* **blitzer:** App-Quelle zuerst anzeigen und Gefahren zusammenführen ([e329c13](https://github.com/tro123N/morphe-patches/commit/e329c1337998518851fc51047cbc89ef4911e0b8))
+
+## [2.38.3](https://github.com/tro123N/morphe-patches/compare/v2.38.2...v2.38.3) (2026-12-09)
+
+### 🐛 Bug Fixes
+
+* **release:** Bundle wieder mit `classes.dex` bauen, damit Morphe die Patches findet ([b340696](https://github.com/tro123N/morphe-patches/commit/b3406966))
+
+## [2.38.2](https://github.com/tro123N/morphe-patches/compare/v2.38.1...v2.38.2) (2026-12-09)
+
+### 🐛 Bug Fixes
+
+* **blitzer:** App-Details übernehmen alle Kartenfelder ([5a5744c](https://github.com/tro123N/morphe-patches/commit/5a5744c09db0bbd6daf187b639aeba85a3eee3ad))
+* **blitzer:** App-Detailfelder mit Test absichern ([432607f](https://github.com/tro123N/morphe-patches/commit/432607f3c2631f571e650718962f1971dd70627f))
+
+## [2.38.1](https://github.com/tro123N/morphe-patches/compare/v2.38.0...v2.38.1) (2026-12-09)
+
+### 🐛 Bug Fixes
+
+* **blitzer:** App-Quelle zeigt Gefahrendetails wie die Website ([baa185c](https://github.com/tro123N/morphe-patches/commit/baa185c3b4ed7f4bda4bff5ec1380a8c9ec59f46))
+
+## [2.38.0](https://github.com/tro123N/morphe-patches/compare/v2.37.0...v2.38.0) (2026-12-09)
+
+### ✨ New Features
+
+* **blitzer:** Detailfenster mit Zieh-Griff ([f6d3abf](https://github.com/tro123N/morphe-patches/commit/f6d3abfabca301df32680b105dd3195473de6f08))
+
+## [2.37.0](https://github.com/tro123N/morphe-patches/compare/v2.36.0...v2.37.0) (2026-12-09)
+
+### ✨ New Features
+
+* **blitzer:** Meldezeiten, Pin-Fallback und Agent-Hinweise ([8eb81d0](https://github.com/tro123N/morphe-patches/commit/8eb81d036d460f20f52f754d18962dd744ac2028))
+
+## [2.36.0](https://github.com/tro123N/morphe-patches/compare/v2.35.0...v2.36.0) (2026-12-09)
+
+### ✨ New Features
+
+* **blitzer:** Website-Fallback und dunkle Navigation ([da8aa97](https://github.com/tro123N/morphe-patches/commit/da8aa97493856994968d7d81902eb741d23110c1))
+
+## [2.35.0](https://github.com/tro123N/morphe-patches/compare/v2.34.0...v2.35.0) (2026-12-09)
+
+### ✨ New Features
+
+* **blitzer:** App-Datenquelle standardmäßig an ([074f9f5](https://github.com/tro123N/morphe-patches/commit/074f9f5652c21e6653192fd10a8ba52641c74b40))
+* **blitzer:** Kommentare und genauere Gefahrennamen ([d95da9b](https://github.com/tro123N/morphe-patches/commit/d95da9bb5e6178c656d723a823142ac5e8b68930))
+
+## [2.34.0](https://github.com/tro123N/morphe-patches/compare/v2.33.0...v2.34.0) (2026-12-09)
+
+### ✨ New Features
+
+* **blitzer:** App-Datenquelle optional, Linien und Typen aus der App ([f65f488](https://github.com/tro123N/morphe-patches/commit/f65f4881104d0a68b400387f02bdf9da44859833))
+
 ## [2.33.0](https://github.com/tro123N/morphe-patches/compare/v2.32.0...v2.33.0) (2026-12-08)
 
 ### ✨ New Features

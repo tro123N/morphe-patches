@@ -1,0 +1,1286 @@
+package io.github.tro123n.blitzer;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TimeZone;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * Blitzer.de's own data, as its app downloads it: the fixed cameras' SQLite database and, every two minutes,
+ * the mobile cameras and hazards around a place. The app's key is in its properties file; the answers are the
+ * same SQLite files the app itself stores (data-ssl.atudo.net).
+ *
+ * The app's own map (its WebView) draws hazards, closures and traffic messages from the website's map API,
+ * not from the SQLite databases; extras() asks that same API with the app's user agent and cookie, so the app
+ * source has their details too. The source choice "Website" still uses BlitzerDe's own web answer.
+ */
+final class AppData {
+    private AppData() {}
+
+    static final String STATIC_URL = "https://data-ssl.atudo.net/output/static.php?v=4";
+    static final String MOBILE_URL = "https://data-ssl.atudo.net/output/mobile.php?v=4";
+    /** The key in the app's res/raw/blitzerde.properties (de.blitzer 3.9.7); the bracket is sent encoded. */
+    static final String APP_KEY = "AP5qnd%5D894FJ";
+    static final String APP_VERSION = "3.9.7";
+    private static final String AGENT = "Blitzer.de/" + APP_VERSION + " (Android)";
+    private static final String PREF_SESSION = "blitzer_app_session", PREF_STATIC_AT = "blitzer_app_static_at",
+            PREF_STATIC_ETAG = "blitzer_app_static_etag", PREF_STATIC_MOD = "blitzer_app_static_mod";
+    /** The grid the app's mobile answers are kept by (the request goes to the middle of the box asked for). */
+    static final double CELL = 0.2;
+    /** The app's mobile database and the map's hazards are asked again this often while a place is watched. */
+    static final long MOBILE_TTL = 2 * 60_000L;
+    private static final long EXTRA_TTL = 2 * 60_000L;
+    private static final int EXTRA_DEPTH = 4;
+    /** The app drops a mobile database older than this (MAXIMUM_AGE_OF_MOBILE_DB). */
+    static final long MOBILE_MAX_AGE = 12L * 3600_000L;
+    static final long STATIC_TTL = 7L * 24 * 3600_000L;
+    private static final long STATIC_RETRY = 10 * 60_000L;
+    private static final int HTTP_BUDGET = 60;
+    private static final long HTTP_WINDOW = 5 * 60_000L;
+    private static final long MAX_STATIC = 64L << 20, MAX_MOBILE = 8L << 20, MAX_EXTRA = 4L << 20;
+    /** Every request is tried this often for a dropped connection, a timeout or a 5xx; 4xx except 401/403/429 is final. */
+    private static final int MAX_TRIES = 3;
+    private static final long RETRY_BASE = 800L, RETRY_MAX = 8_000L;
+    /** The database's schema and the app identity are versioned: an update starts from fresh files. */
+    private static final int CACHE_VERSION = 2;
+    private static final String PREF_CACHE_VERSION = "blitzer_app_cache_version",
+            PREF_APP_IDENTITY = "blitzer_app_identity";
+    /** A little jitter around the two minutes so requests are not machine-perfect. */
+    private static final long JITTER_MS = 20_000L;
+    private static final int MAX_ROWS = 50_000;
+    private static final Map<Long, Object> MOBILE_LOCKS = new ConcurrentHashMap<>();
+    private static final Map<String, Object> EXTRA_LOCKS = new ConcurrentHashMap<>();
+    /** One background worker for app database work: no duplicate downloads, clean shutdown with the process. */
+    private static final java.util.concurrent.ExecutorService APP_WORK =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "blitzer-app-work");
+                t.setDaemon(true);
+                return t;
+            });
+
+    private static final Object STATIC_LOCK = new Object();
+    private static volatile SQLiteDatabase staticDb;
+    private static volatile long staticAt, staticRetryAt;
+    private static volatile String staticError;
+    private static final AtomicBoolean STATIC_BUSY = new AtomicBoolean();
+    /** Bumped on retry/source change: answers from an older generation are dropped, never stored. */
+    private static volatile int GENERATION;
+    private static volatile String keyError;
+    private static volatile long lastSuccessAt;
+    private static volatile int requestCount, failureCount, unknownCount;
+
+    private static final class Snap {
+        final long at;
+        final List<BlitzerDe.Cam> cams;
+        /** The box the answer itself covers (empty: none). */
+        final double s, w, n, e;
+        final int generation;
+
+        Snap(long at, List<BlitzerDe.Cam> cams, double s, double w, double n, double e, int generation) {
+            this.at = at;
+            this.cams = cams;
+            this.s = s;
+            this.w = w;
+            this.n = n;
+            this.e = e;
+            this.generation = generation;
+        }
+
+        boolean covers(double s0, double w0, double n0, double e0) {
+            return s <= s0 && n >= n0 && w <= w0 && e >= e0;
+        }
+    }
+
+    private static final Map<Long, Snap> SNAPS = new ConcurrentHashMap<>();
+    private static volatile String mobileError;
+
+    /** A complete or partial answer from the app's map API for one box. */
+    static final class Extra {
+        final long at;
+        final List<BlitzerDe.Cam> cams;
+        final boolean complete;
+        final int generation;
+
+        Extra(long at, List<BlitzerDe.Cam> cams, boolean complete, int generation) {
+            this.at = at;
+            this.cams = Collections.unmodifiableList(cams);
+            this.complete = complete;
+            this.generation = generation;
+        }
+    }
+
+    /** Map answers already fetched for a box: the app's map API, so not on every job. */
+    private static final Map<String, Extra> EXTRAS = new ConcurrentHashMap<>();
+
+    private static final ArrayDeque<Long> SENT = new ArrayDeque<>();
+    private static long lastHttp;
+
+    // ---- one job answered from the app's databases -------------------------------------------------
+
+    static void answer(BlitzerDe.Work wk, Set<Long> touched) throws Exception {
+        Context c = App.context();
+        if (c == null) throw new IOException("no context");
+        BlitzerDe.Job j = wk.job;
+        if (j.dropped) return;
+        ensureCacheVersion(c);
+        double s = wk.s, w = wk.w, n = wk.n, e = wk.e;
+        List<BlitzerDe.Cam> got = new ArrayList<>();
+        boolean full = true, fixed = false;
+        if (j.family == BlitzerDe.F_FIXED) {
+            if (!ensureStatic(c, true)) throw new IOException(staticError != null ? staticError : "fixed database not available");
+            List<BlitzerDe.Cam> fixedCams = staticCams(s, w, n, e);
+            if (fixedCams == null) throw new IOException(staticError != null ? staticError : "fixed database not readable");
+            got.addAll(fixedCams);
+            j.hazardsComplete = true;
+            j.complete = true;
+            BlitzerDe.store(j, Collections.singletonList(new double[]{s, w, n, e}), Collections.<double[]>emptyList(), got, touched, false);
+            return;
+        }
+        fixed = j.family == BlitzerDe.F_ALL && openStatic(c);
+        if (fixed) {
+            List<BlitzerDe.Cam> fixedCams = staticCams(s, w, n, e);
+            if (fixedCams == null) fixed = false;   // keep what was there; the query is tried again later
+            else got.addAll(fixedCams);
+        } else if (j.family == BlitzerDe.F_ALL) prefetch(c);
+        // Ask every box, not only the ones near you: a route or a map moved far away needs its mobile cameras too.
+        boolean mobile = j.collect == null;
+        if (mobile) {
+            full = ensureMobileForBox(c, s, w, n, e);
+            got.addAll(mobileCams(s, w, n, e));
+        } else {
+            full = false;
+        }
+        if (got.isEmpty() && !full && mobileError != null) {
+            throw new IOException(mobileError);
+        }
+
+        // The app's SQLite rows are shown first, so opening the map never waits for the slower map API. The hazards
+        // already stored stay until the map answers; on a first load the app's own rows stand in for them.
+        List<BlitzerDe.Cam> appHazards = new ArrayList<>();
+        for (BlitzerDe.Cam cam : got) if (cam.hazard()) appHazards.add(cam);
+        // A whole square is 0.5 degrees: its app database already has every hazard, and asking the map for all of
+        // them would only send groups for hundreds of quarters. Its map answer is therefore limited to closures,
+        // while a normal view or route box asks for the full hazard set.
+        boolean closureOnly = (n - s) > 0.12 || (e - w) > 0.18;
+        boolean fallback = !appHazards.isEmpty() && !BlitzerDe.hasHazards(new double[]{s, w, n, e});
+        j.hazardsComplete = fallback;
+        j.complete = false;
+        BlitzerDe.store(j, Collections.singletonList(new double[]{s, w, n, e}), Collections.<double[]>emptyList(), got, touched,
+                got.isEmpty() || closureOnly || !full || (j.family == BlitzerDe.F_ALL && !fixed));
+
+        boolean hazardsComplete;
+        List<BlitzerDe.Cam> webHazards = null;
+        try {
+            Extra extra = extras(wk, !closureOnly);
+            webHazards = extra.cams;
+            hazardsComplete = extra.complete;
+        } catch (BlitzerDe.Wait wait) {
+            throw wait;
+        } catch (Exception x) {
+            BlitzerDe.log("app extras: " + shortText(x));
+            hazardsComplete = false;
+        }
+        if (webHazards != null) {
+            got.removeIf(BlitzerDe.Cam::hazard);
+            got.addAll(mergeHazards(appHazards, webHazards));
+        }
+        j.hazardsClosureOnly = closureOnly;
+        j.hazardsComplete = hazardsComplete;
+        j.complete = full && hazardsComplete && (j.family != BlitzerDe.F_ALL || fixed);
+        if (webHazards != null && hazardsComplete) j.firstAnswerAt = System.currentTimeMillis();
+        BlitzerDe.store(j, Collections.singletonList(new double[]{s, w, n, e}), Collections.<double[]>emptyList(), got, touched,
+                got.isEmpty() || !full || (j.family == BlitzerDe.F_ALL && !fixed));
+        lastSuccessAt = System.currentTimeMillis();
+    }
+
+    /**
+     * Hazards, closures (with their polyline) and traffic messages from the app's map. The app's WebView loads
+     * www.blitzer.de/karte; its map API is what draws those, so the same request, with the app's user agent
+     * and the vl_einsatz=app cookie, gives the app source the same details (delay, length, report times,
+     * "Pannenfahrzeug") as the website.
+     */
+    static Extra extras(BlitzerDe.Work wk, boolean allHazards) throws Exception {
+        if (App.context() == null) throw new IOException("no context");
+        double s = wk.s, w = wk.w, n = wk.n, e = wk.e;
+        String box = num(s) + "," + num(w) + "," + num(n) + "," + num(e) + (allHazards ? "" : "|closure");
+        int gen = GENERATION;
+        long now = System.currentTimeMillis();
+        Extra old = EXTRAS.get(box);
+        if (old != null && old.generation == gen && now - old.at < ttl(box.hashCode())) return old;
+        Object lock = EXTRA_LOCKS.computeIfAbsent(box, k -> new Object());
+        synchronized (lock) {
+            now = System.currentTimeMillis();
+            old = EXTRAS.get(box);
+            if (old != null && old.generation == gen && now - old.at < ttl(box.hashCode())) return old;
+            List<BlitzerDe.Cam> got = new ArrayList<>();
+            boolean complete = fetchHazards(s, w, n, e, 0, got, new HashSet<>(), hazardTypes(allHazards));
+            Extra extra = new Extra(now, got, complete, gen);
+            if (complete && gen == GENERATION) {
+                if (EXTRAS.size() > 5_000) EXTRAS.clear();
+                EXTRAS.put(box, extra);
+            }
+            return extra;
+        }
+    }
+
+    /**
+     * Blitzer.de's map sends a grouped point (type 1000) where many hazards lie close together. Ask the quarters it
+     * covers until the points themselves come, as the website source does; [complete] is false when a group is still
+     * left at the deepest level or the request limit stopped the walk.
+     */
+    private static boolean fetchHazards(double s, double w, double n, double e, int depth,
+                                        List<BlitzerDe.Cam> out, Set<String> seen, String types) throws Exception {
+        String box = num(s) + "," + num(w) + "," + num(n) + "," + num(e);
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Accept", "application/json, text/plain, */*");
+        headers.put("Referer", "https://www.blitzer.de/karte/");
+        headers.put("Cookie", "vl_einsatz=app");
+        Reply reply = request(BlitzerDe.API + "?type=" + types + "&z=18&box=" + box,
+                "hazards " + box, headers, MAX_EXTRA, 8_000, 15_000);
+        String body = new String(reply.body, StandardCharsets.UTF_8).trim();
+        if (!body.startsWith("{")) throw new IOException("not JSON");
+        JSONArray pois = new JSONObject(body).optJSONArray("pois");
+        if (pois == null) return true;
+        List<BlitzerDe.Cam> got = new ArrayList<>();
+        BlitzerDe.parse(pois, BlitzerDe.F_ALL, got);
+        for (BlitzerDe.Cam cam : got) {
+            if (!isHazard(cam.code)) continue;
+            String key = cam.id + "@" + Math.round(cam.lat * 1e6) + "," + Math.round(cam.lng * 1e6);
+            if (seen.add(key)) {
+                if (out.size() >= MAX_ROWS) return false;
+                out.add(cam);
+            }
+        }
+        double mLat = (s + n) / 2, mLng = (w + e) / 2;
+        double nearLat = (n - s) * 0.12, nearLng = (e - w) * 0.12;
+        boolean[] quarters = new boolean[4];
+        int groups = 0;
+        for (int i = 0; i < pois.length(); i++) {
+            JSONObject p = pois.optJSONObject(i);
+            if (p == null || !isGroup(p.optString("type", "").trim())) continue;
+            groups++;
+            double lat, lng;
+            try {
+                lat = Double.parseDouble(p.optString("lat"));
+                lng = Double.parseDouble(p.optString("lng"));
+            } catch (Exception x) {
+                java.util.Arrays.fill(quarters, true);
+                continue;
+            }
+            boolean north = lat >= mLat, east = lng >= mLng;
+            boolean nearH = Math.abs(lat - mLat) < nearLat, nearV = Math.abs(lng - mLng) < nearLng;
+            for (int q = 0; q < 4; q++) {
+                boolean qNorth = q >= 2, qEast = (q & 1) == 1;
+                if ((qNorth == north || nearH) && (qEast == east || nearV)) quarters[q] = true;
+            }
+        }
+        if (groups == 0) return true;
+        if (depth >= EXTRA_DEPTH) return false;
+        double[][] qs = {{s, w, mLat, mLng}, {s, mLng, mLat, e}, {mLat, w, n, mLng}, {mLat, mLng, n, e}};
+        boolean complete = true;
+        for (int q = 0; q < 4; q++) {
+            if (quarters[q]) complete &= fetchHazards(qs[q][0], qs[q][1], qs[q][2], qs[q][3], depth + 1, out, seen, types);
+        }
+        return complete;
+    }
+
+    /** One HTTP answer, already capped and read; 304 has no body. */
+    private static final class Reply {
+        final int code;
+        final byte[] body;
+        final String etag, lastModified;
+
+        Reply(int code, byte[] body, String etag, String lastModified) {
+            this.code = code;
+            this.body = body;
+            this.etag = etag;
+            this.lastModified = lastModified;
+        }
+    }
+
+    /** 401/403: the app key or the app identity is no longer accepted; the fallback, if enabled, takes over. */
+    static final class KeyExpired extends IOException {
+        KeyExpired(String message) { super(message); }
+    }
+
+    /**
+     * One app request with the app's identity, a timeout, conditional headers where the caller has them, and up to
+     * three tries for a dropped connection, a timeout or a 5xx. 401/403 is permanent and marks the key expired;
+     * 429 and 503 are handed to the global request-limit wait (Retry-After honoured).
+     */
+    private static Reply request(String url, String what, Map<String, String> headers, long max,
+                                 int connectMs, int readMs) throws Exception {
+        Exception last = null;
+        for (int attempt = 1; attempt <= MAX_TRIES; attempt++) {
+            HttpURLConnection http = null;
+            try {
+                beforeHttp();
+                http = (HttpURLConnection) new URL(url).openConnection();
+                http.setConnectTimeout(connectMs);
+                http.setReadTimeout(readMs);
+                http.setRequestMethod("GET");
+                http.setRequestProperty("User-Agent", AGENT);
+                http.setRequestProperty("Accept", "*/*");
+                http.setRequestProperty("Accept-Encoding", "identity");
+                http.setRequestProperty("Referer", "https://www.blitzer.de/karte/");
+                http.setRequestProperty("Cookie", "vl_einsatz=app");
+                if (headers != null) for (Map.Entry<String, String> e : headers.entrySet()) {
+                    if (e.getValue() != null) http.setRequestProperty(e.getKey(), e.getValue());
+                }
+                int code = http.getResponseCode();
+                requestCount++;
+                if (code == 304) {
+                    lastSuccessAt = System.currentTimeMillis();
+                    return new Reply(304, new byte[0], header(http, "ETag"), header(http, "Last-Modified"));
+                }
+                if (code == 401 || code == 403) {
+                    failureCount++;
+                    keyError = BlitzerDe.t("App-Schlüssel abgelaufen – Website verwenden",
+                            "app key expired -- use the website");
+                    throw new KeyExpired(keyError + " (HTTP " + code + ")");
+                }
+                if (code == 429 || code == 503) {
+                    failureCount++;
+                    throw new BlitzerDe.Wait(retryAfter(http, code == 429 ? 120 : 5), false);
+                }
+                if (code != 200) {
+                    failureCount++;
+                    throw new IOException("HTTP " + code);
+                }
+                byte[] body = read(http.getInputStream(), max);
+                if (body.length == 0) throw new IOException("empty answer");
+                lastSuccessAt = System.currentTimeMillis();
+                keyError = null;
+                return new Reply(200, body, header(http, "ETag"), header(http, "Last-Modified"));
+            } catch (BlitzerDe.Wait | KeyExpired e) {
+                throw e;
+            } catch (Exception e) {
+                failureCount++;
+                last = e;
+                // A 4xx other than 408 is not made better by asking again.
+                String message = String.valueOf(e.getMessage());
+                boolean permanent = message.startsWith("HTTP 4") && !message.startsWith("HTTP 408");
+                if (permanent || attempt >= MAX_TRIES) throw e;
+                long wait = Math.min(RETRY_MAX, RETRY_BASE << (attempt - 1)) + (long) (Math.random() * 250);
+                logLimited(what + ": " + shortText(e) + ", again in " + wait + " ms");
+                Thread.sleep(wait);
+            } finally {
+                if (http != null) http.disconnect();
+            }
+        }
+        throw last != null ? last : new IOException(what + " failed");
+    }
+
+    private static long retryAfter(HttpURLConnection http, long fallbackSeconds) {
+        long seconds = fallbackSeconds;
+        try {
+            String after = http.getHeaderField("Retry-After");
+            if (after != null) seconds = Long.parseLong(after.trim());
+        } catch (Exception ignored) {
+        }
+        return Math.max(60, Math.min(3600, seconds)) * 1000L;
+    }
+
+    private static byte[] read(InputStream in, long max) throws IOException {
+        try (InputStream is = in) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            long total = 0;
+            for (int n; (n = is.read(buf)) > 0; ) {
+                total += n;
+                if (total > max) throw new IOException("answer too big");
+                out.write(buf, 0, n);
+            }
+            return out.toByteArray();
+        }
+    }
+
+    /** A cache lifetime with a little per-key jitter, so requests do not look machine-timed. */
+    private static long ttl(long key) {
+        long jitter = (key & 0xffff) % (2 * JITTER_MS + 1) - JITTER_MS;
+        return Math.max(90_000L, MOBILE_TTL + jitter);
+    }
+
+    private static void logLimited(String message) {
+        long now = System.currentTimeMillis();
+        if (now - lastLogAt < 5_000L) return;
+        lastLogAt = now;
+        BlitzerDe.log(message);
+    }
+
+    private static volatile long lastLogAt;
+
+    private static boolean isGroup(String code) {
+        return "1000".equals(code) || "cluster".equals(code);
+    }
+
+    /** Keep every app hazard; where the map has the same point, its richer row (delay, length, times, name) wins. */
+    static List<BlitzerDe.Cam> mergeHazards(List<BlitzerDe.Cam> app, List<BlitzerDe.Cam> map) {
+        List<BlitzerDe.Cam> out = new ArrayList<>(app);
+        boolean[] replaced = new boolean[app.size()];
+        for (BlitzerDe.Cam web : map) {
+            int match = -1;
+            double best = 60;
+            for (int i = 0; i < app.size(); i++) {
+                if (replaced[i]) continue;
+                BlitzerDe.Cam cam = app.get(i);
+                if (!hazardKind(cam).equals(hazardKind(web))) continue;
+                double d = BlitzerDe.metres(cam.lat, cam.lng, web.lat, web.lng);
+                if (d < best) {
+                    best = d;
+                    match = i;
+                }
+            }
+            if (match >= 0) {
+                out.set(match, web);
+                replaced[match] = true;
+            } else {
+                out.add(web);
+            }
+        }
+        return out;
+    }
+
+    private static String hazardKind(BlitzerDe.Cam cam) {
+        switch (cam.code) {
+            case "22": case "26": return "roadworks";
+            case "23": case "29": return "obstacle";
+            case "20": return "jam";
+            case "21": return "accident";
+            case "24": return "ice";
+            case "25": return "fog";
+            default: return cam.code;
+        }
+    }
+
+    private static String hazardTypes(boolean all) {
+        if (!all) return "closure,vwd";
+        StringBuilder b = new StringBuilder();
+        for (String code : BlitzerDe.HAZARD_CODES) {
+            if (b.length() > 0) b.append(',');
+            b.append(code);
+        }
+        return b.toString();
+    }
+
+    private static boolean isHazard(String code) {
+        for (String known : BlitzerDe.HAZARD_CODES) if (known.equals(code)) return true;
+        return false;
+    }
+
+    // ---- the fixed cameras' database ---------------------------------------------------------------
+
+    private static File staticFile(Context c) {
+        return new File(c.getFilesDir(), "blitzer_app_static.sqlite");
+    }
+
+    private static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences(App.PREFS, Context.MODE_PRIVATE);
+    }
+
+    private static boolean cacheCurrent(Context c) {
+        String identity = APP_VERSION + "|" + APP_KEY;
+        SharedPreferences p = prefs(c);
+        return p.getInt(PREF_CACHE_VERSION, 0) == CACHE_VERSION && identity.equals(p.getString(PREF_APP_IDENTITY, ""));
+    }
+
+    /** Deletes the app's cached databases when this build's schema or the app identity changes. */
+    static synchronized void ensureCacheVersion(Context c) {
+        if (c == null) return;
+        if (cacheCurrent(c)) return;
+        String identity = APP_VERSION + "|" + APP_KEY;
+        SharedPreferences p = prefs(c);
+        synchronized (STATIC_LOCK) {
+            if (staticDb != null) {
+                staticDb.close();
+                staticDb = null;
+            }
+            staticAt = 0;
+            staticError = null;
+            staticFile(c).delete();
+            deleteMobileCaches(c);
+        }
+        p.edit().putInt(PREF_CACHE_VERSION, CACHE_VERSION).putString(PREF_APP_IDENTITY, identity)
+                .remove(PREF_STATIC_AT).remove(PREF_STATIC_ETAG).remove(PREF_STATIC_MOD).apply();
+        BlitzerDe.log("app: cache schema " + CACHE_VERSION + " for " + APP_VERSION + ", fresh files");
+    }
+
+    private static void deleteMobileCaches(Context c) {
+        File[] files = c.getCacheDir().listFiles((d, n) -> n.startsWith("blitzer_app_mobile_"));
+        if (files != null) for (File f : files) f.delete();
+    }
+
+    private static boolean staticFresh(Context c) {
+        File f = staticFile(c);
+        if (!f.isFile() || f.length() < 1024 || !isSqlite(f)) return false;
+        long at = prefs(c).getLong(PREF_STATIC_AT, f.lastModified());
+        return System.currentTimeMillis() - at < STATIC_TTL;
+    }
+
+    private static boolean openStatic(Context c) {
+        if (staticDb != null) return true;
+        synchronized (STATIC_LOCK) {
+            if (staticDb != null) return true;
+            File f = staticFile(c);
+            if (!f.isFile() || f.length() < 1024) return false;
+            try {
+                staticDb = SQLiteDatabase.openDatabase(f.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
+                staticDb.rawQuery("PRAGMA busy_timeout=3000", null).close();
+                staticAt = prefs(c).getLong(PREF_STATIC_AT, f.lastModified());
+                staticError = null;
+                return true;
+            } catch (Throwable t) {
+                staticError = shortText(t);
+                BlitzerDe.log("app: fixed database: " + staticError);
+                return false;
+            }
+        }
+    }
+
+    /** Starts the fixed database's download in the background (on start, and when a job finds it missing). */
+    static void prefetch(Context c) {
+        if (c == null || !BlitzerDe.APP || !BlitzerDe.ON) return;
+        if (cacheCurrent(c) && staticFresh(c)) return;
+        long now = System.currentTimeMillis();
+        if (now < staticRetryAt) return;
+        if (!STATIC_BUSY.compareAndSet(false, true)) return;
+        APP_WORK.execute(() -> {
+            try {
+                ensureCacheVersion(c);
+                if (staticFresh(c)) return;
+                downloadStatic(c);
+                BlitzerDe.log("app: fixed database updated");
+                BlitzerDe.MAIN.post(BlitzerDe::refreshNow);
+            } catch (Throwable e) {
+                staticError = shortText(e);
+                staticRetryAt = System.currentTimeMillis() + STATIC_RETRY;
+                BlitzerDe.log("app: fixed database: " + staticError);
+            } finally {
+                STATIC_BUSY.set(false);
+            }
+        });
+    }
+
+    private static boolean ensureStatic(Context c, boolean wait) throws Exception {
+        if (openStatic(c)) {
+            if (staticFresh(c)) return true;
+            prefetch(c);
+            return true;
+        }
+        if (!wait) {
+            prefetch(c);
+            return false;
+        }
+        if (!STATIC_BUSY.compareAndSet(false, true)) {
+            // A download is running already: wait for it rather than ask the server twice.
+            for (int i = 0; i < 120 && STATIC_BUSY.get(); i++) Thread.sleep(500);
+            return openStatic(c);
+        }
+        try {
+            downloadStatic(c);
+            return openStatic(c);
+        } catch (Throwable t) {
+            staticError = shortText(t);
+            staticRetryAt = System.currentTimeMillis() + STATIC_RETRY;
+            BlitzerDe.log("app: fixed database: " + staticError);
+            return false;
+        } finally {
+            STATIC_BUSY.set(false);
+        }
+    }
+
+    private static void downloadStatic(Context c) throws Exception {
+        File target = staticFile(c);
+        File tmp = new File(c.getFilesDir(), "blitzer_app_static.sqlite.tmp");
+        String etag = prefs(c).getString(PREF_STATIC_ETAG, null);
+        String mod = prefs(c).getString(PREF_STATIC_MOD, null);
+        if (!isSqlite(target)) {
+            etag = null;   // a broken file must be fetched whole, not answered with 304
+            mod = null;
+        }
+        Map<String, String> headers = new HashMap<>();
+        if (etag != null && !etag.isEmpty()) headers.put("If-None-Match", etag);
+        if (mod != null && !mod.isEmpty()) headers.put("If-Modified-Since", mod);
+        Reply reply = request(STATIC_URL, "fixed database", headers, MAX_STATIC, 10_000, 120_000);
+        if (reply.code == 304) {
+            long now = System.currentTimeMillis();
+            prefs(c).edit().putLong(PREF_STATIC_AT, now).apply();
+            staticAt = now;
+            staticError = null;
+            return;
+        }
+        writeTemp(reply.body, tmp, MAX_STATIC);
+        if (!isValidDb(tmp)) {
+            tmp.delete();
+            throw new IOException("fixed database failed its integrity check");
+        }
+        synchronized (STATIC_LOCK) {
+            if (staticDb != null) {
+                staticDb.close();
+                staticDb = null;
+            }
+            replaceFile(tmp, target);
+            indexStatic(c);
+        }
+        long now = System.currentTimeMillis();
+        prefs(c).edit().putLong(PREF_STATIC_AT, now)
+                .putString(PREF_STATIC_ETAG, reply.etag)
+                .putString(PREF_STATIC_MOD, reply.lastModified).apply();
+        staticAt = now;
+        staticError = null;
+        staticRetryAt = 0;
+    }
+
+    /** An index on the coordinates: the app's database has none, and a query would scan 195,000 rows. */
+    private static void indexStatic(Context c) {
+        SQLiteDatabase db = null;
+        try {
+            db = SQLiteDatabase.openDatabase(staticFile(c).getAbsolutePath(), null, SQLiteDatabase.OPEN_READWRITE);
+            db.rawQuery("PRAGMA journal_mode=WAL", null).close();
+            db.rawQuery("PRAGMA busy_timeout=3000", null).close();
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_blitzerstat_latlong ON blitzerstat(lat, \"long\")");
+        } catch (Throwable t) {
+            BlitzerDe.log("app: fixed database index: " + shortText(t));
+        } finally {
+            if (db != null) try {
+                db.close();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private static List<BlitzerDe.Cam> staticCams(double s, double w, double n, double e) {
+        List<BlitzerDe.Cam> out = new ArrayList<>();
+        synchronized (STATIC_LOCK) {
+            SQLiteDatabase db = staticDb;
+            if (db == null) return out;
+            Cursor cur = null;
+            try {
+                Set<String> cols = columns(db, "blitzerstat");
+                if (!cols.containsAll(java.util.Arrays.asList("lat", "long", "id", "type"))) {
+                    staticError = "fixed database: required columns missing (" + cols + ")";
+                    BlitzerDe.log("app: " + staticError);
+                    return null;
+                }
+                StringBuilder q = new StringBuilder("SELECT lat, \"long\", id");
+                q.append(cols.contains("spd") ? ", spd" : ", NULL AS spd");
+                q.append(", type");
+                q.append(cols.contains("street") ? ", street" : ", NULL AS street");
+                q.append(", NULL AS count");   // keeps the optional columns at index 7, as in the mobile query
+                List<String> optional = new ArrayList<>();
+                for (String name : new String[]{"desc", "description", "info", "note", "created", "reported", "reported_at",
+                        "confirm_date", "confirmed_at", "count"}) {
+                    if (cols.contains(name)) {
+                        optional.add(name);
+                        q.append(", \"").append(name).append("\"");
+                    }
+                }
+                q.append(" FROM blitzerstat WHERE lat>=? AND lat<=? AND \"long\">=? AND \"long\"<=?");
+                cur = db.rawQuery(q.toString(), new String[]{num(s), num(n), num(w), num(e)});
+                Map<Long, BlitzerDe.Cam> byId = new LinkedHashMap<>();
+                long now = System.currentTimeMillis();
+                while (cur.moveToNext()) {
+                    if (out.size() >= MAX_ROWS) throw new IOException("fixed database: more than " + MAX_ROWS + " rows in view");
+                    try {
+                        int type = cur.getInt(4);
+                        BlitzerDe.Cam cam = camera(cur.getLong(2), cur.getDouble(0), cur.getDouble(1), type,
+                                str(cur, 3), str(cur, 5), optionalInt(cur, optional, "count", 0), true);
+                        if (cam == null) {
+                            unknown("app:fixed:" + type);
+                            continue;
+                        }
+                        cam.desc = first(strOptional(cur, optional, "desc"), strOptional(cur, optional, "description"),
+                                strOptional(cur, optional, "info"));
+                        cam.reported = firstTime(now, curOptional(cur, optional, "reported"),
+                                curOptional(cur, optional, "reported_at"), curOptional(cur, optional, "created"));
+                        cam.confirmedAt = firstTime(now, curOptional(cur, optional, "confirm_date"),
+                                curOptional(cur, optional, "confirmed_at"));
+                        if (byId.putIfAbsent(cam.id, cam) == null) out.add(cam);
+                    } catch (Throwable row) {
+                        // A single malformed row never takes the rest of the database with it.
+                        BlitzerDe.log("app: fixed row skipped: " + shortText(row));
+                    }
+                }
+            } catch (Throwable t) {
+                staticError = shortText(t);
+                BlitzerDe.log("app: fixed query: " + staticError);
+                return null;
+            } finally {
+                if (cur != null) cur.close();
+            }
+        }
+        return out;
+    }
+
+    // ---- the mobile cameras and hazards around a place ---------------------------------------------
+
+    private static long cell(double lat, double lng) {
+        long y = (long) Math.floor((lat + 90) / CELL), x = (long) Math.floor((lng + 180) / CELL);
+        return y << 32 | (x & 0xffffffffL);
+    }
+
+    /**
+     * Downloads the app's mobile answers for every 0.2 degree cell the box touches; true when their answers cover
+     * the whole box. A box within one cell needs one request; a wider view or a route's far part needs several.
+     */
+    private static boolean ensureMobileForBox(Context c, double s, double w, double n, double e) throws Exception {
+        long now = System.currentTimeMillis();
+        for (Snap snap : SNAPS.values()) {
+            if (snap.generation == GENERATION && now - snap.at < ttl(snapKey(snap)) && snap.covers(s, w, n, e)) return true;
+        }
+        double lat = (s + n) / 2, lng = (w + e) / 2;
+        Snap first = ensureMobile(c, cell(lat, lng), lat, lng);
+        if (first != null && now - first.at < ttl(cell(lat, lng)) && first.covers(s, w, n, e)) return true;
+        long y0 = (long) Math.floor((s + 90) / CELL), y1 = (long) Math.floor((n + 90) / CELL - 1e-9);
+        long x0 = (long) Math.floor((w + 180) / CELL), x1 = (long) Math.floor((e + 180) / CELL - 1e-9);
+        if (y1 < y0 || x1 < x0 || (y1 - y0 + 1) * (x1 - x0 + 1) > 16) return false;
+        boolean all = true;
+        for (long y = y0; y <= y1; y++) {
+            for (long x = x0; x <= x1; x++) {
+                double cy = (y + 0.5) * CELL - 90, cx = (x + 0.5) * CELL - 180;
+                double cs = cy - CELL / 2, cw = cx - CELL / 2, cn = cy + CELL / 2, ce = cx + CELL / 2;
+                boolean covered = false;
+                for (Snap snap : SNAPS.values()) {
+                    if (snap.generation == GENERATION && now - snap.at < ttl(cell(cy, cx)) && snap.covers(cs, cw, cn, ce)) {
+                        covered = true;
+                        break;
+                    }
+                }
+                if (covered) continue;
+                Snap snap = ensureMobile(c, cell(cy, cx), cy, cx);
+                if (snap == null || now - snap.at >= ttl(cell(cy, cx)) || !snap.covers(cs, cw, cn, ce)) all = false;
+            }
+        }
+        return all;
+    }
+
+    /** A stable key for a snapshot's box, used only for the jittered lifetime. */
+    private static long snapKey(Snap snap) {
+        return cell((snap.s + snap.n) / 2, (snap.w + snap.e) / 2);
+    }
+
+    private static Snap ensureMobile(Context c, long key, double lat, double lng) throws Exception {
+        Snap old = SNAPS.get(key);
+        long now = System.currentTimeMillis();
+        if (old != null && old.generation == GENERATION && now - old.at < ttl(key)) return old;
+        if (old == null) {
+            old = loadCachedMobile(c, key);
+            if (old != null) {
+                SNAPS.put(key, old);
+                if (now - old.at < ttl(key)) return old;
+            }
+        }
+        Object lock = MOBILE_LOCKS.computeIfAbsent(key, k -> new Object());
+        synchronized (lock) {
+            now = System.currentTimeMillis();
+            Snap again = SNAPS.get(key);
+            if (again != null && again.generation == GENERATION && now - again.at < ttl(key)) return again;
+            try {
+                Snap snap = downloadMobile(c, key, lat, lng);
+                if (snap.generation != GENERATION) return old;
+                SNAPS.put(key, snap);
+                evictSnaps();
+                mobileError = null;
+                return snap;
+            } catch (BlitzerDe.Wait | KeyExpired wait) {
+                throw wait;
+            } catch (Throwable t) {
+                mobileError = shortText(t);
+                logLimited("app: mobile " + String.format(Locale.ROOT, "%.3f,%.3f", lat, lng) + ": " + mobileError);
+                return old != null && now - old.at <= MOBILE_MAX_AGE ? old : null;
+            }
+        }
+    }
+
+    private static File mobileCacheFile(Context c, long key) {
+        return new File(c.getCacheDir(), "blitzer_app_mobile_" + Long.toHexString(key) + ".sqlite");
+    }
+
+    private static Snap loadCachedMobile(Context c, long key) {
+        File f = mobileCacheFile(c, key);
+        if (!f.isFile() || f.length() < 1024) return null;
+        long at = f.lastModified();
+        if (System.currentTimeMillis() - at > MOBILE_MAX_AGE || !isValidDb(f)) {
+            f.delete();
+            return null;
+        }
+        try {
+            return new Snap(at, parseMobile(f), (key >>> 32) * CELL - 90, (key & 0xffffffffL) * CELL - 180,
+                    (key >>> 32) * CELL - 90 + CELL, (key & 0xffffffffL) * CELL - 180 + CELL, GENERATION);
+        } catch (Throwable t) {
+            f.delete();
+            return null;
+        }
+    }
+
+    private static void evictSnaps() {
+        while (SNAPS.size() > 64) {
+            long oldestKey = 0, oldestAt = Long.MAX_VALUE;
+            for (Map.Entry<Long, Snap> e : SNAPS.entrySet()) {
+                if (e.getValue().at < oldestAt) {
+                    oldestAt = e.getValue().at;
+                    oldestKey = e.getKey();
+                }
+            }
+            if (oldestAt == Long.MAX_VALUE) return;
+            SNAPS.remove(oldestKey);
+            Context c = App.context();
+            if (c != null) mobileCacheFile(c, oldestKey).delete();
+        }
+    }
+
+    private static List<BlitzerDe.Cam> mobileCams(double s, double w, double n, double e) {
+        List<Snap> snaps = new ArrayList<>(SNAPS.values());
+        Collections.sort(snaps, (a, b) -> Long.compare(b.at, a.at));   // the newest wins for a point in both
+        Map<Long, BlitzerDe.Cam> best = new HashMap<>();
+        Set<String> positions = new HashSet<>();
+        long now = System.currentTimeMillis();
+        for (Snap snap : snaps) {
+            if (snap.generation != GENERATION || now - snap.at > MOBILE_MAX_AGE) continue;
+            for (BlitzerDe.Cam cam : snap.cams) {
+                if (cam.lat < s || cam.lat > n || cam.lng < w || cam.lng > e) continue;
+                String position = Math.round(cam.lat * 1e6) + "," + Math.round(cam.lng * 1e6);
+                if (positions.add(position)) best.put(cam.id, cam);
+            }
+        }
+        return new ArrayList<>(best.values());
+    }
+
+    private static Snap downloadMobile(Context c, long key, double lat, double lng) throws Exception {
+        Reply reply = request(mobileUrl(c, lat, lng), "mobile " + String.format(Locale.ROOT, "%.3f,%.3f", lat, lng),
+                null, MAX_MOBILE, 8_000, 15_000);
+        File cache = mobileCacheFile(c, key);
+        File tmp = new File(c.getCacheDir(), "blitzer_app_mobile_" + Long.toHexString(key) + ".tmp");
+        writeTemp(reply.body, tmp, MAX_MOBILE);
+        if (!isValidDb(tmp)) {
+            tmp.delete();
+            throw new IOException("mobile database failed its integrity check");
+        }
+        try {
+            List<BlitzerDe.Cam> cams = parseMobile(tmp);
+            replaceFile(tmp, cache);
+            return new Snap(System.currentTimeMillis(), cams,
+                    lat - CELL / 2, lng - CELL / 2, lat + CELL / 2, lng + CELL / 2, GENERATION);
+        } catch (Throwable t) {
+            tmp.delete();
+            throw t;
+        }
+    }
+
+    private static List<BlitzerDe.Cam> parseMobile(File f) throws Exception {
+        List<BlitzerDe.Cam> out = new ArrayList<>();
+        SQLiteDatabase db = SQLiteDatabase.openDatabase(f.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
+        Cursor cur = null;
+        try {
+            db.rawQuery("PRAGMA busy_timeout=3000", null).close();
+            Set<String> cols = columns(db, "blitzermob");
+            if (!cols.containsAll(java.util.Arrays.asList("lat", "long", "id", "type"))) {
+                throw new IOException("mobile database: required columns missing (" + cols + ")");
+            }
+            StringBuilder q = new StringBuilder("SELECT lat, \"long\", id");
+            q.append(cols.contains("spd") ? ", spd" : ", NULL AS spd");
+            q.append(", type");
+            q.append(cols.contains("street") ? ", street" : ", NULL AS street");
+            q.append(cols.contains("count") ? ", count" : ", NULL AS count");
+            List<String> optional = new ArrayList<>();
+            for (String name : new String[]{"desc", "description", "info", "note", "created", "reported", "reported_at",
+                    "confirm_date", "confirmed_at"}) {
+                if (cols.contains(name)) {
+                    optional.add(name);
+                    q.append(", \"").append(name).append("\"");
+                }
+            }
+            q.append(" FROM blitzermob");
+            cur = db.rawQuery(q.toString(), null);
+            Map<Long, BlitzerDe.Cam> byId = new LinkedHashMap<>();
+            long now = System.currentTimeMillis();
+            while (cur.moveToNext()) {
+                if (out.size() >= MAX_ROWS) throw new IOException("mobile database: more than " + MAX_ROWS + " rows");
+                try {
+                    int type = cur.getInt(4);
+                    BlitzerDe.Cam cam = camera(cur.getLong(2), cur.getDouble(0), cur.getDouble(1), type,
+                            str(cur, 3), str(cur, 5), intAt(cur, 6), false);
+                    if (cam == null) {
+                        unknown("app:mobile:" + type);
+                        continue;
+                    }
+                    cam.desc = first(strOptional(cur, optional, "desc"), strOptional(cur, optional, "description"),
+                            strOptional(cur, optional, "info"));
+                    cam.reported = firstTime(now, curOptional(cur, optional, "reported"),
+                            curOptional(cur, optional, "reported_at"), curOptional(cur, optional, "created"));
+                    cam.confirmedAt = firstTime(now, curOptional(cur, optional, "confirm_date"),
+                            curOptional(cur, optional, "confirmed_at"));
+                    if (byId.putIfAbsent(cam.id, cam) == null) out.add(cam);
+                } catch (Throwable row) {
+                    BlitzerDe.log("app: mobile row skipped: " + shortText(row));
+                }
+            }
+        } finally {
+            if (cur != null) cur.close();
+            db.close();
+        }
+        return out;
+    }
+
+    static String mobileUrl(Context c, double lat, double lng) {
+        return MOBILE_URL + "?v=4&lat=" + num(lat) + "&lon=" + num(lng)
+                + "&session=" + session(c) + "&ver=" + APP_VERSION + "&cspeed=0&direction=0&key=" + APP_KEY;
+    }
+
+    private static String session(Context c) {
+        SharedPreferences p = prefs(c);
+        String s = p.getString(PREF_SESSION, null);
+        if (s == null || s.isEmpty()) {
+            s = UUID.randomUUID().toString().replace("-", "");
+            p.edit().putString(PREF_SESSION, s).apply();
+        }
+        return s;
+    }
+
+    // ---- one row of either database -----------------------------------------------------------------
+
+    /**
+     * A row's type from the app's database as the kind the patch already knows (BlitzerDe.groupOf, nameOf,
+     * HAZARD_CODES). The fixed and mobile databases use different type tables: fixed rows get the website's
+     * 1xx codes, mobile rows its 1-6 codes, and the app's dangers 20-26.
+     */
+    static String codeOf(int type, boolean fixed) {
+        if (type == -2 || type == -1) return "23";       // children / other danger: shown as an obstacle
+        if (type == 0) return null;                       // the app's "unknown"
+        if (type >= 20 && type <= 26) return String.valueOf(type);
+        if (fixed) {
+            // The fixed database's own type table: 1 Abstand ... 15 Ueberholverbot, 99 Alkohol.
+            if (type >= 1 && type <= 17) return "1" + (type < 10 ? "0" : "") + type;
+            if (type == 99) return "5";                   // alcohol, the website's mobile check
+            return null;
+        }
+        // The mobile database's type table is different: 1 Geschwindigkeit, 2 Ampel, 3 Gewicht,
+        // 4 allg. Verkehrskontrolle, 5 Alkohol, 6 Abstand. Its codes are the website's mobile codes.
+        switch (type) {
+            case 1: case 2: case 3: case 4: case 5: case 6: return String.valueOf(type);
+            case 7: return "1";                           // speed
+            case 8: return "3";                           // weight
+            case 9: return "109";                         // height (rare in the mobile database)
+            case 10: case 11: return "2";                 // red light / combined
+            case 12: return "112";                        // section start (the app's mobile section code)
+            case 13: return "113";                        // section end (rare)
+            case 14: return "114";                        // tunnel (rare)
+            case 15: return "115";                        // no overtaking (rare)
+            case 99: return "5";                          // alcohol
+            default: return null;
+        }
+    }
+
+    /** A row of the app's database as the patch's camera; null for a type not known here. */
+    static BlitzerDe.Cam camera(long id, double lat, double lng, int type, String spd, String street, int count, boolean fixed) {
+        String code = codeOf(type, fixed);
+        if (code == null || !validCoord(lat, lng)) return null;
+        int group = BlitzerDe.groupFor(code, BlitzerDe.F_ALL);
+        if (group < 0) return null;
+        int vmax = number(spd, 0);
+        if (vmax < 0 || vmax > 300) vmax = 0;   // 0: unknown; no real limit is above 300
+        count = Math.max(0, Math.min(1_000_000, count));
+        // The app's ids are its own; a source bit keeps the fixed and the mobile ones apart, and both from the website's.
+        long source = fixed ? (1L << 41) : (1L << 42);
+        long camId = BlitzerDe.FLAG | source | (id & ((1L << 40) - 1));
+        BlitzerDe.Cam cam = new BlitzerDe.Cam(camId, lat, lng, code, vmax, 0, true,
+                street == null ? "" : street.trim(), group);
+        cam.confirmations = Math.max(0, count);
+        return cam;
+    }
+
+    // ---- the app's own request limit, and the state for Diagnose ------------------------------------
+
+    private static synchronized void beforeHttp() throws Exception {
+        long now = System.currentTimeMillis();
+        while (!SENT.isEmpty() && now - SENT.peekFirst() > HTTP_WINDOW) SENT.pollFirst();
+        if (SENT.size() >= HTTP_BUDGET) {
+            throw new BlitzerDe.Wait(SENT.peekFirst() + HTTP_WINDOW - now + 1000, true);
+        }
+        long gap = BlitzerDe.GAP_MS - (now - lastHttp);
+        if (gap > 0) Thread.sleep(gap);
+        lastHttp = System.currentTimeMillis();
+        SENT.addLast(lastHttp);
+    }
+
+    static void retry() {
+        GENERATION++;
+        SNAPS.clear();
+        EXTRAS.clear();
+        MOBILE_LOCKS.clear();
+        EXTRA_LOCKS.clear();
+        mobileError = null;
+        staticRetryAt = 0;
+        keyError = null;
+        Context c = App.context();
+        if (c != null) deleteMobileCaches(c);
+    }
+
+    static void sourceChanged() {
+        retry();
+        staticError = null;
+        synchronized (AppData.class) {
+            SENT.clear();
+        }
+    }
+
+    /** For the card and Diagnose: the app key's state, so 401/403 does not look like a random network error. */
+    static String keyError() {
+        return keyError;
+    }
+
+    static boolean keyExpired() {
+        return keyError != null;
+    }
+
+    static String status(Context c) {
+        long now = System.currentTimeMillis();
+        long at = staticAt;
+        if (at == 0) at = prefs(c).getLong(PREF_STATIC_AT, 0);
+        String fixed = at > 0 ? BlitzerDe.span(now - at) + BlitzerDe.t(" alt", " old")
+                : staticError != null ? BlitzerDe.t("nicht geladen", "not loaded") : BlitzerDe.t("lädt", "loading");
+        StringBuilder b = new StringBuilder(BlitzerDe.t("App-Daten: fest ", "app data: fixed ")).append(fixed)
+                .append(BlitzerDe.t(", mobil ", ", mobile ")).append(SNAPS.size()).append(BlitzerDe.t(" Gebiete", " areas"));
+        if (keyError != null) b.append(" · ").append(keyError);
+        else if (mobileError != null) b.append(" · ").append(mobileError);
+        else if (at == 0 && staticError != null) b.append(" · ").append(staticError);
+        if (lastSuccessAt > 0) b.append(" · ").append(BlitzerDe.t("zuletzt ", "last ")).append(BlitzerDe.span(now - lastSuccessAt));
+        b.append(" · ").append(requestCount).append(BlitzerDe.t(" Anfragen, ", " requests, ")).append(failureCount)
+                .append(BlitzerDe.t(" Fehler", " failures"));
+        if (unknownCount > 0) b.append(" · ").append(unknownCount).append(BlitzerDe.t(" unbekannte Typen", " unknown types"));
+        return b.toString();
+    }
+
+    // ---- small helpers ------------------------------------------------------------------------------
+
+    private static String num(double v) {
+        return String.format(Locale.ROOT, "%.7f", v);
+    }
+
+    private static String header(HttpURLConnection http, String name) {
+        try {
+            return http.getHeaderField(name);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static Set<String> columns(SQLiteDatabase db, String table) {
+        Set<String> out = new LinkedHashSet<>();
+        Cursor cur = null;
+        try {
+            cur = db.rawQuery("PRAGMA table_info(" + table + ")", null);
+            while (cur.moveToNext()) out.add(cur.getString(1).toLowerCase(Locale.ROOT));
+        } finally {
+            if (cur != null) cur.close();
+        }
+        return out;
+    }
+
+    private static String str(Cursor c, int i) {
+        try {
+            return c.isNull(i) ? "" : c.getString(i);
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private static int intAt(Cursor c, int i) {
+        try {
+            return c.isNull(i) ? 0 : c.getInt(i);
+        } catch (Throwable t) {
+            return number(str(c, i), 0);
+        }
+    }
+
+    private static int optionalIndex(List<String> optional, String name) {
+        int i = optional.indexOf(name);
+        return i < 0 ? -1 : 7 + i;
+    }
+
+    private static String strOptional(Cursor c, List<String> optional, String name) {
+        int i = optionalIndex(optional, name);
+        return i < 0 ? "" : str(c, i);
+    }
+
+    private static String curOptional(Cursor c, List<String> optional, String name) {
+        int i = optionalIndex(optional, name);
+        return i < 0 || c.isNull(i) ? null : str(c, i);
+    }
+
+    private static int optionalInt(Cursor c, List<String> optional, String name, int fallback) {
+        int i = optionalIndex(optional, name);
+        return i < 0 ? fallback : intAt(c, i);
+    }
+
+    private static String first(String... values) {
+        if (values != null) for (String v : values) if (v != null && !v.trim().isEmpty()) return v.trim();
+        return "";
+    }
+
+    private static long firstTime(long now, String... values) {
+        if (values != null) for (String v : values) {
+            long t = parseTime(v, now);
+            if (t > 0) return t;
+        }
+        return 0;
+    }
+
+    /**
+     * A timestamp from an app column in any form the app or its map uses: epoch seconds/milliseconds, "HH:mm",
+     * ISO-8601 (with Z or an offset), "yyyy-MM-dd HH:mm:ss", "dd.MM.yyyy HH:mm" and date-only forms. Berlin time
+     * unless the value names its zone; 0 when it is not a time.
+     */
+    static long parseTime(String raw, long now) {
+        if (raw == null) return 0;
+        String v = raw.trim();
+        if (v.isEmpty() || v.startsWith("0000")) return 0;
+        try {
+            if (v.matches("\\d{10,13}")) {
+                long n = Long.parseLong(v);
+                return n < 100_000_000_000L ? n * 1000L : n;
+            }
+            if (v.matches("\\d{1,2}:\\d{2}")) {
+                Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("Europe/Berlin"));
+                cal.setTimeInMillis(now);
+                String[] hm = v.split(":");
+                cal.set(Calendar.HOUR_OF_DAY, Integer.parseInt(hm[0]));
+                cal.set(Calendar.MINUTE, Integer.parseInt(hm[1]));
+                cal.set(Calendar.SECOND, 0);
+                cal.set(Calendar.MILLISECOND, 0);
+                long t = cal.getTimeInMillis();
+                return t > now + 12 * 3600_000L ? t - 24 * 3600_000L : t;
+            }
+            String[] patterns = {"yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd'T'HH:mm:ss",
+                    "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd", "dd.MM.yyyy HH:mm:ss", "dd.MM.yyyy HH:mm", "dd.MM.yyyy"};
+            for (String pattern : patterns) {
+                try {
+                    SimpleDateFormat f = new SimpleDateFormat(pattern, Locale.ROOT);
+                    f.setLenient(false);
+                    f.setTimeZone(TimeZone.getTimeZone(pattern.contains("XXX") ? "UTC" : "Europe/Berlin"));
+                    Date d = f.parse(v);
+                    if (d != null) return d.getTime();
+                } catch (Exception ignored) {
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return 0;
+    }
+
+    /** A number from an app column: decimal comma, surrounding text, nulls; [fallback] when it is not one. */
+    static int number(String raw, int fallback) {
+        if (raw == null) return fallback;
+        String v = raw.trim().replace(',', '.');
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("-?\\d+(?:\\.\\d+)?").matcher(v);
+        if (!m.find()) return fallback;
+        try {
+            return (int) Math.round(Double.parseDouble(m.group()));
+        } catch (Throwable t) {
+            return fallback;
+        }
+    }
+
+    static boolean validCoord(double lat, double lng) {
+        return !Double.isNaN(lat) && !Double.isInfinite(lat) && !Double.isNaN(lng) && !Double.isInfinite(lng)
+                && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+    }
+
+    /** Writes the answer beside the target first; the old database stays usable until the new one is checked. */
+    private static void writeTemp(byte[] body, File tmp, long max) throws IOException {
+        if (body == null || body.length == 0) throw new IOException("empty answer");
+        if (body.length > max) throw new IOException("answer too big");
+        File parent = tmp.getParentFile();
+        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) throw new IOException("cannot create " + parent);
+        try (OutputStream os = new FileOutputStream(tmp)) {
+            os.write(body);
+            os.flush();
+        }
+    }
+
+    private static void replaceFile(File tmp, File target) throws IOException {
+        if (!tmp.renameTo(target)) {
+            target.delete();
+            if (!tmp.renameTo(target)) {
+                tmp.delete();
+                throw new IOException("cannot replace " + target);
+            }
+        }
+    }
+
+    /** The SQLite header and a quick integrity check: a truncated or corrupt download is never used. */
+    private static boolean isValidDb(File f) {
+        if (!isSqlite(f)) return false;
+        SQLiteDatabase db = null;
+        Cursor cur = null;
+        try {
+            db = SQLiteDatabase.openDatabase(f.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
+            cur = db.rawQuery("PRAGMA integrity_check", null);
+            return cur.moveToFirst() && "ok".equalsIgnoreCase(cur.getString(0));
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            if (cur != null) cur.close();
+            if (db != null) try {
+                db.close();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private static String shortText(Throwable t) {
+        String m = t.getMessage();
+        if (m == null || m.isEmpty()) m = t.getClass().getSimpleName();
+        return m.length() > 160 ? m.substring(0, 157) + "..." : m;
+    }
+
+    private static void unknown(String code) {
+        boolean first = !BlitzerDe.UNKNOWN_CODES.containsKey(code);
+        BlitzerDe.UNKNOWN_CODES.merge(code, 1, Integer::sum);
+        unknownCount++;
+        if (first) BlitzerDe.log("app: unknown type " + code);
+    }
+
+    private static boolean isSqlite(File f) {
+        try (InputStream in = new FileInputStream(f)) {
+            byte[] b = new byte[16];
+            int n = 0;
+            for (int r; n < 16 && (r = in.read(b, n, 16 - n)) > 0; ) n += r;
+            return n == 16 && new String(b, StandardCharsets.US_ASCII).startsWith("SQLite format 3");
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+}

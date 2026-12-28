@@ -27,6 +27,28 @@ final class Fr {
 
     private static void a0() {
         M.put("", "");
+        M.put("Website-Ersatz", "remplacement par le site");
+        M.put("Website-Ersatz (App-Quelle ausgefallen)", "remplacement par le site (source de l’app en panne)");
+        M.put("🔄 Datenquelle", "🔄 Source des données");
+        M.put("App oder Website, Website-Ersatz, jede Minute, der Karte folgen, Suchknopf, Datensparen",
+                "Application ou site, remplacement par le site, chaque minute, suivre la carte, bouton de recherche, économie de données");
+        M.put("Offline, Sprache, Updates, Sicherung", "Hors ligne, langue, mises à jour, sauvegarde");
+        M.put("Datenquelle", "Source des données");
+        M.put("Feste Blitzer als Datenbank, mobile Blitzer und Gefahren alle 2 Minuten – direkt aus den Servern der App. An (Standard); aus: die Website.",
+                "Radars fixes sous forme de base de données, radars mobiles et dangers toutes les 2 minutes – directement depuis les serveurs de l’app. Activé (par défaut) ; désactivé : le site.");
+        M.put("Standard ist die App. Aus: die Website. An: Kameras und Gefahren aus den Datenbanken der App, Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte. Die App-Quelle fragt mit Schlüssel, Version und Sitzung wie die App selbst.",
+                "Par défaut, l’application. Désactivé : le site. Activé : caméras et dangers depuis les bases de données de l’app, lignes de fermeture et messages de trafic depuis la carte de l’app. La source de l’app interroge avec la clé, la version et la session de l’app.");
+        M.put("Website-Ersatz, wenn die App-Quelle ausfällt", "Remplacement par le site si la source de l’app tombe en panne");
+        M.put("Fällt die App-Quelle aus (Schlüssel abgelaufen, 429, offline), antworten für einige Minuten die Website-Anfragen; danach wird die App wieder versucht. Standard: aus.",
+                "Si la source de l’app tombe en panne (clé expirée, 429, hors ligne), les requêtes du site répondent pendant quelques minutes ; ensuite l’app est réessayée. Par défaut : désactivé.");
+        M.put("Der App-Schlüssel kann sich mit einem App-Update ändern. Dann meldet die App-Quelle „App-Schlüssel abgelaufen“; der Website-Ersatz hält die Karte gefüllt. Kein clientseitiges Verhalten kann eine Sperre der Server-IP verhindern – Anfragen bleiben deshalb im Umfang der App.",
+                "La clé de l’app peut changer lors d’une mise à jour. La source de l’app signale alors « clé de l’app expirée » ; le remplacement par le site garde la carte remplie. Aucun comportement côté client ne peut empêcher un blocage de l’IP du serveur – les requêtes restent donc dans le volume de l’app.");
+        M.put("Karte", "Carte");
+        M.put("App-Schlüssel abgelaufen – Website verwenden", "clé de l’app expirée – utiliser le site");
+        M.put("zuletzt ", "dernière ");
+        M.put(" Anfragen, ", " requêtes, ");
+        M.put(" Fehler", " erreurs");
+        M.put(" unbekannte Typen", " types inconnus");
         M.put(" (30 Tage gültig)", " (valable 30 jours)");
         M.put(" (antippen)", " (toucher)");
         M.put(" (antippen: Diagnose)", " (toucher : diagnostic)");
@@ -56,6 +78,7 @@ final class Fr {
         M.put(" Std. ", " h ");
         M.put(" Teile", " parties");
         M.put(" Teile noch gar nicht", " parties pas encore du tout");
+        M.put(" Teile unvollständig (die App-Quelle hatte sie noch nicht)", " parties incomplètes (la source de l’app ne les avait pas encore)");
         M.put(" Teilen gab Blitzer.de nur als Gruppe (zu weit herausgezoomt)", " parties que Blitzer.de n’a donné qu’en groupes (trop dézoomé)");
         M.put(" Uhr", " h");
         M.put(" Warnungen, ", " avertissements, ");
@@ -730,6 +753,7 @@ final class Fr {
         M.put("📳 Bildschirm aus: Vibrationswarnung", "📳 Écran éteint : alerte par vibration");
         M.put("📷 Blitzer", "📷 Radars");
         M.put("🔄 Laden, offline und Sprache", "🔄 Chargement, hors ligne et langue");
+        M.put("🔄 Offline, Updates und Sprache", "🔄 Hors ligne, mises à jour et langue");
         M.put("🔋 Energiesparmodus ausschalten", "🔋 Désactiver l’économiseur de batterie");
         M.put("🔍 Einstellung suchen, z. B. Sperrung, Ton, Zoom", "🔍 Chercher un réglage, p. ex. fermeture, son, zoom");
         M.put("🔔 Wie gewarnt wird", "🔔 Comment avertir");
@@ -825,6 +849,7 @@ final class Fr {
         M.put("Maps' Hinweis beim Start der Navigation erscheint gar nicht erst; die Navigation geht direkt weiter", "L’avis de Maps au début de la navigation ne s’affiche pas du tout ; la navigation continue directement");
         M.put("Wie Maps (hell, dunkel, nachts dunkel)", "Comme Maps (clair, sombre, sombre la nuit)");
         M.put("Dunkel", "Sombre");
+        M.put("Dunkel während der Navigation", "Sombre pendant la navigation");
         M.put("< 1 Min.", "< 1 min");
         M.put("%s Min.", "%s min");
         M.put("%s Std.", "%s h");
@@ -1097,5 +1122,36 @@ final class Fr {
         M.put("Ab 20 km/h, mit und ohne Route: Blitzer.de erkennt anhand der Straßen von OpenStreetMap, auf welcher Fahrbahn du fährst, und warnt nicht vor Blitzern und Gefahren auf der Gegenfahrbahn (Autobahn, Straßen mit getrennten Fahrbahnen). Auf normalen Straßen bleibt jeder Blitzer – Blitzer.de sagt nicht, in welche Richtung er misst. Beim ersten Mal in einer Gegend braucht es kurz Internet",
                 "À partir de 20 km/h, avec ou sans itinéraire : Blitzer.de reconnaît grâce aux routes d’OpenStreetMap la chaussée sur laquelle tu roules et n’avertit pas des radars et dangers sur la chaussée opposée (autoroute, routes à chaussées séparées). Sur les routes ordinaires, chaque radar reste – Blitzer.de n’indique pas dans quel sens il mesure. La première fois dans une zone, une connexion Internet est brièvement nécessaire");
         M.put("Seit dem Start %s Mal eine Warnung der Gegenrichtung weggelassen", "Depuis le démarrage, %s avertissements du sens opposé ignorés");
+        M.put("Datenquelle: Blitzer.de-App", "Source des données : application Blitzer.de");
+        M.put("Kommentare anzeigen und schreiben", "Afficher et écrire des commentaires");
+        M.put("Lädt die Kommentare zu einer Meldung und erlaubt, direkt aus Maps zu kommentieren. Kommentare sind öffentlich bei Blitzer.de. Standard: aus.",
+                "Charge les commentaires d’un signalement et permet de commenter directement depuis Maps. Les commentaires sont publics sur Blitzer.de. Par défaut : désactivé.");
+        M.put("Kommentare", "Commentaires");
+        M.put("Kommentare werden geladen …", "Chargement des commentaires …");
+        M.put("Was siehst du vor Ort?", "Que vois-tu sur place ?");
+        M.put("Was siehst du vor Ort? Schreib den ersten Kommentar.", "Que vois-tu sur place ? Écris le premier commentaire.");
+        M.put("Kommentar schreiben", "Écrire un commentaire");
+        M.put("Ziehen zum Schließen", "Tirer pour fermer");
+        M.put("Öffentlich bei Blitzer.de · max. 500 Zeichen", "Public sur Blitzer.de · max. 500 caractères");
+        M.put("Noch keine Kommentare. Schreib den ersten.", "Pas encore de commentaires. Écris le premier.");
+        M.put("Wird gesendet …", "Envoi …");
+        M.put("Kommentar verschickt.", "Commentaire envoyé.");
+        M.put("Kommentare für diese Meldung nicht verfügbar", "Commentaires indisponibles pour ce signalement");
+        M.put("Kommentar konnte nicht gesendet werden", "Le commentaire n’a pas pu être envoyé");
+        M.put("Kommentare konnten nicht geladen werden", "Les commentaires n’ont pas pu être chargés");
+        M.put("Quelle: blitzer.de · Kommentare von der Blitzer.de-Karte", "Source : blitzer.de · commentaires de la carte Blitzer.de");
+        M.put("Quelle: blitzer.de · Kommentare in den Einstellungen einschaltbar", "Source : blitzer.de · commentaires activables dans les réglages");
+        M.put("Zeitverlust", "Perte de temps");
+        M.put("Feste Blitzer als Datenbank, mobile Blitzer und Gefahren alle 5 Minuten – direkt aus den Servern der App. An (Standard); aus: die Website.",
+                "Radars fixes sous forme de base de données, radars mobiles et dangers toutes les 5 minutes – directement depuis les serveurs de l’application. Activé (par défaut) ; désactivé : le site web.");
+        M.put("Standard ist die App. Aus: die Website. An: Kameras und Gefahren aus den Datenbanken der App, Sperrungs-Linien und Verkehrsmeldungen aus der App-Karte. Fällt die App-Quelle aus, antwortet automatisch die Website.",
+                "L’application est la valeur par défaut. Désactivé : le site web. Activé : radars et dangers depuis les bases de données de l’application, lignes de fermeture et messages de circulation depuis la carte de l’application. Si la source de l’application échoue, le site web répond automatiquement.");
+        M.put("Aus der App-Datenbank, in wenigen Minuten", "Depuis la base de données de l’application, en quelques minutes");
+        M.put(" alt", " d’ancienneté");
+        M.put("nicht geladen", "non chargée");
+        M.put("lädt", "chargement");
+        M.put("App-Daten: fest ", "Données de l’application : fixes ");
+        M.put(", mobil ", ", mobiles ");
+        M.put(" Gebiete", " zones");
     }
 }

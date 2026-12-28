@@ -724,6 +724,7 @@ final class BlitzerBanner {
         int look = BlitzerDe.CARD_LOOK;
         if (look == 2) return false;
         if (look == 1) return true;
+        if (look == 3) return Gps.navigatingNow();
         if ((a.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES) return true;
         return Gps.navigatingNow() && nightHere();
     }
@@ -733,6 +734,7 @@ final class BlitzerBanner {
      * dark then) -- for the sheets over it (a pin's details, a report), not to glare white at night.
      */
     static boolean mapsDark(Activity a) {
+        if (BlitzerDe.CARD_LOOK == 3 && Gps.navigatingNow()) return true;
         if ((a.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES) return true;
         return Gps.navigatingNow() && nightHere();
     }

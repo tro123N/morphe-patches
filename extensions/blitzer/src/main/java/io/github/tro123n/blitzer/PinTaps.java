@@ -289,13 +289,20 @@ final class PinTaps implements Window.Callback {
         downY = e.getRawY();
         if (NavPins.drawing()) {
             Object what = NavPins.pinAt(x, y);
+            if (what == null) {
+                // A traffic layer's symbol is not one of the overlay's pins: take the nearest known point, as on
+                // the map above, instead of leaving the tap to Maps' coordinate sheet.
+                try {
+                    what = projected(surfaceAt[0], surfaceAt[1], surfaceAt[2], surfaceAt[3], 55 * density, x, y);
+                } catch (Throwable ignored) {
+                }
+            }
             if (what == null) return false;
             held = MotionEvent.obtain(e);
             heldWhat = what;
             BlitzerDe.MAIN.postDelayed(longHeld, longPress);
             return true;
         }
-        if (BlitzerDe.pinnedCount() == 0 && !WazeAlerts.MAP) return false;
         final int id = ++checkId, left = surfaceAt[0], top = surfaceAt[1], sw = surfaceAt[2], sh = surfaceAt[3];
         final float r = 22 * density;
         checking = true;
@@ -476,6 +483,20 @@ final class PinTaps implements Window.Callback {
                 }
             } catch (Throwable ignored) {
                 // Waze's list changed while read: its pins are not tapped this time.
+            }
+        }
+        if (found == null && BlitzerDe.MAP) {
+            // A tap on a traffic layer's end (a jam, a closure) is not one of our drawn pins, but Maps' own symbol
+            // sits there. Take the nearest known point within a wider radius, so its sheet opens instead of Maps'
+            // coordinate sheet. The exact pin still wins above; this only fills the gap.
+            float wide = r * 2.5f, wbest = wide * wide;
+            for (BlitzerDe.Cam c : BlitzerDe.mapCams()) {
+                if (!Pins.screen(proj, c.lat, c.lng, POINT)) continue;
+                float dx = left + POINT[0] * sx - x, dy = top + POINT[1] * sy - y, dd = dx * dx + dy * dy;
+                if (dd < wbest) {
+                    wbest = dd;
+                    found = c;
+                }
             }
         }
         return found;
