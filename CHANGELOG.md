@@ -1,3 +1,10 @@
+## [2.40.0](https://github.com/tro123N/morphe-patches/compare/v2.39.0...v2.40.0) (2026-12-28)
+
+### New Features
+
+* **blitzer:** Navigation card stays right-anchored, clears Maps' green banner, and compacts secondary warning details instead of covering the route or Maps' controls.
+* **blitzer:** Blitzer.de comment identity fields are retained from marker responses and comments are enabled by default for detail sheets.
+
 ## [2.38.4](https://github.com/tro123N/morphe-patches/compare/v2.38.3...v2.38.4) (2026-12-09)
 
 ### 🐛 Bug Fixes

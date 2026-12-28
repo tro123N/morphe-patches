@@ -224,6 +224,7 @@ public class DownloadTest {
         detail.put("id", "7777"); detail.put("lat", "51.4001"); detail.put("lng", "6.7001"); detail.put("type", "1");
         detail.put("vmax", "50"); detail.put("create_date", "2026-12-09 08:23:00");
         detail.put("confirm_date", "2026-12-09 09:39:00"); detail.put("counter", 4);
+        detail.put("key", "test-poi-key"); detail.put("backend", "1-7777"); detail.put("content", "7777");
         detail.put("info", "{\"confirmed\":\"1\",\"desc\":\"Testbeschreibung\"}");
         POINTS.add(detail);
         try {
@@ -232,6 +233,8 @@ public class DownloadTest {
             BlitzerDe.Cam filled = (BlitzerDe.Cam) fetch.invoke(null, appMobile);
             check("app detail: report and confirmation times fetched", filled != null && filled.reported > 0 && filled.confirmedAt > 0);
             check("app detail: counter and description fetched", filled != null && filled.confirmations == 4 && filled.desc.equals("Testbeschreibung"));
+            check("website marker: comment identity fields survive detail lookup", filled != null
+                    && filled.key.equals("test-poi-key") && filled.backend.equals("1-7777") && filled.content.equals("7777"));
             check("sheet: a short drag springs back", !Details.closeSheet(200, 1000, 0));
             check("sheet: halfway springs back", !Details.closeSheet(500, 1000, 0));
             check("sheet: near the bottom closes", Details.closeSheet(650, 1000, 0));

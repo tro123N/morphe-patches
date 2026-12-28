@@ -941,6 +941,7 @@ final class BlitzerBanner {
         }
         count(metres, item, last ? hStretch : 0);
         if (opened) line(b);
+        compactNavigationWarning(b);
         b.setContentDescription("Blitzer.de: " + (alert ? aTitle + ", " : "") + BlitzerDe.distance(metres)
                 + (vmax > 0 ? ", " + BlitzerDe.f("Tempolimit %s", "Speed limit %s", vmax) : ""));
     }
@@ -1965,6 +1966,9 @@ final class BlitzerBanner {
 
     /** Whether the card is small (a button with the symbol, a tick or a wait, the dot), and when something last went on. */
     private static boolean mini;
+    /** Navigation keeps the warning compact when Maps' right-side controls occupy the same vertical band. */
+    private static boolean navCompact;
+    private static int navCompactClearSeen;
     private static long lastActivity = SystemClock.uptimeMillis();
     /** After something went on (a tap, news, another mode), the card stays big this long before it is small again. */
     private static final long MINI_AFTER_MS = 4000;
@@ -2261,6 +2265,17 @@ final class BlitzerBanner {
     /** A place out of the way worked out but not moved to yet, and how many looks in a row it came out the same. */
     private static int evadeNextX, evadeNextY, evadeSeen;
 
+    /** Keep the important warning header while the full details would reach Maps' control column. */
+    private static void compactNavigationWarning(CardView b) {
+        if (!navCompact || !Gps.navigatingNow() || b == null) return;
+        show(b.sub, View.GONE);
+        show(b.speed, View.GONE);
+        show(b.section, View.GONE);
+        show(b.bar, View.GONE);
+        setOpen(b.band, false);
+        setOpen(b.extra, false);
+    }
+
     /**
      * Twice a second, not while navigating: Maps' own buttons, bars and cards under the card (drawn over the map, not
      * the map itself) -- the card moves below them (or to their left) while they stay, then back to its own place. Only
@@ -2272,6 +2287,11 @@ final class BlitzerBanner {
         if (Gps.navigatingNow()) {
             evadeNav(a, b);
             return;
+        }
+        if (navCompact) {
+            navCompact = false;
+            compactNavigationWarning(b);
+            render();
         }
         // Not while it is moved, spread, its actions are open (they may reach over Maps' buttons for a moment), or a
         // finger moves the map (Maps' buttons come and go with it).
@@ -2373,33 +2393,61 @@ final class BlitzerBanner {
      * below it, and back up when it gets short again. Maps' other buttons come and go too often there to dodge them.
      */
     private static void evadeNav(Activity a, CardView b) {
-        if (dragging || wide || panelOpen || covered || faded || (b.getVisibility() != View.VISIBLE && !tucked) || !(b.getParent() instanceof View)
+        if (wide) setWide(false, false);
+        if (dragging || panelOpen || covered || faded || (b.getVisibility() != View.VISIBLE && !tucked) || !(b.getParent() instanceof View)
                 || !(b.getLayoutParams() instanceof FrameLayout.LayoutParams)) {
             evadeSeen = 0;
             return;
         }
         View parent = (View) b.getParent();
-        int pw = parent.getWidth(), ph = parent.getHeight(), h = Math.min(b.getHeight(), dp(a, 120));
-        if (pw == 0 || ph == 0 || h == 0) return;
+        int pw = parent.getWidth(), ph = parent.getHeight(), full = b.getHeight();
+        if (pw == 0 || ph == 0 || full == 0) return;
         List<android.graphics.Rect> things = obstacles(a, pw, ph);   // notes lastTopBar too
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) b.getLayoutParams();
         int gap = dp(a, 8), dy = 0, dx = 0;
-        if (lastTopBar > 0 && lp.topMargin < lastTopBar + gap && lastTopBar + gap + h <= ph - dp(a, 96)) dy = lastTopBar + gap - lp.topMargin;
-        // Maps' column of round buttons on the right (sound, search, report ...): the card keeps to its left, where
-        // there is room for it -- the buttons stay reachable.
-        if ((lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.RIGHT) {
-            int right = pw - lp.rightMargin, left = right - b.getWidth(), top = lp.topMargin + dy, bottom = top + h;
-            int column = Integer.MAX_VALUE;
-            for (android.graphics.Rect r : things) {
-                if (r.right < pw - dp(a, 28) || r.width() > dp(a, 88) || r.height() > dp(a, 88) || r.top < lastTopBar) continue;
-                if (r.bottom <= top || r.top >= bottom) continue;
-                column = Math.min(column, r.left);
-            }
-            if (column != Integer.MAX_VALUE && column - gap < right && left + (column - gap - right) >= gap) dx = column - gap - right;
+        if (lastTopBar > 0 && lp.topMargin < lastTopBar + gap && lastTopBar + gap + full <= ph - dp(a, 96)) {
+            dy = lastTopBar + gap - lp.topMargin;
+        }
+        // Keep the card right anchored. If the full warning reaches Maps' right-side controls, hide only secondary
+        // details and retain the icon, distance, title and limit in the same place.
+        int buttonTop = Integer.MAX_VALUE;
+        for (android.graphics.Rect r : things) {
+            if (r.right < pw - dp(a, 28) || r.width() > dp(a, 88) || r.height() > dp(a, 88) || r.top < lastTopBar) continue;
+            buttonTop = Math.min(buttonTop, r.top);
+        }
+        boolean warning = alertOn || aheadOn;
+        boolean reachesButtons = buttonTop != Integer.MAX_VALUE
+                && lp.topMargin + dy < buttonTop
+                && lp.topMargin + dy + full + gap > buttonTop;
+        if (warning && reachesButtons && !navCompact) {
+            navCompact = true;
+            navCompactClearSeen = 0;
+            Trace.event("card: navigation details compacted above Maps' controls");
+            render();
+            evadeSeen = 0;
+            return;
+        }
+        if (!warning && navCompact) {
+            navCompact = false;
+            navCompactClearSeen = 0;
+            Trace.event("card: navigation details restored");
+            render();
+            evadeSeen = 0;
+            return;
+        }
+        if (warning && navCompact && buttonTop == Integer.MAX_VALUE && ++navCompactClearSeen < 3) return;
+        if (warning && navCompact && buttonTop == Integer.MAX_VALUE) {
+            navCompact = false;
+            navCompactClearSeen = 0;
+            Trace.event("card: navigation details restored");
+            render();
+            evadeSeen = 0;
+            return;
         }
         // Navigation's sheet pulled up (its menu: search along the route, the route's list, traffic ...): above it when
         // there is room, else out of sight while it is up -- a warning stays, over it.
-        int full = b.getHeight(), sheet = lastSheet;
+        full = b.getHeight();
+        int sheet = lastSheet;
         boolean tuck = false;
         if (sheet > 0 && lp.topMargin + dy + full > sheet - gap) {
             int up = sheet - gap - full;
@@ -2873,6 +2921,20 @@ final class BlitzerBanner {
         if (b == null || !(b.getLayoutParams() instanceof FrameLayout.LayoutParams)) return;
         View parent = (View) b.getParent();
         if (parent == null || parent.getWidth() == 0) return;
+        // A full-width burst is useful on the static map, but during navigation it covers the route and Maps' controls.
+        // Navigation keeps the normal right-anchored card and compacts its details when needed instead.
+        if (on && Gps.navigatingNow()) {
+            BlitzerDe.MAIN.removeCallbacks(NARROW);
+            if (wide) {
+                wide = false;
+                if (widener != null) widener.cancel();
+                FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) b.getLayoutParams();
+                anchorRight(b, l, parent);
+                l.width = cardWidth;
+                b.setLayoutParams(l);
+            }
+            return;
+        }
         BlitzerDe.MAIN.removeCallbacks(NARROW);
         if (on && auto) BlitzerDe.MAIN.postDelayed(NARROW, BURST_MS);
         if (on && mini) setMini(b, false);
@@ -3952,6 +4014,8 @@ final class BlitzerBanner {
                 covered = false;
                 wide = false;
                 mini = false;
+                navCompact = false;
+                navCompactClearSeen = 0;
                 miniForSheet = false;
                 quiet = false;
                 statusShown = null;

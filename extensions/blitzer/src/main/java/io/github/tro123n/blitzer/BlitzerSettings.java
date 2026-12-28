@@ -1772,8 +1772,8 @@ public final class BlitzerSettings extends Activity {
                 });
 
         blitzerSwitch(body, BlitzerDe.KEY_COMMENTS, BlitzerDe.t("Kommentare anzeigen und schreiben", "Show and write comments"),
-                BlitzerDe.agent(BlitzerDe.t("Lädt die Kommentare zu einer Meldung und erlaubt, direkt aus Maps zu kommentieren. Kommentare sind öffentlich bei Blitzer.de. Standard: aus.",
-                        "Loads a report's comments and lets you comment straight from Maps. Comments are public on Blitzer.de. Default: off.")));
+                BlitzerDe.agent(BlitzerDe.t("Lädt die Kommentare zu einer Meldung und erlaubt, direkt aus Maps zu kommentieren. Kommentare sind öffentlich bei Blitzer.de. Standard: an.",
+                        "Loads a report's comments and lets you comment straight from Maps. Comments are public on Blitzer.de. Default: on.")));
 
         heading(body, BlitzerDe.t("Offline", "Offline"));
         LinearLayout offline = rowBase(BlitzerDe.t("Feste Blitzer offline", "Fixed cameras offline"), BlitzerDe.offlineStatus(this));
