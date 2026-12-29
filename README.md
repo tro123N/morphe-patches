@@ -6,6 +6,12 @@
 
 Das Bundle bringt **Blitzer.de** und **modern Design** in Google Maps. Es zeigt Blitzer, Kontrollen, Staus, Baustellen und Sperrungen direkt auf der Karte. Die Bedienoberfläche umfasst eine schwebende Startleiste, ein anpassbares Suchfeld und ein aufklappbares Warnsymbol.
 
+## Welcher Stand ist aktuell?
+
+Für die Nutzung bitte das [aktuelle Release](https://github.com/tro123N/morphe-patches/releases/latest) verwenden. Für Mitarbeit am Code ist `main` der maßgebliche Branch. `dev` dient der Entwicklung. Der separate Branch `messradar-data` enthält nur die automatisch gepflegten Messradar-Daten.
+
+Die Warnanzeige wurde gegenüber der ursprünglichen Blitzer.de-Darstellung angepasst, damit sie während der Navigation kompakter bleibt und Maps weniger verdeckt. Waze ist ebenfalls integriert. Waze-Meldungen können zusätzlich angezeigt und angekündigt werden. Wenn Blitzer.de und Waze dieselbe Meldung liefern, wird sie nach Ort und Typ zusammengeführt, damit keine doppelte Warnung entsteht. Waze ersetzt dabei keine Blitzer.de-Daten und benötigt die aktivierte Waze-Funktion zum Teilen der Meldungen mit Maps.
+
 ## Installieren
 
 1. [Morphe Manager](https://morphe.software) installieren und [diese Quelle hinzufügen](https://morphe.software/add-source?github=tro123N/morphe-patches). Alternativ die Datei mit der Endung `.mpp` aus dem [aktuellen GitHub-Release](https://github.com/tro123N/morphe-patches/releases/latest) herunterladen.
