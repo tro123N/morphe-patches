@@ -41,6 +41,15 @@ Die beiden Darstellungen stammen direkt aus Google-Maps-Aufnahmen des Patches. D
 
 Beim Verkleinern kehrt das Kästchen wieder in den kompakten Zustand zurück.
 
+## Weitere Ansichten
+
+| Ansicht | Kurz erklärt |
+| --- | --- |
+| <img src="docs/screenshots/navigation-warnkarte.jpg" alt="Warnkarte während der Navigation" width="220"> | **Navigation:** Die kompakte Warnkarte bleibt neben den Maps-Schaltflächen und zeigt die nächste Meldung auf der Route. |
+| <img src="docs/screenshots/blitzer-einstellungen.jpg" alt="Blitzer.de Einstellungen in Google Maps" width="220"> | **Einstellungen:** Datenstand, Einrichtung und Warnkategorien sind direkt in Maps erreichbar. |
+| <img src="docs/screenshots/maps-startseite.jpg" alt="Google Maps Startseite mit Blitzer.de Kästchen" width="220"> | **Startseite:** Das Kästchen und das moderne Maps-Design verwenden dieselbe schwebende Oberfläche. |
+| <img src="docs/screenshots/routen-uebersicht.jpg" alt="Routenübersicht mit Blitzer.de Meldungen" width="220"> | **Routenübersicht:** Meldungen und alternative Routen bleiben zusammen mit der normalen Maps-Auswahl sichtbar. |
+
 ## Waze
 
 Waze ist bereits integriert. Waze kann zusätzliche Meldungen wie Polizei, Unfälle, Gefahren, Staus, Sperrungen und Kameras an Google Maps übergeben. Wenn Blitzer.de und Waze dieselbe Meldung erkennen, wird sie nach Ort und Meldungstyp zusammengeführt, damit keine doppelte Warnung entsteht.
