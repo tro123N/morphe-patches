@@ -17,14 +17,20 @@ Alternativ kann das aktuelle `.mpp`-Paket aus dem [GitHub-Release](https://githu
 
 ## Funktionen
 
-- Blitzer.de-Kameras, Polizeikontrollen, Gefahren, Staus, Baustellen und Sperrungen auf der Karte
-- Routenbezogene Warnungen mit Entfernung, Sprachansage, Ton und Vibration
-- Warnungen im Fahrmodus auch ohne aktives Ziel
-- Kommentare und Meldungsdetails von Blitzer.de
-- Kompakte Warnkarte, die Maps-Schaltflächen, Banner und die Routenmitte möglichst frei hält
-- Waze-Meldungen als optionale zusätzliche Quelle
-- Mehrere Datenquellen mit lokaler Speicherung und automatischer Aktualisierung
-- Deutsch, Englisch und Französisch
+| Symbol | Funktion |
+| --- | --- |
+| 📍 | Blitzer.de-Kameras, Polizeikontrollen, Gefahren, Staus, Baustellen und Sperrungen auf der Karte |
+| 🔔 | Routenbezogene Warnungen mit Entfernung, Sprachansage, Ton und Vibration |
+| 🚗 | Warnungen im Fahrmodus auch ohne aktives Ziel |
+| 💬 | Kommentare und Meldungsdetails von Blitzer.de |
+| 🗂️ | Kompakte Warnkarte, die Maps-Schaltflächen, Banner und die Routenmitte möglichst frei hält |
+| 🔵 | Waze-Meldungen als optionale zusätzliche Quelle |
+| 💾 | Mehrere Datenquellen mit lokaler Speicherung und automatischer Aktualisierung |
+| 🌐 | Deutsch, Englisch und Französisch |
+
+Die Warnkarte und die Symbole wurden gegenüber der ursprünglichen Blitzer.de-Darstellung angepasst, damit sie sich besser in Google Maps einfügen.
+
+![Die zwölf 3D-Modelle der Navigation](docs/blitzer-3d.png)
 
 ## Waze
 
@@ -50,8 +56,6 @@ Der Fahrmodus nutzt Straßendaten von [OpenStreetMap](https://www.openstreetmap.
 - Für die Entwicklung ist `main` der maßgebliche Branch.
 - `dev` enthält laufende Entwicklungsarbeit.
 - `messradar-data` enthält nur automatisch gepflegte Messradar-Daten.
-
-Die Warnkarte wurde gegenüber der ursprünglichen Blitzer.de-Darstellung angepasst, damit sie während der Navigation weniger verdeckt und sich besser in Google Maps einfügt.
 
 ## Entwicklung
 
