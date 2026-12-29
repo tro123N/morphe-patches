@@ -309,8 +309,13 @@ public final class Shapes {
                 public void onGlobalLayout() {
                     try {
                         if (!HIDE_CONTRIBUTE) return;
-                        View tab = findLabeled(strip, label);
-                        if (tab != null && tab.getVisibility() != View.GONE) tab.setVisibility(View.GONE);
+                        // Maps puts the visible label below the actual tab button. Never hide
+                        // that label or the strip itself. The modern Design background is
+                        // attached to the shared strip, so hiding the wrong ancestor removes
+                        // the whole modern bar together with Contribute.
+                        View tab = findTabForLabel(strip, label);
+                        if (tab != null && tab != strip && tab.getVisibility() != View.GONE)
+                            tab.setVisibility(View.GONE);
                     } catch (Throwable ignored) {}
                 }
             });
@@ -332,6 +337,48 @@ public final class Shapes {
             }
         }
         return null;
+    }
+
+    /** Finds the tab button that owns a label, never the shared strip or its label TextView. */
+    private static View findTabForLabel(View root, String label) {
+        View byId = findTabId(root);
+        if (byId != null) return byId;
+        View labeled = findLabeled(root, label);
+        if (labeled == null) return null;
+        View current = labeled;
+        while (current != null && current != root) {
+            if (isTabButton(current)) return current;
+            Object parent = current.getParent();
+            current = parent instanceof View ? (View) parent : null;
+        }
+        return null;
+    }
+
+    /** Maps' tab button id is stable across its generated label hierarchy. */
+    private static View findTabId(View v) {
+        if (v.getId() > 0) {
+            try {
+                if ("contribute_tab_strip_button".equals(v.getResources().getResourceEntryName(v.getId()))) return v;
+            } catch (RuntimeException ignored) {}
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View found = findTabId(g.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isTabButton(View v) {
+        if (v instanceof android.widget.Checkable) return true;
+        if (!v.isClickable() || !(v.getParent() instanceof android.view.ViewGroup)) return false;
+        try {
+            return v.getResources().getResourceEntryName(v.getId()).endsWith("_tab_strip_button");
+        } catch (RuntimeException ignored) {
+            return false;
+        }
     }
 
     // ---- Hide suggestions (the directory carousel) ---------------------------
