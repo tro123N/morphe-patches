@@ -32,6 +32,25 @@ Die Warnkarte und die Symbole wurden gegenüber der ursprünglichen Blitzer.de-D
 
 ![Die zwölf 3D-Modelle der Navigation](docs/blitzer-3d.png)
 
+## Screenshots
+
+Die folgenden Beispiele zeigen die wichtigsten sichtbaren Funktionen direkt in Google Maps. Die Bilder stammen aus dem Patch und zeigen unterschiedliche Warnsituationen.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/warning-route.jpg" alt="Lila Warnkarte für einen Rotlicht- und Tempo-Blitzer auf der Route" width="260"><br><strong>Warnkarte auf der Route</strong><br>Entfernung, Tempolimit, Fahrgeschwindigkeit und nächste Meldung.</td>
+    <td><img src="docs/screenshots/warning-near.jpg" alt="Lila Warnkarte kurz vor einem Blitzer" width="260"><br><strong>Warnung kurz vor dem Blitzer</strong><br>Das Kästchen zeigt den Countdown bis zur Meldung.</td>
+    <td><img src="docs/screenshots/warning-compact.jpg" alt="Kompakte Warnanzeige am rechten Rand" width="260"><br><strong>Kompakte Anzeige</strong><br>Wenn keine ausführliche Warnung nötig ist, bleibt die Anzeige klein am Rand.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/camera-marker.jpg" alt="Lila Kamerasymbol auf der Google-Maps-Karte" width="260"><br><strong>Karten-Symbol</strong><br>Blitzer werden zusätzlich direkt auf der Karte markiert.</td>
+    <td><img src="docs/screenshots/closure-route.jpg" alt="Lila Warnkarte für eine Sperrung auf der Route" width="260"><br><strong>Weitere Meldungen</strong><br>Auch Sperrungen und andere Gefahren erscheinen im Kästchen.</td>
+    <td><img src="docs/blitzer-3d.png" alt="Zwölf 3D-Modelle für Blitzer und Gefahren" width="260"><br><strong>3D-Modelle</strong><br>Verschiedene Meldungstypen haben eigene Symbole und Modelle.</td>
+  </tr>
+</table>
+
+Die Galerie zeigt eine Auswahl der Funktionen. Einstellungen, Waze-Meldungen, Messradar-Prognosen und Kommentare sind in den jeweiligen Abschnitten und Dokumenten beschrieben.
+
 ## Waze
 
 Waze ist bereits integriert. Waze kann zusätzliche Meldungen wie Polizei, Unfälle, Gefahren, Staus, Sperrungen und Kameras an Google Maps übergeben. Wenn Blitzer.de und Waze dieselbe Meldung erkennen, wird sie nach Ort und Meldungstyp zusammengeführt, damit keine doppelte Warnung entsteht.
