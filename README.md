@@ -30,13 +30,16 @@ Alternativ kann das aktuelle `.mpp`-Paket aus dem [GitHub-Release](https://githu
 
 ## Positionierung des Kästchens
 
-![Animation der vorgesehenen Positionierung des Kästchens](docs/screenshots/warnkarte-position.gif)
+Die beiden Darstellungen stammen direkt aus Google-Maps-Aufnahmen des Patches. Der Kartenhintergrund wurde weggelassen, damit nur das Kästchen im Mittelpunkt steht.
 
-Die sichtbaren Kästchen stammen direkt aus Google-Maps-Aufnahmen des Patches. Der Kartenhintergrund wurde weggelassen, damit nur die Anzeige im Mittelpunkt steht. Das Kästchen bleibt rechts, weicht den Maps-Schaltflächen aus, wächst bei einer Warnung nach oben und kehrt beim Verkleinern an seine kompakte Ausgangsposition zurück. Die GIF-Bewegung setzt diese echten Zustände zu einer kurzen Sequenz zusammen.
+<table>
+  <tr>
+    <td><img src="docs/screenshots/warnkarte-kompakt.png" alt="Kompaktes Kästchen am rechten Rand" width="360"><br><strong>Kompakt</strong><br>Das Kästchen bleibt klein am rechten Rand und lässt die Maps-Schaltflächen frei.</td>
+    <td><img src="docs/screenshots/warnkarte-warnung.png" alt="Geöffnete lila Warnkarte mit Blitzerinformationen" width="300"><br><strong>Warnung</strong><br>Die Karte zeigt Entfernung, Tempolimit, Route und weitere Meldungen.</td>
+  </tr>
+</table>
 
-- **Kompakt:** Das Kästchen bleibt klein am rechten Rand.
-- **Warnung:** Es wird größer, ohne in die Bildschirmmitte zu springen oder die grünen Navigationshinweise zu verdecken.
-- **Danach:** Der Inhalt wird wieder verkleinert und die ursprüngliche Position wird hergestellt.
+Beim Verkleinern kehrt das Kästchen wieder in den kompakten Zustand zurück.
 
 ## Waze
 
