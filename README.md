@@ -32,7 +32,7 @@ Alternativ kann das aktuelle `.mpp`-Paket aus dem [GitHub-Release](https://githu
 
 ![Animation der vorgesehenen Positionierung des Kästchens](docs/screenshots/warnkarte-position.gif)
 
-Die Animation zeigt das vorgesehene Verhalten in Google Maps. Das Kästchen bleibt rechts, weicht den Maps-Schaltflächen aus, wächst bei einer Warnung nach oben und kehrt beim Verkleinern an seine kompakte Ausgangsposition zurück. Es handelt sich um eine schematische Darstellung des Zielverhaltens, nicht um eine neue Live-Aufnahme.
+Die sichtbaren Kästchen stammen direkt aus Google-Maps-Aufnahmen des Patches. Der Kartenhintergrund wurde weggelassen, damit nur die Anzeige im Mittelpunkt steht. Das Kästchen bleibt rechts, weicht den Maps-Schaltflächen aus, wächst bei einer Warnung nach oben und kehrt beim Verkleinern an seine kompakte Ausgangsposition zurück. Die GIF-Bewegung setzt diese echten Zustände zu einer kurzen Sequenz zusammen.
 
 - **Kompakt:** Das Kästchen bleibt klein am rechten Rand.
 - **Warnung:** Es wird größer, ohne in die Bildschirmmitte zu springen oder die grünen Navigationshinweise zu verdecken.
