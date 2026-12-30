@@ -1,3 +1,9 @@
+## [2.55.6](https://github.com/tro123N/morphe-patches/compare/v2.55.5...v2.55.6) (2026-12-30)
+
+### 🐛 Bug Fixes
+
+* **maps:** preserve the modern tab bar when hiding the Contribute tab ([478e4c7](https://github.com/tro123N/morphe-patches/commit/478e4c7b61c35d01af88c956329cca34ae658678))
+
 ## [2.55.5](https://github.com/tro123N/morphe-patches/compare/v2.55.4...v2.55.5) (2026-12-28)
 
 ### 🐛 Bug Fixes
