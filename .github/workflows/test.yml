@@ -145,6 +145,7 @@ jobs:
 
       - name: Reports to the draft release "ci-results"
         if: always()
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -210,6 +211,7 @@ jobs:
       # where Actions artifacts are not, through the releases API.
       - name: Results to the draft release "ci-results"
         if: always()
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
