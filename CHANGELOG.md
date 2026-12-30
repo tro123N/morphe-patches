@@ -1,728 +1,728 @@
-## [2.55.6](https://github.com/tro123N/morphe-patches/compare/v2.55.5...v2.55.6) (2026-12-30)
+﻿## [2.55.6](https://github.com/tro123N/morphe-patches/compare/v2.55.5...v2.55.6) (2026-12-30)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* **maps:** preserve the modern tab bar when hiding the Contribute tab ([478e4c7](https://github.com/tro123N/morphe-patches/commit/478e4c7b61c35d01af88c956329cca34ae658678))
+* **blitzer:** preserve the modern tab bar when hiding the Contribute tab ([478e4c7](https://github.com/tro123N/morphe-patches/commit/478e4c7b61c35d01af88c956329cca34ae658678))
 
 ## [2.55.5](https://github.com/tro123N/morphe-patches/compare/v2.55.4...v2.55.5) (2026-12-28)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * **blitzer:** keep navigation warnings right and load comments ([cc3ba62](https://github.com/tro123N/morphe-patches/commit/cc3ba6290f9719af4fafd8c2041204cb8dac02f1))
 
 ## [2.55.4](https://github.com/tro123N/morphe-patches/compare/v2.55.3...v2.55.4) (2026-12-27)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* bearinmind-Patches für Google Maps auf v2.10.7 ([1517117](https://github.com/tro123N/morphe-patches/commit/1517117d5c6f0d46fb1d9c83be5ae3807bde16ed))
-* bearinmind-Patches für Google Maps auf v2.10.8 ([ad2d1b4](https://github.com/tro123N/morphe-patches/commit/ad2d1b47529291daaa6de5c19708422ed3a1aebf))
+* bearinmind-Patches fÃ¼r Google Maps auf v2.10.7 ([1517117](https://github.com/tro123N/morphe-patches/commit/1517117d5c6f0d46fb1d9c83be5ae3807bde16ed))
+* bearinmind-Patches fÃ¼r Google Maps auf v2.10.8 ([ad2d1b4](https://github.com/tro123N/morphe-patches/commit/ad2d1b47529291daaa6de5c19708422ed3a1aebf))
 
 ## [2.55.3](https://github.com/tro123N/morphe-patches/compare/v2.55.2...v2.55.3) (2026-12-23)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * **maps:** Keep the button folded while dragging and recover from interrupted gestures ([72c4973](https://github.com/tro123N/morphe-patches/commit/72c4973b5c0b416421556e26e8611a4360b3fd65))
 * **maps:** Keep the floating control clear of Maps buttons and default to navigation-only background alerts ([e26234b](https://github.com/tro123N/morphe-patches/commit/e26234b1f986777a82baaf5638c8491327885d32))
 
 ## [2.55.2](https://github.com/tro123N/morphe-patches/compare/v2.55.1...v2.55.2) (2026-12-23)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* bearinmind-Patches für Google Maps auf v2.10.6 ([2660146](https://github.com/tro123N/morphe-patches/commit/2660146aa400fa56884ff6b140336bb0390787de))
+* bearinmind-Patches fÃ¼r Google Maps auf v2.10.6 ([2660146](https://github.com/tro123N/morphe-patches/commit/2660146aa400fa56884ff6b140336bb0390787de))
 
 ## [2.55.1](https://github.com/tro123N/morphe-patches/compare/v2.55.0...v2.55.1) (2026-12-23)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * **maps:** Restore route notice controls, retire performance boost and reduce background battery use ([486c738](https://github.com/tro123N/morphe-patches/commit/486c738730dc5179c2bf0d12de9039c2538eb787))
 
 ## [2.55.0](https://github.com/tro123N/morphe-patches/compare/v2.54.4...v2.55.0) (2026-12-22)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** Blitzer.de and modern Design for Google Maps ([dbbd63f](https://github.com/tro123N/morphe-patches/commit/dbbd63f873a84450db0d09f42099050b8e980605))
 
 ## [2.54.4](https://github.com/tro123N/morphe-patches/compare/v2.54.3...v2.54.4) (2026-12-21)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* **maps:** Flackern bei Hinzufügen, Quellenauswahl und Pin-Treffer korrigieren ([1ee4f50](https://github.com/tro123N/morphe-patches/commit/1ee4f5094a7dde9bfcbc3547b5f7a7dd8d50cff3))
+* **maps:** Flackern bei HinzufÃ¼gen, Quellenauswahl und Pin-Treffer korrigieren ([1ee4f50](https://github.com/tro123N/morphe-patches/commit/1ee4f5094a7dde9bfcbc3547b5f7a7dd8d50cff3))
 
 ## [2.54.3](https://github.com/tro123N/morphe-patches/compare/v2.54.2...v2.54.3) (2026-12-21)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * **maps:** Baustellen in der Navigation kompakt am Rand anzeigen ([378d473](https://github.com/tro123N/morphe-patches/commit/378d47359b9fa0376464f7061b96cf72d2f946b4))
 
 ## [2.54.2](https://github.com/tro123N/morphe-patches/compare/v2.54.1...v2.54.2) (2026-12-21)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * **messradar:** Tagesverlauf als interaktives Diagramm mit getrennten Tageswerten ([245e0f6](https://github.com/tro123N/morphe-patches/commit/245e0f63b8426f419fde38adf9ec11d61b085716))
 
 ## [2.54.1](https://github.com/tro123N/morphe-patches/compare/v2.54.0...v2.54.1) (2026-12-21)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* **maps:** Startleiste wie in den Einstellungen und Messradar-Abruf über Mitternacht ([0a1a1cd](https://github.com/tro123N/morphe-patches/commit/0a1a1cdd2f69c69e07e1dadc0cbf1737bcd2d7c2))
+* **maps:** Startleiste wie in den Einstellungen und Messradar-Abruf Ã¼ber Mitternacht ([0a1a1cd](https://github.com/tro123N/morphe-patches/commit/0a1a1cdd2f69c69e07e1dadc0cbf1737bcd2d7c2))
 
 ## [2.54.0](https://github.com/tro123N/morphe-patches/compare/v2.53.0...v2.54.0) (2026-12-20)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* **maps:** BitChord-Design für Maps und Einstellungen mit präziserer Tab-Auswahl ([93c8274](https://github.com/tro123N/morphe-patches/commit/93c82744db014e746c5b132f0fa831b2b4ca60bd))
+* **maps:** BitChord-Design fÃ¼r Maps und Einstellungen mit prÃ¤ziserer Tab-Auswahl ([93c8274](https://github.com/tro123N/morphe-patches/commit/93c82744db014e746c5b132f0fa831b2b4ca60bd))
 
 ## [2.53.0](https://github.com/tro123N/morphe-patches/compare/v2.52.1...v2.53.0) (2026-12-20)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **messradar:** Prognosepunkte mit 60-Tage-Verlauf, zentralem Archiv und direkter Aktualisierung ([e7066b5](https://github.com/tro123N/morphe-patches/commit/e7066b5d9d62763bbef054a07eeb5ec7246348ee))
 
 ## [2.52.1](https://github.com/tro123N/morphe-patches/compare/v2.52.0...v2.52.1) (2026-12-19)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* bearinmind-Patches für Google Maps auf v2.10.4 ([cb9b079](https://github.com/tro123N/morphe-patches/commit/cb9b079407e59dbbcbd4cf9ce6c3ebc30a81a84c))
-* bearinmind-Patches für Google Maps auf v2.10.5 ([b2e5239](https://github.com/tro123N/morphe-patches/commit/b2e523923cf78a8e48c3559e60bdee663b9c3a78))
+* bearinmind-Patches fÃ¼r Google Maps auf v2.10.4 ([cb9b079](https://github.com/tro123N/morphe-patches/commit/cb9b079407e59dbbcbd4cf9ce6c3ebc30a81a84c))
+* bearinmind-Patches fÃ¼r Google Maps auf v2.10.5 ([b2e5239](https://github.com/tro123N/morphe-patches/commit/b2e523923cf78a8e48c3559e60bdee663b9c3a78))
 
 ## [2.52.0](https://github.com/tro123N/morphe-patches/compare/v2.51.0...v2.52.0) (2026-12-15)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* **maps:** Messradar deutschlandweit mit Tagesverlauf, Schwerpunkt Duisburg und geprüften Meldezeiten ([a6aa812](https://github.com/tro123N/morphe-patches/commit/a6aa8125bd8e9c2eb102678b6c02785e7300d031))
+* **maps:** Messradar deutschlandweit mit Tagesverlauf, Schwerpunkt Duisburg und geprÃ¼ften Meldezeiten ([a6aa812](https://github.com/tro123N/morphe-patches/commit/a6aa8125bd8e9c2eb102678b6c02785e7300d031))
 
 ## [2.51.0](https://github.com/tro123N/morphe-patches/compare/v2.50.0...v2.51.0) (2026-12-15)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* **maps:** Messradar zeigt den Lernfortschritt grafisch und lädt gemeinsame Tagesprognosen ([8cf1769](https://github.com/tro123N/morphe-patches/commit/8cf1769495cb406d949734bc83f093420c2cd82c))
+* **maps:** Messradar zeigt den Lernfortschritt grafisch und lÃ¤dt gemeinsame Tagesprognosen ([8cf1769](https://github.com/tro123N/morphe-patches/commit/8cf1769495cb406d949734bc83f093420c2cd82c))
 
 ## [2.50.0](https://github.com/tro123N/morphe-patches/compare/v2.49.3...v2.50.0) (2026-12-15)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* **maps:** Messradar lernt aus mobilen Meldungen und Blitzer.me bündelt den Hintergrundbetrieb ([ada631a](https://github.com/tro123N/morphe-patches/commit/ada631a1d34683559ac1b574e40d8f4e03bee6ce))
+* **maps:** Messradar lernt aus mobilen Meldungen und Blitzer.me bÃ¼ndelt den Hintergrundbetrieb ([ada631a](https://github.com/tro123N/morphe-patches/commit/ada631a1d34683559ac1b574e40d8f4e03bee6ce))
 
 ## [2.49.3](https://github.com/tro123N/morphe-patches/compare/v2.49.2...v2.49.3) (2026-12-15)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* **maps:** Blitzer.de nur im aufgeklappten Kästchen direkt über Einstellungen starten und stoppen ([33fb583](https://github.com/tro123N/morphe-patches/commit/33fb583746fbbafa2d42b41c48e56362d6d3adcd))
+* **maps:** Blitzer.de nur im aufgeklappten KÃ¤stchen direkt Ã¼ber Einstellungen starten und stoppen ([33fb583](https://github.com/tro123N/morphe-patches/commit/33fb583746fbbafa2d42b41c48e56362d6d3adcd))
 
 ## [2.49.2](https://github.com/tro123N/morphe-patches/compare/v2.49.1...v2.49.2) (2026-12-15)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* **maps:** Blitzer.de direkt im Kästchen starten und stoppen, auch während der Navigation ([529af6e](https://github.com/tro123N/morphe-patches/commit/529af6e214dc1b0718977777ed1d4bd1b3058869))
+* **maps:** Blitzer.de direkt im KÃ¤stchen starten und stoppen, auch wÃ¤hrend der Navigation ([529af6e](https://github.com/tro123N/morphe-patches/commit/529af6e214dc1b0718977777ed1d4bd1b3058869))
 
 ## [2.49.1](https://github.com/tro123N/morphe-patches/compare/v2.49.0...v2.49.1) (2026-12-15)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* **maps:** Startabsturz beim Speichern der Gebäudeebene durch getrennte Register beheben ([5f06f06](https://github.com/tro123N/morphe-patches/commit/5f06f0665d092ab8b1fe34ef0f679b062c4d1700))
+* **maps:** Startabsturz beim Speichern der GebÃ¤udeebene durch getrennte Register beheben ([5f06f06](https://github.com/tro123N/morphe-patches/commit/5f06f0665d092ab8b1fe34ef0f679b062c4d1700))
 
 ## [2.49.0](https://github.com/tro123N/morphe-patches/compare/v2.48.0...v2.49.0) (2026-12-15)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* **maps:** Mikrofon für Gemini und Sprachsuche erhalten, Entfernen als Option anbieten ([5eb71a6](https://github.com/tro123N/morphe-patches/commit/5eb71a60153fd8b010a63f3c437fdbe55718683d))
+* **maps:** Mikrofon fÃ¼r Gemini und Sprachsuche erhalten, Entfernen als Option anbieten ([5eb71a6](https://github.com/tro123N/morphe-patches/commit/5eb71a60153fd8b010a63f3c437fdbe55718683d))
 
-### ✨ New Features
+### âœ¨ New Features
 
-* **maps:** Blitzerfahrt ohne Ziel, aktueller Datenstand, schnellere Karte und geglättete Modelle ([df5d8e8](https://github.com/tro123N/morphe-patches/commit/df5d8e8a210cb6a9f75c19702a204eba8717dcfd))
-* **maps:** Kamerarichtung, Gebäudekubaturen und vier Sekunden Vorschau, Gemini und YouTube Music in der Navigation ([b2ce4e7](https://github.com/tro123N/morphe-patches/commit/b2ce4e79a88454510e3a0edf517ecb48717d174d))
+* **maps:** Blitzerfahrt ohne Ziel, aktueller Datenstand, schnellere Karte und geglÃ¤ttete Modelle ([df5d8e8](https://github.com/tro123N/morphe-patches/commit/df5d8e8a210cb6a9f75c19702a204eba8717dcfd))
+* **maps:** Kamerarichtung, GebÃ¤udekubaturen und vier Sekunden Vorschau, Gemini und YouTube Music in der Navigation ([b2ce4e7](https://github.com/tro123N/morphe-patches/commit/b2ce4e79a88454510e3a0edf517ecb48717d174d))
 
 ## [2.48.0](https://github.com/tro123N/morphe-patches/compare/v2.47.0...v2.48.0) (2026-12-14)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* **maps:** zwölf 3D-Modelle in der Navigation, Rechtswisch zum Kreis und laufendes Maps-Tempolimit ([c4a5bd1](https://github.com/tro123N/morphe-patches/commit/c4a5bd129e1008313732815f0e6433581b677543))
+* **maps:** zwÃ¶lf 3D-Modelle in der Navigation, Rechtswisch zum Kreis und laufendes Maps-Tempolimit ([c4a5bd1](https://github.com/tro123N/morphe-patches/commit/c4a5bd129e1008313732815f0e6433581b677543))
 
 ## [2.47.0](https://github.com/tro123N/morphe-patches/compare/v2.46.0...v2.47.0) (2026-12-14)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* **maps:** Kreis per Rechtswisch, Maps-Tempolimit und wählbare Routenhinweise ohne Rectangle shapes ([6e634b9](https://github.com/tro123N/morphe-patches/commit/6e634b9127c478355ce86ae673cecd27ff45052d))
+* **maps:** Kreis per Rechtswisch, Maps-Tempolimit und wÃ¤hlbare Routenhinweise ohne Rectangle shapes ([6e634b9](https://github.com/tro123N/morphe-patches/commit/6e634b9127c478355ce86ae673cecd27ff45052d))
 
 ## [2.46.0](https://github.com/tro123N/morphe-patches/compare/v2.45.1...v2.46.0) (2026-12-14)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* **maps:** Übersicht aktuell halten und animiertes Öffnen testen ([772747f](https://github.com/tro123N/morphe-patches/commit/772747f61082caeb4acd72e28f7a66da79036ca5))
+* **maps:** Ãœbersicht aktuell halten und animiertes Ã–ffnen testen ([772747f](https://github.com/tro123N/morphe-patches/commit/772747f61082caeb4acd72e28f7a66da79036ca5))
 
-### ✨ New Features
+### âœ¨ New Features
 
-* **maps:** Kästchen, Animationen und Blitzer.de im Hintergrund für 2.46.0 ([20eeb07](https://github.com/tro123N/morphe-patches/commit/20eeb0761e8a55f5b934b7849926f428f7a0d2e6))
+* **maps:** KÃ¤stchen, Animationen und Blitzer.de im Hintergrund fÃ¼r 2.46.0 ([20eeb07](https://github.com/tro123N/morphe-patches/commit/20eeb0761e8a55f5b934b7849926f428f7a0d2e6))
 
 ## [2.45.1](https://github.com/tro123N/morphe-patches/compare/v2.45.0...v2.45.1) (2026-12-14)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * Blitzer.de-Laden und Release 2.45.1 ([5c79770](https://github.com/tro123N/morphe-patches/commit/5c79770f9fd25c4e0b220f506bd370c5e4c9c30b))
-* **blitzer:** Wiederholte Ladevorgänge in Morphe-Paket 2.45.1 begrenzen ([2b05fbc](https://github.com/tro123N/morphe-patches/commit/2b05fbc5d5743909f7734d5816b0bd06bef956dd))
+* **blitzer:** Wiederholte LadevorgÃ¤nge in Morphe-Paket 2.45.1 begrenzen ([2b05fbc](https://github.com/tro123N/morphe-patches/commit/2b05fbc5d5743909f7734d5816b0bd06bef956dd))
 
 ## [2.45.0](https://github.com/tro123N/morphe-patches/compare/v2.44.0...v2.45.0) (2026-12-10)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* **blitzer:** bei Warnung ohne etwas danach klappt die untere Zeile weg – nur der Punkt bleibt ([84b5152](https://github.com/tro123N/morphe-patches/commit/84b51521c1e084e0e260046d58f3279799320266))
-* **blitzer:** Fließend, Licht-Ring, Federnd und Tempo-Gefühl wie in den Entwürfen ([8b7e95b](https://github.com/tro123N/morphe-patches/commit/8b7e95bd90f01e6e4b34d2775096283a5c17b808))
-* **blitzer:** Heraustreten wie im Design – sichtbare Feder und schmaler Lichtstreif ([0ed5619](https://github.com/tro123N/morphe-patches/commit/0ed56195650d8150a41c890bdc2cd5f8e6add313))
+* **blitzer:** bei Warnung ohne etwas danach klappt die untere Zeile weg â€“ nur der Punkt bleibt ([84b5152](https://github.com/tro123N/morphe-patches/commit/84b51521c1e084e0e260046d58f3279799320266))
+* **blitzer:** FlieÃŸend, Licht-Ring, Federnd und Tempo-GefÃ¼hl wie in den EntwÃ¼rfen ([8b7e95b](https://github.com/tro123N/morphe-patches/commit/8b7e95bd90f01e6e4b34d2775096283a5c17b808))
+* **blitzer:** Heraustreten wie im Design â€“ sichtbare Feder und schmaler Lichtstreif ([0ed5619](https://github.com/tro123N/morphe-patches/commit/0ed56195650d8150a41c890bdc2cd5f8e6add313))
 
 ## [2.44.0](https://github.com/tro123N/morphe-patches/compare/v2.43.0...v2.44.0) (2026-12-10)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* **blitzer:** Häkchen am Symbol nur, wenn BlitzerWarn den Blitzer als passiert meldet, mit „vorbei“ ([e309e2c](https://github.com/tro123N/morphe-patches/commit/e309e2c1a87044ee2deab203acb17f57a2a7772b))
+* **blitzer:** HÃ¤kchen am Symbol nur, wenn BlitzerWarn den Blitzer als passiert meldet, mit â€žvorbeiâ€œ ([e309e2c](https://github.com/tro123N/morphe-patches/commit/e309e2c1a87044ee2deab203acb17f57a2a7772b))
 * **blitzer:** heraustretendes Kamerasymbol wird an der Federspitze nicht oben abgeschnitten ([75e679d](https://github.com/tro123N/morphe-patches/commit/75e679dfb5d3c0000b5ee8ab14cf9cbc1bc0950d))
-* **blitzer:** Kästchen am rechten Rand steht so weit innen wie Maps' Knöpfe und reiht sich klein in ihre Spalte ([40ee281](https://github.com/tro123N/morphe-patches/commit/40ee281b6ba0847dff37562393ef2615d3c689c3))
-* **blitzer:** Kästchen wächst nach oben statt in die Bildschirmmitte, Erklärung zählt mit ([1f884d5](https://github.com/tro123N/morphe-patches/commit/1f884d5efc5eccfa55c86f70328de23afba78e17))
-* **blitzer:** Lichtringe der letzten Meter laufen über die Scheibe, wo man sie sieht ([85a8e33](https://github.com/tro123N/morphe-patches/commit/85a8e33d0e9664ebf82e69c0ebdbcd19731e11b7))
-* **blitzer:** Lichtstreif am kleinen Knopf in Hellblau – auf hellem Knopf sichtbar ([5dcf242](https://github.com/tro123N/morphe-patches/commit/5dcf2427c43d2b734d31f996126146eeca1322e1))
-* **blitzer:** neu gebautes Kästchen beginnt ohne alten Platz, alte Farben und altes Häkchen ([d740506](https://github.com/tro123N/morphe-patches/commit/d7405062f944e7da2b6ad5cbb959472cc0e0672f))
+* **blitzer:** KÃ¤stchen am rechten Rand steht so weit innen wie Maps' KnÃ¶pfe und reiht sich klein in ihre Spalte ([40ee281](https://github.com/tro123N/morphe-patches/commit/40ee281b6ba0847dff37562393ef2615d3c689c3))
+* **blitzer:** KÃ¤stchen wÃ¤chst nach oben statt in die Bildschirmmitte, ErklÃ¤rung zÃ¤hlt mit ([1f884d5](https://github.com/tro123N/morphe-patches/commit/1f884d5efc5eccfa55c86f70328de23afba78e17))
+* **blitzer:** Lichtringe der letzten Meter laufen Ã¼ber die Scheibe, wo man sie sieht ([85a8e33](https://github.com/tro123N/morphe-patches/commit/85a8e33d0e9664ebf82e69c0ebdbcd19731e11b7))
+* **blitzer:** Lichtstreif am kleinen Knopf in Hellblau â€“ auf hellem Knopf sichtbar ([5dcf242](https://github.com/tro123N/morphe-patches/commit/5dcf2427c43d2b734d31f996126146eeca1322e1))
+* **blitzer:** neu gebautes KÃ¤stchen beginnt ohne alten Platz, alte Farben und altes HÃ¤kchen ([d740506](https://github.com/tro123N/morphe-patches/commit/d7405062f944e7da2b6ad5cbb959472cc0e0672f))
 * **blitzer:** Tempolimit-Schild zeigt nie eine alte Zahl, wenn sein Umdrehen abbricht ([034b24c](https://github.com/tro123N/morphe-patches/commit/034b24c2d71cb47286145b4a76fb65bca97702f5))
-* **blitzer:** wächst das Kästchen aus Maps' Knopf-Spalte, gleitet es sofort an seinen Platz ([b58b8ad](https://github.com/tro123N/morphe-patches/commit/b58b8ad2715d11d9c9da372c57a0e8e38e5f2354))
-* **blitzer:** Weiterzählen ohne Fix nur ab 30 km/h und höchstens 6 s oder 120 m ([1585977](https://github.com/tro123N/morphe-patches/commit/1585977b9d340196826b824c74c3b7b9d0e10a2d))
-* **blitzer:** Zeilen der Aktionen kommen von oben, mit dem Aufklappen – nicht gegen es ([91ea710](https://github.com/tro123N/morphe-patches/commit/91ea710e8e4e84b8e652e6878c74d3b15d97c00a))
+* **blitzer:** wÃ¤chst das KÃ¤stchen aus Maps' Knopf-Spalte, gleitet es sofort an seinen Platz ([b58b8ad](https://github.com/tro123N/morphe-patches/commit/b58b8ad2715d11d9c9da372c57a0e8e38e5f2354))
+* **blitzer:** WeiterzÃ¤hlen ohne Fix nur ab 30 km/h und hÃ¶chstens 6 s oder 120 m ([1585977](https://github.com/tro123N/morphe-patches/commit/1585977b9d340196826b824c74c3b7b9d0e10a2d))
+* **blitzer:** Zeilen der Aktionen kommen von oben, mit dem Aufklappen â€“ nicht gegen es ([91ea710](https://github.com/tro123N/morphe-patches/commit/91ea710e8e4e84b8e652e6878c74d3b15d97c00a))
 
-### ✨ New Features
+### âœ¨ New Features
 
-* **blitzer:** Aktionen des Kästchens klappen Zeile für Zeile auf ([3481e62](https://github.com/tro123N/morphe-patches/commit/3481e625ef2bb5a2c35b32806b90ca24d1c3a1ab))
-* **blitzer:** Aktionen des Kästchens schließen bei Tempo früher ([c6d27a0](https://github.com/tro123N/morphe-patches/commit/c6d27a0ad840b8605b0ff92d0052cd345ea958c6))
+* **blitzer:** Aktionen des KÃ¤stchens klappen Zeile fÃ¼r Zeile auf ([3481e62](https://github.com/tro123N/morphe-patches/commit/3481e625ef2bb5a2c35b32806b90ca24d1c3a1ab))
+* **blitzer:** Aktionen des KÃ¤stchens schlieÃŸen bei Tempo frÃ¼her ([c6d27a0](https://github.com/tro123N/morphe-patches/commit/c6d27a0ad840b8605b0ff92d0052cd345ea958c6))
 * **blitzer:** Aktualisieren-Knopf dreht nach dem Laden zu Ende und bremst sanft ([2b81202](https://github.com/tro123N/morphe-patches/commit/2b81202d2862f52a7792d32928f035c4f47f349d))
 * **blitzer:** Anzeige der Abschnittskontrolle gleitet und wechselt die Farbe weich ([cee74d0](https://github.com/tro123N/morphe-patches/commit/cee74d01a7b1b664b492b626e84950454c91e0d8))
-* **blitzer:** aufklappende Teile des Kästchens gleiten in ihren Platz ([1352b6f](https://github.com/tro123N/morphe-patches/commit/1352b6f4beb7ed1bad92362bc783a84e0eb04081))
-* **blitzer:** Blitz und Lichtstreif am Kamerasymbol nachts gedämpft ([2f0f55b](https://github.com/tro123N/morphe-patches/commit/2f0f55b2d2a770ce39253563740c63bae546e428))
-* **blitzer:** Erklärung zum Punkt bleibt bei Tempo kürzer offen ([aa0e018](https://github.com/tro123N/morphe-patches/commit/aa0e018fc0fbc0d0e973cfa4a8cd3538c37bab81))
-* **blitzer:** Häkchen und Wartezeit am kleinen Knopf schrumpfen weg, statt zu verschwinden ([201753f](https://github.com/tro123N/morphe-patches/commit/201753ff75da0b4f2f5766f04f493a83a03e74fd))
+* **blitzer:** aufklappende Teile des KÃ¤stchens gleiten in ihren Platz ([1352b6f](https://github.com/tro123N/morphe-patches/commit/1352b6f4beb7ed1bad92362bc783a84e0eb04081))
+* **blitzer:** Blitz und Lichtstreif am Kamerasymbol nachts gedÃ¤mpft ([2f0f55b](https://github.com/tro123N/morphe-patches/commit/2f0f55b2d2a770ce39253563740c63bae546e428))
+* **blitzer:** ErklÃ¤rung zum Punkt bleibt bei Tempo kÃ¼rzer offen ([aa0e018](https://github.com/tro123N/morphe-patches/commit/aa0e018fc0fbc0d0e973cfa4a8cd3538c37bab81))
+* **blitzer:** HÃ¤kchen und Wartezeit am kleinen Knopf schrumpfen weg, statt zu verschwinden ([201753f](https://github.com/tro123N/morphe-patches/commit/201753ff75da0b4f2f5766f04f493a83a03e74fd))
 * **blitzer:** Kamerasymbol hebt sich beim Heraustreten, Schatten in seiner Farbe ([2884f70](https://github.com/tro123N/morphe-patches/commit/2884f705ae8c996b7baa6dc62276d8b91fb7f4a0))
-* **blitzer:** Kamerasymbol lebt – Schatten beim Heraustreten, Blitz und Lichtringe, Häkchen beim Vorbeifahren ([062766e](https://github.com/tro123N/morphe-patches/commit/062766ec149800928a57b8274dd67062ec358f8b))
-* **blitzer:** Kästchen sinkt beim Drücken ein und kommt federnd ins Bild ([3c31911](https://github.com/tro123N/morphe-patches/commit/3c3191152d612e399efc619b0ed4a7aec52f4d4b))
-* **blitzer:** Kästchen wird bei einer Warnung fast deckend – auf einen Blick lesbar ([1905d35](https://github.com/tro123N/morphe-patches/commit/1905d353090797709e333a8d877cd468413e9f5c))
-* **blitzer:** kleiner Knopf – Häkchen und Wartezeit federn herein, Symbolwechsel fließt, Lichtstreif bei frischen Daten ([121a274](https://github.com/tro123N/morphe-patches/commit/121a274c43ade8f79747ff99c060693f794d1cb3))
-* **blitzer:** leichter Tick, wenn das Kästchen am rechten Rand einrastet ([de1641c](https://github.com/tro123N/morphe-patches/commit/de1641c1ec25dd0e086d8e6fd8b41c17917c7442))
+* **blitzer:** Kamerasymbol lebt â€“ Schatten beim Heraustreten, Blitz und Lichtringe, HÃ¤kchen beim Vorbeifahren ([062766e](https://github.com/tro123N/morphe-patches/commit/062766ec149800928a57b8274dd67062ec358f8b))
+* **blitzer:** KÃ¤stchen sinkt beim DrÃ¼cken ein und kommt federnd ins Bild ([3c31911](https://github.com/tro123N/morphe-patches/commit/3c3191152d612e399efc619b0ed4a7aec52f4d4b))
+* **blitzer:** KÃ¤stchen wird bei einer Warnung fast deckend â€“ auf einen Blick lesbar ([1905d35](https://github.com/tro123N/morphe-patches/commit/1905d353090797709e333a8d877cd468413e9f5c))
+* **blitzer:** kleiner Knopf â€“ HÃ¤kchen und Wartezeit federn herein, Symbolwechsel flieÃŸt, Lichtstreif bei frischen Daten ([121a274](https://github.com/tro123N/morphe-patches/commit/121a274c43ade8f79747ff99c060693f794d1cb3))
+* **blitzer:** leichter Tick, wenn das KÃ¤stchen am rechten Rand einrastet ([de1641c](https://github.com/tro123N/morphe-patches/commit/de1641c1ec25dd0e086d8e6fd8b41c17917c7442))
 * **blitzer:** Licht-Ring zieht eine Lichtspur hinter seinem Punkt her ([214a13d](https://github.com/tro123N/morphe-patches/commit/214a13d5df50a8a03f185ba5e9628ff16cca86ff))
-* **blitzer:** Meter zählen ohne GPS-Fix weiter (Tunnel), statt stehen zu bleiben ([58c6059](https://github.com/tro123N/morphe-patches/commit/58c6059b41def5f75c6bd3d86766c4d9d7d6c6db))
-* **blitzer:** Ring um den Punkt leert sich während einer Wartezeit ([6af34aa](https://github.com/tro123N/morphe-patches/commit/6af34aab1cbc90964f759cac8787cd643ec0d237))
-* **blitzer:** Tag-/Nacht-Wechsel blendet das Kästchen weich über ([c340956](https://github.com/tro123N/morphe-patches/commit/c340956e9c6d2506b220fde78919c57e3b0a85d4))
+* **blitzer:** Meter zÃ¤hlen ohne GPS-Fix weiter (Tunnel), statt stehen zu bleiben ([58c6059](https://github.com/tro123N/morphe-patches/commit/58c6059b41def5f75c6bd3d86766c4d9d7d6c6db))
+* **blitzer:** Ring um den Punkt leert sich wÃ¤hrend einer Wartezeit ([6af34aa](https://github.com/tro123N/morphe-patches/commit/6af34aab1cbc90964f759cac8787cd643ec0d237))
+* **blitzer:** Tag-/Nacht-Wechsel blendet das KÃ¤stchen weich Ã¼ber ([c340956](https://github.com/tro123N/morphe-patches/commit/c340956e9c6d2506b220fde78919c57e3b0a85d4))
 * **blitzer:** Tempo-Pille wechselt die Farbe weich, wenn du zu schnell wirst ([462e54b](https://github.com/tro123N/morphe-patches/commit/462e54b9a97d1efff951ce42987381d89a912fe5))
-* **blitzer:** Tempolimit-Schild dreht sich, Zeile fließt herein, Warnung hat Vorrang vor der Erklärung ([f9b98c3](https://github.com/tro123N/morphe-patches/commit/f9b98c30f595d69671f15a1e50a8fabc689ac7ea))
-* **blitzer:** wird das Kästchen klein, gleitet es sofort in Maps' Knopf-Spalte ([bfb20cf](https://github.com/tro123N/morphe-patches/commit/bfb20cfaaf539ffad0acffcf21bae66ae0580f0a))
+* **blitzer:** Tempolimit-Schild dreht sich, Zeile flieÃŸt herein, Warnung hat Vorrang vor der ErklÃ¤rung ([f9b98c3](https://github.com/tro123N/morphe-patches/commit/f9b98c30f595d69671f15a1e50a8fabc689ac7ea))
+* **blitzer:** wird das KÃ¤stchen klein, gleitet es sofort in Maps' Knopf-Spalte ([bfb20cf](https://github.com/tro123N/morphe-patches/commit/bfb20cfaaf539ffad0acffcf21bae66ae0580f0a))
 
-### 🔧 Improvements
+### ðŸ”§ Improvements
 
 * **blitzer:** Lichtringe des Kamerasymbols ruhen, solange es nicht zu sehen ist ([4373c73](https://github.com/tro123N/morphe-patches/commit/4373c73860dcc284bc3c40f25adda33ccf0af629))
 
 ## [2.43.0](https://github.com/tro123N/morphe-patches/compare/v2.42.0...v2.43.0) (2026-12-09)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **blitzer:** Kamerasymbol tritt in der Warnzone heraus, eine Warnzone pro Blitzer, keine doppelte Abstands-Einstellung ([1578530](https://github.com/tro123N/morphe-patches/commit/15785306d7d3260c97e17bb8b9f679794af99e1e))
-* **blitzer:** Kästchen-Animationen nach ColorOS 17 – Licht-Ring, Federn, fließender Übergang, Tempo-Gefühl ([44fe5fb](https://github.com/tro123N/morphe-patches/commit/44fe5fb6b2ed562fca01c3b55052c7859f1050e7))
+* **blitzer:** KÃ¤stchen-Animationen nach ColorOS 17 â€“ Licht-Ring, Federn, flieÃŸender Ãœbergang, Tempo-GefÃ¼hl ([44fe5fb](https://github.com/tro123N/morphe-patches/commit/44fe5fb6b2ed562fca01c3b55052c7859f1050e7))
 
 ## [2.42.0](https://github.com/tro123N/morphe-patches/compare/v2.41.0...v2.42.0) (2026-12-09)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **blitzer:** Blitzer.de-Direktmeldung neben WhatsApp und Telegram ([2113272](https://github.com/tro123N/morphe-patches/commit/211327254bf17e143116df2722abae73c2789f56))
 
 ## [2.41.0](https://github.com/tro123N/morphe-patches/compare/v2.40.0...v2.41.0) (2026-12-09)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* **blitzer:** App-Quelle lädt wieder schnell – Website-Ersatz wieder aus, nie beim eigenen Anfrage-Limit ([5c14298](https://github.com/tro123N/morphe-patches/commit/5c14298a0e70ac69825af7878ad829141dc62ed2))
+* **blitzer:** App-Quelle lÃ¤dt wieder schnell â€“ Website-Ersatz wieder aus, nie beim eigenen Anfrage-Limit ([5c14298](https://github.com/tro123N/morphe-patches/commit/5c14298a0e70ac69825af7878ad829141dc62ed2))
 
-### ✨ New Features
+### âœ¨ New Features
 
-* **blitzer:** Kästchen in Maps' Knopf-Spalte, Detailfenster wie in der Claude-App, Kommentare im Blitzer.de-Format ([a819287](https://github.com/tro123N/morphe-patches/commit/a8192873cf15c6ba92aed22572e5f884060d10c6))
+* **blitzer:** KÃ¤stchen in Maps' Knopf-Spalte, Detailfenster wie in der Claude-App, Kommentare im Blitzer.de-Format ([a819287](https://github.com/tro123N/morphe-patches/commit/a8192873cf15c6ba92aed22572e5f884060d10c6))
 
 ## [2.40.0](https://github.com/tro123N/morphe-patches/compare/v2.39.0...v2.40.0) (2026-12-09)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* **blitzer:** App-Quelle findet ihre Meldung auf der Karte, ehrliche Verlässlichkeit, Anhänger erkannt ([66e545a](https://github.com/tro123N/morphe-patches/commit/66e545af95cf59415877c22238df72ebdf585c2d))
+* **blitzer:** App-Quelle findet ihre Meldung auf der Karte, ehrliche VerlÃ¤sslichkeit, AnhÃ¤nger erkannt ([66e545a](https://github.com/tro123N/morphe-patches/commit/66e545af95cf59415877c22238df72ebdf585c2d))
 
 ## [2.38.4](https://github.com/tro123N/morphe-patches/compare/v2.38.3...v2.38.4) (2026-12-09)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* **blitzer:** App-Quelle zuerst anzeigen und Gefahren zusammenführen ([e329c13](https://github.com/tro123N/morphe-patches/commit/e329c1337998518851fc51047cbc89ef4911e0b8))
+* **blitzer:** App-Quelle zuerst anzeigen und Gefahren zusammenfÃ¼hren ([e329c13](https://github.com/tro123N/morphe-patches/commit/e329c1337998518851fc51047cbc89ef4911e0b8))
 
 ## [2.38.3](https://github.com/tro123N/morphe-patches/compare/v2.38.2...v2.38.3) (2026-12-09)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * **release:** Bundle wieder mit `classes.dex` bauen, damit Morphe die Patches findet ([b340696](https://github.com/tro123N/morphe-patches/commit/b3406966))
 
 ## [2.38.2](https://github.com/tro123N/morphe-patches/compare/v2.38.1...v2.38.2) (2026-12-09)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* **blitzer:** App-Details übernehmen alle Kartenfelder ([5a5744c](https://github.com/tro123N/morphe-patches/commit/5a5744c09db0bbd6daf187b639aeba85a3eee3ad))
+* **blitzer:** App-Details Ã¼bernehmen alle Kartenfelder ([5a5744c](https://github.com/tro123N/morphe-patches/commit/5a5744c09db0bbd6daf187b639aeba85a3eee3ad))
 * **blitzer:** App-Detailfelder mit Test absichern ([432607f](https://github.com/tro123N/morphe-patches/commit/432607f3c2631f571e650718962f1971dd70627f))
 
 ## [2.38.1](https://github.com/tro123N/morphe-patches/compare/v2.38.0...v2.38.1) (2026-12-09)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * **blitzer:** App-Quelle zeigt Gefahrendetails wie die Website ([baa185c](https://github.com/tro123N/morphe-patches/commit/baa185c3b4ed7f4bda4bff5ec1380a8c9ec59f46))
 
 ## [2.38.0](https://github.com/tro123N/morphe-patches/compare/v2.37.0...v2.38.0) (2026-12-09)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **blitzer:** Detailfenster mit Zieh-Griff ([f6d3abf](https://github.com/tro123N/morphe-patches/commit/f6d3abfabca301df32680b105dd3195473de6f08))
 
 ## [2.37.0](https://github.com/tro123N/morphe-patches/compare/v2.36.0...v2.37.0) (2026-12-09)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **blitzer:** Meldezeiten, Pin-Fallback und Agent-Hinweise ([8eb81d0](https://github.com/tro123N/morphe-patches/commit/8eb81d036d460f20f52f754d18962dd744ac2028))
 
 ## [2.36.0](https://github.com/tro123N/morphe-patches/compare/v2.35.0...v2.36.0) (2026-12-09)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **blitzer:** Website-Fallback und dunkle Navigation ([da8aa97](https://github.com/tro123N/morphe-patches/commit/da8aa97493856994968d7d81902eb741d23110c1))
 
 ## [2.35.0](https://github.com/tro123N/morphe-patches/compare/v2.34.0...v2.35.0) (2026-12-09)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* **blitzer:** App-Datenquelle standardmäßig an ([074f9f5](https://github.com/tro123N/morphe-patches/commit/074f9f5652c21e6653192fd10a8ba52641c74b40))
+* **blitzer:** App-Datenquelle standardmÃ¤ÃŸig an ([074f9f5](https://github.com/tro123N/morphe-patches/commit/074f9f5652c21e6653192fd10a8ba52641c74b40))
 * **blitzer:** Kommentare und genauere Gefahrennamen ([d95da9b](https://github.com/tro123N/morphe-patches/commit/d95da9bb5e6178c656d723a823142ac5e8b68930))
 
 ## [2.34.0](https://github.com/tro123N/morphe-patches/compare/v2.33.0...v2.34.0) (2026-12-09)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **blitzer:** App-Datenquelle optional, Linien und Typen aus der App ([f65f488](https://github.com/tro123N/morphe-patches/commit/f65f4881104d0a68b400387f02bdf9da44859833))
 
 ## [2.33.0](https://github.com/tro123N/morphe-patches/compare/v2.32.0...v2.33.0) (2026-12-08)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Warnung nur einmal, Zeiger im Streifen wandert mit, Abstände automatisch nach Tempo ([3412ad4](https://github.com/tro123N/morphe-patches/commit/3412ad477b931befe7c9f22196b9e081a2fee60c))
+* Warnung nur einmal, Zeiger im Streifen wandert mit, AbstÃ¤nde automatisch nach Tempo ([3412ad4](https://github.com/tro123N/morphe-patches/commit/3412ad477b931befe7c9f22196b9e081a2fee60c))
 
 ## [2.32.0](https://github.com/tro123N/morphe-patches/compare/v2.31.2...v2.32.0) (2026-12-08)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Kästchen schlicht und ehrlich: Punkt statt Statuszeile, Zählung nur für die Route, klein wie Maps' Knöpfe ([8f746e9](https://github.com/tro123N/morphe-patches/commit/8f746e9efdf6548e49bd82c56d74e14c44ef45b6))
+* KÃ¤stchen schlicht und ehrlich: Punkt statt Statuszeile, ZÃ¤hlung nur fÃ¼r die Route, klein wie Maps' KnÃ¶pfe ([8f746e9](https://github.com/tro123N/morphe-patches/commit/8f746e9efdf6548e49bd82c56d74e14c44ef45b6))
 
 ## [2.31.2](https://github.com/tro123N/morphe-patches/compare/v2.31.1...v2.31.2) (2026-12-07)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Route lädt: Pins warten, bis Maps' Antwort da ist; Thread-Stand im Protokoll ([7ab4895](https://github.com/tro123N/morphe-patches/commit/7ab4895af4e6840c57743e49a4c89e5231707167))
+* Route lÃ¤dt: Pins warten, bis Maps' Antwort da ist; Thread-Stand im Protokoll ([7ab4895](https://github.com/tro123N/morphe-patches/commit/7ab4895af4e6840c57743e49a4c89e5231707167))
 
 ## [2.31.1](https://github.com/tro123N/morphe-patches/compare/v2.31.0...v2.31.1) (2026-12-07)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* bearinmind-Patches für Google Maps auf v2.10.4 ([5a741a8](https://github.com/tro123N/morphe-patches/commit/5a741a8abdd843f136f06070f451476e84d880f3))
+* bearinmind-Patches fÃ¼r Google Maps auf v2.10.4 ([5a741a8](https://github.com/tro123N/morphe-patches/commit/5a741a8abdd843f136f06070f451476e84d880f3))
 
 ## [2.31.0](https://github.com/tro123N/morphe-patches/compare/v2.30.0...v2.31.0) (2026-12-07)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * a skipped setup starts with the author's settings; the card follows "what shows where" everywhere ([aeffc37](https://github.com/tro123N/morphe-patches/commit/aeffc371bb23be497cde44f721b4d99f3d88668f))
 
 ## [2.30.0](https://github.com/tro123N/morphe-patches/compare/v2.29.1...v2.30.0) (2026-12-06)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Maps' notice "Route geht durch: Umweltzone" is never shown (setting, on) ([ea19779](https://github.com/tro123N/morphe-patches/commit/ea1977963fc57411d7a88892e528aa52e7951122))
 
 ## [2.29.1](https://github.com/tro123N/morphe-patches/compare/v2.29.0...v2.29.1) (2026-12-06)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * the card fits its contents at once, not after a delay ([a246392](https://github.com/tro123N/morphe-patches/commit/a246392153fa573ac8a466d0674c762f1e8d49d9))
 
 ## [2.29.0](https://github.com/tro123N/morphe-patches/compare/v2.28.0...v2.29.0) (2026-12-06)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * the card looks and behaves like a part of Google Maps ([034e46d](https://github.com/tro123N/morphe-patches/commit/034e46d0be60ab2a0192e47c119a6e138c0da9ff))
 
 ## [2.28.0](https://github.com/tro123N/morphe-patches/compare/v2.27.0...v2.28.0) (2026-12-06)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * sync takes only the files bearinmind's Maps patches use ([13b6001](https://github.com/tro123N/morphe-patches/commit/13b6001ed9a7027aab8043dede18b4e857dcfc0b))
 
-### ✨ New Features
+### âœ¨ New Features
 
 * bearinmind's Google Maps patches in this bundle, synced daily; own bundle icon ([e15ed6c](https://github.com/tro123N/morphe-patches/commit/e15ed6cf4de39f6afbbfa1576c24c99fa564961b))
 
 ## [2.27.0](https://github.com/tro123N/morphe-patches/compare/v2.26.3...v2.27.0) (2026-12-06)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Fahrmodus als Navigation ohne Ziel (wählbar) ([da3ad4c](https://github.com/tro123N/morphe-patches/commit/da3ad4cb6c8b9af7d3e84f4607ac30332938b598))
+* Fahrmodus als Navigation ohne Ziel (wÃ¤hlbar) ([da3ad4c](https://github.com/tro123N/morphe-patches/commit/da3ad4cb6c8b9af7d3e84f4607ac30332938b598))
 
 ## [2.26.3](https://github.com/tro123N/morphe-patches/compare/v2.26.2...v2.26.3) (2026-12-06)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Routenkasten zeigt Route 1, zählt erst nach dem Laden; Blitzer-Pins in der Navigation größer ([b76fc72](https://github.com/tro123N/morphe-patches/commit/b76fc724beebf0c06a1396787f8d14172caeadfd))
+* Routenkasten zeigt Route 1, zÃ¤hlt erst nach dem Laden; Blitzer-Pins in der Navigation grÃ¶ÃŸer ([b76fc72](https://github.com/tro123N/morphe-patches/commit/b76fc724beebf0c06a1396787f8d14172caeadfd))
 
 ## [2.26.2](https://github.com/tro123N/morphe-patches/compare/v2.26.1...v2.26.2) (2026-12-06)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * Gefahren nicht mehr an die Blitzer.de-Redaktion (nimmt nur Blitzer), Hotline entfernt ([87cfcaa](https://github.com/tro123N/morphe-patches/commit/87cfcaaf5537f81f891b1021311c60ab4d49c028))
 
 ## [2.26.1](https://github.com/tro123N/morphe-patches/compare/v2.26.0...v2.26.1) (2026-12-06)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * Maps' Tempolimit nicht mehr ohne Navigation erzwungen; Zustand von Maps' Tempolimit-Schild im Protokoll ([a09057d](https://github.com/tro123N/morphe-patches/commit/a09057d7589b9633a3bd064fec484c0cafd84dd9))
 
 ## [2.26.0](https://github.com/tro123N/morphe-patches/compare/v2.25.1...v2.26.0) (2026-12-06)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Google's own speed limit sign always on, OpenStreetMap sign off by default ([cf62e2c](https://github.com/tro123N/morphe-patches/commit/cf62e2ceabaf7e8f71e01007199b62a818e1bb01))
 
 ## [2.25.1](https://github.com/tro123N/morphe-patches/compare/v2.25.0...v2.25.1) (2026-12-06)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * Protokoll zeigt, wann Maps' Routen ankommen und was der Patch dabei tut ([1ac4cd4](https://github.com/tro123N/morphe-patches/commit/1ac4cd439f0e9c9b735ab3e8d86fabcbef1767c3))
 
 ## [2.25.0](https://github.com/tro123N/morphe-patches/compare/v2.24.0...v2.25.0) (2026-12-06)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Blitzer.de in bearinmind's Customization screen, OSM speed limit sign, OSM camera direction, test warning, update check, settings backup ([2e79a4c](https://github.com/tro123N/morphe-patches/commit/2e79a4c7f721e8164249b3c3b396ffc43309225f))
 
 ## [2.24.0](https://github.com/tro123N/morphe-patches/compare/v2.23.1...v2.24.0) (2026-12-05)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Höchstleistung holt mehr heraus – Energiesparmodus übergangen, Threads vorn, CPU-Hinweis ([dcaf87b](https://github.com/tro123N/morphe-patches/commit/dcaf87be9fcf2b5f616ef1dbcd8cf4d9278697f2))
+* HÃ¶chstleistung holt mehr heraus â€“ Energiesparmodus Ã¼bergangen, Threads vorn, CPU-Hinweis ([dcaf87b](https://github.com/tro123N/morphe-patches/commit/dcaf87be9fcf2b5f616ef1dbcd8cf4d9278697f2))
 
 ## [2.23.1](https://github.com/tro123N/morphe-patches/compare/v2.23.0...v2.23.1) (2026-12-05)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Pin-Infos öffnen die Blitzer.de-App an der Stelle, wenn sie Ortslinks annimmt ([d2f0ae4](https://github.com/tro123N/morphe-patches/commit/d2f0ae417ab3720511c666ac39aa59906ef6d659))
+* Pin-Infos Ã¶ffnen die Blitzer.de-App an der Stelle, wenn sie Ortslinks annimmt ([d2f0ae4](https://github.com/tro123N/morphe-patches/commit/d2f0ae417ab3720511c666ac39aa59906ef6d659))
 
 ## [2.23.0](https://github.com/tro123N/morphe-patches/compare/v2.22.4...v2.23.0) (2026-12-05)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Höchstleistung – 120 Hz immer an, Bildschirm auf höchster Rate, weniger Pins weit draußen ([09f53be](https://github.com/tro123N/morphe-patches/commit/09f53bef02cc8d7ed3432c62a454826345ac56f9))
+* HÃ¶chstleistung â€“ 120 Hz immer an, Bildschirm auf hÃ¶chster Rate, weniger Pins weit drauÃŸen ([09f53be](https://github.com/tro123N/morphe-patches/commit/09f53bef02cc8d7ed3432c62a454826345ac56f9))
 
 ## [2.22.4](https://github.com/tro123N/morphe-patches/compare/v2.22.3...v2.22.4) (2026-12-05)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Maps' runde Knöpfe rechts öffnen nie Pin-Infos ([c222d1f](https://github.com/tro123N/morphe-patches/commit/c222d1fbcc1b6e7e78604e21ced6ddc27676ba3c))
+* Maps' runde KnÃ¶pfe rechts Ã¶ffnen nie Pin-Infos ([c222d1f](https://github.com/tro123N/morphe-patches/commit/c222d1fbcc1b6e7e78604e21ced6ddc27676ba3c))
 
 ## [2.22.3](https://github.com/tro123N/morphe-patches/compare/v2.22.2...v2.22.3) (2026-12-05)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Tipp auf "Mein Standort" öffnet weit herausgezoomt keine Pin-Infos mehr ([8af3bd7](https://github.com/tro123N/morphe-patches/commit/8af3bd7bb37a6202c3cc0244a69ba5d51dc1105a))
+* Tipp auf "Mein Standort" Ã¶ffnet weit herausgezoomt keine Pin-Infos mehr ([8af3bd7](https://github.com/tro123N/morphe-patches/commit/8af3bd7bb37a6202c3cc0244a69ba5d51dc1105a))
 
 ## [2.22.2](https://github.com/tro123N/morphe-patches/compare/v2.22.1...v2.22.2) (2026-12-05)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Fahrmodus standardmäßig ohne extra Knopf – nur im Kästchen unter Aktionen ([6e63a80](https://github.com/tro123N/morphe-patches/commit/6e63a80181f8f4c7e60218bced8aebb6191cd074))
+* Fahrmodus standardmÃ¤ÃŸig ohne extra Knopf â€“ nur im KÃ¤stchen unter Aktionen ([6e63a80](https://github.com/tro123N/morphe-patches/commit/6e63a80181f8f4c7e60218bced8aebb6191cd074))
 
 ## [2.22.1](https://github.com/tro123N/morphe-patches/compare/v2.22.0...v2.22.1) (2026-12-05)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Melden auf der Autobahn nennt die Autobahn statt des nächsten Hauses ([1cae315](https://github.com/tro123N/morphe-patches/commit/1cae3151317ea22ba59a596ace1a6e91b6887753))
+* Melden auf der Autobahn nennt die Autobahn statt des nÃ¤chsten Hauses ([1cae315](https://github.com/tro123N/morphe-patches/commit/1cae3151317ea22ba59a596ace1a6e91b6887753))
 
 ## [2.22.0](https://github.com/tro123N/morphe-patches/compare/v2.21.0...v2.22.0) (2026-12-05)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* angetippte Route zählt, Einrichtungs-Assistent beim ersten Start ([35c7b5f](https://github.com/tro123N/morphe-patches/commit/35c7b5f1d553a4eb4f9c97c86495fb1716d648e6))
+* angetippte Route zÃ¤hlt, Einrichtungs-Assistent beim ersten Start ([35c7b5f](https://github.com/tro123N/morphe-patches/commit/35c7b5f1d553a4eb4f9c97c86495fb1716d648e6))
 
 ## [2.21.0](https://github.com/tro123N/morphe-patches/compare/v2.20.2...v2.21.0) (2026-12-05)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Karte/Kästchen/Warnen je Art, Gefahren auf einer Seite, echtes Neuladen, Fahrmodus-Linie und Mitführen robuster ([26e86dc](https://github.com/tro123N/morphe-patches/commit/26e86dc3bb974821b7ce487f6f670042095e3094))
+* Karte/KÃ¤stchen/Warnen je Art, Gefahren auf einer Seite, echtes Neuladen, Fahrmodus-Linie und MitfÃ¼hren robuster ([26e86dc](https://github.com/tro123N/morphe-patches/commit/26e86dc3bb974821b7ce487f6f670042095e3094))
 
 ## [2.20.2](https://github.com/tro123N/morphe-patches/compare/v2.20.1...v2.20.2) (2026-12-03)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* zweite Fehlerrunde – 46 kleine Fehler, Konflikte und Verbesserungen ([cdc993e](https://github.com/tro123N/morphe-patches/commit/cdc993e8eeb7c76364697227e4c4f13868bf09dc))
+* zweite Fehlerrunde â€“ 46 kleine Fehler, Konflikte und Verbesserungen ([cdc993e](https://github.com/tro123N/morphe-patches/commit/cdc993e8eeb7c76364697227e4c4f13868bf09dc))
 
 ## [2.20.1](https://github.com/tro123N/morphe-patches/compare/v2.20.0...v2.20.1) (2026-12-03)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Kästchen weicht Maps' halb hochgezogener Liste aus (darüber, sonst kurz ausgeblendet; Warnungen bleiben sichtbar) ([45c6b88](https://github.com/tro123N/morphe-patches/commit/45c6b886b29db7910938b7af1d7bab7862d8ddb5))
+* KÃ¤stchen weicht Maps' halb hochgezogener Liste aus (darÃ¼ber, sonst kurz ausgeblendet; Warnungen bleiben sichtbar) ([45c6b88](https://github.com/tro123N/morphe-patches/commit/45c6b886b29db7910938b7af1d7bab7862d8ddb5))
 
 ## [2.20.0](https://github.com/tro123N/morphe-patches/compare/v2.19.0...v2.20.0) (2026-12-03)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Kästchen so breit wie sein Inhalt (Warnung und Aktionen in voller Breite) ([063ed02](https://github.com/tro123N/morphe-patches/commit/063ed02e52559342c928cc070cd599f3bef163eb))
+* KÃ¤stchen so breit wie sein Inhalt (Warnung und Aktionen in voller Breite) ([063ed02](https://github.com/tro123N/morphe-patches/commit/063ed02e52559342c928cc070cd599f3bef163eb))
 
 ## [2.19.0](https://github.com/tro123N/morphe-patches/compare/v2.18.2...v2.19.0) (2026-12-03)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Follow öffentlich (wird aus Maps aufgerufen) ([82e7331](https://github.com/tro123N/morphe-patches/commit/82e7331852f342acf6464c4152dafc4eefd850ea))
+* Follow Ã¶ffentlich (wird aus Maps aufgerufen) ([82e7331](https://github.com/tro123N/morphe-patches/commit/82e7331852f342acf6464c4152dafc4eefd850ea))
 * FOLLOW-Konstante in Shared.kt ([4c20a04](https://github.com/tro123N/morphe-patches/commit/4c20a045079436322b4e5f31bc54b07b69d65cd8))
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Karte folgt im Fahrmodus über Maps' eigenes Tracking (Hook), kein Knopfdruck mehr ([f31d527](https://github.com/tro123N/morphe-patches/commit/f31d5274f3577cf98ab85c01242cc70a26054922))
+* Karte folgt im Fahrmodus Ã¼ber Maps' eigenes Tracking (Hook), kein Knopfdruck mehr ([f31d527](https://github.com/tro123N/morphe-patches/commit/f31d5274f3577cf98ab85c01242cc70a26054922))
 
 ## [2.18.2](https://github.com/tro123N/morphe-patches/compare/v2.18.1...v2.18.2) (2026-12-03)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* 41 Bugs und Konflikte behoben (Fahrmodus, Gegenrichtung, Waze, Ansage, Kästchen, Abschnittskontrolle, Diagnose) ([bfcd7ee](https://github.com/tro123N/morphe-patches/commit/bfcd7eee1a0dbe82cbb0cb51aef383eaa37169d2))
+* 41 Bugs und Konflikte behoben (Fahrmodus, Gegenrichtung, Waze, Ansage, KÃ¤stchen, Abschnittskontrolle, Diagnose) ([bfcd7ee](https://github.com/tro123N/morphe-patches/commit/bfcd7eee1a0dbe82cbb0cb51aef383eaa37169d2))
 
 ## [2.18.1](https://github.com/tro123N/morphe-patches/compare/v2.18.0...v2.18.1) (2026-12-03)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* stabilere Version – Bildschirm bleibt im Fahrmodus auch ohne Knopf/Kästchen an, kein Auto-Start durch springendes GPS, blaue Linie nicht mehr jede Sekunde neu gezeichnet, Gegenrichtungs-Filter endet unter 20 km/h ([84d40a6](https://github.com/tro123N/morphe-patches/commit/84d40a6c3519ee4755327f48cf8cd0e873d2e0ab))
+* stabilere Version â€“ Bildschirm bleibt im Fahrmodus auch ohne Knopf/KÃ¤stchen an, kein Auto-Start durch springendes GPS, blaue Linie nicht mehr jede Sekunde neu gezeichnet, Gegenrichtungs-Filter endet unter 20 km/h ([84d40a6](https://github.com/tro123N/morphe-patches/commit/84d40a6c3519ee4755327f48cf8cd0e873d2e0ab))
 
 ## [2.18.0](https://github.com/tro123N/morphe-patches/compare/v2.17.0...v2.18.0) (2026-12-03)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Kästchen zeigt alle Texte ganz (wächst nach unten), 🚗 im Kästchen bei Fahrmodus an; Fahrmodus standardmäßig aus ([9855244](https://github.com/tro123N/morphe-patches/commit/9855244a16dc3b4fab09793cfa3d9a160c15d03e))
+* KÃ¤stchen zeigt alle Texte ganz (wÃ¤chst nach unten), ðŸš— im KÃ¤stchen bei Fahrmodus an; Fahrmodus standardmÃ¤ÃŸig aus ([9855244](https://github.com/tro123N/morphe-patches/commit/9855244a16dc3b4fab09793cfa3d9a160c15d03e))
 
 ## [2.17.0](https://github.com/tro123N/morphe-patches/compare/v2.16.0...v2.17.0) (2026-12-03)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Fahrmodus automatisch ab 20 km/h oder per Knopf (einstellbar), Knopf auch im Kästchen, eingefärbte Meter vor Blitzern auf der blauen Linie, Karte folgt zuverlässiger ([2c18800](https://github.com/tro123N/morphe-patches/commit/2c18800c66c93ecdbf80ebf6cb7af4d76300cfce))
+* Fahrmodus automatisch ab 20 km/h oder per Knopf (einstellbar), Knopf auch im KÃ¤stchen, eingefÃ¤rbte Meter vor Blitzern auf der blauen Linie, Karte folgt zuverlÃ¤ssiger ([2c18800](https://github.com/tro123N/morphe-patches/commit/2c18800c66c93ecdbf80ebf6cb7af4d76300cfce))
 
 ## [2.16.0](https://github.com/tro123N/morphe-patches/compare/v2.15.0...v2.16.0) (2026-12-03)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Blitzer der Gegenrichtung weglassen (ab 20 km/h, mit und ohne Route; abschaltbar) ([b611940](https://github.com/tro123N/morphe-patches/commit/b6119402cd3e49f36d6b96ae626c2ca1b5484074))
 
 ## [2.15.0](https://github.com/tro123N/morphe-patches/compare/v2.14.0...v2.15.0) (2026-12-03)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Hinweis beim Sprachwechsel – Maps neu starten ([1c33e4e](https://github.com/tro123N/morphe-patches/commit/1c33e4e4ffee0e5e030fe3d8282795178c308f9d))
+* Hinweis beim Sprachwechsel â€“ Maps neu starten ([1c33e4e](https://github.com/tro123N/morphe-patches/commit/1c33e4e4ffee0e5e030fe3d8282795178c308f9d))
 
 ## [2.14.0](https://github.com/tro123N/morphe-patches/compare/v2.13.0...v2.14.0) (2026-12-03)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Französisch überall (Kästchen, Warnungen, Ansage mit französischer Stimme); Fahrmodus-Knopf standardmäßig aus ([59bf51d](https://github.com/tro123N/morphe-patches/commit/59bf51d0ce9834fdcb6e6ce1dbadefd71ac8ebe6))
+* FranzÃ¶sisch Ã¼berall (KÃ¤stchen, Warnungen, Ansage mit franzÃ¶sischer Stimme); Fahrmodus-Knopf standardmÃ¤ÃŸig aus ([59bf51d](https://github.com/tro123N/morphe-patches/commit/59bf51d0ce9834fdcb6e6ce1dbadefd71ac8ebe6))
 
 ## [2.13.0](https://github.com/tro123N/morphe-patches/compare/v2.12.0...v2.13.0) (2026-12-02)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Fahrmodus ohne Route – warnt auf dem Weg, den du wahrscheinlich fährst; Französisch vollständig; README neu ([bbbcc19](https://github.com/tro123N/morphe-patches/commit/bbbcc198d18ec26192c75ae1f4ed20d405dcc7ca))
+* Fahrmodus ohne Route â€“ warnt auf dem Weg, den du wahrscheinlich fÃ¤hrst; FranzÃ¶sisch vollstÃ¤ndig; README neu ([bbbcc19](https://github.com/tro123N/morphe-patches/commit/bbbcc198d18ec26192c75ae1f4ed20d405dcc7ca))
 
 ## [2.12.0](https://github.com/tro123N/morphe-patches/compare/v2.11.2...v2.12.0) (2026-12-02)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Aktualisieren klappt zuverlässig, Pins verschwinden nicht mehr; Einstellungen auch auf Französisch ([93e2b26](https://github.com/tro123N/morphe-patches/commit/93e2b26f555aa8ab9db8819ac089695a2d3de7f2))
+* Aktualisieren klappt zuverlÃ¤ssig, Pins verschwinden nicht mehr; Einstellungen auch auf FranzÃ¶sisch ([93e2b26](https://github.com/tro123N/morphe-patches/commit/93e2b26f555aa8ab9db8819ac089695a2d3de7f2))
 
 ## [2.11.2](https://github.com/tro123N/morphe-patches/compare/v2.11.1...v2.11.2) (2026-12-02)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Bildrate in der Navigation – Kästchen bleibt ruhig, Messung und Ursache in der Diagnose ([5122066](https://github.com/tro123N/morphe-patches/commit/5122066d7d2822527d2833c3ab097c0c4ecf5763))
+* Bildrate in der Navigation â€“ KÃ¤stchen bleibt ruhig, Messung und Ursache in der Diagnose ([5122066](https://github.com/tro123N/morphe-patches/commit/5122066d7d2822527d2833c3ab097c0c4ecf5763))
 
 ## [2.11.1](https://github.com/tro123N/morphe-patches/compare/v2.11.0...v2.11.1) (2026-12-02)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * kein Ruckeln mehr in der Navigation ([2ab30c1](https://github.com/tro123N/morphe-patches/commit/2ab30c1400e7be50541572e5354aae7752ef508d))
 
 ## [2.11.0](https://github.com/tro123N/morphe-patches/compare/v2.10.1...v2.11.0) (2026-12-02)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Vibrationswarnung bei Bildschirm aus, schlaueres Kästchen, keine Sperrung ohne Route ([3999db8](https://github.com/tro123N/morphe-patches/commit/3999db8ce3197a3b5ebab00a1282860987b86cab))
+* Vibrationswarnung bei Bildschirm aus, schlaueres KÃ¤stchen, keine Sperrung ohne Route ([3999db8](https://github.com/tro123N/morphe-patches/commit/3999db8ce3197a3b5ebab00a1282860987b86cab))
 
 ## [2.10.1](https://github.com/tro123N/morphe-patches/compare/v2.10.0...v2.10.1) (2026-12-02)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* „Hier melden“ erscheint im Kästchen oben rechts statt am Finger ([5f5620c](https://github.com/tro123N/morphe-patches/commit/5f5620c0135ae2ba89503c4fd27798b64153f9fc))
+* â€žHier meldenâ€œ erscheint im KÃ¤stchen oben rechts statt am Finger ([5f5620c](https://github.com/tro123N/morphe-patches/commit/5f5620c0135ae2ba89503c4fd27798b64153f9fc))
 
 ## [2.10.0](https://github.com/tro123N/morphe-patches/compare/v2.9.0...v2.10.0) (2026-12-02)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Einstellung „Melden über“ – WhatsApp oder Telegram als Standard ([df479ac](https://github.com/tro123N/morphe-patches/commit/df479ac53adfa9294f6a43576ceb58387055910f))
+* Einstellung â€žMelden Ã¼berâ€œ â€“ WhatsApp oder Telegram als Standard ([df479ac](https://github.com/tro123N/morphe-patches/commit/df479ac53adfa9294f6a43576ceb58387055910f))
 
 ## [2.9.0](https://github.com/tro123N/morphe-patches/compare/v2.8.5...v2.9.0) (2026-12-02)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Melden direkt aus Maps – auf der Karte gedrückt halten, „Hier melden“ ([c80c2be](https://github.com/tro123N/morphe-patches/commit/c80c2bece587c444920430299871aa33e3c50387))
+* Melden direkt aus Maps â€“ auf der Karte gedrÃ¼ckt halten, â€žHier meldenâ€œ ([c80c2be](https://github.com/tro123N/morphe-patches/commit/c80c2bece587c444920430299871aa33e3c50387))
 
 ## [2.8.5](https://github.com/tro123N/morphe-patches/compare/v2.8.4...v2.8.5) (2026-12-02)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Sperrungen nur noch per Knopf, Knopf nur mit Route, grüner Punkt nur wenn wirklich aktuell ([55df01f](https://github.com/tro123N/morphe-patches/commit/55df01f8535e0aa1c9dde46829498d398f418938))
+* Sperrungen nur noch per Knopf, Knopf nur mit Route, grÃ¼ner Punkt nur wenn wirklich aktuell ([55df01f](https://github.com/tro123N/morphe-patches/commit/55df01f8535e0aa1c9dde46829498d398f418938))
 
 ## [2.8.4](https://github.com/tro123N/morphe-patches/compare/v2.8.3...v2.8.4) (2026-12-02)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* „Sperrung umfahren“ in der Navigation, Pins antippen zeigt Infos, Kästchen wieder dunkel ([bf08698](https://github.com/tro123N/morphe-patches/commit/bf08698c0db394f106439664602fd2774d3b688f))
-* Navigation neu starten nur über Maps' eigenen Navigationslink ([6b8b50b](https://github.com/tro123N/morphe-patches/commit/6b8b50b82bf7c0ed1c0bd46f4822b3694be90996))
+* â€žSperrung umfahrenâ€œ in der Navigation, Pins antippen zeigt Infos, KÃ¤stchen wieder dunkel ([bf08698](https://github.com/tro123N/morphe-patches/commit/bf08698c0db394f106439664602fd2774d3b688f))
+* Navigation neu starten nur Ã¼ber Maps' eigenen Navigationslink ([6b8b50b](https://github.com/tro123N/morphe-patches/commit/6b8b50b82bf7c0ed1c0bd46f4822b3694be90996))
 
 ## [2.8.3](https://github.com/tro123N/morphe-patches/compare/v2.8.2...v2.8.3) (2026-12-01)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Kästchen kann Maps nie abstürzen lassen (Fehler werden nur protokolliert) ([8f6ef32](https://github.com/tro123N/morphe-patches/commit/8f6ef32bad975ee0b56c277325615fc09f0efd10))
+* KÃ¤stchen kann Maps nie abstÃ¼rzen lassen (Fehler werden nur protokolliert) ([8f6ef32](https://github.com/tro123N/morphe-patches/commit/8f6ef32bad975ee0b56c277325615fc09f0efd10))
 
 ## [2.8.2](https://github.com/tro123N/morphe-patches/compare/v2.8.1...v2.8.2) (2026-12-01)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Kästchen – „Nächstes: 📷 50 in 4,2 km“ passt in eine Zeile, „dann noch 2“ ([093fd84](https://github.com/tro123N/morphe-patches/commit/093fd8406a83255df6ec188cd98b78789f19fa77))
+* KÃ¤stchen â€“ â€žNÃ¤chstes: ðŸ“· 50 in 4,2 kmâ€œ passt in eine Zeile, â€ždann noch 2â€œ ([093fd84](https://github.com/tro123N/morphe-patches/commit/093fd8406a83255df6ec188cd98b78789f19fa77))
 
 ## [2.8.1](https://github.com/tro123N/morphe-patches/compare/v2.8.0...v2.8.1) (2026-12-01)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Kästchen zeigt Waze-Meldungen blau statt Toast, Baustellen getrennt, „Kästchen“ in den Einstellungen ([1df5966](https://github.com/tro123N/morphe-patches/commit/1df5966afad6dd1a2dec3761e9078b72e10feac9))
+* KÃ¤stchen zeigt Waze-Meldungen blau statt Toast, Baustellen getrennt, â€žKÃ¤stchenâ€œ in den Einstellungen ([1df5966](https://github.com/tro123N/morphe-patches/commit/1df5966afad6dd1a2dec3761e9078b72e10feac9))
 
 ## [2.8.0](https://github.com/tro123N/morphe-patches/compare/v2.7.1...v2.8.0) (2026-12-01)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* neues Kästchen – feste Breite, Aktionen per Tippen, „Als Nächstes“, hell/dunkel wie Maps ([1ac6e97](https://github.com/tro123N/morphe-patches/commit/1ac6e975e420f0ef8644cdeaf79fa1980a766388))
+* neues KÃ¤stchen â€“ feste Breite, Aktionen per Tippen, â€žAls NÃ¤chstesâ€œ, hell/dunkel wie Maps ([1ac6e97](https://github.com/tro123N/morphe-patches/commit/1ac6e975e420f0ef8644cdeaf79fa1980a766388))
 
 ## [2.7.1](https://github.com/tro123N/morphe-patches/compare/v2.7.0...v2.7.1) (2026-12-01)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Kästchen verschwindet, wenn eine Seite von Maps über der Karte liegt (Einstellungen, Suche) ([b181e6e](https://github.com/tro123N/morphe-patches/commit/b181e6e9ace5ac9fd37d8226a8d1fab475e0141b))
+* KÃ¤stchen verschwindet, wenn eine Seite von Maps Ã¼ber der Karte liegt (Einstellungen, Suche) ([b181e6e](https://github.com/tro123N/morphe-patches/commit/b181e6e9ace5ac9fd37d8226a8d1fab475e0141b))
 
 ## [2.7.0](https://github.com/tro123N/morphe-patches/compare/v2.6.0...v2.7.0) (2026-12-01)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Knopf „Sperrung umfahren“ im Kästchen, wenn auf der gewählten Route eine Sperrung liegt ([d62daf9](https://github.com/tro123N/morphe-patches/commit/d62daf922bbb44fa4ff23139e61aebbfac30a737))
+* Knopf â€žSperrung umfahrenâ€œ im KÃ¤stchen, wenn auf der gewÃ¤hlten Route eine Sperrung liegt ([d62daf9](https://github.com/tro123N/morphe-patches/commit/d62daf922bbb44fa4ff23139e61aebbfac30a737))
 
 ## [2.6.0](https://github.com/tro123N/morphe-patches/compare/v2.5.0...v2.6.0) (2026-12-01)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Sperrungs-Linien in der Karte selbst (wie Blitzer.de: rot, hellrote Mitte), kein Wackeln mehr ([21e5516](https://github.com/tro123N/morphe-patches/commit/21e551615dc2af6e30b3183d5605f113796319a7))
 
 ## [2.5.0](https://github.com/tro123N/morphe-patches/compare/v2.4.1...v2.5.0) (2026-12-01)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Sperrungs-Linien selbst über die Karte zeichnen; bearinminds Waze komplett aus; Waze ganz ausschalten ([8e8d00b](https://github.com/tro123N/morphe-patches/commit/8e8d00bc5c0d64f3babb2682d297ed063b7c313e))
+* Sperrungs-Linien selbst Ã¼ber die Karte zeichnen; bearinminds Waze komplett aus; Waze ganz ausschalten ([8e8d00b](https://github.com/tro123N/morphe-patches/commit/8e8d00bc5c0d64f3babb2682d297ed063b7c313e))
 
 ## [2.4.1](https://github.com/tro123N/morphe-patches/compare/v2.4.0...v2.4.1) (2026-12-01)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Waze-Einstellungen wirken (alle Meldungsarten, Status, Übernahme von bearinminds Anzeige) ([8623b28](https://github.com/tro123N/morphe-patches/commit/8623b289a83a2f6277fca38e55f859f37df36ce0))
+* Waze-Einstellungen wirken (alle Meldungsarten, Status, Ãœbernahme von bearinminds Anzeige) ([8623b28](https://github.com/tro123N/morphe-patches/commit/8623b289a83a2f6277fca38e55f859f37df36ce0))
 
 ## [2.4.0](https://github.com/tro123N/morphe-patches/compare/v2.3.5...v2.4.0) (2026-12-01)
 
-### ✨ New Features
+### âœ¨ New Features
 
-* Blitzer in der Navigation selbst über die Karte zeichnen (bleiben beim Rauszoomen sichtbar) ([6115e8a](https://github.com/tro123N/morphe-patches/commit/6115e8a02d627f8c1748df64b3fc651b32f36557))
+* Blitzer in der Navigation selbst Ã¼ber die Karte zeichnen (bleiben beim Rauszoomen sichtbar) ([6115e8a](https://github.com/tro123N/morphe-patches/commit/6115e8a02d627f8c1748df64b3fc651b32f36557))
 
 ## [2.3.5](https://github.com/tro123N/morphe-patches/compare/v2.3.4...v2.3.5) (2026-12-01)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Pins in der Navigation auch unterhalb der Gebäude-Zoomstufe ([b99bc24](https://github.com/tro123N/morphe-patches/commit/b99bc24c69b1ad94211580b7e70b823a07346139))
-
-## [2.3.4](https://github.com/tro123N/morphe-patches/compare/v2.3.3...v2.3.4) (2026-12-01)
-
-### 🐛 Bug Fixes
-
-* Release mit Navigations-Pins und kleinem Kästchen neu auslösen ([a13139b](https://github.com/tro123N/morphe-patches/commit/a13139b15aefb21b51aa7ee65580a1c301ba8933))
-* Sichtbarkeitsfilter der Navigation über Guavas Function finden ([af00009](https://github.com/tro123N/morphe-patches/commit/af000092b530aaace4bcc3d88edd3ab8c54f27a2))
+* Pins in der Navigation auch unterhalb der GebÃ¤ude-Zoomstufe ([b99bc24](https://github.com/tro123N/morphe-patches/commit/b99bc24c69b1ad94211580b7e70b823a07346139))
 
 ## [2.3.4](https://github.com/tro123N/morphe-patches/compare/v2.3.3...v2.3.4) (2026-12-01)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Sichtbarkeitsfilter der Navigation über Guavas Function finden ([af00009](https://github.com/tro123N/morphe-patches/commit/af000092b530aaace4bcc3d88edd3ab8c54f27a2))
+* Release mit Navigations-Pins und kleinem KÃ¤stchen neu auslÃ¶sen ([a13139b](https://github.com/tro123N/morphe-patches/commit/a13139b15aefb21b51aa7ee65580a1c301ba8933))
+* Sichtbarkeitsfilter der Navigation Ã¼ber Guavas Function finden ([af00009](https://github.com/tro123N/morphe-patches/commit/af000092b530aaace4bcc3d88edd3ab8c54f27a2))
+
+## [2.3.4](https://github.com/tro123N/morphe-patches/compare/v2.3.3...v2.3.4) (2026-12-01)
+
+### ðŸ› Bug Fixes
+
+* Sichtbarkeitsfilter der Navigation Ã¼ber Guavas Function finden ([af00009](https://github.com/tro123N/morphe-patches/commit/af000092b530aaace4bcc3d88edd3ab8c54f27a2))
 
 ## [2.3.3](https://github.com/tro123N/morphe-patches/compare/v2.3.2...v2.3.3) (2026-12-01)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
-* Pins bleiben in der Navigation beim Rauszoomen, Kästchen wird nach 5 s wieder klein ([828081c](https://github.com/tro123N/morphe-patches/commit/828081c356d4386657326eb8e69171fc0c50f0c5))
+* Pins bleiben in der Navigation beim Rauszoomen, KÃ¤stchen wird nach 5 s wieder klein ([828081c](https://github.com/tro123N/morphe-patches/commit/828081c356d4386657326eb8e69171fc0c50f0c5))
 
 ## [2.3.2](https://github.com/tro123N/morphe-patches/compare/v2.3.1...v2.3.2) (2026-12-01)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * **pins:** while navigating, Maps' places are asked per tile at the camera's zoom ([d2edb17](https://github.com/tro123N/morphe-patches/commit/d2edb17d6c305ea51a79fb494c9c810757ee0155))
 
 ## [2.3.1](https://github.com/tro123N/morphe-patches/compare/v2.3.0...v2.3.1) (2026-12-01)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * pins stay behind place sheets and in navigation's route style; details sheet; camera-only vibration; crash notes ([83c457b](https://github.com/tro123N/morphe-patches/commit/83c457b8ee459c1366596c24ff49ab885f01f96d))
 * **pins:** find navigation's route style setter by how the generator reads it ([b21529c](https://github.com/tro123N/morphe-patches/commit/b21529cca232a42eb3b5c1ee79989d2780c7705f))
 
 ## [2.3.0](https://github.com/tro123N/morphe-patches/compare/v2.2.0...v2.3.0) (2026-12-01)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **card:** a new warning spreads the card across the screen for 5 seconds, then back to its corner; a tap makes it big or small ([20c2041](https://github.com/tro123N/morphe-patches/commit/20c2041911069932448a775dd52e68b6fb7f329d))
-* **card:** a refresh button at the bottom left that turns while what the screen shows downloads again, then ✓ with the time ([db62940](https://github.com/tro123N/morphe-patches/commit/db62940af102d856c1917b110551b6aab008634d))
+* **card:** a refresh button at the bottom left that turns while what the screen shows downloads again, then âœ“ with the time ([db62940](https://github.com/tro123N/morphe-patches/commit/db62940af102d856c1917b110551b6aab008634d))
 
 ## [2.2.0](https://github.com/tro123N/morphe-patches/compare/v2.1.1...v2.2.0) (2026-12-01)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * a recording for troubleshooting; the card grows and shrinks smoothly from its corner ([d74d159](https://github.com/tro123N/morphe-patches/commit/d74d159b29355a8542a0870ea90cffc4859cb74b))
 
 ## [2.1.1](https://github.com/tro123N/morphe-patches/compare/v2.1.0...v2.1.1) (2026-12-01)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * no stutter while navigating, a card that folds and clears, settings by feature with a search ([144c096](https://github.com/tro123N/morphe-patches/commit/144c096ff5542f9d215e7390548f839420514de9))
 
 ## [2.1.0](https://github.com/tro123N/morphe-patches/compare/v2.0.0...v2.1.0) (2026-12-01)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Blitzer.de on bearinmind's Waze & external data source page, with Waze's alerts only through Blitzer.de ([eb365ab](https://github.com/tro123N/morphe-patches/commit/eb365ab0cf6e8c73d59c596cee3fb741e4e10265))
 
 ## [2.0.0](https://github.com/tro123N/morphe-patches/compare/v1.17.0...v2.0.0) (2026-11-30)
 
-### ⚠ BREAKING CHANGES
+### âš  BREAKING CHANGES
 
 * only the Blitzer.de Morphe patch is left in this bundle.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * closure days in German time; tests never go online ([2d9a1a5](https://github.com/tro123N/morphe-patches/commit/2d9a1a57ee260e2f289b90ce8202337ac29f5a0e))
 * Maps' directions builder may call the pass-through iterator stub (IllegalAccessError) ([9055e87](https://github.com/tro123N/morphe-patches/commit/9055e875a4bc04a100e81e7c0e08ee97989bfe04))
 * start hook in the onCreate Maps' Application inherits; settings say what this Maps version lacks ([46e93cb](https://github.com/tro123N/morphe-patches/commit/46e93cb19bb2f0a195ce969c77302c14aedf2975))
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Blitzer.de Morphe patch, on its own for every Maps version ([18f0e66](https://github.com/tro123N/morphe-patches/commit/18f0e664bc28d12f1b466dafbedec81575e72d13))
 * Diagnose tells hooks in use from hooks only built in; reasons on one line ([9200fb4](https://github.com/tro123N/morphe-patches/commit/9200fb47d7b9dfd0908a5ced1580f306409a017b))
@@ -730,169 +730,169 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [1.17.0](https://github.com/tro123N/morphe-patches/compare/v1.16.0...v1.17.0) (2026-11-30)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** Blitzer.de's settings in a clear order ([8a82eb4](https://github.com/tro123N/morphe-patches/commit/8a82eb45febd05a7040331f4b4c140044c7a736b))
 
 ## [1.16.0](https://github.com/tro123N/morphe-patches/compare/v1.15.0...v1.16.0) (2026-11-30)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** Waze's alerts beside Blitzer.de, marked blue ([fb68b66](https://github.com/tro123N/morphe-patches/commit/fb68b66c4893fb6bddd99951a76dfd7b44a58922))
 
 ## [1.15.0](https://github.com/tro123N/morphe-patches/compare/v1.14.0...v1.15.0) (2026-11-30)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** a tapped Blitzer.de pin says when it was reported ([5ce818e](https://github.com/tro123N/morphe-patches/commit/5ce818e0c6490b56a33d6d5aebe210c9704ebef2))
 * **maps:** one card at the top right for Blitzer.de ([4c815c2](https://github.com/tro123N/morphe-patches/commit/4c815c22cfe6174ee90b73a1b53c9cc3ca8d0fbe))
 
 ## [1.15.0](https://github.com/tro123N/morphe-patches/compare/v1.14.0...v1.15.0) (2026-11-30)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** one card at the top right for Blitzer.de ([4c815c2](https://github.com/tro123N/morphe-patches/commit/4c815c22cfe6174ee90b73a1b53c9cc3ca8d0fbe))
 
 ## [1.14.0](https://github.com/tro123N/morphe-patches/compare/v1.13.0...v1.14.0) (2026-11-30)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** closures avoided for real, warnings for the route you are on ([d319965](https://github.com/tro123N/morphe-patches/commit/d3199658e4a6900408311c2dd71bf2d1ab6331d2))
 
 ## [1.13.0](https://github.com/tro123N/morphe-patches/compare/v1.12.0...v1.13.0) (2026-11-30)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** Blitzer.de in real time, what the map shows first ([c0928c8](https://github.com/tro123N/morphe-patches/commit/c0928c89a0afe7d2a1125a3d8286e817d32df230))
 
 ## [1.12.0](https://github.com/tro123N/morphe-patches/compare/v1.11.0...v1.12.0) (2026-11-30)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** Blitzer.de's closures as red lines on the map ([47235ab](https://github.com/tro123N/morphe-patches/commit/47235ab2647a1a0604a483d970d91de67b711fcf))
 
 ## [1.11.0](https://github.com/tro123N/morphe-patches/compare/v1.10.1...v1.11.0) (2026-11-30)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** routes steer around Blitzer.de's closures; pins far out by default ([64b4a78](https://github.com/tro123N/morphe-patches/commit/64b4a78c2c0f72336832d3a39b136618e7dfe879))
 
 ## [1.10.1](https://github.com/tro123N/morphe-patches/compare/v1.10.0...v1.10.1) (2026-11-30)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * **maps:** roadworks and closures load with the cameras of each area ([b78ecca](https://github.com/tro123N/morphe-patches/commit/b78eccae512e5cf191712d5dd2bca689c11751bf))
 
 ## [1.10.0](https://github.com/tro123N/morphe-patches/compare/v1.9.2...v1.10.0) (2026-11-30)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** Blitzer.de's symbols - the speed limit in the pin, closure details ([b5542b8](https://github.com/tro123N/morphe-patches/commit/b5542b8800743e5eb9a35a4a2b27f224a8bd1340))
 
 ## [1.9.2](https://github.com/tro123N/morphe-patches/compare/v1.9.1...v1.9.2) (2026-11-30)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * **maps:** status tells when a busy spot is still grouped ([fe04691](https://github.com/tro123N/morphe-patches/commit/fe04691e02d33a030600ada94423b238a28ee7b9))
 
 ## [1.9.1](https://github.com/tro123N/morphe-patches/compare/v1.9.0...v1.9.1) (2026-11-29)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * **maps:** Blitzer.de's grouped points - mobile cameras and closures load ([9640fff](https://github.com/tro123N/morphe-patches/commit/9640fff2cca86552c6f37580715428354c73ba43))
 
 ## [1.9.0](https://github.com/tro123N/morphe-patches/compare/v1.8.1...v1.9.0) (2026-11-29)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** Blitzer.de as in its app - everything, zoomed out too, live ([bc8247d](https://github.com/tro123N/morphe-patches/commit/bc8247df145ef5e8070ae94d734425bee2a4e383))
 
 ## [1.8.1](https://github.com/tro123N/morphe-patches/compare/v1.8.0...v1.8.1) (2026-11-29)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * **maps:** own route colour drew a gap before the camera ([f57e928](https://github.com/tro123N/morphe-patches/commit/f57e9283477093e7ae0abcc8223762fbc12e6ddb))
 
 ## [1.8.0](https://github.com/tro123N/morphe-patches/compare/v1.7.1...v1.8.0) (2026-11-29)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** camera pins visible further out, route ahead always fresh ([a0f4086](https://github.com/tro123N/morphe-patches/commit/a0f4086ce99a65d511823876d3ff701e242bc3ac))
 
 ## [1.7.1](https://github.com/tro123N/morphe-patches/compare/v1.7.0...v1.7.1) (2026-11-29)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * **maps:** own route colours drew a gap; button symbol clipped ([e79a048](https://github.com/tro123N/morphe-patches/commit/e79a04880e06a02d2075b379d38fcee406465f3c))
 
 ## [1.7.0](https://github.com/tro123N/morphe-patches/compare/v1.6.1...v1.7.0) (2026-11-29)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** "search this area" as its own button ([1762d11](https://github.com/tro123N/morphe-patches/commit/1762d1158d6ef485358dcdf119c6122d5b20a9e4))
 
 ## [1.6.1](https://github.com/tro123N/morphe-patches/compare/v1.6.0...v1.6.1) (2026-11-29)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * **maps:** route colour hook found nothing (opcode names) ([fe8575e](https://github.com/tro123N/morphe-patches/commit/fe8575e2b8c172c12c7960ab7ae7d87c29e566e9))
 
 ## [1.6.0](https://github.com/tro123N/morphe-patches/compare/v1.5.0...v1.6.0) (2026-11-29)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** purple route before cameras, Blitzer button top right, tidier settings ([77a8978](https://github.com/tro123N/morphe-patches/commit/77a89787b6e6397f2cef40ea31b359875fc73862))
 
 ## [1.5.0](https://github.com/tro123N/morphe-patches/compare/v1.4.0...v1.5.0) (2026-11-29)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** colour the last metres before a camera on Maps' own route line ([f1e1841](https://github.com/tro123N/morphe-patches/commit/f1e1841c4d76abd48923667c07b27bd0bc1d4763))
 
 ## [1.4.0](https://github.com/tro123N/morphe-patches/compare/v1.3.0...v1.4.0) (2026-11-29)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** Blitzer.de badge with the distance, coloured last metres, unified symbols ([7a136c0](https://github.com/tro123N/morphe-patches/commit/7a136c0d5c05df9bf79ce56ab571f925e8d6ab19))
 
 ## [1.3.0](https://github.com/tro123N/morphe-patches/compare/v1.2.0...v1.3.0) (2026-11-29)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** Blitzer.de gets its own page and everything of the Blitzer.de app ([1be0d64](https://github.com/tro123N/morphe-patches/commit/1be0d64b463d6d80b8d469e429ed1c5826061816))
 
 ## [1.2.0](https://github.com/tro123N/morphe-patches/compare/v1.1.0...v1.2.0) (2026-11-29)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** Blitzer.de pins at searched places, screen edge flash ([8a5bd1c](https://github.com/tro123N/morphe-patches/commit/8a5bd1cbeadd0c96c3cc007aa3df3251991d5822))
 * **maps:** Blitzer.de warns ahead on the route with a countdown card ([5194524](https://github.com/tro123N/morphe-patches/commit/51945247c3a690fb62ebfb95e30366b685c77e81))
 
 ## [1.1.0](https://github.com/tro123N/morphe-patches/compare/v1.0.2...v1.1.0) (2026-11-29)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * **maps:** Blitzer.de follows the map, refreshes every 5 minutes, adds filters ([f43b969](https://github.com/tro123N/morphe-patches/commit/f43b96986736cfa4acbb2c67133329d5a2c49ea7))
 
 ## [1.0.2](https://github.com/tro123N/morphe-patches/compare/v1.0.1...v1.0.2) (2026-11-29)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * **maps:** Blitzer.de reads blitzer.de's new map API ([25452ba](https://github.com/tro123N/morphe-patches/commit/25452ba2a9044c687e8541e5011f900a6a0cabee))
 
 ## [1.0.1](https://github.com/tro123N/morphe-patches/compare/v1.0.0...v1.0.1) (2026-11-29)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * **maps:** Blitzer.de tries several Atudo addresses and shows why a download failed ([c5be0e9](https://github.com/tro123N/morphe-patches/commit/c5be0e9cb1135c45c6326c21a38859fde62d4a27))
 
 ## 1.0.0 (2026-11-29)
 
-### ⚠ BREAKING CHANGES
+### âš  BREAKING CHANGES
 
 * the Customization screen is reorganised into sections, each with its own page, and the account sheet gains a Waze Features row; together with the new Waze patches the bundle is no longer a Google Maps-only source.
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * 120 refresh rate now keeps navigation smooth ([f323173](https://github.com/tro123N/morphe-patches/commit/f32317373b574bbe89eb45964bac18c5addb0090))
 * account picture stays round inside its ring ([54b9f9f](https://github.com/tro123N/morphe-patches/commit/54b9f9f745783799483c09fa968778ad32f97d9c))
@@ -1311,7 +1311,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 * xiaomi weather asks before using xiaomi's weather server ([fd876c4](https://github.com/tro123N/morphe-patches/commit/fd876c4e24a75c075923f3d4dd4257028d742f81))
 * Your Timeline opens the on-phone Timeline in microG Maps; issue [#73](https://github.com/tro123N/morphe-patches/issues/73) ([0a70729](https://github.com/tro123N/morphe-patches/commit/0a707297e4f2ed5bdc54aac5e6cdd9f47da6a566))
 
-### ✨ New Features
+### âœ¨ New Features
 
 * add 120 hz refresh rate toggle ([cf4ee62](https://github.com/tro123N/morphe-patches/commit/cf4ee6245cef8e99ee74f5f9f400f468a963b032))
 * add hide ai toggle (know before you go & gemini review summaries) ([efc79d7](https://github.com/tro123N/morphe-patches/commit/efc79d71a2fe72b581724a0c54e120024934cc9c))
@@ -1352,7 +1352,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.10.3](https://github.com/bearinmindcat/morphe-patches/compare/v2.10.2...v2.10.3) (2026-11-28)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * samsung contacts groups work on non-galaxy phones ([f0f0f87](https://github.com/bearinmindcat/morphe-patches/commit/f0f0f877a21a50dccaa6374ecf205705eb9a0b56))
 * samsung contacts keeps phone-storage contacts when an account is added or removed ([89ff196](https://github.com/bearinmindcat/morphe-patches/commit/89ff19660765fe330dd1e973e1b94edf784dbfb9))
@@ -1361,7 +1361,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.10.2](https://github.com/bearinmindcat/morphe-patches/compare/v2.10.1...v2.10.2) (2026-11-27)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add pixel launcher icon packs ([b5049b4](https://github.com/bearinmindcat/morphe-patches/commit/b5049b41e4f3902dea598852832b4db552292dfa))
 * alltrails sends no analytics, attribution, crash reports or session replays ([64884c4](https://github.com/bearinmindcat/morphe-patches/commit/64884c40ff09e9428830dd13a3bf2d47cb983101))
@@ -1427,7 +1427,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.10.1](https://github.com/bearinmindcat/morphe-patches/compare/v2.10.0...v2.10.1) (2026-11-27)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * microg gmail and photos can install under a package name of your choice; issue [#244](https://github.com/bearinmindcat/morphe-patches/issues/244) ([d925b9d](https://github.com/bearinmindcat/morphe-patches/commit/d925b9dcec248cf76cdf792e3dc50f139e942ad5))
 * microg gmail syncs google accounts in the background; issue [#216](https://github.com/bearinmindcat/morphe-patches/issues/216) ([7921914](https://github.com/bearinmindcat/morphe-patches/commit/7921914740f99d976678ea4a13d2c751cb21c7d3))
@@ -1440,7 +1440,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.10.0](https://github.com/bearinmindcat/morphe-patches/compare/v2.9.11...v2.10.0) (2026-11-16)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * maps can start waze in the background; issue [#207](https://github.com/bearinmindcat/morphe-patches/issues/207) ([4fef234](https://github.com/bearinmindcat/morphe-patches/commit/4fef234f82da283ba182bd5515294560032ffca0))
 * maps keeps the app language you chose; issue [#198](https://github.com/bearinmindcat/morphe-patches/issues/198) ([86cf429](https://github.com/bearinmindcat/morphe-patches/commit/86cf4291b01f072be13055b9543e7337e2f6aca6))
@@ -1461,13 +1461,13 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 * samsung voice recorder runs on android 13; issue [#204](https://github.com/bearinmindcat/morphe-patches/issues/204) ([5d82bc7](https://github.com/bearinmindcat/morphe-patches/commit/5d82bc7eb1048666bd68802256ab5c9bf2e4d1ec))
 * waze can be started in the background by maps; issue [#207](https://github.com/bearinmindcat/morphe-patches/issues/207) ([b1de6b9](https://github.com/bearinmindcat/morphe-patches/commit/b1de6b9d78cd23fec1a61281961eef2c203d9327))
 
-### ✨ New Features
+### âœ¨ New Features
 
 * samsung apps run on android 13 (one hand operation+ first); issue [#204](https://github.com/bearinmindcat/morphe-patches/issues/204) ([70dd864](https://github.com/bearinmindcat/morphe-patches/commit/70dd864e0495ea1b7777c0a0e193969496ba533a))
 
 ## [2.9.11](https://github.com/bearinmindcat/morphe-patches/compare/v2.9.10...v2.9.11) (2026-11-15)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * maps hide ai also hides place ai summaries and the ask button; issue [#199](https://github.com/bearinmindcat/morphe-patches/issues/199) ([850b2aa](https://github.com/bearinmindcat/morphe-patches/commit/850b2aa84cfaba304dc5c994e54144150661345f))
 * maps hide ai hides the ask maps button again; issue [#203](https://github.com/bearinmindcat/morphe-patches/issues/203) ([c7c2b00](https://github.com/bearinmindcat/morphe-patches/commit/c7c2b001d7ff70a929e285803ad40499aab40431))
@@ -1477,7 +1477,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.9.10](https://github.com/bearinmindcat/morphe-patches/compare/v2.9.9...v2.9.10) (2026-11-15)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * maps account sheet cleanup and remove sign-in prompts work on google maps 26.44; issue [#189](https://github.com/bearinmindcat/morphe-patches/issues/189) ([3ac4c29](https://github.com/bearinmindcat/morphe-patches/commit/3ac4c2999f1657842e734be49669707fbc0c4fc3))
 * maps avoid flock cameras works on google maps 26.44; issue [#189](https://github.com/bearinmindcat/morphe-patches/issues/189) ([c3c2395](https://github.com/bearinmindcat/morphe-patches/commit/c3c23952637499bef5181b3ccf9755b9fe94c8e4))
@@ -1504,7 +1504,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.9.9](https://github.com/bearinmindcat/morphe-patches/compare/v2.9.8...v2.9.9) (2026-11-15)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * gmail extra compact list also tightens the list with sender pictures; issue [#192](https://github.com/bearinmindcat/morphe-patches/issues/192) ([1d723cd](https://github.com/bearinmindcat/morphe-patches/commit/1d723cd3d73b7c07778c868c8e676845324e5545))
 * oneplus system launcher resizes app icons; issue [#135](https://github.com/bearinmindcat/morphe-patches/issues/135) ([6a66a2c](https://github.com/bearinmindcat/morphe-patches/commit/6a66a2cbab41521cbef1dac10a579b3272e42476))
@@ -1515,7 +1515,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.9.8](https://github.com/bearinmindcat/morphe-patches/compare/v2.9.7...v2.9.8) (2026-11-14)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add extra compact list for gmail; issue [#192](https://github.com/bearinmindcat/morphe-patches/issues/192) ([221b7f4](https://github.com/bearinmindcat/morphe-patches/commit/221b7f465b55d10db435468d33eb7104f5a281b2))
 * add sboard samsung keyboard patches ([b6943bd](https://github.com/bearinmindcat/morphe-patches/commit/b6943bdf55912d27435c888f70647e6a3d031221))
@@ -1549,7 +1549,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.9.7](https://github.com/bearinmindcat/morphe-patches/compare/v2.9.6...v2.9.7) (2026-11-14)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add google photos patches ([8b65ef7](https://github.com/bearinmindcat/morphe-patches/commit/8b65ef7e2e88e0f0bdc5f45fdeb6fa9e16b139fa))
 * add microg photos that signs in through microg-re ([9279b4a](https://github.com/bearinmindcat/morphe-patches/commit/9279b4a883f8209f8e8b5885e3338ef09415e75a))
@@ -1571,7 +1571,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.9.6](https://github.com/bearinmindcat/morphe-patches/compare/v2.9.5...v2.9.6) (2026-11-13)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add samsung editor lite non-one ui support; issue [#163](https://github.com/bearinmindcat/morphe-patches/issues/163) ([994329d](https://github.com/bearinmindcat/morphe-patches/commit/994329dd0636c7d2b07a2aa90757294c34c4e9f3))
 * add samsung finder non-one ui support; issue [#158](https://github.com/bearinmindcat/morphe-patches/issues/158) ([0ec3d29](https://github.com/bearinmindcat/morphe-patches/commit/0ec3d29508af23067c264de8ddb5117c3c8170cd))
@@ -1583,7 +1583,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.9.5](https://github.com/bearinmindcat/morphe-patches/compare/v2.9.4...v2.9.5) (2026-11-13)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * coloros apps and oneplus system launcher start on roms with oplus framework; issue [#155](https://github.com/bearinmindcat/morphe-patches/issues/155) ([ee8875e](https://github.com/bearinmindcat/morphe-patches/commit/ee8875edabf47d5f1c9425a3573f098153c70e9a))
 * maps media playback controls turn on (android 17); issue [#78](https://github.com/bearinmindcat/morphe-patches/issues/78) ([8f99686](https://github.com/bearinmindcat/morphe-patches/commit/8f996864ccb1637c0e1ec3948c0ae38a086bc3ac))
@@ -1607,7 +1607,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.9.4](https://github.com/bearinmindcat/morphe-patches/compare/v2.9.3...v2.9.4) (2026-11-07)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add samsung internet patches; issue [#152](https://github.com/bearinmindcat/morphe-patches/issues/152) ([1fd1b59](https://github.com/bearinmindcat/morphe-patches/commit/1fd1b59ee06aeeaef5c8b972e36be65537feac13))
 * oneplus system launcher drag and drop on android 11; issue [#135](https://github.com/bearinmindcat/morphe-patches/issues/135) ([c5de3be](https://github.com/bearinmindcat/morphe-patches/commit/c5de3beb4ebf65cd799bf1584371e7ce6976aaaa))
@@ -1617,13 +1617,13 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.9.3](https://github.com/bearinmindcat/morphe-patches/compare/v2.9.2...v2.9.3) (2026-11-07)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * oneplus camera without telemetry or background running (root mount install) ([725b8c6](https://github.com/bearinmindcat/morphe-patches/commit/725b8c6aac9adbbd62497409316479d25062d6e7))
 
 ## [2.9.2](https://github.com/bearinmindcat/morphe-patches/compare/v2.9.1...v2.9.2) (2026-11-07)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * home up hides the features that need one ui; issue [#150](https://github.com/bearinmindcat/morphe-patches/issues/150) ([fa65b3a](https://github.com/bearinmindcat/morphe-patches/commit/fa65b3aafeeb766fe705e615c894d8cef6ffdb62))
 * moto app launcher runs on android 13 ([c32237c](https://github.com/bearinmindcat/morphe-patches/commit/c32237c59fd4a64a0de97ed9aae14a7d8b89078a))
@@ -1633,13 +1633,13 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.9.1](https://github.com/bearinmindcat/morphe-patches/compare/v2.9.0...v2.9.1) (2026-11-07)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add oneplus documents non-coloros support; issue [#149](https://github.com/bearinmindcat/morphe-patches/issues/149) ([02e71d5](https://github.com/bearinmindcat/morphe-patches/commit/02e71d578db50ef777984d8a4e253e94912eb302))
 
 ## [2.9.0](https://github.com/bearinmindcat/morphe-patches/compare/v2.8.11...v2.9.0) (2026-11-07)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add lg gallery non-lg support ([cb18334](https://github.com/bearinmindcat/morphe-patches/commit/cb18334ce25c0f674f2aa4b44d7b4a4c918f0993))
 * asus launcher adds widgets that have a set-up screen ([023a78a](https://github.com/bearinmindcat/morphe-patches/commit/023a78abd300b63832061e95e77e0c555acdb9c7))
@@ -1653,13 +1653,13 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 * oneplus system launcher adds widgets without errors ([9516d9b](https://github.com/bearinmindcat/morphe-patches/commit/9516d9b2e3995d93c1ca08c53dfbfaa19b6237ea))
 * oneplus system launcher starts with a work profile or private space; issue [#142](https://github.com/bearinmindcat/morphe-patches/issues/142) ([4791054](https://github.com/bearinmindcat/morphe-patches/commit/479105471709544ba77ef90512e26e88dbefb5bd))
 
-### ✨ New Features
+### âœ¨ New Features
 
 * add samsung capture non-one ui support; issue [#145](https://github.com/bearinmindcat/morphe-patches/issues/145) ([5afda3e](https://github.com/bearinmindcat/morphe-patches/commit/5afda3e9c56b71e5826a21521dc76ec6010a617c))
 
 ## [2.8.11](https://github.com/bearinmindcat/morphe-patches/compare/v2.8.10...v2.8.11) (2026-11-07)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add change app name patch for gmail; issue [#143](https://github.com/bearinmindcat/morphe-patches/issues/143) ([78b1882](https://github.com/bearinmindcat/morphe-patches/commit/78b18825fb89bf8758419b466b83d29ed506fb90))
 * add sony music non-xperia support ([bf86225](https://github.com/bearinmindcat/morphe-patches/commit/bf86225b128ebaba4f5ef09635beff26dbd22d5b))
@@ -1673,7 +1673,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.8.10](https://github.com/bearinmindcat/morphe-patches/compare/v2.8.9...v2.8.10) (2026-11-07)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add samsung one hand operation+ non-one ui support; issue [#132](https://github.com/bearinmindcat/morphe-patches/issues/132) ([1115d55](https://github.com/bearinmindcat/morphe-patches/commit/1115d5537e729408a1bb9be3af5ce8b3e4dae077))
 * morphe manager shows which android each app version needs; issue [#134](https://github.com/bearinmindcat/morphe-patches/issues/134) ([dd2cd9a](https://github.com/bearinmindcat/morphe-patches/commit/dd2cd9aa3cde2b9e655c2098f20f84f13deb2695))
@@ -1684,7 +1684,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.8.9](https://github.com/bearinmindcat/morphe-patches/compare/v2.8.8...v2.8.9) (2026-11-06)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add asus launcher non-zenui support ([db86170](https://github.com/bearinmindcat/morphe-patches/commit/db8617036372c2789d08d61e80ec566c9c982090))
 * add hyperos launcher non-hyperos support ([5585e01](https://github.com/bearinmindcat/morphe-patches/commit/5585e01afd905bbffd96542b086a08d04bf29ca8))
@@ -1702,7 +1702,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.8.8](https://github.com/bearinmindcat/morphe-patches/compare/v2.8.7...v2.8.8) (2026-11-06)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add gmail black theme ([be42a6f](https://github.com/bearinmindcat/morphe-patches/commit/be42a6ff3e6cffa7a8e6ba649ec2244924e5b762))
 * add gmail block remote images ([744e9a7](https://github.com/bearinmindcat/morphe-patches/commit/744e9a70536d021193d35ec4382eaf9293286f6f))
@@ -1737,7 +1737,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.8.7](https://github.com/bearinmindcat/morphe-patches/compare/v2.8.6...v2.8.7) (2026-11-05)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add experimental xiaomi cloud sync to xiaomi notes ([02eb2fa](https://github.com/bearinmindcat/morphe-patches/commit/02eb2fa37bbdaa25b85741332aa533c3b94145fe))
 * add honor home non-magicos support ([a0c01c9](https://github.com/bearinmindcat/morphe-patches/commit/a0c01c9e92788817f9a0163162b657c43add6197))
@@ -1770,7 +1770,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.8.6](https://github.com/bearinmindcat/morphe-patches/compare/v2.8.5...v2.8.6) (2026-11-05)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add extract text to samsung gallery ([15a6a7f](https://github.com/bearinmindcat/morphe-patches/commit/15a6a7f6a49b18b166fe828003a9635fe8d36081))
 * add honor weather non-magicos support (open-meteo) ([918f0fd](https://github.com/bearinmindcat/morphe-patches/commit/918f0fd707b42c49d043daef9758ac8448b1188a))
@@ -1779,7 +1779,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.8.5](https://github.com/bearinmindcat/morphe-patches/compare/v2.8.4...v2.8.5) (2026-11-02)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add coloros calculator non-coloros support ([af42ed7](https://github.com/bearinmindcat/morphe-patches/commit/af42ed70f80f0b24532d1574e48eb8f243881c69))
 * add coloros clock non-coloros support ([f2a40b8](https://github.com/bearinmindcat/morphe-patches/commit/f2a40b86da6552e35696b7aca6fa8a90728b9493))
@@ -1793,7 +1793,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.8.4](https://github.com/bearinmindcat/morphe-patches/compare/v2.8.3...v2.8.4) (2026-11-01)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add lg health remove telemetry ([5a09944](https://github.com/bearinmindcat/morphe-patches/commit/5a099440a04f2283330f7d3c9452efe9e66a53a5))
 * add lg quickmemo+ non-lg support ([e6c6d13](https://github.com/bearinmindcat/morphe-patches/commit/e6c6d1392229fa24aa9c4d35483887f02e3e0e74))
@@ -1807,7 +1807,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.8.3](https://github.com/bearinmindcat/morphe-patches/compare/v2.8.2...v2.8.3) (2026-11-01)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add honor calculator non-magicos support ([28c5f97](https://github.com/bearinmindcat/morphe-patches/commit/28c5f973327e4d02c941d59ea79ea42d0be570f4))
 * add honor calendar non-magicos support ([566004e](https://github.com/bearinmindcat/morphe-patches/commit/566004e0d0dd1ba86484a0f1cfdae09eb68dfd96))
@@ -1820,7 +1820,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.8.2](https://github.com/bearinmindcat/morphe-patches/compare/v2.8.1...v2.8.2) (2026-11-01)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add nothing gallery non-nothing os support ([4a8fbf8](https://github.com/bearinmindcat/morphe-patches/commit/4a8fbf8201eb010d4ee24edb051b2765043a4841))
 * add nothing recorder non-nothing os support ([6b9ac34](https://github.com/bearinmindcat/morphe-patches/commit/6b9ac34ceacc0d420058e0a65465373c5426115c))
@@ -1830,7 +1830,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.8.1](https://github.com/bearinmindcat/morphe-patches/compare/v2.8.0...v2.8.1) (2026-11-01)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add xiaomi compass non-hyperos support ([be4c333](https://github.com/bearinmindcat/morphe-patches/commit/be4c333a70ca054fe2632c59c628460cb4f09dfb))
 * add xiaomi gallery non-hyperos support ([ea6f872](https://github.com/bearinmindcat/morphe-patches/commit/ea6f87277c9370c95ffebc8881245833559e6809))
@@ -1841,11 +1841,11 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.8.0](https://github.com/bearinmindcat/morphe-patches/compare/v2.7.6...v2.8.0) (2026-11-01)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * samsung notes no longer crashes when copying, playing voice recordings or checking samsung cloud security ([962f060](https://github.com/bearinmindcat/morphe-patches/commit/962f060171843fdbf166989f0baa49ab6f0c8225))
 
-### ✨ New Features
+### âœ¨ New Features
 
 * add samsung calculator non-one ui support ([0e59924](https://github.com/bearinmindcat/morphe-patches/commit/0e59924967d79a68cafcdece8c1b065b8dea98c9))
 * add samsung calendar non-one ui support ([3f36ac5](https://github.com/bearinmindcat/morphe-patches/commit/3f36ac5c857806080509aec513cc8158f3816392))
@@ -1865,7 +1865,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.7.6](https://github.com/bearinmindcat/morphe-patches/compare/v2.7.5...v2.7.6) (2026-10-30)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add Follow playing media, navigation's media controls show what an app plays, also apps that refuse Maps; issue [#78](https://github.com/bearinmindcat/morphe-patches/issues/78) ([4c0a47c](https://github.com/bearinmindcat/morphe-patches/commit/4c0a47c9dba25d43b8c11db7314573cb926f5611))
 * any media app also offers apps without Android Auto support while they play (Follow playing media); issue [#78](https://github.com/bearinmindcat/morphe-patches/issues/78) ([423e2d7](https://github.com/bearinmindcat/morphe-patches/commit/423e2d71f26d3abf58cc3073cd4610dcaa15442e))
@@ -1875,20 +1875,20 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.7.5](https://github.com/bearinmindcat/morphe-patches/compare/v2.7.4...v2.7.5) (2026-10-30)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add pdfcraft patches (custom icon and app name) ([7989e49](https://github.com/bearinmindcat/morphe-patches/commit/7989e49652d86b22aa7cea1b9369ed1d7c278f9a))
 
 ## [2.7.4](https://github.com/bearinmindcat/morphe-patches/compare/v2.7.3...v2.7.4) (2026-10-28)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add samsung sound assistant non-one ui support (individual app volumes); issue [#84](https://github.com/bearinmindcat/morphe-patches/issues/84) ([be3a4d1](https://github.com/bearinmindcat/morphe-patches/commit/be3a4d1588effe90e4ea07d4da2c171f83dbaba9))
 * Hide AI hides every Ask Maps button, also after Maps reloads its layout; issue [#82](https://github.com/bearinmindcat/morphe-patches/issues/82) ([f4d8845](https://github.com/bearinmindcat/morphe-patches/commit/f4d8845009a1c507bbfb12ff4da7fa0a7ddc8431))
 
 ## [2.7.3](https://github.com/bearinmindcat/morphe-patches/compare/v2.7.2...v2.7.3) (2026-10-28)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * any media app sees Jellyfin and every other music or podcast app (Android hid the ones Maps did not name); issue [#78](https://github.com/bearinmindcat/morphe-patches/issues/78) ([a9bafa6](https://github.com/bearinmindcat/morphe-patches/commit/a9bafa6fe72161b6930d55d0175cf315ea8946d9))
 * average speed zone bar in waze (progress, your average speed and green/orange/red against the limit); issue [#60](https://github.com/bearinmindcat/morphe-patches/issues/60) ([c8cec47](https://github.com/bearinmindcat/morphe-patches/commit/c8cec47bd41f3c4441044e7a95c3194254c9ef1f))
@@ -1896,20 +1896,20 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.7.2](https://github.com/bearinmindcat/morphe-patches/compare/v2.7.1...v2.7.2) (2026-10-27)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * remove permissions, telemetry (including Crashlytics) and sign-in prompts in waze; issue [#67](https://github.com/bearinmindcat/morphe-patches/issues/67) ([80fbec9](https://github.com/bearinmindcat/morphe-patches/commit/80fbec9688588ff79047c2ff2ad14f2c859cd064))
 
 ## [2.7.1](https://github.com/bearinmindcat/morphe-patches/compare/v2.7.0...v2.7.1) (2026-10-27)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * add samsung notes non-one ui support ([7de436b](https://github.com/bearinmindcat/morphe-patches/commit/7de436b7a98bb325347735ac1e26677ba44cefca))
 * any media app also works where Google switches media controls off; issue [#78](https://github.com/bearinmindcat/morphe-patches/issues/78) ([fe3eed9](https://github.com/bearinmindcat/morphe-patches/commit/fe3eed9f18b68a8d099909d5ace86c9bc277a032))
 
 ## [2.7.0](https://github.com/bearinmindcat/morphe-patches/compare/v2.6.4...v2.7.0) (2026-10-27)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * Hide AI also hides Ask Maps, its chip under the search bar and its button in navigation; issue [#68](https://github.com/bearinmindcat/morphe-patches/issues/68) ([7752997](https://github.com/bearinmindcat/morphe-patches/commit/77529976b17bfff2268beb6947d62f77597d8f14)), closes [#82](https://github.com/bearinmindcat/morphe-patches/issues/82)
 * Maps no longer closes behind the device isn't Play Protect certified page; issue [#70](https://github.com/bearinmindcat/morphe-patches/issues/70) ([59467d8](https://github.com/bearinmindcat/morphe-patches/commit/59467d8b4dd37759bca8671541b0ad8be0424da2))
@@ -1917,63 +1917,63 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 * the map loads on phones with no Play services at all (Android's own Cronet); issue [#69](https://github.com/bearinmindcat/morphe-patches/issues/69) ([e98bcd5](https://github.com/bearinmindcat/morphe-patches/commit/e98bcd534b371ecdbc6dbaffbc9003feaa450fd8))
 * Your Timeline opens the on-phone Timeline in microG Maps; issue [#73](https://github.com/bearinmindcat/morphe-patches/issues/73) ([0a70729](https://github.com/bearinmindcat/morphe-patches/commit/0a707297e4f2ed5bdc54aac5e6cdd9f47da6a566))
 
-### ✨ New Features
+### âœ¨ New Features
 
 * add samsung gallery non-one ui support ([dff6a5f](https://github.com/bearinmindcat/morphe-patches/commit/dff6a5f391e60f7b2a9cba635d7fd6bf4fbc8270))
 * add samsung keyboard patches ([8e8345d](https://github.com/bearinmindcat/morphe-patches/commit/8e8345d2289e47686f1ea83aa0263e60d685049a))
 
 ## [2.6.4](https://github.com/bearinmindcat/morphe-patches/compare/v2.6.3...v2.6.4) (2026-10-26)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * sponsored pins on the search map are hidden too; issue [#71](https://github.com/bearinmindcat/morphe-patches/issues/71) ([f025e19](https://github.com/bearinmindcat/morphe-patches/commit/f025e193ddc001559de9b5791545184b1431ad9f))
 
 ## [2.6.3](https://github.com/bearinmindcat/morphe-patches/compare/v2.6.2...v2.6.3) (2026-10-26)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * microG Maps keeps the on-phone Timeline (microG records none); issue [#73](https://github.com/bearinmindcat/morphe-patches/issues/73) ([8a81fbe](https://github.com/bearinmindcat/morphe-patches/commit/8a81fbec5754a481a82d90617bf5658ed0896b20))
 
 ## [2.6.2](https://github.com/bearinmindcat/morphe-patches/compare/v2.6.1...v2.6.2) (2026-10-26)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * built for Morphe Patcher 2.0, no more older-patcher warning (needs Morphe Manager 2.x); issue [#74](https://github.com/bearinmindcat/morphe-patches/issues/74) ([c830b58](https://github.com/bearinmindcat/morphe-patches/commit/c830b58ac86d4180cb751876fe3053564667973c))
 
 ## [2.6.1](https://github.com/bearinmindcat/morphe-patches/compare/v2.6.0...v2.6.1) (2026-10-26)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * microG-RE is named microG-RE, not microG (patch name, location source, notices); issue [#76](https://github.com/bearinmindcat/morphe-patches/issues/76) ([37e23ab](https://github.com/bearinmindcat/morphe-patches/commit/37e23ab29935a5f4f7983b07b1cd1959c140eb1a))
 * original microG sees your accounts and signs in (add original microG support, off by default); issue [#75](https://github.com/bearinmindcat/morphe-patches/issues/75) ([60e809a](https://github.com/bearinmindcat/morphe-patches/commit/60e809aa62ce3c98fae490be5781e87844c26acb))
 
 ## [2.6.0](https://github.com/bearinmindcat/morphe-patches/compare/v2.5.7...v2.6.0) (2026-10-25)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * bigger alert pins, alert distances on by default and shorter waze texts; issue [#59](https://github.com/bearinmindcat/morphe-patches/issues/59) ([cd6c399](https://github.com/bearinmindcat/morphe-patches/commit/cd6c399f64ede634d26b39f5f5400c87506ab29c))
 
 ## [2.5.7](https://github.com/bearinmindcat/morphe-patches/compare/v2.5.6...v2.5.7) (2026-10-24)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * waze opens without device location (open without device location, off by default); issue [#56](https://github.com/bearinmindcat/morphe-patches/issues/56) ([e589863](https://github.com/bearinmindcat/morphe-patches/commit/e5898630aeab1278706528dafb1aaaad473ce5a5))
 
 ## [2.5.6](https://github.com/bearinmindcat/morphe-patches/compare/v2.5.5...v2.5.6) (2026-10-23)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * sponsored pins along a route in directions and navigation are hidden too; issue [#64](https://github.com/bearinmindcat/morphe-patches/issues/64) ([83ddd7e](https://github.com/bearinmindcat/morphe-patches/commit/83ddd7e92a18add110cd3830bf59698fcbcbcfe1))
 
 ## [2.5.5](https://github.com/bearinmindcat/morphe-patches/compare/v2.5.4...v2.5.5) (2026-10-14)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * navigation in landscape no longer keeps the portrait layout after turning the phone; issue [#48](https://github.com/bearinmindcat/morphe-patches/issues/48) ([0e27aca](https://github.com/bearinmindcat/morphe-patches/commit/0e27acae74dbd2349005bd8ee76adf9d88b280a3))
 
 ## [2.5.4](https://github.com/bearinmindcat/morphe-patches/compare/v2.5.3...v2.5.4) (2026-10-14)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * cameras show sooner (network location until gps has a fix, servers that answer, retries on their own) with a cameras now line ([9934912](https://github.com/bearinmindcat/morphe-patches/commit/99349121937eda0669f0c9ec2237448680360a79))
 * maps asks waze for its alerts when it opens or comes back, instead of waiting up to a minute ([170d30a](https://github.com/bearinmindcat/morphe-patches/commit/170d30abada6a82335368718ad731be6b57cad4f))
@@ -1981,183 +1981,183 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [2.5.3](https://github.com/bearinmindcat/morphe-patches/compare/v2.5.2...v2.5.3) (2026-10-14)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * map skin and black night map applied while waze runs (they work with morphe manager and can be changed in waze customization); issue [#50](https://github.com/bearinmindcat/morphe-patches/issues/50) ([73934c8](https://github.com/bearinmindcat/morphe-patches/commit/73934c80d5a76650836ec3c7ad29daff54e0a592))
 
 ## [2.5.2](https://github.com/bearinmindcat/morphe-patches/compare/v2.5.1...v2.5.2) (2026-10-13)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * change the bigger speedometer sizes later in waze customization, with a switch for waze own sizes; issue [#50](https://github.com/bearinmindcat/morphe-patches/issues/50) ([778ef9c](https://github.com/bearinmindcat/morphe-patches/commit/778ef9c923d6f6a32997be87444f2e84ff8cf8b0))
 
 ## [2.5.1](https://github.com/bearinmindcat/morphe-patches/compare/v2.5.0...v2.5.1) (2026-10-13)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * change waze patch values later in its customization menu (alert and navigation distances, minutes in the background, sign style); issue [#50](https://github.com/bearinmindcat/morphe-patches/issues/50) ([08b6a3b](https://github.com/bearinmindcat/morphe-patches/commit/08b6a3bd76f53a9bed19c3fc90b1338243b0609f))
 
 ## [2.5.0](https://github.com/bearinmindcat/morphe-patches/compare/v2.4.0...v2.5.0) (2026-10-13)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * waze features is now waze & external data source ([dbf86e3](https://github.com/bearinmindcat/morphe-patches/commit/dbf86e34fbfb7a3623241636cc531d0107bec752))
 
-### ✨ New Features
+### âœ¨ New Features
 
 * avoid flock cameras (steers google maps driving directions around them, routed with brouter) ([c59cbfe](https://github.com/bearinmindcat/morphe-patches/commit/c59cbfe74c3bb6cb32f5c8f4acee9ee14666d5ee))
 
 ## [2.4.0](https://github.com/bearinmindcat/morphe-patches/compare/v2.3.1...v2.4.0) (2026-10-12)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * waze installs as De-Waze ([332cd66](https://github.com/bearinmindcat/morphe-patches/commit/332cd668e3b0c81cb1fe5a6f88fa6ff2399b0a3a))
 
-### ✨ New Features
+### âœ¨ New Features
 
 * flock cameras on the map, from openstreetmap (deflock) with a chime for one ahead ([9e5cd2d](https://github.com/bearinmindcat/morphe-patches/commit/9e5cd2d44a535e3939307eb0395a5b24fe8cc09d))
 
 ## [2.3.1](https://github.com/bearinmindcat/morphe-patches/compare/v2.3.0...v2.3.1) (2026-10-12)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * choose how far around you speed cameras are downloaded (about 25 to 175 km, in waze features) ([4d14f8b](https://github.com/bearinmindcat/morphe-patches/commit/4d14f8ba361c8a6fbde59680f09cc88be4fbb838))
 
 ## [2.3.0](https://github.com/bearinmindcat/morphe-patches/compare/v2.2.5...v2.3.0) (2026-10-12)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * waze police and other alerts on the maps map (share alerts with maps in waze, waze alerts in maps) ([8a80669](https://github.com/bearinmindcat/morphe-patches/commit/8a80669d681bed8a8e1e0e15a5a28e7396d95490))
 
 ## [2.2.5](https://github.com/bearinmindcat/morphe-patches/compare/v2.2.4...v2.2.5) (2026-10-11)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * location button re-centres after switching apps with the Android location source; issue [#40](https://github.com/bearinmindcat/morphe-patches/issues/40) ([e816969](https://github.com/bearinmindcat/morphe-patches/commit/e816969a089a3734fcfa631992f085b011c47872))
 
 ## [2.2.4](https://github.com/bearinmindcat/morphe-patches/compare/v2.2.3...v2.2.4) (2026-10-11)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * compass heading and calibration without Google Play services location; issue [#41](https://github.com/bearinmindcat/morphe-patches/issues/41) ([885b566](https://github.com/bearinmindcat/morphe-patches/commit/885b5669494390017563fec6985df9764a37b3d7))
 
 ## [2.2.3](https://github.com/bearinmindcat/morphe-patches/compare/v2.2.2...v2.2.3) (2026-10-11)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * customization menu in waze (switch the waze patches on and off from the side menu) ([456c27c](https://github.com/bearinmindcat/morphe-patches/commit/456c27c7e4829cdcb60d8a398860b668fce6d4d3))
 
 ## [2.2.2](https://github.com/bearinmindcat/morphe-patches/compare/v2.2.1...v2.2.2) (2026-10-11)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * map skin & black night map are skipped when patching with morphe manager so waze can't crash ([7fef96a](https://github.com/bearinmindcat/morphe-patches/commit/7fef96ab5c10fdf1a510dfb8f8fd665e9c1ca68c))
 
 ## [2.2.1](https://github.com/bearinmindcat/morphe-patches/compare/v2.2.0...v2.2.1) (2026-10-11)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * waze no longer crashes (map skin off by default, this was the cause lmfao) ([2b9aa52](https://github.com/bearinmindcat/morphe-patches/commit/2b9aa52062d76dafed5835d800b2f76487a6b76d))
 
 ## [2.2.0](https://github.com/bearinmindcat/morphe-patches/compare/v2.1.0...v2.2.0) (2026-10-11)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * adding alltrails patches ([8acb753](https://github.com/bearinmindcat/morphe-patches/commit/8acb75369f6d9bd5238609bcf58ea24d3c18240a))
 
 ## [2.1.0](https://github.com/bearinmindcat/morphe-patches/compare/v2.0.0...v2.1.0) (2026-10-11)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * added more misc waze features (for telemetry) & other misc items ([d56e9fe](https://github.com/bearinmindcat/morphe-patches/commit/d56e9fefd2d9d7e8c2e60cfec3b4ca512745df00))
 
 ## [2.0.0](https://github.com/bearinmindcat/morphe-patches/compare/v1.7.13...v2.0.0) (2026-10-11)
 
-### ⚠ BREAKING CHANGES
+### âš  BREAKING CHANGES
 
 * the Customization screen is reorganised into sections, each with its own page, and the account sheet gains a Waze Features row; together with the new Waze patches the bundle is no longer a Google Maps-only source.
 
-### ✨ New Features
+### âœ¨ New Features
 
 * add waze patches for waze apk ([0b091ad](https://github.com/bearinmindcat/morphe-patches/commit/0b091adbf5fb89659285b30b41599e97fd8f90e9))
 * added waze features to google maps ([880da80](https://github.com/bearinmindcat/morphe-patches/commit/880da80a2ebed18e01e6d229b66f14cc8b763e71))
 
 ## [1.7.13](https://github.com/bearinmindcat/morphe-patches/compare/v1.7.12...v1.7.13) (2026-10-09)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * directions to Home, Work and your own labels; issue [#36](https://github.com/bearinmindcat/morphe-patches/issues/36) ([9827770](https://github.com/bearinmindcat/morphe-patches/commit/98277703504fd6bccbc62f91555115407cad2528))
 * show local saved places on the map with a hide switch per list; issue [#36](https://github.com/bearinmindcat/morphe-patches/issues/36) ([7b82e80](https://github.com/bearinmindcat/morphe-patches/commit/7b82e807c3af4bf5aa6be636dd2118427a53efe7))
 
 ## [1.7.12](https://github.com/bearinmindcat/morphe-patches/compare/v1.7.11...v1.7.12) (2026-10-09)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * Home, Work and your own labels work in Maps' search and Add label; issue [#36](https://github.com/bearinmindcat/morphe-patches/issues/36) ([a504eab](https://github.com/bearinmindcat/morphe-patches/commit/a504eab1af955c58a758a99d7bedc8199212eed1))
 
 ## [1.7.11](https://github.com/bearinmindcat/morphe-patches/compare/v1.7.10...v1.7.11) (2026-10-09)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * choose microg Services or Google Play Services location in both apps ([1e7c8a5](https://github.com/bearinmindcat/morphe-patches/commit/1e7c8a5681249794a21d46f93e76e66a7edb76f0))
 
 ## [1.7.10](https://github.com/bearinmindcat/morphe-patches/compare/v1.7.9...v1.7.10) (2026-10-09)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * location sharing settings, notice and my location button in microG Maps; issue [#30](https://github.com/bearinmindcat/morphe-patches/issues/30) ([bd6a34a](https://github.com/bearinmindcat/morphe-patches/commit/bd6a34a25451666d61b121f17c1894a303b18306))
 
 ## [1.7.9](https://github.com/bearinmindcat/morphe-patches/compare/v1.7.8...v1.7.9) (2026-10-09)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * Customization and the other added screens open on root mount installs; issue [#25](https://github.com/bearinmindcat/morphe-patches/issues/25) ([00ddf32](https://github.com/bearinmindcat/morphe-patches/commit/00ddf32177525aa99b1ac9bb4db0f492055c4404))
 
 ## [1.7.8](https://github.com/bearinmindcat/morphe-patches/compare/v1.7.7...v1.7.8) (2026-10-09)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * my location no longer crashes microG Maps when location is off; issue [#27](https://github.com/bearinmindcat/morphe-patches/issues/27) ([a1d74bb](https://github.com/bearinmindcat/morphe-patches/commit/a1d74bbd53ad9d4e0d78fdb5768fba9f8c133c38))
 
 ## [1.7.7](https://github.com/bearinmindcat/morphe-patches/compare/v1.7.6...v1.7.7) (2026-10-09)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * pick any music app as the default media app in navigation; issue [#9](https://github.com/bearinmindcat/morphe-patches/issues/9) ([e831ff1](https://github.com/bearinmindcat/morphe-patches/commit/e831ff186a4660978eae26076bd2bf8df8b9bb12))
 
 ## [1.7.6](https://github.com/bearinmindcat/morphe-patches/compare/v1.7.5...v1.7.6) (2026-10-08)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * import google takeout saved lists (csv files or the whole zip, several at once); issue [#23](https://github.com/bearinmindcat/morphe-patches/issues/23) ([991db7f](https://github.com/bearinmindcat/morphe-patches/commit/991db7f397083bb6ff63ca8ed0acc742fe346bbc))
 
 ## [1.7.5](https://github.com/bearinmindcat/morphe-patches/compare/v1.7.4...v1.7.5) (2026-10-08)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * location sharing no longer crashes microG Maps; issue [#30](https://github.com/bearinmindcat/morphe-patches/issues/30) ([89f82cd](https://github.com/bearinmindcat/morphe-patches/commit/89f82cd87ed8f82463c5d90897b1a0505849928c))
 
 ## [1.7.4](https://github.com/bearinmindcat/morphe-patches/compare/v1.7.3...v1.7.4) (2026-10-07)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * pull from google account in ungoogled maps' local saved too ([b5e4b94](https://github.com/bearinmindcat/morphe-patches/commit/b5e4b940e8a11f7e3fadfd6d6279a2b8f17f935e))
 
 ## [1.7.3](https://github.com/bearinmindcat/morphe-patches/compare/v1.7.2...v1.7.3) (2026-10-07)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * local saved in microG Maps, with pull from Google account ([c6b8d13](https://github.com/bearinmindcat/morphe-patches/commit/c6b8d13c94d12b10fb50527680e6e0440cd0731a))
 
 ## [1.7.2](https://github.com/bearinmindcat/morphe-patches/compare/v1.7.1...v1.7.2) (2026-10-07)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * power saving options has its own row on the account sheet ([b30ab45](https://github.com/bearinmindcat/morphe-patches/commit/b30ab4502ec2dddb2b4a056906c7e21de5f67e53))
 
 ## [1.7.1](https://github.com/bearinmindcat/morphe-patches/compare/v1.7.0...v1.7.1) (2026-10-07)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * account picture stays round inside its ring ([54b9f9f](https://github.com/bearinmindcat/morphe-patches/commit/54b9f9f745783799483c09fa968778ad32f97d9c))
 * microG Maps no longer crashes or freezes at start ([c7d4723](https://github.com/bearinmindcat/morphe-patches/commit/c7d472383ff4d196fefa3bb0f7abf50995546ddd))
@@ -2165,134 +2165,134 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [1.6.0](https://github.com/bearinmindcat/morphe-patches/compare/v1.5.1...v1.6.0) (2026-10-07)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * add microG Maps (separate app that signs in through MicroG-RE) ([78d3edc](https://github.com/bearinmindcat/morphe-patches/commit/78d3edcac5f9fd458f87216d8f84197b0c5e3a97))
 * give microG Maps its own icon ([920a8ad](https://github.com/bearinmindcat/morphe-patches/commit/920a8ad26013ac3fdfa8805bed765d3f436c4a10))
 
 ## [1.5.1](https://github.com/bearinmindcat/morphe-patches/compare/v1.5.0...v1.5.1) (2026-10-07)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * merge related patches into fewer patches (33 to 21) ([871e40b](https://github.com/bearinmindcat/morphe-patches/commit/871e40b8ba3e2ace5ef2c393aa79c2593746a1ff))
 
 ## [1.5.0](https://github.com/bearinmindcat/morphe-patches/compare/v1.4.4...v1.5.0) (2026-10-07)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * add power saving options (open without locking, idle switch, speedometer, lower frame rate, black map); issue [#22](https://github.com/bearinmindcat/morphe-patches/issues/22), [#26](https://github.com/bearinmindcat/morphe-patches/issues/26) ([3ce8b9d](https://github.com/bearinmindcat/morphe-patches/commit/3ce8b9df60dd458234d1b1660e64899edea1e277))
 
 ## [1.4.4](https://github.com/bearinmindcat/morphe-patches/compare/v1.4.3...v1.4.4) (2026-10-06)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * 120 refresh rate now keeps navigation smooth; issue [#21](https://github.com/bearinmindcat/morphe-patches/issues/21) ([f323173](https://github.com/bearinmindcat/morphe-patches/commit/f32317373b574bbe89eb45964bac18c5addb0090))
 
 ## [1.4.3](https://github.com/bearinmindcat/morphe-patches/compare/v1.4.2...v1.4.3) (2026-10-06)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * customization screen no longer removes other account menu rows; issue [#24](https://github.com/bearinmindcat/morphe-patches/issues/24) ([269e0ef](https://github.com/bearinmindcat/morphe-patches/commit/269e0ef335990d713c46ff49ddf5d8cc4d8f5de6))
 
 ## [1.4.2](https://github.com/bearinmindcat/morphe-patches/compare/v1.4.1...v1.4.2) (2026-10-06)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * customization and other screens no longer crash on android 10; issue [#8](https://github.com/bearinmindcat/morphe-patches/issues/8) ([9bac165](https://github.com/bearinmindcat/morphe-patches/commit/9bac165b01a94c97699376b692c46def333dfc89))
 
 ## [1.4.1](https://github.com/bearinmindcat/morphe-patches/compare/v1.4.0...v1.4.1) (2026-10-06)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * black theme no longer overrides the theme picked in maps settings; issue [#11](https://github.com/bearinmindcat/morphe-patches/issues/11) ([5d9df9e](https://github.com/bearinmindcat/morphe-patches/commit/5d9df9e14f7af9662ad2fa1948e8d7167a9c8883))
 
 ## [1.4.0](https://github.com/bearinmindcat/morphe-patches/compare/v1.3.0...v1.4.0) (2026-10-06)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * fixed issue with zoom buttons floating over pulled up menu ([65878f1](https://github.com/bearinmindcat/morphe-patches/commit/65878f16d29c0c55933a3c8eaa6c2f723f0d00a4))
 * fixed layout for landscape zoom control icons ([5e8783c](https://github.com/bearinmindcat/morphe-patches/commit/5e8783c9f8c6809a78f45c2981be1fe9b03b5a96))
 
-### ✨ New Features
+### âœ¨ New Features
 
 * add hide ai toggle (know before you go & gemini review summaries); issue [#19](https://github.com/bearinmindcat/morphe-patches/issues/19) ([efc79d7](https://github.com/bearinmindcat/morphe-patches/commit/efc79d71a2fe72b581724a0c54e120024934cc9c))
 
 ## [1.3.0](https://github.com/bearinmindcat/morphe-patches/compare/v1.2.0...v1.3.0) (2026-09-30)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * add locally saved bookmarks & pins (also added timeline and recent searches) ([d6d4604](https://github.com/bearinmindcat/morphe-patches/commit/d6d460499327aa32b7de29c750d42313dec166ed))
 
 ## [1.2.0](https://github.com/bearinmindcat/morphe-patches/compare/v1.1.0...v1.2.0) (2026-09-26)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * add 120 hz refresh rate toggle ([cf4ee62](https://github.com/bearinmindcat/morphe-patches/commit/cf4ee6245cef8e99ee74f5f9f400f468a963b032))
 
 ## [1.1.0](https://github.com/bearinmindcat/morphe-patches/compare/v1.0.5...v1.1.0) (2026-09-26)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * added power saving nav toggle for all devices (may work on implementing powersaving throughout whole device) ([adc3853](https://github.com/bearinmindcat/morphe-patches/commit/adc385318951da08a3a9ba17ba7538daa22012b6))
 
 ## [1.0.5](https://github.com/bearinmindcat/morphe-patches/compare/v1.0.4...v1.0.5) (2026-09-24)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * fixed misc patching error with shapes ([14cf6cf](https://github.com/bearinmindcat/morphe-patches/commit/14cf6cf57fde7b23835b9f7002c13bbf2bbd95eb))
 
 ## [1.0.4](https://github.com/bearinmindcat/morphe-patches/compare/v1.0.3...v1.0.4) (2026-09-24)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * fixed crash when stock maps was not installed, maps api now targets changed package name ([c769d38](https://github.com/bearinmindcat/morphe-patches/commit/c769d3812fe9b3ee48da93f304d1c0aa9c3cb420))
 
 ## [1.0.3](https://github.com/bearinmindcat/morphe-patches/compare/v1.0.2...v1.0.3) (2026-09-24)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * android api as default location source ([154342a](https://github.com/bearinmindcat/morphe-patches/commit/154342a46b4503ae8cbbdd1988813e00557f462d))
 
 ## [1.0.2](https://github.com/bearinmindcat/morphe-patches/compare/v1.0.1...v1.0.2) (2026-09-24)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * update package name ([ce3a6dd](https://github.com/bearinmindcat/morphe-patches/commit/ce3a6dd1ff263625affec38fabe6140b24dd248b))
 
 ## [1.0.1](https://github.com/bearinmindcat/morphe-patches/compare/v1.0.0...v1.0.1) (2026-09-24)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * install alongside stock google maps by default ([c5ff618](https://github.com/bearinmindcat/morphe-patches/commit/c5ff6183a80a35b391201d1435f096b638d9c8df))
 
 ## 1.0.0 (2026-09-24)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * release v1.0.0 ungoogled maps patches ([9d52bb2](https://github.com/bearinmindcat/morphe-patches/commit/9d52bb25fc791e04680a0096ce5fa44fe1faa920))
 
 ## [1.13.1](https://github.com/bearinmindcat/morphe-patches-test/compare/v1.13.0...v1.13.1) (2026-09-23)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * Black theme and Rectangle shapes leaving Settings labels invisible ([b328e8d](https://github.com/bearinmindcat/morphe-patches-test/commit/b328e8dd77f4618d0def670de38d4e80de50aafb))
 
 ## [1.13.0](https://github.com/bearinmindcat/morphe-patches-test/compare/v1.12.1...v1.13.0) (2026-09-23)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Better offline maps, Proxy, Location source and the explore/tabs switches ([535e23a](https://github.com/bearinmindcat/morphe-patches-test/commit/535e23aceea5895964758fa18d443203f84c3a99))
 * Remove permissions, and the shell tooling's remaining defaults ([576f3da](https://github.com/bearinmindcat/morphe-patches-test/commit/576f3da662aa65447358acc47528c2f6afbbe309))
 
 ## [1.12.1](https://github.com/bearinmindcat/morphe-patches-test/compare/v1.12.0...v1.12.1) (2026-09-23)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * Change package name leaving the app's own components under the old name ([5fa102b](https://github.com/bearinmindcat/morphe-patches-test/commit/5fa102bcbfa96ee39b29f7b5281e947be8409f15))
 
 ## [1.12.0](https://github.com/bearinmindcat/morphe-patches-test/compare/v1.11.0...v1.12.0) (2026-09-23)
 
-### 🐛 Bug Fixes
+### ðŸ› Bug Fixes
 
 * Blue pin missing the search bar's pin and bundling recoloured artwork ([41dc853](https://github.com/bearinmindcat/morphe-patches-test/commit/41dc853dc1933cb730a58487fa8318fbde838325))
 * Hide ads crashing search and emptying the results list ([c71de4e](https://github.com/bearinmindcat/morphe-patches-test/commit/c71de4eb73f4574e93f88b7aada66c4c3353dc85))
@@ -2302,7 +2302,7 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 * Trim account menu leaving half a row in the legacy builder ([d654a8b](https://github.com/bearinmindcat/morphe-patches-test/commit/d654a8b14901668479b9bfa2be386272a983b0ab))
 * Your profile toast running the neighbouring row's action ([74777cf](https://github.com/bearinmindcat/morphe-patches-test/commit/74777cf721cc07be103902476b5f115f67d10bb2))
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Black theme ([897d544](https://github.com/bearinmindcat/morphe-patches-test/commit/897d54461b2d7e53852dd743f0c14bff4627ddee))
 * Customization screen ([0776d04](https://github.com/bearinmindcat/morphe-patches-test/commit/0776d04082310ae941078964107c0160f118ebce))
@@ -2313,37 +2313,37 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [1.11.0](https://github.com/bearinmindcat/morphe-patches-test/compare/v1.10.0...v1.11.0) (2026-09-22)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Blue pin ([f7cbd9b](https://github.com/bearinmindcat/morphe-patches-test/commit/f7cbd9b273257104100f96bd591c063e986b6d82))
 
 ## [1.10.0](https://github.com/bearinmindcat/morphe-patches-test/compare/v1.9.0...v1.10.0) (2026-09-22)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Change package name ([68ef123](https://github.com/bearinmindcat/morphe-patches-test/commit/68ef1236ef197992fe4b91c2cb541be6dff36664))
 
 ## [1.9.0](https://github.com/bearinmindcat/morphe-patches-test/compare/v1.8.0...v1.9.0) (2026-09-22)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Change app name ([c99b357](https://github.com/bearinmindcat/morphe-patches-test/commit/c99b357f4cd0168536566e38875aa96f7d1c452b))
 
 ## [1.8.0](https://github.com/bearinmindcat/morphe-patches-test/compare/v1.7.0...v1.8.0) (2026-09-22)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Location provider toggle ([68ed8d0](https://github.com/bearinmindcat/morphe-patches-test/commit/68ed8d008b46d9a68096c07753248e036373d8e9))
 
 ## [1.7.0](https://github.com/bearinmindcat/morphe-patches-test/compare/v1.6.0...v1.7.0) (2026-09-22)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Trim account menu ([bfa9e2f](https://github.com/bearinmindcat/morphe-patches-test/commit/bfa9e2f71f98ba7e9b968988a5e818b75b8f49bc))
 
 ## [1.6.0](https://github.com/bearinmindcat/morphe-patches-test/compare/v1.5.0...v1.6.0) (2026-09-22)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Hide ads ([a183eb1](https://github.com/bearinmindcat/morphe-patches-test/commit/a183eb1fef3ca0f1fdc6df724a9e259a4e08eac8))
 * Hide explore feed, Hide navigation tabs ([df37168](https://github.com/bearinmindcat/morphe-patches-test/commit/df371684137b328dbf59e38185fb3ed60a4577f8))
@@ -2351,21 +2351,21 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [1.5.0](https://github.com/bearinmindcat/morphe-patches-test/compare/v1.4.0...v1.5.0) (2026-09-22)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Sign-in toast ([d10a2f9](https://github.com/bearinmindcat/morphe-patches-test/commit/d10a2f91eb6fb872d75a076075e0ab818d308f88))
 * Your profile toast ([0633785](https://github.com/bearinmindcat/morphe-patches-test/commit/0633785e90179a70eec1ea2cbfc5687a60e20352))
 
 ## [1.4.0](https://github.com/bearinmindcat/morphe-patches-test/compare/v1.3.0...v1.4.0) (2026-09-22)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Remove sign-in promo ([dd50e6d](https://github.com/bearinmindcat/morphe-patches-test/commit/dd50e6d96db0c87d824c1334955826536bda489f))
 * Remove telemetry now also drops ad beacons ([8d02d58](https://github.com/bearinmindcat/morphe-patches-test/commit/8d02d581bf1e03e5698effdd8d53e9fd9de1f0b4))
 
 ## [1.3.0](https://github.com/bearinmindcat/morphe-patches-test/compare/v1.2.0...v1.3.0) (2026-09-22)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Bypass Play Services checks ([a8f865f](https://github.com/bearinmindcat/morphe-patches-test/commit/a8f865fc894db327df617c62607d02fd3f6f7c09))
 * Hide section title ([8eca3fa](https://github.com/bearinmindcat/morphe-patches-test/commit/8eca3faa329a4593a31cc9b879891a90829269e0))
@@ -2374,18 +2374,19 @@ Claude-Session: https://claude.ai/code/session_01PCb53nnpXhhxKSVHkqYkLg
 
 ## [1.2.0](https://github.com/bearinmindcat/morphe-patches-test/compare/v1.1.0...v1.2.0) (2026-09-22)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Remove telemetry ([e50d1d7](https://github.com/bearinmindcat/morphe-patches-test/commit/e50d1d759ace0d323c4be75d4300ca81f087bc16))
 
 ## [1.1.0](https://github.com/bearinmindcat/morphe-patches-test/compare/v1.0.0...v1.1.0) (2026-09-22)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * Hide login promo ([2a8b214](https://github.com/bearinmindcat/morphe-patches-test/commit/2a8b214c4728ef0def061708980f6648008fe167))
 
 ## 1.0.0 (2026-09-22)
 
-### ✨ New Features
+### âœ¨ New Features
 
 * initial commit ungoogled maps patches ([c1051c3](https://github.com/bearinmindcat/morphe-patches-test/commit/c1051c38cd6e178f1f6e2f2115327bbd4f10c0c9))
+

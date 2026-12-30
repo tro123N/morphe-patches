@@ -1,7 +1,7 @@
-{
-  "created_at": "2026-12-30T00:29:26",
-  "description": "## [2.55.6](https://github.com/tro123N/morphe-patches/compare/v2.55.5...v2.55.6) (2026-12-30)\n\n### 🐛 Bug Fixes\n\n* **maps:** preserve the modern tab bar when hiding the Contribute tab ([478e4c7](https://github.com/tro123N/morphe-patches/commit/478e4c7b61c35d01af88c956329cca34ae658678))",
-  "download_url": "https://github.com/tro123N/morphe-patches/releases/download/v2.55.6/patches-2.55.6.mpp",
-  "signature_download_url": "",
-  "version": "2.55.6"
+﻿{
+    "created_at":  "2026-12-30T00:29:26",
+    "description":  "## [2.55.6](https://github.com/tro123N/morphe-patches/compare/v2.55.5...v2.55.6) (2026-12-30)\n\n### ðŸ› Bug Fixes\n\n* **blitzer:** preserve the modern tab bar when hiding the Contribute tab ([478e4c7](https://github.com/tro123N/morphe-patches/commit/478e4c7b61c35d01af88c956329cca34ae658678))",
+    "download_url":  "https://github.com/tro123N/morphe-patches/releases/download/v2.55.6/patches-2.55.6.mpp",
+    "signature_download_url":  "",
+    "version":  "2.55.6"
 }
