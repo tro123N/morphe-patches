@@ -107,6 +107,7 @@ jobs:
           ls -la tools tools/bearinmind apks bundle
 
       - name: Patch, four ways for each APKM
+        timeout-minutes: 45
         run: |
           export CLI_JAR=$(ls tools/*-all.jar | head -1)
           export OURS_MPP=$(ls bundle/*.mpp | head -1)
