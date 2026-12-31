@@ -1,4 +1,4 @@
-﻿## [2.55.6](https://github.com/tro123N/morphe-patches/compare/v2.55.5...v2.55.6) (2026-12-30)
+## [2.55.6](https://github.com/tro123N/morphe-patches/compare/v2.55.5...v2.55.6) (2026-12-30)
 
 ### ðŸ› Bug Fixes
 
